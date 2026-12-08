@@ -17,6 +17,13 @@ sentence beside it.
 - The structs a caller builds to send keep their public fields: `ControlLines`, `Lights` and
   `SetupPacket`. So do `ControlTransfer` and `EnumerationError`, which the plan builds.
 - `EnumerationProgress` stays exhaustive and `BusAddress` is confirmed, both ruled.
+- `mass_storage::BulkOnlyTransaction` runs one bulk-only transport command, from its wrapper to
+  its status, as a state machine that performs no input or output, so a caller no longer writes
+  the stall clears and reset recovery of sections 5.3 and 5.3.4 itself. It asks for each transfer
+  as an `Action`, takes its result as a `Completion`, and ends in a `TransactionOutcome`, naming a
+  `ResetReason` when it reset, within `MAXIMUM_TRANSACTION_ACTIONS`. `WireTolerances` carries
+  OpenBSD's three status quirks as options, off by default. All seven names, and the fields of
+  `WireTolerances`, are provisional.
 
 ## 0.1.0-pre.2
 

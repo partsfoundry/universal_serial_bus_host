@@ -77,8 +77,9 @@ Each device class is a module of its own:
   class requests: Bulk-Only Mass Storage Reset, and the request for the highest logical unit number
   (LUN), Get Max LUN. It builds the 31-byte command block wrapper that starts each command
   (`CommandBlockWrapper`), and checks the 13-byte status that ends it against that command
-  (`check_status`). The commands themselves are the caller's: for nearly every device, the Small
-  Computer System Interface (SCSI) command set.
+  (`check_status`). `BulkOnlyTransaction` runs one command from wrapper to status, with the
+  transport's stall clears and reset recovery, and asks the caller for each transfer. The commands
+  are the caller's: nearly always the Small Computer System Interface (SCSI) command set.
 - `human_interface_device`, any HID, with or without the boot protocol: a tablet, a game
   controller, a keyboard's media keys. It finds the interface of class 3, the length of its report
   descriptor and its interrupt `IN` endpoint on the configuration walk
@@ -193,10 +194,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## What is proven
 
-Thirty-four [Kani](https://github.com/model-checking/kani) harnesses: eighteen in
-`src/verification.rs`, and each later module's in a `verification` module at the end of its own
-file. Each proof holds for every input up to the bound it names. Six are about chapter 9's
-descriptors and status replies:
+Thirty-six [Kani](https://github.com/model-checking/kani) harnesses: eighteen in
+`src/verification.rs`, and each later module's in a `verification` module of its own. Each proof
+holds for every input up to the bound it names. Six are about chapter 9's descriptors and status
+replies:
 
 - `the_header_parsers_are_total`: for every byte string of up to 20 bytes, the device descriptor,
   configuration header, interface descriptor and endpoint descriptor parsers and
@@ -244,9 +245,7 @@ in the proof:
   suspended, only from address, and a device starts in attached. By induction, no sequence of
   events of any length reaches configured without passing through address.
 
-The other twenty-three are about the class modules. Two each are about the boot keyboard's match,
-the boot report and the boot mouse, one about the lights, four each about the hub and mass storage,
-five about any human interface device and three about a serial port.
+The other twenty-five are about the class modules, and
 [docs/class-module-proofs.md](docs/class-module-proofs.md) lists them.
 
 Two things lie outside the proofs. A configuration longer than 25 bytes in any shape but the fixed
@@ -276,7 +275,7 @@ tests run on the host in a fraction of a second.
 ### Running the proofs
 
 The proofs need [Kani](https://github.com/model-checking/kani) 0.68.0. Then `cargo kani`, from the
-crate's directory, runs all thirty-four harnesses. On a Linux `x86_64` host that takes about 20
+crate's directory, runs all thirty-six harnesses. On a Linux `x86_64` host that takes about 20
 minutes and peaks near 3 gigabytes of memory. [docs/running-the-proofs.md](docs/running-the-proofs.md)
 says how to install Kani, run one harness, read the warnings of a passing run and replay a
 falsification patch.
@@ -361,8 +360,8 @@ ignores both. The weekly fuzz job runs every target for a bounded time.
   interface. It refuses network functions and vendor serial chips. Of the notifications, it reads
   only `SERIAL_STATE`, and refuses one that sets a reserved bit, where Linux reads the bits it
   knows.
-- The transport, not the commands: the crate builds and checks the wrappers around a command and
-  reads no SCSI. Reset recovery and retries are the caller's.
+- The transport, not the commands: the crate runs a command's transaction and reads no SCSI. A
+  port reset after a failed recovery is the caller's.
 
 The references are the USB 2.0 and 3.2 specifications for the descriptors and requests, and the HID
 1.11 specification and Usage Tables 1.5 for the boot keyboard, the boot mouse and any human

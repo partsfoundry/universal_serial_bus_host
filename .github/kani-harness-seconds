@@ -1,0 +1,17 @@
+# Seconds each harness of 20 seconds or more took: the hosted run at bd04ec6 for the older ones, and
+# a local run for the two bulk-only transaction harnesses. They balance the proof shards and prove
+# nothing; a harness without a line is short.
+mass_storage::transaction::verification::every_action_is_one_the_transport_allows_at_that_point 208
+mass_storage::transaction::verification::the_transaction_is_total_and_done_within_the_maximum_actions 180
+verification::two_reports_produce_their_events_in_order 141
+mass_storage::verification::the_mass_storage_match_is_total_and_accepts_only_two_bulk_endpoints 138
+verification::the_boot_keyboard_match_is_total_and_accepts_only_an_interrupt_in 105
+human_interface_device::verification::a_field_yields_its_usages_in_item_order 87
+verification::the_status_change_bitmap_names_no_port_past_the_count 83
+communications_device::verification::the_serial_port_match_is_total_and_accepts_only_a_whole_pair 83
+human_interface_device::verification::a_broken_usage_range_is_refused_where_it_breaks 54
+boot_mouse::verification::the_boot_mouse_match_is_total_and_accepts_only_an_interrupt_in 41
+human_interface_device::verification::the_main_item_parser_is_total_and_accepts_only_balanced_collections 39
+verification::the_hub_match_is_total_and_accepts_only_an_interrupt_in 33
+verification::two_boot_keyboard_interfaces_are_matched_as_two 32
+human_interface_device::verification::the_human_interface_device_match_is_total_and_accepts_only_an_interrupt_in 31

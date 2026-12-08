@@ -20,8 +20,13 @@
 //!   in the sense of section 6.3: the right length, the right signature, the tag of the command
 //!   they answer, a status the transport defines, and a residue no larger than the data asked for.
 //!
-//! The command set (the SCSI commands, sense data and block addresses), the data stage itself and
-//! the reset recovery of section 5.3.4, which clears the halted endpoints, are the caller's.
+//! - [`BulkOnlyTransaction`] runs one command from its wrapper to its status as a state machine
+//!   that performs no input or output: it asks for each transfer as an [`Action`], learns how it
+//!   went from a [`Completion`], clears a stalled endpoint and reads the status again where figure
+//!   2 says to, and runs the reset recovery of section 5.3.4 when the transport breaks.
+//!
+//! The command set (the SCSI commands, sense data and block addresses) and the transfers
+//! themselves are the caller's.
 
 use crate::descriptor::{
     ConfigurationWalk, DescriptorError, InterfaceDescriptor, TransferType, WalkedDescriptor,
@@ -848,6 +853,12 @@ impl core::fmt::Display for CommandStatusError {
 
 /// Each refusal is a fact about the reply alone, so `source` is `None` for every variant.
 impl core::error::Error for CommandStatusError {}
+
+mod transaction;
+pub use transaction::{
+    Action, BulkOnlyTransaction, Completion, MAXIMUM_TRANSACTION_ACTIONS, ResetReason,
+    TransactionOutcome, WireTolerances,
+};
 
 #[cfg(test)]
 mod tests {

@@ -1,9 +1,10 @@
 # The class modules' proofs
 
-The README lists the proofs about chapter 9. These are the other twenty-three, about the class
+The README lists the proofs about chapter 9. These are the other twenty-five, about the class
 modules. Each holds for every input up to the bound it names. The boot keyboard's and the hub's
-are in `src/verification.rs`, and each later module's in a `verification` module at the end of its
-own file.
+are in `src/verification.rs`, the bulk-only transaction's in
+`src/mass_storage/transaction/verification.rs`, and each other later module's in a `verification`
+module at the end of its own file.
 
 Two are about the boot keyboard's interface match:
 
@@ -59,7 +60,7 @@ Two are about the boot mouse, in `src/boot_mouse.rs`:
   eight bytes, `BootReport::parse` never panics, accepts exactly the buffers of three bytes or
   more, and reads the buttons, X and Y from bytes 0, 1 and 2.
 
-Four are about mass storage, in `src/mass_storage.rs`:
+Six are about mass storage. The first four are in `src/mass_storage.rs`:
 
 - `the_mass_storage_match_is_total_and_accepts_only_two_bulk_endpoints`: for every configuration
   of up to 32 bytes, `find_mass_storage` never panics, and what it accepts is one bulk `IN` and
@@ -75,6 +76,22 @@ Four are about mass storage, in `src/mass_storage.rs`:
   every reply of up to 14 bytes, `check_status` never panics. It accepts only 13 bytes with the
   status signature and the command's tag, whose residue is within the transfer unless the status
   is a phase error.
+
+The last two are about the bulk-only transaction, in `src/mass_storage/transaction/verification.rs`.
+Each drives `BulkOnlyTransaction` for every tag, transfer length and direction, every set of
+`WireTolerances`, and every sequence of completions: a transfer of any count, a stall, a failure,
+or a status reply of up to 14 bytes the solver chooses.
+
+- `the_transaction_is_total_and_done_within_the_maximum_actions`: the machine never panics,
+  finishes after at most `MAXIMUM_TRANSACTION_ACTIONS` (nine) completions, and then answers the
+  same to every completion.
+- `every_action_is_one_the_transport_allows_at_that_point`: the first action sends exactly the
+  wrapper's bytes, and only the first does. The data stage comes only second, only for a command
+  with data, with the wrapper's length and direction. A clear after the data stage clears that
+  stage's endpoint, and one after a status read clears bulk `IN`. It reads the status at most twice.
+  Reset recovery runs at most once, with no status read in it, as the class reset, a clear of bulk
+  `IN` and a clear of bulk `OUT` in that order, then the end. A passed or failed outcome comes only right after a status reply, with
+  a residue within the length.
 
 Five are about any human interface device, in `src/human_interface_device.rs`:
 
