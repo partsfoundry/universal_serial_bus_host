@@ -9,6 +9,53 @@ use super::*;
 /// lengths below, at and above 13 are all reached.
 const REPLY_BYTES: usize = COMMAND_STATUS_WRAPPER_BYTES + 1;
 
+/// The 31 bytes of a wrapper as five words, so that the harness compares two wrappers without
+/// the byte loop an array comparison costs the solver.
+fn words(bytes: &[u8; COMMAND_BLOCK_WRAPPER_BYTES]) -> (u128, u64, u32, u16, u8) {
+    let [
+        b0,
+        b1,
+        b2,
+        b3,
+        b4,
+        b5,
+        b6,
+        b7,
+        b8,
+        b9,
+        b10,
+        b11,
+        b12,
+        b13,
+        b14,
+        b15,
+        b16,
+        b17,
+        b18,
+        b19,
+        b20,
+        b21,
+        b22,
+        b23,
+        b24,
+        b25,
+        b26,
+        b27,
+        b28,
+        b29,
+        b30,
+    ] = *bytes;
+    (
+        u128::from_le_bytes([
+            b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15,
+        ]),
+        u64::from_le_bytes([b16, b17, b18, b19, b20, b21, b22, b23]),
+        u32::from_le_bytes([b24, b25, b26, b27]),
+        u16::from_le_bytes([b28, b29]),
+        b30,
+    )
+}
+
 /// A transaction for any tag, any length, either direction and any tolerances, with a one-byte
 /// command block (the block's contents never steer the machine).
 fn any_transaction() -> BulkOnlyTransaction {
@@ -100,10 +147,13 @@ fn every_action_is_one_the_transport_allows_at_that_point() {
     let mut transaction = any_transaction();
     let wrapper = transaction.wrapper;
     let mut previous = transaction.action();
-    let first = Action::SendCommandBlockWrapper {
-        bytes: wrapper.to_le_bytes(),
+    let Action::SendCommandBlockWrapper { bytes } = previous else {
+        panic!("the wrapper first")
     };
-    assert!(previous == first, "the wrapper first");
+    assert!(
+        words(&bytes) == words(&wrapper.to_le_bytes()),
+        "exactly the wrapper's bytes"
+    );
     let mut index = 0;
     let mut status_reads = 0;
     let mut since_reset: Option<usize> = None;
@@ -177,7 +227,7 @@ fn assert_outcome_follows(
         TransactionOutcome::Passed { residue_bytes }
         | TransactionOutcome::Failed { residue_bytes } => {
             assert!(
-                previous == Action::ReadCommandStatusWrapper,
+                matches!(previous, Action::ReadCommandStatusWrapper),
                 "a command outcome right after a status read"
             );
             assert!(
@@ -190,10 +240,15 @@ fn assert_outcome_follows(
             );
         }
         TransactionOutcome::Recovered { .. } | TransactionOutcome::PortResetNeeded { .. } => {
-            let bulk_out = Action::ClearHalt {
-                direction: Direction::HostToDevice,
-            };
-            assert!(previous == bulk_out, "recovery ends with bulk OUT");
+            assert!(
+                matches!(
+                    previous,
+                    Action::ClearHalt {
+                        direction: Direction::HostToDevice
+                    }
+                ),
+                "recovery ends with bulk OUT"
+            );
         }
     }
 }
@@ -203,19 +258,25 @@ fn assert_outcome_follows(
 fn assert_recovery_in_order(steps: usize, next: Action) {
     match steps {
         0 => assert!(
-            next == Action::BulkOnlyMassStorageReset,
+            matches!(next, Action::BulkOnlyMassStorageReset),
             "the class reset first"
         ),
         1 => assert!(
-            next == Action::ClearHalt {
-                direction: Direction::DeviceToHost
-            },
+            matches!(
+                next,
+                Action::ClearHalt {
+                    direction: Direction::DeviceToHost
+                }
+            ),
             "bulk IN second"
         ),
         2 => assert!(
-            next == Action::ClearHalt {
-                direction: Direction::HostToDevice
-            },
+            matches!(
+                next,
+                Action::ClearHalt {
+                    direction: Direction::HostToDevice
+                }
+            ),
             "bulk OUT third"
         ),
         _ => assert!(

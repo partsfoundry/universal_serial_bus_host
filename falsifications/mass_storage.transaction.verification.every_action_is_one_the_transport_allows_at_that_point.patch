@@ -1,0 +1,21 @@
+Falsifies `universal_serial_bus_host::mass_storage::transaction::verification::every_action_is_one_the_transport_allows_at_that_point`.
+
+The defect: a stalled data stage always clears bulk `IN`, so a write whose data stage stalls
+clears the wrong endpoint and leaves bulk `OUT` halted, against section 6.7.
+
+Expected to fail: the `"the data stage's endpoint"` assertion in `assert_clear_follows`, for a
+write, which Kani describes with its placeholder message for a formatted message.
+
+diff --git a/src/mass_storage/transaction.rs b/src/mass_storage/transaction.rs
+index b0132dc..f4db49b 100644
+--- a/src/mass_storage/transaction.rs
++++ b/src/mass_storage/transaction.rs
+@@ -322,7 +322,7 @@ impl BulkOnlyTransaction {
+                 bytes: self.wrapper.data_transfer_bytes,
+             },
+             State::DataClear => Action::ClearHalt {
+-                direction: self.wrapper.direction,
++                direction: Direction::DeviceToHost,
+             },
+             State::Status { .. } => Action::ReadCommandStatusWrapper,
+             State::StatusClear => Action::ClearHalt {

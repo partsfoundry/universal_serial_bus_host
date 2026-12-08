@@ -1,0 +1,20 @@
+Falsifies `universal_serial_bus_host::mass_storage::transaction::verification::the_transaction_is_total_and_done_within_the_maximum_actions`.
+
+The defect: reset recovery whose last step fails starts recovery again instead of ending in
+`PortResetNeeded`, so a device that refuses every clear keeps the transaction running forever.
+
+Expected to fail: the harness's `"done within the bound"` assertion, on a run whose recovery
+steps all fail, which Kani describes with its placeholder message for a formatted message.
+
+diff --git a/src/mass_storage/transaction.rs b/src/mass_storage/transaction.rs
+index b0132dc..5492030 100644
+--- a/src/mass_storage/transaction.rs
++++ b/src/mass_storage/transaction.rs
+@@ -490,6 +490,7 @@ fn after_reset_step(step: ResetStep, reason: ResetReason, failed: bool) -> State
+     let next = match step {
+         ResetStep::ClassReset => ResetStep::ClearBulkIn,
+         ResetStep::ClearBulkIn => ResetStep::ClearBulkOut,
++        ResetStep::ClearBulkOut if failed => return reset(reason),
+         ResetStep::ClearBulkOut => {
+             return State::Done(if failed {
+                 TransactionOutcome::PortResetNeeded { reason }
