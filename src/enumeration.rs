@@ -871,7 +871,7 @@ mod tests {
     use core::num::NonZeroU8;
 
     use super::*;
-    use crate::boot_keyboard::{BootKeyboard, find_boot_keyboard};
+    use crate::boot_keyboard::find_boot_keyboard;
     use crate::boot_mouse::find_boot_mouse;
     use crate::communications_device::find_abstract_control_model;
     use crate::device_state::{DeviceEvent, DeviceState, MAXIMUM_BUS_ADDRESS};
