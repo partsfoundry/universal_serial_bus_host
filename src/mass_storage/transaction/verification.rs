@@ -73,10 +73,11 @@ fn any_transaction() -> BulkOnlyTransaction {
     ) else {
         panic!("a one-byte block for unit 0 is always accepted")
     };
-    let mut tolerances = WireTolerances::default();
-    tolerances.accept_alternate_status_signature = kani::any();
-    tolerances.accept_wrong_status_tag = kani::any();
-    tolerances.ignore_residue = kani::any();
+    let tolerances = WireTolerances {
+        accept_alternate_status_signature: kani::any(),
+        accept_wrong_status_tag: kani::any(),
+        ignore_residue: kani::any(),
+    };
     BulkOnlyTransaction::new(wrapper, tolerances)
 }
 
@@ -174,7 +175,7 @@ fn every_action_is_one_the_transport_allows_at_that_point() {
                 assert!(bytes == wrapper.data_transfer_bytes, "the wrapper's length");
             }
             Action::ClearHalt { direction } => {
-                assert_clear_follows(previous, direction, wrapper.direction)
+                assert_clear_follows(previous, direction, wrapper.direction);
             }
             Action::ReadCommandStatusWrapper => {
                 status_reads += 1;
@@ -186,7 +187,7 @@ fn every_action_is_one_the_transport_allows_at_that_point() {
                 since_reset = Some(0);
             }
             Action::Done(outcome) => {
-                assert_outcome_follows(outcome, previous, completion, &wrapper)
+                assert_outcome_follows(outcome, previous, completion, &wrapper);
             }
         }
         if let Some(steps) = since_reset {
@@ -202,10 +203,10 @@ fn every_action_is_one_the_transport_allows_at_that_point() {
 fn assert_clear_follows(previous: Action, direction: Direction, data_direction: Direction) {
     match previous {
         Action::TransferData { .. } => {
-            assert!(direction == data_direction, "the data stage's endpoint")
+            assert!(direction == data_direction, "the data stage's endpoint");
         }
         Action::ReadCommandStatusWrapper | Action::BulkOnlyMassStorageReset => {
-            assert!(direction == Direction::DeviceToHost, "bulk IN")
+            assert!(direction == Direction::DeviceToHost, "bulk IN");
         }
         Action::ClearHalt { direction: earlier } => assert!(
             earlier == Direction::DeviceToHost && direction == Direction::HostToDevice,
