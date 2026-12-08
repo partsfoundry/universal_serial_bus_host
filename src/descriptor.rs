@@ -152,37 +152,42 @@ pub struct DeviceDescriptor {
     configurations: u8,
 }
 
-/// Any device descriptor at all, for the Kani harnesses that start from an arbitrary plan.
+/// Arbitrary values for the Kani harnesses that start from any plan at all, built here because the
+/// fields are private.
 #[cfg(kani)]
-impl kani::Arbitrary for DeviceDescriptor {
-    fn any() -> Self {
-        DeviceDescriptor {
-            usb_release_binary_coded_decimal: kani::any(),
-            class: kani::any(),
-            subclass: kani::any(),
-            protocol: kani::any(),
-            control_packet_size_code: kani::any(),
-            vendor: kani::any(),
-            product: kani::any(),
-            device_release_binary_coded_decimal: kani::any(),
-            manufacturer_string_index: kani::any(),
-            product_string_index: kani::any(),
-            serial_number_string_index: kani::any(),
-            configurations: kani::any(),
+mod verification {
+    use super::{ConfigurationHeader, DeviceDescriptor};
+
+    /// Any device descriptor at all, for the Kani harnesses that start from an arbitrary plan.
+    impl kani::Arbitrary for DeviceDescriptor {
+        fn any() -> Self {
+            DeviceDescriptor {
+                usb_release_binary_coded_decimal: kani::any(),
+                class: kani::any(),
+                subclass: kani::any(),
+                protocol: kani::any(),
+                control_packet_size_code: kani::any(),
+                vendor: kani::any(),
+                product: kani::any(),
+                device_release_binary_coded_decimal: kani::any(),
+                manufacturer_string_index: kani::any(),
+                product_string_index: kani::any(),
+                serial_number_string_index: kani::any(),
+                configurations: kani::any(),
+            }
         }
     }
-}
 
-/// Any configuration header at all, for the Kani harnesses that start from an arbitrary plan.
-#[cfg(kani)]
-impl kani::Arbitrary for ConfigurationHeader {
-    fn any() -> Self {
-        ConfigurationHeader {
-            total_length: kani::any(),
-            interfaces: kani::any(),
-            value: kani::any(),
-            attributes: kani::any(),
-            maximum_power_code: kani::any(),
+    /// Any configuration header at all, for the Kani harnesses that start from an arbitrary plan.
+    impl kani::Arbitrary for ConfigurationHeader {
+        fn any() -> Self {
+            ConfigurationHeader {
+                total_length: kani::any(),
+                interfaces: kani::any(),
+                value: kani::any(),
+                attributes: kani::any(),
+                maximum_power_code: kani::any(),
+            }
         }
     }
 }
