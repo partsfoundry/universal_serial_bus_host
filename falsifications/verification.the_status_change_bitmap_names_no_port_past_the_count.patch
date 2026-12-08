@@ -5,10 +5,11 @@ past the last port is read as a port the hub does not have.
 
 Expected to fail: the harness's `assert!(number <= ports, "never a port past the count")`.
 
-diff --git a/src/hub.rs b/src/hub.rs
---- a/src/hub.rs
-+++ b/src/hub.rs
-@@ -680,7 +680,7 @@
+diff --git a/src/hub/descriptor.rs b/src/hub/descriptor.rs
+index b849434..cac57df 100644
+--- a/src/hub/descriptor.rs
++++ b/src/hub/descriptor.rs
+@@ -346,7 +346,7 @@
              });
          };
          let last = bitmap[bytes - 1];

@@ -8,14 +8,14 @@ failed check. Kani 0.68.0 describes it with its placeholder for a message it can
 line of that assertion.
 
 diff --git a/src/boot_mouse.rs b/src/boot_mouse.rs
-index 42746df..6f0d578 100644
+index e45ed1e..380a8b8 100644
 --- a/src/boot_mouse.rs
 +++ b/src/boot_mouse.rs
-@@ -203,7 +203,6 @@ pub fn find_boot_mouse(configuration: &[u8]) -> Result<BootMouse, BootMouseError
+@@ -239,7 +239,6 @@
                  ..
              } if is_boot_mouse(&interface)
                  && endpoint.transfer_type() == TransferType::Interrupt
 -                && endpoint.direction() == Direction::DeviceToHost
                  && endpoint.number() != 0 =>
              {
-                 if endpoint.maximum_packet_bytes < MINIMUM_REPORT_BYTES as u16 {
+                 if endpoint.maximum_packet_bytes() < MINIMUM_REPORT_BYTES as u16 {

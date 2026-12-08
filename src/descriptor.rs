@@ -101,7 +101,7 @@ impl core::fmt::Display for DescriptorError {
 impl core::error::Error for DescriptorError {}
 
 /// **The device descriptor**, the fields a driver uses from it. Only [`DeviceDescriptor::parse`]
-/// builds one, and a later release may add a field, so a pattern on it ends in `..`.
+/// builds one, and its fields are private, each read through a method of the same name.
 ///
 /// Each field names its offset in USB 2.0 Table 9-8, which USB 3.2 section 9.6.1 keeps. Bytes 0 and
 /// 1, `bLength` and `bDescriptorType`, are checked by the parser and not kept.
@@ -111,45 +111,177 @@ pub struct DeviceDescriptor {
     /// `bcdUSB`, bytes 2 and 3: the USB revision the device claims, in binary-coded decimal
     /// (0x0200 for 2.0).
     #[doc(alias = "bcdUSB")]
-    pub usb_release_binary_coded_decimal: u16,
+    usb_release_binary_coded_decimal: u16,
     /// `bDeviceClass`, byte 4. Zero means "each interface says for itself", which is what
     /// keyboards send.
-    pub class: u8,
+    class: u8,
     /// `bDeviceSubClass`, byte 5, read with [`DeviceDescriptor::class`]: class 0xef with
     /// subclass 2 and protocol 1 says the configuration groups its interfaces with interface
     /// associations.
-    pub subclass: u8,
+    subclass: u8,
     /// `bDeviceProtocol`, byte 6, read with [`DeviceDescriptor::class`] and
     /// [`DeviceDescriptor::subclass`].
-    pub protocol: u8,
+    protocol: u8,
     /// (`control_packet_size_code`, `bMaxPacketSize0` at byte 7 of USB 2.0 Table 9-8): the control
     /// endpoint's packet size in bytes below `SuperSpeed`, and the exponent of it at `SuperSpeed`
     /// and above, so a code to interpret and carrying no unit. [`control_maximum_packet_bytes`]
     /// interprets it.
     #[doc(alias = "bMaxPacketSize0")]
-    pub control_packet_size_code: u8,
+    control_packet_size_code: u8,
     /// `idVendor`, bytes 8 and 9: the vendor identifier the USB Implementers Forum assigns.
-    pub vendor: u16,
+    vendor: u16,
     /// `idProduct`, bytes 10 and 11: the product identifier the vendor assigns.
-    pub product: u16,
+    product: u16,
     /// `bcdDevice`, bytes 12 and 13: the device's release number, in binary-coded decimal, as the
     /// vendor chose it.
     #[doc(alias = "bcdDevice")]
-    pub device_release_binary_coded_decimal: u16,
+    device_release_binary_coded_decimal: u16,
     /// `iManufacturer`, byte 14: the index of the string descriptor naming the manufacturer, zero
     /// for none.
     #[doc(alias = "iManufacturer")]
-    pub manufacturer_string_index: u8,
+    manufacturer_string_index: u8,
     /// `iProduct`, byte 15: the index of the string descriptor naming the product, zero for none.
     #[doc(alias = "iProduct")]
-    pub product_string_index: u8,
+    product_string_index: u8,
     /// `iSerialNumber`, byte 16: the index of the string descriptor with the serial number, zero
     /// for none.
     #[doc(alias = "iSerialNumber")]
-    pub serial_number_string_index: u8,
+    serial_number_string_index: u8,
     /// `bNumConfigurations`, byte 17: how many configurations the device offers. Configuration
     /// index 0 is the first.
-    pub configurations: u8,
+    configurations: u8,
+}
+
+/// Arbitrary values for the Kani harnesses that start from any plan at all, built here because the
+/// fields are private.
+#[cfg(kani)]
+mod verification {
+    use super::{ConfigurationHeader, DeviceDescriptor};
+
+    /// Any device descriptor at all, for the Kani harnesses that start from an arbitrary plan.
+    impl kani::Arbitrary for DeviceDescriptor {
+        fn any() -> Self {
+            DeviceDescriptor {
+                usb_release_binary_coded_decimal: kani::any(),
+                class: kani::any(),
+                subclass: kani::any(),
+                protocol: kani::any(),
+                control_packet_size_code: kani::any(),
+                vendor: kani::any(),
+                product: kani::any(),
+                device_release_binary_coded_decimal: kani::any(),
+                manufacturer_string_index: kani::any(),
+                product_string_index: kani::any(),
+                serial_number_string_index: kani::any(),
+                configurations: kani::any(),
+            }
+        }
+    }
+
+    /// Any configuration header at all, for the Kani harnesses that start from an arbitrary plan.
+    impl kani::Arbitrary for ConfigurationHeader {
+        fn any() -> Self {
+            ConfigurationHeader {
+                total_length: kani::any(),
+                interfaces: kani::any(),
+                value: kani::any(),
+                attributes: kani::any(),
+                maximum_power_code: kani::any(),
+            }
+        }
+    }
+}
+
+impl DeviceDescriptor {
+    /// `bcdUSB`, bytes 2 and 3: the USB revision the device claims, in binary-coded decimal
+    /// (0x0200 for 2.0).
+    #[doc(alias = "bcdUSB")]
+    #[must_use]
+    pub const fn usb_release_binary_coded_decimal(&self) -> u16 {
+        self.usb_release_binary_coded_decimal
+    }
+
+    /// `bDeviceClass`, byte 4. Zero means "each interface says for itself", which is what
+    /// keyboards send.
+    #[must_use]
+    pub const fn class(&self) -> u8 {
+        self.class
+    }
+
+    /// `bDeviceSubClass`, byte 5, read with [`DeviceDescriptor::class`]: class 0xef with
+    /// subclass 2 and protocol 1 says the configuration groups its interfaces with interface
+    /// associations.
+    #[must_use]
+    pub const fn subclass(&self) -> u8 {
+        self.subclass
+    }
+
+    /// `bDeviceProtocol`, byte 6, read with [`DeviceDescriptor::class`] and
+    /// [`DeviceDescriptor::subclass`].
+    #[must_use]
+    pub const fn protocol(&self) -> u8 {
+        self.protocol
+    }
+
+    /// (`control_packet_size_code`, `bMaxPacketSize0` at byte 7 of USB 2.0 Table 9-8): the control
+    /// endpoint's packet size in bytes below `SuperSpeed`, and the exponent of it at `SuperSpeed`
+    /// and above, so a code to interpret and carrying no unit. [`control_maximum_packet_bytes`]
+    /// interprets it.
+    #[doc(alias = "bMaxPacketSize0")]
+    #[must_use]
+    pub const fn control_packet_size_code(&self) -> u8 {
+        self.control_packet_size_code
+    }
+
+    /// `idVendor`, bytes 8 and 9: the vendor identifier the USB Implementers Forum assigns.
+    #[must_use]
+    pub const fn vendor(&self) -> u16 {
+        self.vendor
+    }
+
+    /// `idProduct`, bytes 10 and 11: the product identifier the vendor assigns.
+    #[must_use]
+    pub const fn product(&self) -> u16 {
+        self.product
+    }
+
+    /// `bcdDevice`, bytes 12 and 13: the device's release number, in binary-coded decimal, as the
+    /// vendor chose it.
+    #[doc(alias = "bcdDevice")]
+    #[must_use]
+    pub const fn device_release_binary_coded_decimal(&self) -> u16 {
+        self.device_release_binary_coded_decimal
+    }
+
+    /// `iManufacturer`, byte 14: the index of the string descriptor naming the manufacturer, zero
+    /// for none.
+    #[doc(alias = "iManufacturer")]
+    #[must_use]
+    pub const fn manufacturer_string_index(&self) -> u8 {
+        self.manufacturer_string_index
+    }
+
+    /// `iProduct`, byte 15: the index of the string descriptor naming the product, zero for none.
+    #[doc(alias = "iProduct")]
+    #[must_use]
+    pub const fn product_string_index(&self) -> u8 {
+        self.product_string_index
+    }
+
+    /// `iSerialNumber`, byte 16: the index of the string descriptor with the serial number, zero
+    /// for none.
+    #[doc(alias = "iSerialNumber")]
+    #[must_use]
+    pub const fn serial_number_string_index(&self) -> u8 {
+        self.serial_number_string_index
+    }
+
+    /// `bNumConfigurations`, byte 17: how many configurations the device offers. Configuration
+    /// index 0 is the first.
+    #[must_use]
+    pub const fn configurations(&self) -> u8 {
+        self.configurations
+    }
 }
 
 impl DeviceDescriptor {
@@ -173,7 +305,7 @@ impl DeviceDescriptor {
     ///     // A USB 2.0 device, vendor 0x0627, product 0x0001, a 64-byte control endpoint.
     ///     let bytes = [18, 1, 0, 2, 0, 0, 0, 64, 0x27, 0x06, 1, 0, 0, 0, 1, 2, 3, 1];
     ///     let device = DeviceDescriptor::parse(&bytes)?;
-    ///     assert_eq!((device.vendor, device.product), (0x0627, 0x0001));
+    ///     assert_eq!((device.vendor(), device.product()), (0x0627, 0x0001));
     ///     assert_eq!(DeviceDescriptor::parse(&bytes[..8]), Err(DescriptorError::Truncated));
     ///     Ok(())
     /// }
@@ -408,28 +540,67 @@ impl<'a> StringDescriptor<'a> {
 }
 
 /// **The configuration descriptor's header**: how long the whole configuration is, and the value
-/// `SET_CONFIGURATION` selects it with. Only [`ConfigurationHeader::parse`] builds one, and a later
-/// release may add a field, so a pattern on it ends in `..`.
+/// `SET_CONFIGURATION` selects it with. Only [`ConfigurationHeader::parse`] builds one, and
+/// its fields are private, each read through a method of the same name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ConfigurationHeader {
     /// (`total_length`, `wTotalLength` in USB 2.0 Table 9-10): the bytes of the header plus every
     /// descriptor beneath it.
     #[doc(alias = "wTotalLength")]
-    pub total_length: u16,
+    total_length: u16,
     /// `bNumInterfaces`.
-    pub interfaces: u8,
+    interfaces: u8,
     /// `bConfigurationValue`, the argument to `SET_CONFIGURATION`.
-    pub value: u8,
+    value: u8,
     /// `bmAttributes`: bit 6 set for a device that powers itself in this configuration, bit 5 set
     /// for one that supports remote wakeup, bit 7 set as the specification requires.
     #[doc(alias = "bmAttributes")]
-    pub attributes: u8,
+    attributes: u8,
     /// (`maximum_power_code`, `bMaxPower` in USB 2.0 Table 9-10): the most current the device draws
     /// from the bus in this configuration, in units of 2 milliamperes below `SuperSpeed` and of 8
     /// milliamperes at `SuperSpeed` and above (USB 3.2), so a code carrying no unit.
     #[doc(alias = "bMaxPower")]
-    pub maximum_power_code: u8,
+    maximum_power_code: u8,
+}
+
+impl ConfigurationHeader {
+    /// (`total_length`, `wTotalLength` in USB 2.0 Table 9-10): the bytes of the header plus every
+    /// descriptor beneath it.
+    #[doc(alias = "wTotalLength")]
+    #[must_use]
+    pub const fn total_length(&self) -> u16 {
+        self.total_length
+    }
+
+    /// `bNumInterfaces`.
+    #[must_use]
+    pub const fn interfaces(&self) -> u8 {
+        self.interfaces
+    }
+
+    /// `bConfigurationValue`, the argument to `SET_CONFIGURATION`.
+    #[must_use]
+    pub const fn value(&self) -> u8 {
+        self.value
+    }
+
+    /// `bmAttributes`: bit 6 set for a device that powers itself in this configuration, bit 5 set
+    /// for one that supports remote wakeup, bit 7 set as the specification requires.
+    #[doc(alias = "bmAttributes")]
+    #[must_use]
+    pub const fn attributes(&self) -> u8 {
+        self.attributes
+    }
+
+    /// (`maximum_power_code`, `bMaxPower` in USB 2.0 Table 9-10): the most current the device draws
+    /// from the bus in this configuration, in units of 2 milliamperes below `SuperSpeed` and of 8
+    /// milliamperes at `SuperSpeed` and above (USB 3.2), so a code carrying no unit.
+    #[doc(alias = "bMaxPower")]
+    #[must_use]
+    pub const fn maximum_power_code(&self) -> u8 {
+        self.maximum_power_code
+    }
 }
 
 impl ConfigurationHeader {
@@ -449,7 +620,7 @@ impl ConfigurationHeader {
     ///
     /// fn main() -> Result<(), DescriptorError> {
     ///     let header = ConfigurationHeader::parse(&[9, 2, 34, 0, 1, 1, 0, 0xa0, 50])?;
-    ///     assert_eq!((header.total_length, header.interfaces, header.value), (34, 1, 1));
+    ///     assert_eq!((header.total_length(), header.interfaces(), header.value()), (34, 1, 1));
     ///     Ok(())
     /// }
     /// ```
@@ -472,29 +643,78 @@ impl ConfigurationHeader {
 
 /// **An interface descriptor** (USB 2.0 Table 9-12): one function of the device, its class triple,
 /// and how many endpoints follow it. Only [`InterfaceDescriptor::parse`] and [`ConfigurationWalk`]
-/// build one, and a later release may add a field, so a pattern on it ends in `..`.
+/// build one, and its fields are private, each read through a method of the same name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct InterfaceDescriptor {
     /// `bInterfaceNumber`: the interface's number, the `wIndex` of a request addressed to it.
-    pub number: u8,
+    number: u8,
     /// `bAlternateSetting`. `SET_CONFIGURATION` selects alternate setting 0 of every interface.
-    pub alternate_setting: u8,
+    alternate_setting: u8,
     /// `bNumEndpoints`: how many endpoint descriptors the device says follow, endpoint 0 not
     /// counted. A walk reads the endpoints that do follow and does not trust this count.
     #[doc(alias = "bNumEndpoints")]
-    pub endpoints: u8,
+    endpoints: u8,
     /// `bInterfaceClass`, the class code the USB Implementers Forum assigns (3 for a human
     /// interface device, 8 for mass storage, 9 for a hub).
-    pub class: u8,
+    class: u8,
     /// `bInterfaceSubClass`, read with [`InterfaceDescriptor::class`].
-    pub subclass: u8,
+    subclass: u8,
     /// `bInterfaceProtocol`, read with [`InterfaceDescriptor::class`] and
     /// [`InterfaceDescriptor::subclass`].
-    pub protocol: u8,
+    protocol: u8,
     /// `iInterface`: the index of the string descriptor naming the interface, zero for none.
     #[doc(alias = "iInterface")]
-    pub string_index: u8,
+    string_index: u8,
+}
+
+impl InterfaceDescriptor {
+    /// `bInterfaceNumber`: the interface's number, the `wIndex` of a request addressed to it.
+    #[must_use]
+    pub const fn number(&self) -> u8 {
+        self.number
+    }
+
+    /// `bAlternateSetting`. `SET_CONFIGURATION` selects alternate setting 0 of every interface.
+    #[must_use]
+    pub const fn alternate_setting(&self) -> u8 {
+        self.alternate_setting
+    }
+
+    /// `bNumEndpoints`: how many endpoint descriptors the device says follow, endpoint 0 not
+    /// counted. A walk reads the endpoints that do follow and does not trust this count.
+    #[doc(alias = "bNumEndpoints")]
+    #[must_use]
+    pub const fn endpoints(&self) -> u8 {
+        self.endpoints
+    }
+
+    /// `bInterfaceClass`, the class code the USB Implementers Forum assigns (3 for a human
+    /// interface device, 8 for mass storage, 9 for a hub).
+    #[must_use]
+    pub const fn class(&self) -> u8 {
+        self.class
+    }
+
+    /// `bInterfaceSubClass`, read with [`InterfaceDescriptor::class`].
+    #[must_use]
+    pub const fn subclass(&self) -> u8 {
+        self.subclass
+    }
+
+    /// `bInterfaceProtocol`, read with [`InterfaceDescriptor::class`] and
+    /// [`InterfaceDescriptor::subclass`].
+    #[must_use]
+    pub const fn protocol(&self) -> u8 {
+        self.protocol
+    }
+
+    /// `iInterface`: the index of the string descriptor naming the interface, zero for none.
+    #[doc(alias = "iInterface")]
+    #[must_use]
+    pub const fn string_index(&self) -> u8 {
+        self.string_index
+    }
 }
 
 impl InterfaceDescriptor {
@@ -515,7 +735,7 @@ impl InterfaceDescriptor {
     /// fn main() -> Result<(), DescriptorError> {
     ///     // Interface 0, one endpoint, class 8 (mass storage), subclass 6, protocol 0x50.
     ///     let interface = InterfaceDescriptor::parse(&[9, 4, 0, 0, 1, 8, 6, 0x50, 0])?;
-    ///     assert_eq!((interface.number, interface.class, interface.endpoints), (0, 8, 1));
+    ///     assert_eq!((interface.number(), interface.class(), interface.endpoints()), (0, 8, 1));
     ///     assert_eq!(InterfaceDescriptor::parse(&[9, 4, 0]), Err(DescriptorError::Truncated));
     ///     Ok(())
     /// }
@@ -559,26 +779,59 @@ pub enum TransferType {
 }
 
 /// **An endpoint descriptor** (USB 2.0 Table 9-13): where one stream of data enters or leaves the
-/// device. Only [`EndpointDescriptor::parse`] and [`ConfigurationWalk`] build one, and a later
-/// release may add a field, so a pattern on it ends in `..`.
+/// device. Only [`EndpointDescriptor::parse`] and [`ConfigurationWalk`] build one, and
+/// its fields are private, each read through a method of the same name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct EndpointDescriptor {
     /// `bEndpointAddress`: the endpoint's number in bits 3:0 and its direction in bit 7 (`0x81`
     /// for endpoint 1 `IN`). The specification's reserved bits 6:4 are cleared.
     #[doc(alias = "bEndpointAddress")]
-    pub number_and_direction: u8,
+    number_and_direction: u8,
     /// `bmAttributes` as the device sent it: the transfer type in bits 1:0 and, for an
     /// isochronous endpoint, its synchronization and usage in bits 5:2.
     #[doc(alias = "bmAttributes")]
-    pub attributes: u8,
+    attributes: u8,
     /// The packet size in bytes, bits 10:0 of `wMaxPacketSize`. Bits 12:11, the additional
     /// transactions a high-speed periodic endpoint makes per microframe, are not part of it.
     #[doc(alias = "wMaxPacketSize")]
-    pub maximum_packet_bytes: u16,
+    maximum_packet_bytes: u16,
     /// `bInterval` as the device sent it. What it means depends on the speed and the transfer
     /// type, which is the host controller driver's business.
-    pub interval: u8,
+    interval: u8,
+}
+
+impl EndpointDescriptor {
+    /// `bEndpointAddress`: the endpoint's number in bits 3:0 and its direction in bit 7 (`0x81`
+    /// for endpoint 1 `IN`). The specification's reserved bits 6:4 are cleared.
+    #[doc(alias = "bEndpointAddress")]
+    #[must_use]
+    pub const fn number_and_direction(&self) -> u8 {
+        self.number_and_direction
+    }
+
+    /// `bmAttributes` as the device sent it: the transfer type in bits 1:0 and, for an
+    /// isochronous endpoint, its synchronization and usage in bits 5:2.
+    #[doc(alias = "bmAttributes")]
+    #[must_use]
+    pub const fn attributes(&self) -> u8 {
+        self.attributes
+    }
+
+    /// The packet size in bytes, bits 10:0 of `wMaxPacketSize`. Bits 12:11, the additional
+    /// transactions a high-speed periodic endpoint makes per microframe, are not part of it.
+    #[doc(alias = "wMaxPacketSize")]
+    #[must_use]
+    pub const fn maximum_packet_bytes(&self) -> u16 {
+        self.maximum_packet_bytes
+    }
+
+    /// `bInterval` as the device sent it. What it means depends on the speed and the transfer
+    /// type, which is the host controller driver's business.
+    #[must_use]
+    pub const fn interval(&self) -> u8 {
+        self.interval
+    }
 }
 
 impl EndpointDescriptor {
@@ -603,7 +856,7 @@ impl EndpointDescriptor {
     ///     assert_eq!(endpoint.number(), 2);
     ///     assert_eq!(endpoint.direction(), Direction::HostToDevice);
     ///     assert_eq!(endpoint.transfer_type(), TransferType::Bulk);
-    ///     assert_eq!(endpoint.maximum_packet_bytes, 512);
+    ///     assert_eq!(endpoint.maximum_packet_bytes(), 512);
     ///     Ok(())
     /// }
     /// ```
@@ -779,7 +1032,7 @@ impl<'a> Descriptors<'a> {
     ///
     /// fn main() -> Result<(), DescriptorError> {
     ///     let walk = Descriptors::new(&[9, 2, 9, 0, 0, 1, 0, 0x80, 50])?;
-    ///     assert_eq!(walk.header().value, 1);
+    ///     assert_eq!(walk.header().value(), 1);
     ///     assert_eq!(walk.count(), 0); // a header with nothing beneath it
     ///     Ok(())
     /// }
@@ -906,7 +1159,7 @@ impl<'a> ConfigurationWalk<'a> {
     ///             interface_descriptor, endpoint_descriptor, ..
     ///         } = descriptor? {
     ///             assert_eq!(endpoint_descriptor.transfer_type(), TransferType::Bulk);
-    ///             endpoints.push((interface_descriptor.number, endpoint_descriptor.number_and_direction));
+    ///             endpoints.push((interface_descriptor.number(), endpoint_descriptor.number_and_direction()));
     ///         }
     ///     }
     ///     assert_eq!(endpoints, [(0, 0x81), (0, 0x02)]);
@@ -930,7 +1183,7 @@ impl<'a> ConfigurationWalk<'a> {
     ///
     /// fn main() -> Result<(), DescriptorError> {
     ///     let walk = ConfigurationWalk::new(&[9, 2, 9, 0, 0, 2, 0, 0x80, 50])?;
-    ///     assert_eq!(walk.header().value, 2);
+    ///     assert_eq!(walk.header().value(), 2);
     ///     Ok(())
     /// }
     /// ```
@@ -1387,5 +1640,94 @@ mod tests {
             assert_eq!(endpoint.transfer_type(), transfer_type);
             assert_eq!(endpoint.direction(), Direction::HostToDevice);
         }
+    }
+}
+
+#[cfg(test)]
+mod accessor_tests {
+    use super::*;
+
+    /// **Each accessor of `DeviceDescriptor` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_device_descriptor_accessors_answer_their_fields() {
+        let value = DeviceDescriptor {
+            usb_release_binary_coded_decimal: 300,
+            class: 17,
+            subclass: 24,
+            protocol: 31,
+            control_packet_size_code: 38,
+            vendor: 335,
+            product: 342,
+            device_release_binary_coded_decimal: 349,
+            manufacturer_string_index: 66,
+            product_string_index: 73,
+            serial_number_string_index: 80,
+            configurations: 87,
+        };
+        assert_eq!(value.usb_release_binary_coded_decimal(), 300);
+        assert_eq!(value.class(), 17);
+        assert_eq!(value.subclass(), 24);
+        assert_eq!(value.protocol(), 31);
+        assert_eq!(value.control_packet_size_code(), 38);
+        assert_eq!(value.vendor(), 335);
+        assert_eq!(value.product(), 342);
+        assert_eq!(value.device_release_binary_coded_decimal(), 349);
+        assert_eq!(value.manufacturer_string_index(), 66);
+        assert_eq!(value.product_string_index(), 73);
+        assert_eq!(value.serial_number_string_index(), 80);
+        assert_eq!(value.configurations(), 87);
+    }
+
+    /// **Each accessor of `ConfigurationHeader` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_configuration_header_accessors_answer_their_fields() {
+        let value = ConfigurationHeader {
+            total_length: 300,
+            interfaces: 17,
+            value: 24,
+            attributes: 31,
+            maximum_power_code: 38,
+        };
+        assert_eq!(value.total_length(), 300);
+        assert_eq!(value.interfaces(), 17);
+        assert_eq!(value.value(), 24);
+        assert_eq!(value.attributes(), 31);
+        assert_eq!(value.maximum_power_code(), 38);
+    }
+
+    /// **Each accessor of `InterfaceDescriptor` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_interface_descriptor_accessors_answer_their_fields() {
+        let value = InterfaceDescriptor {
+            number: 10,
+            alternate_setting: 17,
+            endpoints: 24,
+            class: 31,
+            subclass: 38,
+            protocol: 45,
+            string_index: 52,
+        };
+        assert_eq!(value.number(), 10);
+        assert_eq!(value.alternate_setting(), 17);
+        assert_eq!(value.endpoints(), 24);
+        assert_eq!(value.class(), 31);
+        assert_eq!(value.subclass(), 38);
+        assert_eq!(value.protocol(), 45);
+        assert_eq!(value.string_index(), 52);
+    }
+
+    /// **Each accessor of `EndpointDescriptor` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_endpoint_descriptor_accessors_answer_their_fields() {
+        let value = EndpointDescriptor {
+            number_and_direction: 10,
+            attributes: 17,
+            maximum_packet_bytes: 314,
+            interval: 31,
+        };
+        assert_eq!(value.number_and_direction(), 10);
+        assert_eq!(value.attributes(), 17);
+        assert_eq!(value.maximum_packet_bytes(), 314);
+        assert_eq!(value.interval(), 31);
     }
 }

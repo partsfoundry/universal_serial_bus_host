@@ -8,16 +8,16 @@ Expected to fail: the harness's `"the data interface the union names"` assertion
 describes it with its placeholder for a message it cannot format, at the line of that assertion.
 
 diff --git a/src/communications_device.rs b/src/communications_device.rs
-index 66fbb07..c83cd3e 100644
+index 65aee2f..461c1ba 100644
 --- a/src/communications_device.rs
 +++ b/src/communications_device.rs
-@@ -403,8 +403,7 @@
+@@ -481,8 +481,7 @@
                      }
                      State::Waiting(ready)
-                         if interface.class == CLASS_DATA
--                            && interface.alternate_setting == 0
--                            && interface.number == ready.data_interface =>
-+                            && interface.alternate_setting == 0 =>
+                         if interface.class() == CLASS_DATA
+-                            && interface.alternate_setting() == 0
+-                            && interface.number() == ready.data_interface =>
++                            && interface.alternate_setting() == 0 =>
                      {
                          State::Data(ready, None, None)
                      }

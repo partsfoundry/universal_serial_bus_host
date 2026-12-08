@@ -199,34 +199,86 @@ impl core::fmt::Display for HumanInterfaceDeviceError {
 impl core::error::Error for HumanInterfaceDeviceError {}
 
 /// **A human interface device, where its report descriptor is, and where its reports arrive.**
-/// Only [`find_human_interface_device`] builds one, and a later release may add a field, so a
-/// pattern on it ends in `..`.
+/// Only [`find_human_interface_device`] builds one, and
+/// its fields are private, each read through a method of the same name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct HumanInterfaceDevice {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
-    pub configuration: u8,
+    configuration: u8,
     /// The interface number, for [`get_report_descriptor`] and the class requests.
-    pub interface: u8,
+    interface: u8,
     /// The interface's subclass: 1 when it also offers the boot protocol, else 0 (section 4.2).
-    pub subclass: u8,
+    subclass: u8,
     /// The interface's protocol: 1 for a boot keyboard, 2 for a boot mouse, else 0 (section 4.3).
-    pub protocol: u8,
+    protocol: u8,
     /// The report descriptor's length in bytes (`wDescriptorLength` of its entry in the class
     /// descriptor), at least 1: the `length` to ask [`get_report_descriptor`] for.
     #[doc(alias = "wDescriptorLength")]
-    pub report_descriptor_bytes: u16,
+    report_descriptor_bytes: u16,
     /// The interrupt `IN` endpoint's number and direction (`0x81` for endpoint 1 `IN`).
-    pub endpoint: u8,
+    endpoint: u8,
     /// The endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0), at least 1.
-    pub maximum_packet_bytes: u16,
+    maximum_packet_bytes: u16,
     /// `bInterval` as the device sent it.
-    pub interval: u8,
+    interval: u8,
+}
+
+impl HumanInterfaceDevice {
+    /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
+    #[must_use]
+    pub const fn configuration(&self) -> u8 {
+        self.configuration
+    }
+
+    /// The interface number, for [`get_report_descriptor`] and the class requests.
+    #[must_use]
+    pub const fn interface(&self) -> u8 {
+        self.interface
+    }
+
+    /// The interface's subclass: 1 when it also offers the boot protocol, else 0 (section 4.2).
+    #[must_use]
+    pub const fn subclass(&self) -> u8 {
+        self.subclass
+    }
+
+    /// The interface's protocol: 1 for a boot keyboard, 2 for a boot mouse, else 0 (section 4.3).
+    #[must_use]
+    pub const fn protocol(&self) -> u8 {
+        self.protocol
+    }
+
+    /// The report descriptor's length in bytes (`wDescriptorLength` of its entry in the class
+    /// descriptor), at least 1: the `length` to ask [`get_report_descriptor`] for.
+    #[doc(alias = "wDescriptorLength")]
+    #[must_use]
+    pub const fn report_descriptor_bytes(&self) -> u16 {
+        self.report_descriptor_bytes
+    }
+
+    /// The interrupt `IN` endpoint's number and direction (`0x81` for endpoint 1 `IN`).
+    #[must_use]
+    pub const fn endpoint(&self) -> u8 {
+        self.endpoint
+    }
+
+    /// The endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0), at least 1.
+    #[must_use]
+    pub const fn maximum_packet_bytes(&self) -> u16 {
+        self.maximum_packet_bytes
+    }
+
+    /// `bInterval` as the device sent it.
+    #[must_use]
+    pub const fn interval(&self) -> u8 {
+        self.interval
+    }
 }
 
 /// Whether `interface` is a human interface device at alternate setting 0.
 fn is_human_interface_device(interface: &InterfaceDescriptor) -> bool {
-    interface.alternate_setting == 0 && interface.class == CLASS_HUMAN_INTERFACE_DEVICE
+    interface.alternate_setting() == 0 && interface.class() == CLASS_HUMAN_INTERFACE_DEVICE
 }
 
 /// Whether `endpoint` can carry a human interface device's input reports: interrupt `IN`,
@@ -235,7 +287,7 @@ fn is_report_endpoint(endpoint: &EndpointDescriptor) -> bool {
     endpoint.transfer_type() == TransferType::Interrupt
         && endpoint.direction() == Direction::DeviceToHost
         && endpoint.number() != 0
-        && endpoint.maximum_packet_bytes != 0
+        && endpoint.maximum_packet_bytes() != 0
 }
 
 /// The report descriptor's length from a class descriptor of type
@@ -267,7 +319,7 @@ struct Candidate {
 impl Candidate {
     /// Why this interface, now over, did not match.
     fn refusal(&self) -> HumanInterfaceDeviceError {
-        let interface = self.interface.number;
+        let interface = self.interface.number();
         match self.report_descriptor_bytes {
             None => HumanInterfaceDeviceError::NoReportDescriptor { interface },
             Some(_) => HumanInterfaceDeviceError::NoInterruptIn { interface },
@@ -308,9 +360,9 @@ impl Candidate {
 ///     7, 5, 0x81, 3, 8, 0, 4, // endpoint 1 `IN`, interrupt, 8 bytes
 /// ];
 /// let tablet = find_human_interface_device(&configuration)?;
-/// assert_eq!((tablet.interface, tablet.subclass, tablet.protocol), (0, 0, 0));
-/// assert_eq!(tablet.report_descriptor_bytes, 74);
-/// assert_eq!((tablet.endpoint, tablet.maximum_packet_bytes), (0x81, 8));
+/// assert_eq!((tablet.interface(), tablet.subclass(), tablet.protocol()), (0, 0, 0));
+/// assert_eq!(tablet.report_descriptor_bytes(), 74);
+/// assert_eq!((tablet.endpoint(), tablet.maximum_packet_bytes()), (0x81, 8));
 /// # Ok(())
 /// # }
 /// ```
@@ -362,14 +414,14 @@ pub fn find_human_interface_device(
         }) = candidate
         {
             return Ok(HumanInterfaceDevice {
-                configuration: header.value,
-                interface: interface.number,
-                subclass: interface.subclass,
-                protocol: interface.protocol,
+                configuration: header.value(),
+                interface: interface.number(),
+                subclass: interface.subclass(),
+                protocol: interface.protocol(),
                 report_descriptor_bytes,
-                endpoint: endpoint.number_and_direction,
-                maximum_packet_bytes: endpoint.maximum_packet_bytes,
-                interval: endpoint.interval,
+                endpoint: endpoint.number_and_direction(),
+                maximum_packet_bytes: endpoint.maximum_packet_bytes(),
+                interval: endpoint.interval(),
             });
         }
     }
@@ -568,18 +620,44 @@ pub enum ItemType {
 }
 
 /// **One item of a report descriptor** (HID 1.11 section 6.2.2), as [`items`] reads it. Only
-/// [`items`] builds one, and a later release may add a field, so a pattern on it ends in `..`.
+/// [`items`] builds one, and its fields are private, each read through a method of the same name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Item<'a> {
     /// Where the item starts, in bytes from the start of the report descriptor.
-    pub offset: usize,
+    offset: usize,
     /// Its type.
-    pub item_type: ItemType,
+    item_type: ItemType,
     /// Its tag: bits 7:4 of the prefix for a short item, the third byte for a long one.
-    pub tag: u8,
+    tag: u8,
     /// Its data: 0, 1, 2 or 4 bytes for a short item, up to 255 for a long one.
-    pub data: &'a [u8],
+    data: &'a [u8],
+}
+
+impl<'a> Item<'a> {
+    /// Where the item starts, in bytes from the start of the report descriptor.
+    #[must_use]
+    pub const fn offset(&self) -> usize {
+        self.offset
+    }
+
+    /// Its type.
+    #[must_use]
+    pub const fn item_type(&self) -> ItemType {
+        self.item_type
+    }
+
+    /// Its tag: bits 7:4 of the prefix for a short item, the third byte for a long one.
+    #[must_use]
+    pub const fn tag(&self) -> u8 {
+        self.tag
+    }
+
+    /// Its data: 0, 1, 2 or 4 bytes for a short item, up to 255 for a long one.
+    #[must_use]
+    pub const fn data(&self) -> &'a [u8] {
+        self.data
+    }
 }
 
 impl Item<'_> {
@@ -638,9 +716,9 @@ pub struct Items<'a> {
 /// // `Usage Page (Generic Desktop)`, then `Usage (Mouse)`.
 /// let mut read = items(&[0x05, 0x01, 0x09, 0x02]);
 /// let first = read.next().unwrap().unwrap();
-/// assert_eq!((first.offset, first.item_type, first.tag, first.data), (0, ItemType::Global, 0, &[1][..]));
+/// assert_eq!((first.offset(), first.item_type(), first.tag(), first.data()), (0, ItemType::Global, 0, &[1][..]));
 /// let second = read.next().unwrap().unwrap();
-/// assert_eq!((second.offset, second.item_type, second.data), (2, ItemType::Local, &[2][..]));
+/// assert_eq!((second.offset(), second.item_type(), second.data()), (2, ItemType::Local, &[2][..]));
 /// assert!(read.next().is_none());
 /// ```
 pub fn items(report_descriptor: &[u8]) -> Items<'_> {
@@ -702,9 +780,39 @@ impl core::iter::FusedIterator for Items<'_> {}
 pub struct Usage {
     /// The usage page, from the `Usage Page` in effect at the main item, or the top half of a
     /// four-byte usage.
-    pub page: u16,
+    page: u16,
     /// The usage within the page.
-    pub id: u16,
+    id: u16,
+}
+
+impl Usage {
+    /// A usage from its page and its identifier. Any pair is a usage, so nothing is refused.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use universal_serial_bus_host::human_interface_device::Usage;
+    ///
+    /// let mouse = Usage::new(1, 2);
+    /// assert_eq!((mouse.page(), mouse.id()), (1, 2));
+    /// ```
+    #[must_use]
+    pub const fn new(page: u16, id: u16) -> Self {
+        Usage { page, id }
+    }
+
+    /// The usage page, from the `Usage Page` in effect at the main item, or the top half of a
+    /// four-byte usage.
+    #[must_use]
+    pub const fn page(&self) -> u16 {
+        self.page
+    }
+
+    /// The usage within the page.
+    #[must_use]
+    pub const fn id(&self) -> u16 {
+        self.id
+    }
 }
 
 /// The kind of a field: which main item defined it (HID 1.11 section 6.2.2.4).
@@ -721,25 +829,25 @@ pub enum FieldKind {
 /// **One field of a report**: an `Input`, `Output` or `Feature` main item with the global and
 /// local state in effect at it (HID 1.11 sections 6.2.2.4 to 6.2.2.8). A field is `report_count`
 /// values of `report_size_bits` bits each, packed least significant bit first after the fields
-/// before it in the same report. Only [`main_items`] builds one, and a later release may add a
-/// field, so a pattern on it ends in `..`.
+/// before it in the same report. Only [`main_items`] builds one, and
+/// its fields are private, each read through a method of the same name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ReportField<'a> {
     /// Which main item it is.
-    pub kind: FieldKind,
+    kind: FieldKind,
     /// The main item's data, [`FLAG_CONSTANT`], [`FLAG_VARIABLE`], [`FLAG_RELATIVE`] and the
     /// rest of section 6.2.2.5.
-    pub flags: u32,
+    flags: u32,
     /// The report it belongs to: `None` for a device that numbers no reports, else the first
     /// byte of each report it is in.
-    pub report_id: Option<u8>,
+    report_id: Option<u8>,
     /// How many bits one value takes (`Report Size`).
-    pub report_size_bits: u32,
+    report_size_bits: u32,
     /// How many values the field holds (`Report Count`).
-    pub report_count: u32,
+    report_count: u32,
     /// The least value a data field reports (`Logical Minimum`).
-    pub logical_minimum: i64,
+    logical_minimum: i64,
     /// The greatest value a data field reports (`Logical Maximum`). When `logical_minimum` is
     /// not negative, the maximum is read unsigned, since devices write 0 to 255 as `15 00 25 ff`.
     /// Sections 5.8 and 6.2.2.7 say a report field whose two limits are both positive holds unsigned
@@ -748,15 +856,15 @@ pub struct ReportField<'a> {
     /// OpenBSD's `hid_get_item`
     /// (`sys/dev/hid/hid.c` at `openbsd/src@67bfa48e18f3f4f81c6fac4fde6b56b5a5ffc2c1`) reads the
     /// maximum signed whatever the minimum is.
-    pub logical_maximum: i64,
+    logical_maximum: i64,
     /// `Physical Minimum`, the physical value `logical_minimum` stands for.
-    pub physical_minimum: i64,
+    physical_minimum: i64,
     /// `Physical Maximum`, read unsigned when `physical_minimum` is not negative.
-    pub physical_maximum: i64,
+    physical_maximum: i64,
     /// `Unit Exponent`: a value 0 to 15 is the four-bit signed number section 6.2.2.7 describes.
-    pub unit_exponent: i32,
+    unit_exponent: i32,
     /// `Unit`, the system and the powers of each base unit, as section 6.2.2.7 encodes them.
-    pub unit: u32,
+    unit: u32,
     /// The bytes of the descriptor from the first local item since the main item before this
     /// one up to this one; [`ReportField::usages`] reads its usages from them.
     local_items: &'a [u8],
@@ -764,6 +872,83 @@ pub struct ReportField<'a> {
     usage_page: u16,
     /// How many usages [`ReportField::usages`] yields.
     usage_count: u64,
+}
+
+impl<'a> ReportField<'a> {
+    /// Which main item it is.
+    #[must_use]
+    pub const fn kind(&self) -> FieldKind {
+        self.kind
+    }
+
+    /// The main item's data, [`FLAG_CONSTANT`], [`FLAG_VARIABLE`], [`FLAG_RELATIVE`] and the
+    /// rest of section 6.2.2.5.
+    #[must_use]
+    pub const fn flags(&self) -> u32 {
+        self.flags
+    }
+
+    /// The report it belongs to: `None` for a device that numbers no reports, else the first
+    /// byte of each report it is in.
+    #[must_use]
+    pub const fn report_id(&self) -> Option<u8> {
+        self.report_id
+    }
+
+    /// How many bits one value takes (`Report Size`).
+    #[must_use]
+    pub const fn report_size_bits(&self) -> u32 {
+        self.report_size_bits
+    }
+
+    /// How many values the field holds (`Report Count`).
+    #[must_use]
+    pub const fn report_count(&self) -> u32 {
+        self.report_count
+    }
+
+    /// The least value a data field reports (`Logical Minimum`).
+    #[must_use]
+    pub const fn logical_minimum(&self) -> i64 {
+        self.logical_minimum
+    }
+
+    /// The greatest value a data field reports (`Logical Maximum`). When `logical_minimum` is
+    /// not negative, the maximum is read unsigned, since devices write 0 to 255 as `15 00 25 ff`.
+    /// Sections 5.8 and 6.2.2.7 say a report field whose two limits are both positive holds unsigned
+    /// values, and section 6.2.2.7 counts 0 as positive. Neither says how to read the item's own
+    /// data, so reading an item with its top bit set as a positive limit is this crate's choice.
+    /// OpenBSD's `hid_get_item`
+    /// (`sys/dev/hid/hid.c` at `openbsd/src@67bfa48e18f3f4f81c6fac4fde6b56b5a5ffc2c1`) reads the
+    /// maximum signed whatever the minimum is.
+    #[must_use]
+    pub const fn logical_maximum(&self) -> i64 {
+        self.logical_maximum
+    }
+
+    /// `Physical Minimum`, the physical value `logical_minimum` stands for.
+    #[must_use]
+    pub const fn physical_minimum(&self) -> i64 {
+        self.physical_minimum
+    }
+
+    /// `Physical Maximum`, read unsigned when `physical_minimum` is not negative.
+    #[must_use]
+    pub const fn physical_maximum(&self) -> i64 {
+        self.physical_maximum
+    }
+
+    /// `Unit Exponent`: a value 0 to 15 is the four-bit signed number section 6.2.2.7 describes.
+    #[must_use]
+    pub const fn unit_exponent(&self) -> i32 {
+        self.unit_exponent
+    }
+
+    /// `Unit`, the system and the powers of each base unit, as section 6.2.2.7 encodes them.
+    #[must_use]
+    pub const fn unit(&self) -> u32 {
+        self.unit
+    }
 }
 
 impl<'a> ReportField<'a> {
@@ -792,9 +977,9 @@ impl<'a> ReportField<'a> {
     /// let Some(Ok(MainItem::Field(field))) = main_items(&report_descriptor).next() else {
     ///     panic!()
     /// };
-    /// let ids: Vec<u16> = field.usages().map(|usage| usage.id).collect();
+    /// let ids: Vec<u16> = field.usages().map(|usage| usage.id()).collect();
     /// assert_eq!(ids, [0xe0, 0xe1, 0xe2, 0xe3, 0xe4, 0xe5, 0xe6, 0xe7, 0x04, 0x05, 0x06]);
-    /// assert_eq!(field.usages().nth(9), Some(Usage { page: 7, id: 0x05 }));
+    /// assert_eq!(field.usages().nth(9), Some(Usage::new(7, 0x05)));
     /// ```
     pub fn usages(&self) -> Usages<'a> {
         Usages {
@@ -1091,7 +1276,7 @@ pub struct MainItems<'a> {
 /// let mut parse = main_items(&report_descriptor);
 /// let Some(Ok(MainItem::Collection { collection_type, usage, .. })) = parse.next() else { panic!() };
 /// assert_eq!(collection_type, COLLECTION_APPLICATION);
-/// assert_eq!(usage, Some(Usage { page: 1, id: 2 }));
+/// assert_eq!(usage, Some(Usage::new(1, 2)));
 /// let fields: Vec<_> = parse
 ///     .filter_map(|item| match item {
 ///         Ok(MainItem::Field(field)) => Some(field),
@@ -1099,8 +1284,8 @@ pub struct MainItems<'a> {
 ///     })
 ///     .collect();
 /// assert_eq!(fields.len(), 3);
-/// assert_eq!((fields[2].report_size_bits, fields[2].report_count), (8, 3));
-/// assert_eq!((fields[2].logical_minimum, fields[2].logical_maximum), (-127, 127));
+/// assert_eq!((fields[2].report_size_bits(), fields[2].report_count()), (8, 3));
+/// assert_eq!((fields[2].logical_minimum(), fields[2].logical_maximum()), (-127, 127));
 /// assert!(fields[2].is_relative());
 /// ```
 pub fn main_items(report_descriptor: &[u8]) -> MainItems<'_> {
@@ -1595,5 +1780,95 @@ mod verification {
         assert!(usages.next() == at(jump + 1), "the next usage after it");
         // Not vacuous: a range after a single usage.
         kani::cover!(count == 4 && expected[0] != expected[1]);
+    }
+}
+
+#[cfg(test)]
+mod accessor_tests {
+    use super::*;
+
+    /// **`Usage::new` keeps the page and the identifier it is given**, each in its own place.
+    #[test]
+    fn a_usage_built_from_a_pair_answers_that_pair() {
+        let usage = Usage::new(0x0c, 0x1234);
+        assert_eq!((usage.page(), usage.id()), (0x0c, 0x1234));
+    }
+
+    /// **Each accessor of `HumanInterfaceDevice` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_human_interface_device_accessors_answer_their_fields() {
+        let value = HumanInterfaceDevice {
+            configuration: 10,
+            interface: 17,
+            subclass: 24,
+            protocol: 31,
+            report_descriptor_bytes: 328,
+            endpoint: 45,
+            maximum_packet_bytes: 342,
+            interval: 59,
+        };
+        assert_eq!(value.configuration(), 10);
+        assert_eq!(value.interface(), 17);
+        assert_eq!(value.subclass(), 24);
+        assert_eq!(value.protocol(), 31);
+        assert_eq!(value.report_descriptor_bytes(), 328);
+        assert_eq!(value.endpoint(), 45);
+        assert_eq!(value.maximum_packet_bytes(), 342);
+        assert_eq!(value.interval(), 59);
+    }
+
+    /// **Each accessor of `Item` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_item_accessors_answer_their_fields() {
+        let value = Item {
+            offset: 40,
+            item_type: ItemType::Local,
+            tag: 24,
+            data: &[5, 6, 7],
+        };
+        assert_eq!(value.offset(), 40);
+        assert_eq!(value.item_type(), ItemType::Local);
+        assert_eq!(value.tag(), 24);
+        assert_eq!(value.data(), &[5, 6, 7]);
+    }
+
+    /// **Each accessor of `Usage` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_usage_accessors_answer_their_fields() {
+        let value = Usage { page: 300, id: 307 };
+        assert_eq!(value.page(), 300);
+        assert_eq!(value.id(), 307);
+    }
+
+    /// **Each accessor of `ReportField` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_report_field_accessors_answer_their_fields() {
+        let value = ReportField {
+            local_items: &[],
+            usage_page: 0,
+            usage_count: 0,
+            kind: FieldKind::Output,
+            flags: 70001,
+            report_id: Some(33),
+            report_size_bits: 70003,
+            report_count: 70004,
+            logical_minimum: -505,
+            logical_maximum: -506,
+            physical_minimum: -507,
+            physical_maximum: -508,
+            unit_exponent: -49,
+            unit: 70010,
+        };
+        assert_eq!(value.kind(), FieldKind::Output);
+        assert_eq!(value.flags(), 70001);
+        assert_eq!(value.report_id(), Some(33));
+        assert_eq!(value.report_size_bits(), 70003);
+        assert_eq!(value.report_count(), 70004);
+        assert_eq!(value.logical_minimum(), -505);
+        assert_eq!(value.logical_maximum(), -506);
+        assert_eq!(value.physical_minimum(), -507);
+        assert_eq!(value.physical_maximum(), -508);
+        assert_eq!(value.unit_exponent(), -49);
+        assert_eq!(value.unit(), 70010);
     }
 }

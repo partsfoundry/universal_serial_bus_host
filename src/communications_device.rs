@@ -174,46 +174,123 @@ impl core::error::Error for AbstractControlModelError {}
 
 /// **A serial port on the abstract control model: its two interfaces and three endpoints.** Only
 /// [`find_abstract_control_model`] builds one, so every value describes interfaces a device sent,
-/// and a later release may add a field, so a pattern on it ends in `..`.
+/// and its fields are private, each read through a method of the same name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct AbstractControlModel {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
-    pub configuration: u8,
+    configuration: u8,
     /// The communications interface's number, for the class requests.
-    pub control_interface: u8,
+    control_interface: u8,
     /// The communications interface's protocol, 0 to [`MAXIMUM_SERIAL_PROTOCOL`]: 0 for a plain
     /// serial port, 1 to 6 for a modem and its command set.
-    pub protocol: u8,
+    protocol: u8,
     /// `bmCapabilities` of the abstract control management functional descriptor: the
     /// `CAPABILITY_` bits say which requests the device takes.
-    pub capabilities: u8,
+    capabilities: u8,
     /// The notification endpoint's number and direction (`0x81` for endpoint 1 `IN`), with the
     /// reserved bits 6:4 of `bEndpointAddress` cleared.
-    pub notification_endpoint: u8,
+    notification_endpoint: u8,
     /// The notification endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0), at least 1.
-    pub notification_maximum_packet_bytes: u16,
+    notification_maximum_packet_bytes: u16,
     /// The notification endpoint's `bInterval`, as the device sent it.
-    pub notification_interval: u8,
+    notification_interval: u8,
     /// The data interface's number, as the union names it.
-    pub data_interface: u8,
+    data_interface: u8,
     /// The bulk `IN` endpoint's number and direction, with the reserved bits cleared.
-    pub bulk_in_endpoint: u8,
+    bulk_in_endpoint: u8,
     /// The bulk `IN` endpoint's packet size in bytes, at least 1.
-    pub bulk_in_maximum_packet_bytes: u16,
+    bulk_in_maximum_packet_bytes: u16,
     /// The bulk `OUT` endpoint's number and direction, with the reserved bits cleared.
-    pub bulk_out_endpoint: u8,
+    bulk_out_endpoint: u8,
     /// The bulk `OUT` endpoint's packet size in bytes, at least 1.
-    pub bulk_out_maximum_packet_bytes: u16,
+    bulk_out_maximum_packet_bytes: u16,
+}
+
+impl AbstractControlModel {
+    /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
+    #[must_use]
+    pub const fn configuration(&self) -> u8 {
+        self.configuration
+    }
+
+    /// The communications interface's number, for the class requests.
+    #[must_use]
+    pub const fn control_interface(&self) -> u8 {
+        self.control_interface
+    }
+
+    /// The communications interface's protocol, 0 to [`MAXIMUM_SERIAL_PROTOCOL`]: 0 for a plain
+    /// serial port, 1 to 6 for a modem and its command set.
+    #[must_use]
+    pub const fn protocol(&self) -> u8 {
+        self.protocol
+    }
+
+    /// `bmCapabilities` of the abstract control management functional descriptor: the
+    /// `CAPABILITY_` bits say which requests the device takes.
+    #[must_use]
+    pub const fn capabilities(&self) -> u8 {
+        self.capabilities
+    }
+
+    /// The notification endpoint's number and direction (`0x81` for endpoint 1 `IN`), with the
+    /// reserved bits 6:4 of `bEndpointAddress` cleared.
+    #[must_use]
+    pub const fn notification_endpoint(&self) -> u8 {
+        self.notification_endpoint
+    }
+
+    /// The notification endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0), at least 1.
+    #[must_use]
+    pub const fn notification_maximum_packet_bytes(&self) -> u16 {
+        self.notification_maximum_packet_bytes
+    }
+
+    /// The notification endpoint's `bInterval`, as the device sent it.
+    #[must_use]
+    pub const fn notification_interval(&self) -> u8 {
+        self.notification_interval
+    }
+
+    /// The data interface's number, as the union names it.
+    #[must_use]
+    pub const fn data_interface(&self) -> u8 {
+        self.data_interface
+    }
+
+    /// The bulk `IN` endpoint's number and direction, with the reserved bits cleared.
+    #[must_use]
+    pub const fn bulk_in_endpoint(&self) -> u8 {
+        self.bulk_in_endpoint
+    }
+
+    /// The bulk `IN` endpoint's packet size in bytes, at least 1.
+    #[must_use]
+    pub const fn bulk_in_maximum_packet_bytes(&self) -> u16 {
+        self.bulk_in_maximum_packet_bytes
+    }
+
+    /// The bulk `OUT` endpoint's number and direction, with the reserved bits cleared.
+    #[must_use]
+    pub const fn bulk_out_endpoint(&self) -> u8 {
+        self.bulk_out_endpoint
+    }
+
+    /// The bulk `OUT` endpoint's packet size in bytes, at least 1.
+    #[must_use]
+    pub const fn bulk_out_maximum_packet_bytes(&self) -> u16 {
+        self.bulk_out_maximum_packet_bytes
+    }
 }
 
 /// Whether `interface` is a communications interface of the abstract control model, with a
 /// serial protocol, at alternate setting 0.
 fn is_serial_control(interface: &InterfaceDescriptor) -> bool {
-    interface.alternate_setting == 0
-        && interface.class == CLASS_COMMUNICATIONS
-        && interface.subclass == SUBCLASS_ABSTRACT_CONTROL_MODEL
-        && interface.protocol <= MAXIMUM_SERIAL_PROTOCOL
+    interface.alternate_setting() == 0
+        && interface.class() == CLASS_COMMUNICATIONS
+        && interface.subclass() == SUBCLASS_ABSTRACT_CONTROL_MODEL
+        && interface.protocol() <= MAXIMUM_SERIAL_PROTOCOL
 }
 
 /// Whether `endpoint` can carry what it is for: a transfer of `transfer_type` in `direction`,
@@ -226,7 +303,7 @@ fn is_usable(
     endpoint.transfer_type() == transfer_type
         && endpoint.direction() == direction
         && endpoint.number() != 0
-        && endpoint.maximum_packet_bytes != 0
+        && endpoint.maximum_packet_bytes() != 0
 }
 
 /// The communications interface the walk is inside, and what it has shown so far.
@@ -263,7 +340,7 @@ impl Control {
                 controlling,
                 subordinate,
                 ..,
-            ] if self.header && controlling == self.interface.number => {
+            ] if self.header && controlling == self.interface.number() => {
                 self.data_interface.get_or_insert(subordinate);
             }
             _ => {}
@@ -272,7 +349,7 @@ impl Control {
 
     /// The interface's data interface to look for, or the refusal of an incomplete interface.
     fn finish(self) -> Result<Ready, AbstractControlModelError> {
-        let interface = self.interface.number;
+        let interface = self.interface.number();
         let (Some(capabilities), Some(data_interface)) = (self.capabilities, self.data_interface)
         else {
             return Err(AbstractControlModelError::NoFunctionalDescriptor { interface });
@@ -368,9 +445,9 @@ impl State {
 ///     7, 5, 0x81, 2, 64, 0, 0, 7, 5, 0x01, 2, 64, 0, 0, // endpoints 1 `IN` and `OUT`, bulk
 /// ];
 /// let serial = find_abstract_control_model(&configuration)?;
-/// let interfaces = (serial.control_interface, serial.data_interface, serial.capabilities);
+/// let interfaces = (serial.control_interface(), serial.data_interface(), serial.capabilities());
 /// assert_eq!(interfaces, (0, 1, CAPABILITY_LINE_CODING));
-/// assert_eq!((serial.notification_endpoint, serial.bulk_in_endpoint, serial.bulk_out_endpoint), (0x82, 0x81, 0x01));
+/// assert_eq!((serial.notification_endpoint(), serial.bulk_in_endpoint(), serial.bulk_out_endpoint()), (0x82, 0x81, 0x01));
 /// # Ok(())
 /// # }
 /// ```
@@ -403,9 +480,9 @@ pub fn find_abstract_control_model(
                         })
                     }
                     State::Waiting(ready)
-                        if interface.class == CLASS_DATA
-                            && interface.alternate_setting == 0
-                            && interface.number == ready.data_interface =>
+                        if interface.class() == CLASS_DATA
+                            && interface.alternate_setting() == 0
+                            && interface.number() == ready.data_interface =>
                     {
                         State::Data(ready, None, None)
                     }
@@ -433,7 +510,7 @@ pub fn find_abstract_control_model(
                         bulk_out.get_or_insert(endpoint);
                     }
                     if let (Some(bulk_in), Some(bulk_out)) = (*bulk_in, *bulk_out) {
-                        return Ok(serial_port(header.value, ready, bulk_in, bulk_out));
+                        return Ok(serial_port(header.value(), ready, bulk_in, bulk_out));
                     }
                 }
                 _ => {}
@@ -460,17 +537,17 @@ fn serial_port(
 ) -> AbstractControlModel {
     AbstractControlModel {
         configuration,
-        control_interface: ready.control.number,
-        protocol: ready.control.protocol,
+        control_interface: ready.control.number(),
+        protocol: ready.control.protocol(),
         capabilities: ready.capabilities,
-        notification_endpoint: ready.notification.number_and_direction,
-        notification_maximum_packet_bytes: ready.notification.maximum_packet_bytes,
-        notification_interval: ready.notification.interval,
+        notification_endpoint: ready.notification.number_and_direction(),
+        notification_maximum_packet_bytes: ready.notification.maximum_packet_bytes(),
+        notification_interval: ready.notification.interval(),
         data_interface: ready.data_interface,
-        bulk_in_endpoint: bulk_in.number_and_direction,
-        bulk_in_maximum_packet_bytes: bulk_in.maximum_packet_bytes,
-        bulk_out_endpoint: bulk_out.number_and_direction,
-        bulk_out_maximum_packet_bytes: bulk_out.maximum_packet_bytes,
+        bulk_in_endpoint: bulk_in.number_and_direction(),
+        bulk_in_maximum_packet_bytes: bulk_in.maximum_packet_bytes(),
+        bulk_out_endpoint: bulk_out.number_and_direction(),
+        bulk_out_maximum_packet_bytes: bulk_out.maximum_packet_bytes(),
     }
 }
 
@@ -1805,5 +1882,41 @@ mod verification {
                 "the interface named"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod accessor_tests {
+    use super::*;
+
+    /// **Each accessor of `AbstractControlModel` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_abstract_control_model_accessors_answer_their_fields() {
+        let value = AbstractControlModel {
+            configuration: 10,
+            control_interface: 17,
+            protocol: 24,
+            capabilities: 31,
+            notification_endpoint: 38,
+            notification_maximum_packet_bytes: 335,
+            notification_interval: 52,
+            data_interface: 59,
+            bulk_in_endpoint: 66,
+            bulk_in_maximum_packet_bytes: 363,
+            bulk_out_endpoint: 80,
+            bulk_out_maximum_packet_bytes: 377,
+        };
+        assert_eq!(value.configuration(), 10);
+        assert_eq!(value.control_interface(), 17);
+        assert_eq!(value.protocol(), 24);
+        assert_eq!(value.capabilities(), 31);
+        assert_eq!(value.notification_endpoint(), 38);
+        assert_eq!(value.notification_maximum_packet_bytes(), 335);
+        assert_eq!(value.notification_interval(), 52);
+        assert_eq!(value.data_interface(), 59);
+        assert_eq!(value.bulk_in_endpoint(), 66);
+        assert_eq!(value.bulk_in_maximum_packet_bytes(), 363);
+        assert_eq!(value.bulk_out_endpoint(), 80);
+        assert_eq!(value.bulk_out_maximum_packet_bytes(), 377);
     }
 }

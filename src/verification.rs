@@ -47,10 +47,10 @@ fn the_configuration_walk_is_total_and_pairs_each_endpoint_with_its_interface() 
             }) => {
                 assert!(last == Some(interface), "the last interface before it");
                 assert!(
-                    endpoint.number_and_direction & 0x70 == 0,
+                    endpoint.number_and_direction() & 0x70 == 0,
                     "reserved bits cleared"
                 );
-                assert!(endpoint.maximum_packet_bytes <= 0x07ff, "eleven bits");
+                assert!(endpoint.maximum_packet_bytes() <= 0x07ff, "eleven bits");
                 paired = true;
             }
             Ok(WalkedDescriptor::Other(other)) => {
@@ -87,10 +87,10 @@ fn the_boot_keyboard_match_is_total_and_accepts_only_an_interrupt_in() {
     let len: usize = kani::any();
     kani::assume(len <= bytes.len());
     if let Ok(k) = find_boot_keyboard(&bytes[..len]) {
-        assert!(k.endpoint & 0x80 != 0, "an IN endpoint");
-        assert!(k.endpoint & 0x0f != 0, "never endpoint zero");
+        assert!(k.endpoint() & 0x80 != 0, "an IN endpoint");
+        assert!(k.endpoint() & 0x0f != 0, "never endpoint zero");
         assert!(
-            k.maximum_packet_bytes >= 8,
+            k.maximum_packet_bytes() >= 8,
             "a whole boot report fits one packet"
         );
     }
@@ -116,7 +116,7 @@ fn the_descriptor_walk_is_total_and_yields_whole_descriptors() {
     kani::assume(len <= bytes.len());
     let configuration = &bytes[..len];
     if let Ok(mut walk) = Descriptors::new(configuration) {
-        let total = usize::from(walk.header().total_length);
+        let total = usize::from(walk.header().total_length());
         assert!(
             len >= total,
             "a walk begins only over the whole configuration"
@@ -294,10 +294,10 @@ fn two_boot_keyboard_interfaces_are_matched_as_two() {
     }
     match result {
         Ok(k) => {
-            assert!(k.endpoint & 0x80 != 0, "an IN endpoint");
-            assert!(k.endpoint & 0x0f != 0, "never endpoint zero");
+            assert!(k.endpoint() & 0x80 != 0, "an IN endpoint");
+            assert!(k.endpoint() & 0x0f != 0, "never endpoint zero");
             assert!(
-                k.maximum_packet_bytes >= 8,
+                k.maximum_packet_bytes() >= 8,
                 "a whole boot report fits one packet"
             );
             // The endpoint is one that follows a boot interface, and the interface named is that
@@ -305,8 +305,8 @@ fn two_boot_keyboard_interfaces_are_matched_as_two() {
             assert!(
                 interfaces.iter().any(|&at| {
                     is_boot(at)
-                        && k.interface == bytes[at + 2]
-                        && k.endpoint == bytes[at + 11] & 0x8f
+                        && k.interface() == bytes[at + 2]
+                        && k.endpoint() == bytes[at + 11] & 0x8f
                         && total_length >= at + 16
                 }),
                 "an endpoint of the boot interface it names"
@@ -345,7 +345,7 @@ fn two_boot_keyboard_interfaces_are_matched_as_two() {
     kani::cover!(
         is_boot(9)
             && is_boot(25)
-            && matches!(result, Ok(k) if k.interface == bytes[27] && bytes[27] != bytes[11]),
+            && matches!(result, Ok(k) if k.interface() == bytes[27] && bytes[27] != bytes[11]),
         "a first candidate replaced by a second"
     );
     kani::cover!(
@@ -384,8 +384,8 @@ fn two_reports_produce_their_events_in_order() {
     let mut next_bit = 0usize;
     let mut pressing = false;
     for change in changes(&before, &after) {
-        let usage = change.usage;
-        let pressed = change.action == KeyAction::Press;
+        let usage = change.usage();
+        let pressed = change.action() == KeyAction::Press;
         if n < modifier_events {
             while next_bit < 8 && flipped & (1 << next_bit) == 0 {
                 next_bit += 1;
@@ -466,30 +466,33 @@ fn the_device_descriptor_parser_is_total_and_reads_each_field_from_its_byte() {
     assert!(len >= 18, "a whole device descriptor");
     assert!(bytes[0] >= 18 && bytes[1] == 1, "its length and type");
     let word = |at: usize| u16::from_le_bytes([bytes[at], bytes[at + 1]]);
-    assert!(device.usb_release_binary_coded_decimal == word(2), "bcdUSB");
-    assert!(device.class == bytes[4], "bDeviceClass");
-    assert!(device.subclass == bytes[5], "bDeviceSubClass");
-    assert!(device.protocol == bytes[6], "bDeviceProtocol");
     assert!(
-        device.control_packet_size_code == bytes[7],
+        device.usb_release_binary_coded_decimal() == word(2),
+        "bcdUSB"
+    );
+    assert!(device.class() == bytes[4], "bDeviceClass");
+    assert!(device.subclass() == bytes[5], "bDeviceSubClass");
+    assert!(device.protocol() == bytes[6], "bDeviceProtocol");
+    assert!(
+        device.control_packet_size_code() == bytes[7],
         "bMaxPacketSize0"
     );
-    assert!(device.vendor == word(8), "idVendor");
-    assert!(device.product == word(10), "idProduct");
+    assert!(device.vendor() == word(8), "idVendor");
+    assert!(device.product() == word(10), "idProduct");
     assert!(
-        device.device_release_binary_coded_decimal == word(12),
+        device.device_release_binary_coded_decimal() == word(12),
         "bcdDevice"
     );
     assert!(
-        device.manufacturer_string_index == bytes[14],
+        device.manufacturer_string_index() == bytes[14],
         "iManufacturer"
     );
-    assert!(device.product_string_index == bytes[15], "iProduct");
+    assert!(device.product_string_index() == bytes[15], "iProduct");
     assert!(
-        device.serial_number_string_index == bytes[16],
+        device.serial_number_string_index() == bytes[16],
         "iSerialNumber"
     );
-    assert!(device.configurations == bytes[17], "bNumConfigurations");
+    assert!(device.configurations() == bytes[17], "bNumConfigurations");
 }
 
 /// Falsification: replayable `falsifications/verification.the_enumeration_step_is_total.patch`
@@ -532,7 +535,7 @@ fn the_enumeration_step_is_total() {
         }
         Ok(EnumerationProgress::Enumerated(device)) => {
             assert!(
-                device.bus_address == enumeration.bus_address(),
+                device.bus_address() == enumeration.bus_address(),
                 "the device has the plan's address"
             );
             assert!(
@@ -700,7 +703,7 @@ fn the_hub_parsers_are_total() {
     let _ = PortStatus::parse(&bytes[..len]);
     let _ = HubStatus::parse(&bytes[..len]);
     // Not vacuous: the widest hub is read whole.
-    kani::cover!(matches!(descriptor, Ok(hub) if hub.ports == 255));
+    kani::cover!(matches!(descriptor, Ok(hub) if hub.ports() == 255));
 }
 
 /// Falsification: replayable `falsifications/verification.the_status_change_bitmap_names_no_port_past_the_count.patch`
@@ -766,9 +769,9 @@ fn the_hub_match_is_total_and_accepts_only_an_interrupt_in() {
     kani::assume(len <= bytes.len());
     let found = find_hub(&bytes[..len]);
     if let Ok(hub) = found {
-        assert!(hub.endpoint & 0x80 != 0, "an IN endpoint");
-        assert!(hub.endpoint & 0x0f != 0, "never endpoint zero");
-        assert!(hub.maximum_packet_bytes >= 1, "room for a bitmap");
+        assert!(hub.endpoint() & 0x80 != 0, "an IN endpoint");
+        assert!(hub.endpoint() & 0x0f != 0, "never endpoint zero");
+        assert!(hub.maximum_packet_bytes() >= 1, "room for a bitmap");
     }
     // Not vacuous: some 25-byte configuration is accepted.
     kani::cover!(found.is_ok());

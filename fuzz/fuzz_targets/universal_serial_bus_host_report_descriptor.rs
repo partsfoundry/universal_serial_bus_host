@@ -20,13 +20,13 @@ fuzz_target!(|data: &[u8]| {
     for read in items(data) {
         match read {
             Ok(item) => {
-                assert_eq!(item.offset, position);
-                let header_bytes = if item.item_type == ItemType::Long {
+                assert_eq!(item.offset(), position);
+                let header_bytes = if item.item_type() == ItemType::Long {
                     3
                 } else {
                     1
                 };
-                position += header_bytes + item.data.len();
+                position += header_bytes + item.data().len();
             }
             Err(_) => refused = true,
         }
@@ -59,7 +59,7 @@ fuzz_target!(|data: &[u8]| {
                     assert_eq!(field.usages().count(), low);
                     assert_eq!(field.usages().nth(low), None);
                 }
-                assert_ne!(field.report_id, Some(0));
+                assert_ne!(field.report_id(), Some(0));
             }
             Ok(_) => {}
             Err(_) => refused = true,

@@ -59,8 +59,8 @@ fn hub_of(ports: u8) -> HubDescriptor {
 #[test]
 fn the_captured_hub_descriptor_reads_as_qemu_declares_it() {
     let hub = HubDescriptor::parse(&QEMU_USB_HUB_DESCRIPTOR).unwrap();
-    assert_eq!(hub.ports, 8);
-    assert_eq!(hub.characteristics, 0x000a);
+    assert_eq!(hub.ports(), 8);
+    assert_eq!(hub.characteristics(), 0x000a);
     assert_eq!(hub.power_switching(), PowerSwitching::None);
     assert_eq!(
         hub.over_current_protection(),
@@ -69,9 +69,9 @@ fn the_captured_hub_descriptor_reads_as_qemu_declares_it() {
     assert!(!hub.is_compound_device());
     assert!(!hub.has_port_indicators());
     assert_eq!(hub.transaction_translator_think_time_bit_times(), 8);
-    assert_eq!(hub.power_on_to_power_good_code, 1);
+    assert_eq!(hub.power_on_to_power_good_code(), 1);
     assert_eq!(hub.power_on_to_power_good_milliseconds(), 2);
-    assert_eq!(hub.controller_current_milliamperes, 0);
+    assert_eq!(hub.controller_current_milliamperes(), 0);
     assert_eq!(hub.status_change_bytes(), 2);
     for number in 1..=8 {
         assert_eq!(hub.is_device_removable(port(number)), Some(true));
@@ -480,11 +480,11 @@ fn the_characteristics_fields_read_each_value() {
     }
     assert!(with(0x80).has_port_indicators());
     let everything = with(0xffff);
-    assert_eq!(everything.characteristics, 0xffff);
+    assert_eq!(everything.characteristics(), 0xffff);
     assert_eq!(everything.transaction_translator_think_time_bit_times(), 32);
     let maximum = HubDescriptor::parse(&[9, 0x29, 4, 0, 0, 0xff, 0xff, 0, 0xff]).unwrap();
     assert_eq!(maximum.power_on_to_power_good_milliseconds(), 510);
-    assert_eq!(maximum.controller_current_milliamperes, 0xff);
+    assert_eq!(maximum.controller_current_milliamperes(), 0xff);
 }
 
 #[test]

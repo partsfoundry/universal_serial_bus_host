@@ -26,7 +26,7 @@ fuzz_target!(|data: &[u8]| {
     let mut events = 0usize;
     for change in changes(&before, &after) {
         events += 1;
-        let _ = evdev_code(change.usage);
+        let _ = evdev_code(change.usage());
     }
     assert!(events <= 20);
 

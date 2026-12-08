@@ -114,14 +114,14 @@ fn main() -> Result<(), BootKeyboardError> {
         7, 5, 0x81, 3, 8, 0, 10, // endpoint 1 `IN`, interrupt, 8 bytes, every 10 frames
     ];
     let keyboard = find_boot_keyboard(&configuration)?;
-    assert_eq!((keyboard.configuration, keyboard.interface, keyboard.endpoint), (1, 0, 0x81));
+    assert_eq!((keyboard.configuration(), keyboard.interface(), keyboard.endpoint()), (1, 0, 0x81));
 
     // Shift and `h` arrive in one report: `changes` delivers the shift press first. A phantom
     // report parses to `None`, and a driver skips it.
     let before = BootReport::RELEASED;
     if let Some(after) = BootReport::parse(&[0x02, 0, 0x0b, 0, 0, 0, 0, 0]) {
         let seen: Vec<(u8, KeyAction)> = changes(&before, &after)
-            .map(|change| (change.usage, change.action))
+            .map(|change| (change.usage(), change.action()))
             .collect();
         assert_eq!(seen, [(0xe1, KeyAction::Press), (0x0b, KeyAction::Press)]);
         assert_eq!(evdev_code(0xe1), Some(42)); // KEY_LEFTSHIFT
@@ -171,7 +171,7 @@ use universal_serial_bus_host::hub::{
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // QEMU's eight-port `usb-hub`, as it answers `GetHubDescriptor`.
     let hub = HubDescriptor::parse(&[0x0a, 0x29, 8, 0x0a, 0, 1, 0, 0, 0, 0xff])?;
-    assert_eq!(hub.ports, 8);
+    assert_eq!(hub.ports(), 8);
 
     // A keyboard is plugged into port 3: the interrupt endpoint sends bit 3.
     let changed: Vec<StatusChange> = hub.status_changes(&[0x08, 0x00])?.collect();

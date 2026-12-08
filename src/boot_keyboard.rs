@@ -127,32 +127,67 @@ impl core::error::Error for BootKeyboardError {}
 /// **A keyboard that speaks the boot protocol, and where its reports arrive.** Everything the
 /// driver needs to configure the device and the host controller's endpoint, and nothing else.
 /// Only [`find_boot_keyboard`] builds one, so every value describes an endpoint a device sent, and
-/// a later release may add a field, so a pattern on it ends in `..`.
+/// its fields are private, each read through a method of the same name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct BootKeyboard {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
-    pub configuration: u8,
+    configuration: u8,
     /// The interface number, for the class requests `SET_PROTOCOL` and `SET_IDLE`.
-    pub interface: u8,
+    interface: u8,
     /// The interrupt `IN` endpoint's number and direction (`0x81` for endpoint 1 `IN`). The
     /// specification's reserved bits 6:4 of `bEndpointAddress` are cleared.
-    pub endpoint: u8,
+    endpoint: u8,
     /// The endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0); at least 8, or the walk
     /// refused it.
-    pub maximum_packet_bytes: u16,
+    maximum_packet_bytes: u16,
     /// `bInterval` as the device sent it. What it means depends on the speed, which is the host
     /// controller driver's business.
-    pub interval: u8,
+    interval: u8,
+}
+
+impl BootKeyboard {
+    /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
+    #[must_use]
+    pub const fn configuration(&self) -> u8 {
+        self.configuration
+    }
+
+    /// The interface number, for the class requests `SET_PROTOCOL` and `SET_IDLE`.
+    #[must_use]
+    pub const fn interface(&self) -> u8 {
+        self.interface
+    }
+
+    /// The interrupt `IN` endpoint's number and direction (`0x81` for endpoint 1 `IN`). The
+    /// specification's reserved bits 6:4 of `bEndpointAddress` are cleared.
+    #[must_use]
+    pub const fn endpoint(&self) -> u8 {
+        self.endpoint
+    }
+
+    /// The endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0); at least 8, or the walk
+    /// refused it.
+    #[must_use]
+    pub const fn maximum_packet_bytes(&self) -> u16 {
+        self.maximum_packet_bytes
+    }
+
+    /// `bInterval` as the device sent it. What it means depends on the speed, which is the host
+    /// controller driver's business.
+    #[must_use]
+    pub const fn interval(&self) -> u8 {
+        self.interval
+    }
 }
 
 /// Whether `interface` is a boot keyboard at alternate setting 0, the one `SET_CONFIGURATION`
 /// selects.
 fn is_boot_keyboard(interface: &InterfaceDescriptor) -> bool {
-    interface.alternate_setting == 0
-        && interface.class == CLASS_HUMAN_INTERFACE_DEVICE
-        && interface.subclass == SUBCLASS_BOOT
-        && interface.protocol == PROTOCOL_KEYBOARD
+    interface.alternate_setting() == 0
+        && interface.class() == CLASS_HUMAN_INTERFACE_DEVICE
+        && interface.subclass() == SUBCLASS_BOOT
+        && interface.protocol() == PROTOCOL_KEYBOARD
 }
 
 /// **Find the boot keyboard in a configuration**: the first endpoint, in the order the device sent
@@ -188,8 +223,8 @@ fn is_boot_keyboard(interface: &InterfaceDescriptor) -> bool {
 ///     7, 5, 0x81, 3, 8, 0, 10, // endpoint 1 `IN`, interrupt, 8 bytes, every 10 frames
 /// ];
 /// let keyboard = find_boot_keyboard(&configuration)?;
-/// assert_eq!((keyboard.configuration, keyboard.interface, keyboard.endpoint), (1, 0, 0x81));
-/// assert_eq!((keyboard.maximum_packet_bytes, keyboard.interval), (8, 10));
+/// assert_eq!((keyboard.configuration(), keyboard.interface(), keyboard.endpoint()), (1, 0, 0x81));
+/// assert_eq!((keyboard.maximum_packet_bytes(), keyboard.interval()), (8, 10));
 /// # Ok(())
 /// # }
 /// ```
@@ -211,7 +246,7 @@ pub fn find_boot_keyboard(configuration: &[u8]) -> Result<BootKeyboard, BootKeyb
                 if let Some(number) = candidate {
                     without_endpoint = Some(number);
                 }
-                candidate = is_boot_keyboard(&interface).then_some(interface.number);
+                candidate = is_boot_keyboard(&interface).then_some(interface.number());
             }
             // An interrupt `IN` endpoint, numbered above 0, of a boot keyboard interface.
             WalkedDescriptor::Endpoint {
@@ -223,15 +258,15 @@ pub fn find_boot_keyboard(configuration: &[u8]) -> Result<BootKeyboard, BootKeyb
                 && endpoint.direction() == Direction::DeviceToHost
                 && endpoint.number() != 0 =>
             {
-                if endpoint.maximum_packet_bytes < REPORT_BYTES as u16 {
-                    too_small = Some(endpoint.maximum_packet_bytes);
+                if endpoint.maximum_packet_bytes() < REPORT_BYTES as u16 {
+                    too_small = Some(endpoint.maximum_packet_bytes());
                 } else {
                     return Ok(BootKeyboard {
-                        configuration: header.value,
-                        interface: interface.number,
-                        endpoint: endpoint.number_and_direction,
-                        maximum_packet_bytes: endpoint.maximum_packet_bytes,
-                        interval: endpoint.interval,
+                        configuration: header.value(),
+                        interface: interface.number(),
+                        endpoint: endpoint.number_and_direction(),
+                        maximum_packet_bytes: endpoint.maximum_packet_bytes(),
+                        interval: endpoint.interval(),
                     });
                 }
             }
@@ -734,15 +769,29 @@ pub enum KeyAction {
 }
 
 /// **One key that changed between two reports**: its usage on the Keyboard/Keypad page, and
-/// whether it went down or came up. Only [`changes`] builds one, and a later release may add a
-/// field, so a pattern on it ends in `..`.
+/// whether it went down or came up. Only [`changes`] builds one, and
+/// its fields are private, each read through a method of the same name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct KeyChange {
     /// The key's usage id; a modifier is 0xe0 for left control through 0xe7 for right GUI.
-    pub usage: u8,
+    usage: u8,
     /// Whether it went down or came up.
-    pub action: KeyAction,
+    action: KeyAction,
+}
+
+impl KeyChange {
+    /// The key's usage id; a modifier is 0xe0 for left control through 0xe7 for right GUI.
+    #[must_use]
+    pub const fn usage(&self) -> u8 {
+        self.usage
+    }
+
+    /// Whether it went down or came up.
+    #[must_use]
+    pub const fn action(&self) -> KeyAction {
+        self.action
+    }
 }
 
 /// How many positions two reports are compared at: eight modifier bits, six release slots and
@@ -864,7 +913,7 @@ impl core::iter::FusedIterator for Changes {}
 /// let before = BootReport::RELEASED;
 /// let after = BootReport::parse(&[0x02, 0, 0x0b, 0, 0, 0, 0, 0])?; // left shift, usage 0x0b (h)
 /// let seen: Vec<(u8, KeyAction)> = changes(&before, &after)
-///     .map(|change| (change.usage, change.action))
+///     .map(|change| (change.usage(), change.action()))
 ///     .collect();
 /// assert_eq!(seen, [(0xe1, KeyAction::Press), (0x0b, KeyAction::Press)]); // LeftShift, then h
 /// assert_eq!(evdev_code(0xe1), Some(42)); // KEY_LEFTSHIFT
@@ -1538,5 +1587,38 @@ mod tests {
             difference(&report(0, &[0x04, 0x04]), &BootReport::RELEASED),
             [(30, false)]
         );
+    }
+}
+
+#[cfg(test)]
+mod accessor_tests {
+    use super::*;
+
+    /// **Each accessor of `BootKeyboard` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_boot_keyboard_accessors_answer_their_fields() {
+        let value = BootKeyboard {
+            configuration: 10,
+            interface: 17,
+            endpoint: 24,
+            maximum_packet_bytes: 321,
+            interval: 38,
+        };
+        assert_eq!(value.configuration(), 10);
+        assert_eq!(value.interface(), 17);
+        assert_eq!(value.endpoint(), 24);
+        assert_eq!(value.maximum_packet_bytes(), 321);
+        assert_eq!(value.interval(), 38);
+    }
+
+    /// **Each accessor of `KeyChange` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_key_change_accessors_answer_their_fields() {
+        let value = KeyChange {
+            usage: 10,
+            action: KeyAction::Release,
+        };
+        assert_eq!(value.usage(), 10);
+        assert_eq!(value.action(), KeyAction::Release);
     }
 }
