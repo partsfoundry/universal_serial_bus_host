@@ -6,15 +6,16 @@ sentence beside it.
 ## Unreleased
 
 - Breaking, before 0.1.0: the fields of every public struct whose values come from what a device
-  sends are private, each read through a `const fn` of the same name, so a caller adds
-  parentheses and a later release may validate a value or hold it differently without a break.
-  The structs are `EnumeratedDevice`, `DeviceDescriptor`, `ConfigurationHeader`,
+  sends are private. Each is read through a `const fn` of the same name, so a caller adds
+  parentheses. A later release may then validate a value or hold it differently without a break.
+- The structs are `EnumeratedDevice`, `DeviceDescriptor`, `ConfigurationHeader`,
   `InterfaceDescriptor`, `EndpointDescriptor`, `HubDescriptor`, `Hub`, `BootKeyboard`,
   `KeyChange`, `BootMouse`, `HumanInterfaceDevice`, `Item`, `Usage`, `ReportField`,
-  `MassStorage` and `AbstractControlModel`. Only `Usage` gains a constructor, `Usage::new` (a
-  provisional name), which builds one from a page and an identifier and refuses nothing. The
-  structs a caller builds to send keep their public fields: `ControlLines`, `Lights`,
-  `SetupPacket`, `ControlTransfer`, and `EnumerationError`, which the plan builds.
+  `MassStorage` and `AbstractControlModel`.
+- `Usage::new` (a provisional name) builds a `Usage` from a page and an identifier, and refuses
+  nothing. No other struct gains a constructor.
+- The structs a caller builds to send keep their public fields: `ControlLines`, `Lights` and
+  `SetupPacket`. So do `ControlTransfer` and `EnumerationError`, which the plan builds.
 - `EnumerationProgress` stays exhaustive and `BusAddress` is confirmed, both ruled.
 
 ## 0.1.0-pre.2
