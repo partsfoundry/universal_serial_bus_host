@@ -368,7 +368,7 @@ devices with value extraction, serial ports, mass storage, audio, musical instru
 readers, printers, Ethernet adapters and the vendor serial chips. For an Embassy user, or anyone who wants a whole asynchronous stack, it is
 the better choice. `crab-usb` 0.12.1 is the full stack for programs with an allocator: it has
 drivers for the Extensible Host Controller Interface (xHCI), the Enhanced Host Controller
-Interface (EHCI) and the Synopsys USB 2.0 controller, and it needs `alloc`.
+Interface (EHCI) and a USB 2.0 core found in many systems on a chip, and it needs `alloc`.
 
 This crate is for someone who writes their own controller driver and wants only the chapter 9
 layer: `no_std`, no allocation, no `unsafe`, no input or output of its own, and proofs. It does
