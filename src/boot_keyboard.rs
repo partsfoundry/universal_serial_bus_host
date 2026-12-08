@@ -1589,3 +1589,36 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod accessor_tests {
+    use super::*;
+
+    /// **Each accessor of `BootKeyboard` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_boot_keyboard_accessors_answer_their_fields() {
+        let value = BootKeyboard {
+            configuration: 10,
+            interface: 17,
+            endpoint: 24,
+            maximum_packet_bytes: 321,
+            interval: 38,
+        };
+        assert_eq!(value.configuration(), 10);
+        assert_eq!(value.interface(), 17);
+        assert_eq!(value.endpoint(), 24);
+        assert_eq!(value.maximum_packet_bytes(), 321);
+        assert_eq!(value.interval(), 38);
+    }
+
+    /// **Each accessor of `KeyChange` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_key_change_accessors_answer_their_fields() {
+        let value = KeyChange {
+            usage: 10,
+            action: KeyAction::Release,
+        };
+        assert_eq!(value.usage(), 10);
+        assert_eq!(value.action(), KeyAction::Release);
+    }
+}

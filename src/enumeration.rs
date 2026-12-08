@@ -1737,3 +1737,44 @@ mod tests {
         assert_eq!(configured.bus_address(), Some(CHOSEN));
     }
 }
+
+#[cfg(test)]
+mod accessor_tests {
+    use super::*;
+
+    /// **Each accessor of `EnumeratedDevice` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_enumerated_device_accessors_answer_their_fields() {
+        let value = EnumeratedDevice {
+            bus_address: crate::device_state::BusAddress::new(9).unwrap(),
+            control_maximum_packet_bytes: 307,
+            device_descriptor: DeviceDescriptor::parse(&[
+                18, 1, 0, 2, 0, 0, 0, 64, 0x27, 0x06, 1, 0, 0, 0, 1, 2, 3, 1,
+            ])
+            .unwrap(),
+            configuration_header: crate::descriptor::ConfigurationHeader::parse(&[
+                9, 2, 34, 0, 1, 1, 0, 0xa0, 50,
+            ])
+            .unwrap(),
+            language: Some(0x0409),
+        };
+        assert_eq!(
+            value.bus_address(),
+            crate::device_state::BusAddress::new(9).unwrap()
+        );
+        assert_eq!(value.control_maximum_packet_bytes(), 307);
+        assert_eq!(
+            value.device_descriptor(),
+            DeviceDescriptor::parse(&[
+                18, 1, 0, 2, 0, 0, 0, 64, 0x27, 0x06, 1, 0, 0, 0, 1, 2, 3, 1
+            ])
+            .unwrap()
+        );
+        assert_eq!(
+            value.configuration_header(),
+            crate::descriptor::ConfigurationHeader::parse(&[9, 2, 34, 0, 1, 1, 0, 0xa0, 50])
+                .unwrap()
+        );
+        assert_eq!(value.language(), Some(0x0409));
+    }
+}

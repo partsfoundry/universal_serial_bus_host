@@ -1769,3 +1769,86 @@ mod verification {
         kani::cover!(count == 4 && expected[0] != expected[1]);
     }
 }
+
+#[cfg(test)]
+mod accessor_tests {
+    use super::*;
+
+    /// **Each accessor of `HumanInterfaceDevice` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_human_interface_device_accessors_answer_their_fields() {
+        let value = HumanInterfaceDevice {
+            configuration: 10,
+            interface: 17,
+            subclass: 24,
+            protocol: 31,
+            report_descriptor_bytes: 328,
+            endpoint: 45,
+            maximum_packet_bytes: 342,
+            interval: 59,
+        };
+        assert_eq!(value.configuration(), 10);
+        assert_eq!(value.interface(), 17);
+        assert_eq!(value.subclass(), 24);
+        assert_eq!(value.protocol(), 31);
+        assert_eq!(value.report_descriptor_bytes(), 328);
+        assert_eq!(value.endpoint(), 45);
+        assert_eq!(value.maximum_packet_bytes(), 342);
+        assert_eq!(value.interval(), 59);
+    }
+
+    /// **Each accessor of `Item` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_item_accessors_answer_their_fields() {
+        let value = Item {
+            offset: 40,
+            item_type: ItemType::Local,
+            tag: 24,
+            data: &[5, 6, 7],
+        };
+        assert_eq!(value.offset(), 40);
+        assert_eq!(value.item_type(), ItemType::Local);
+        assert_eq!(value.tag(), 24);
+        assert_eq!(value.data(), &[5, 6, 7]);
+    }
+
+    /// **Each accessor of `Usage` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_usage_accessors_answer_their_fields() {
+        let value = Usage { page: 300, id: 307 };
+        assert_eq!(value.page(), 300);
+        assert_eq!(value.id(), 307);
+    }
+
+    /// **Each accessor of `ReportField` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_report_field_accessors_answer_their_fields() {
+        let value = ReportField {
+            local_items: &[],
+            usage_page: 0,
+            usage_count: 0,
+            kind: FieldKind::Output,
+            flags: 70001,
+            report_id: Some(33),
+            report_size_bits: 70003,
+            report_count: 70004,
+            logical_minimum: -505,
+            logical_maximum: -506,
+            physical_minimum: -507,
+            physical_maximum: -508,
+            unit_exponent: -49,
+            unit: 70010,
+        };
+        assert_eq!(value.kind(), FieldKind::Output);
+        assert_eq!(value.flags(), 70001);
+        assert_eq!(value.report_id(), Some(33));
+        assert_eq!(value.report_size_bits(), 70003);
+        assert_eq!(value.report_count(), 70004);
+        assert_eq!(value.logical_minimum(), -505);
+        assert_eq!(value.logical_maximum(), -506);
+        assert_eq!(value.physical_minimum(), -507);
+        assert_eq!(value.physical_maximum(), -508);
+        assert_eq!(value.unit_exponent(), -49);
+        assert_eq!(value.unit(), 70010);
+    }
+}

@@ -2040,3 +2040,43 @@ fn decide(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod accessor_tests {
+    use super::*;
+
+    /// **Each accessor of `Hub` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_hub_accessors_answer_their_fields() {
+        let value = Hub {
+            configuration: 10,
+            interface: 17,
+            protocol: 24,
+            endpoint: 31,
+            maximum_packet_bytes: 328,
+            interval: 45,
+        };
+        assert_eq!(value.configuration(), 10);
+        assert_eq!(value.interface(), 17);
+        assert_eq!(value.protocol(), 24);
+        assert_eq!(value.endpoint(), 31);
+        assert_eq!(value.maximum_packet_bytes(), 328);
+        assert_eq!(value.interval(), 45);
+    }
+
+    /// **Each accessor of `HubDescriptor` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_hub_descriptor_accessors_answer_their_fields() {
+        let value = HubDescriptor {
+            removable: [0; BITMAP_MAXIMUM_BYTES],
+            ports: 10,
+            characteristics: 307,
+            power_on_to_power_good_code: 24,
+            controller_current_milliamperes: 31,
+        };
+        assert_eq!(value.ports(), 10);
+        assert_eq!(value.characteristics(), 307);
+        assert_eq!(value.power_on_to_power_good_code(), 24);
+        assert_eq!(value.controller_current_milliamperes(), 31);
+    }
+}

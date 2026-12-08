@@ -713,3 +713,25 @@ mod verification {
         }
     }
 }
+
+#[cfg(test)]
+mod accessor_tests {
+    use super::*;
+
+    /// **Each accessor of `BootMouse` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_boot_mouse_accessors_answer_their_fields() {
+        let value = BootMouse {
+            configuration: 10,
+            interface: 17,
+            endpoint: 24,
+            maximum_packet_bytes: 321,
+            interval: 38,
+        };
+        assert_eq!(value.configuration(), 10);
+        assert_eq!(value.interface(), 17);
+        assert_eq!(value.endpoint(), 24);
+        assert_eq!(value.maximum_packet_bytes(), 321);
+        assert_eq!(value.interval(), 38);
+    }
+}

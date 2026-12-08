@@ -1642,3 +1642,92 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod accessor_tests {
+    use super::*;
+
+    /// **Each accessor of `DeviceDescriptor` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_device_descriptor_accessors_answer_their_fields() {
+        let value = DeviceDescriptor {
+            usb_release_binary_coded_decimal: 300,
+            class: 17,
+            subclass: 24,
+            protocol: 31,
+            control_packet_size_code: 38,
+            vendor: 335,
+            product: 342,
+            device_release_binary_coded_decimal: 349,
+            manufacturer_string_index: 66,
+            product_string_index: 73,
+            serial_number_string_index: 80,
+            configurations: 87,
+        };
+        assert_eq!(value.usb_release_binary_coded_decimal(), 300);
+        assert_eq!(value.class(), 17);
+        assert_eq!(value.subclass(), 24);
+        assert_eq!(value.protocol(), 31);
+        assert_eq!(value.control_packet_size_code(), 38);
+        assert_eq!(value.vendor(), 335);
+        assert_eq!(value.product(), 342);
+        assert_eq!(value.device_release_binary_coded_decimal(), 349);
+        assert_eq!(value.manufacturer_string_index(), 66);
+        assert_eq!(value.product_string_index(), 73);
+        assert_eq!(value.serial_number_string_index(), 80);
+        assert_eq!(value.configurations(), 87);
+    }
+
+    /// **Each accessor of `ConfigurationHeader` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_configuration_header_accessors_answer_their_fields() {
+        let value = ConfigurationHeader {
+            total_length: 300,
+            interfaces: 17,
+            value: 24,
+            attributes: 31,
+            maximum_power_code: 38,
+        };
+        assert_eq!(value.total_length(), 300);
+        assert_eq!(value.interfaces(), 17);
+        assert_eq!(value.value(), 24);
+        assert_eq!(value.attributes(), 31);
+        assert_eq!(value.maximum_power_code(), 38);
+    }
+
+    /// **Each accessor of `InterfaceDescriptor` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_interface_descriptor_accessors_answer_their_fields() {
+        let value = InterfaceDescriptor {
+            number: 10,
+            alternate_setting: 17,
+            endpoints: 24,
+            class: 31,
+            subclass: 38,
+            protocol: 45,
+            string_index: 52,
+        };
+        assert_eq!(value.number(), 10);
+        assert_eq!(value.alternate_setting(), 17);
+        assert_eq!(value.endpoints(), 24);
+        assert_eq!(value.class(), 31);
+        assert_eq!(value.subclass(), 38);
+        assert_eq!(value.protocol(), 45);
+        assert_eq!(value.string_index(), 52);
+    }
+
+    /// **Each accessor of `EndpointDescriptor` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_endpoint_descriptor_accessors_answer_their_fields() {
+        let value = EndpointDescriptor {
+            number_and_direction: 10,
+            attributes: 17,
+            maximum_packet_bytes: 314,
+            interval: 31,
+        };
+        assert_eq!(value.number_and_direction(), 10);
+        assert_eq!(value.attributes(), 17);
+        assert_eq!(value.maximum_packet_bytes(), 314);
+        assert_eq!(value.interval(), 31);
+    }
+}

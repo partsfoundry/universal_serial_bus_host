@@ -1884,3 +1884,39 @@ mod verification {
         }
     }
 }
+
+#[cfg(test)]
+mod accessor_tests {
+    use super::*;
+
+    /// **Each accessor of `AbstractControlModel` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_abstract_control_model_accessors_answer_their_fields() {
+        let value = AbstractControlModel {
+            configuration: 10,
+            control_interface: 17,
+            protocol: 24,
+            capabilities: 31,
+            notification_endpoint: 38,
+            notification_maximum_packet_bytes: 335,
+            notification_interval: 52,
+            data_interface: 59,
+            bulk_in_endpoint: 66,
+            bulk_in_maximum_packet_bytes: 363,
+            bulk_out_endpoint: 80,
+            bulk_out_maximum_packet_bytes: 377,
+        };
+        assert_eq!(value.configuration(), 10);
+        assert_eq!(value.control_interface(), 17);
+        assert_eq!(value.protocol(), 24);
+        assert_eq!(value.capabilities(), 31);
+        assert_eq!(value.notification_endpoint(), 38);
+        assert_eq!(value.notification_maximum_packet_bytes(), 335);
+        assert_eq!(value.notification_interval(), 52);
+        assert_eq!(value.data_interface(), 59);
+        assert_eq!(value.bulk_in_endpoint(), 66);
+        assert_eq!(value.bulk_in_maximum_packet_bytes(), 363);
+        assert_eq!(value.bulk_out_endpoint(), 80);
+        assert_eq!(value.bulk_out_maximum_packet_bytes(), 377);
+    }
+}

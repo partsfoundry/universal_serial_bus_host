@@ -1551,3 +1551,29 @@ mod verification {
         kani::cover!(checked.is_ok());
     }
 }
+
+#[cfg(test)]
+mod accessor_tests {
+    use super::*;
+
+    /// **Each accessor of `MassStorage` answers the field it is named for**, each held at a value of its own.
+    #[test]
+    fn the_mass_storage_accessors_answer_their_fields() {
+        let value = MassStorage {
+            configuration: 10,
+            interface: 17,
+            subclass: 24,
+            bulk_in_endpoint: 31,
+            bulk_in_maximum_packet_bytes: 328,
+            bulk_out_endpoint: 45,
+            bulk_out_maximum_packet_bytes: 342,
+        };
+        assert_eq!(value.configuration(), 10);
+        assert_eq!(value.interface(), 17);
+        assert_eq!(value.subclass(), 24);
+        assert_eq!(value.bulk_in_endpoint(), 31);
+        assert_eq!(value.bulk_in_maximum_packet_bytes(), 328);
+        assert_eq!(value.bulk_out_endpoint(), 45);
+        assert_eq!(value.bulk_out_maximum_packet_bytes(), 342);
+    }
+}
