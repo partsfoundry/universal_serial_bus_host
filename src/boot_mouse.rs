@@ -109,34 +109,70 @@ impl core::error::Error for BootMouseError {}
 
 /// **A mouse that speaks the boot protocol, and where its reports arrive.** Everything the driver
 /// needs to configure the device and the host controller's endpoint, and nothing else. Only
-/// [`find_boot_mouse`] builds one, so every value describes an endpoint a device sent, and a later
-/// release may add a field, so a pattern on it ends in `..`.
+/// [`find_boot_mouse`] builds one, so every value describes an endpoint a device sent, and
+/// its fields are private, each read through a method of the same name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct BootMouse {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
-    pub configuration: u8,
+    configuration: u8,
     /// The interface number, for the class requests `SET_PROTOCOL` and `SET_IDLE`.
-    pub interface: u8,
+    interface: u8,
     /// The interrupt `IN` endpoint's number and direction (`0x81` for endpoint 1 `IN`). The
     /// specification's reserved bits 6:4 of `bEndpointAddress` are cleared.
-    pub endpoint: u8,
+    endpoint: u8,
     /// The endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0); at least 3, or the match
     /// refused it. A report may fill the whole packet, so this is also the buffer a driver reads
     /// each report into.
-    pub maximum_packet_bytes: u16,
+    maximum_packet_bytes: u16,
     /// `bInterval` as the device sent it. What it means depends on the speed, which is the host
     /// controller driver's business.
-    pub interval: u8,
+    interval: u8,
+}
+
+impl BootMouse {
+    /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
+    #[must_use]
+    pub const fn configuration(&self) -> u8 {
+        self.configuration
+    }
+
+    /// The interface number, for the class requests `SET_PROTOCOL` and `SET_IDLE`.
+    #[must_use]
+    pub const fn interface(&self) -> u8 {
+        self.interface
+    }
+
+    /// The interrupt `IN` endpoint's number and direction (`0x81` for endpoint 1 `IN`). The
+    /// specification's reserved bits 6:4 of `bEndpointAddress` are cleared.
+    #[must_use]
+    pub const fn endpoint(&self) -> u8 {
+        self.endpoint
+    }
+
+    /// The endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0); at least 3, or the match
+    /// refused it. A report may fill the whole packet, so this is also the buffer a driver reads
+    /// each report into.
+    #[must_use]
+    pub const fn maximum_packet_bytes(&self) -> u16 {
+        self.maximum_packet_bytes
+    }
+
+    /// `bInterval` as the device sent it. What it means depends on the speed, which is the host
+    /// controller driver's business.
+    #[must_use]
+    pub const fn interval(&self) -> u8 {
+        self.interval
+    }
 }
 
 /// Whether `interface` is a boot mouse at alternate setting 0, the one `SET_CONFIGURATION`
 /// selects.
 fn is_boot_mouse(interface: &InterfaceDescriptor) -> bool {
-    interface.alternate_setting == 0
-        && interface.class == CLASS_HUMAN_INTERFACE_DEVICE
-        && interface.subclass == SUBCLASS_BOOT
-        && interface.protocol == PROTOCOL_MOUSE
+    interface.alternate_setting() == 0
+        && interface.class() == CLASS_HUMAN_INTERFACE_DEVICE
+        && interface.subclass() == SUBCLASS_BOOT
+        && interface.protocol() == PROTOCOL_MOUSE
 }
 
 /// **Find the boot mouse in a configuration**: the first endpoint, in the order the device sent
@@ -171,8 +207,8 @@ fn is_boot_mouse(interface: &InterfaceDescriptor) -> bool {
 ///     7, 5, 0x81, 3, 4, 0, 7, // endpoint 1 `IN`, interrupt, 4 bytes
 /// ];
 /// let mouse = find_boot_mouse(&configuration)?;
-/// assert_eq!((mouse.configuration, mouse.interface, mouse.endpoint), (1, 0, 0x81));
-/// assert_eq!((mouse.maximum_packet_bytes, mouse.interval), (4, 7));
+/// assert_eq!((mouse.configuration(), mouse.interface(), mouse.endpoint()), (1, 0, 0x81));
+/// assert_eq!((mouse.maximum_packet_bytes(), mouse.interval()), (4, 7));
 /// # Ok(())
 /// # }
 /// ```
@@ -194,7 +230,7 @@ pub fn find_boot_mouse(configuration: &[u8]) -> Result<BootMouse, BootMouseError
                 if let Some(number) = candidate {
                     without_endpoint = Some(number);
                 }
-                candidate = is_boot_mouse(&interface).then_some(interface.number);
+                candidate = is_boot_mouse(&interface).then_some(interface.number());
             }
             // An interrupt `IN` endpoint, numbered above 0, of a boot mouse interface.
             WalkedDescriptor::Endpoint {
@@ -206,15 +242,15 @@ pub fn find_boot_mouse(configuration: &[u8]) -> Result<BootMouse, BootMouseError
                 && endpoint.direction() == Direction::DeviceToHost
                 && endpoint.number() != 0 =>
             {
-                if endpoint.maximum_packet_bytes < MINIMUM_REPORT_BYTES as u16 {
-                    too_small = Some(endpoint.maximum_packet_bytes);
+                if endpoint.maximum_packet_bytes() < MINIMUM_REPORT_BYTES as u16 {
+                    too_small = Some(endpoint.maximum_packet_bytes());
                 } else {
                     return Ok(BootMouse {
-                        configuration: header.value,
-                        interface: interface.number,
-                        endpoint: endpoint.number_and_direction,
-                        maximum_packet_bytes: endpoint.maximum_packet_bytes,
-                        interval: endpoint.interval,
+                        configuration: header.value(),
+                        interface: interface.number(),
+                        endpoint: endpoint.number_and_direction(),
+                        maximum_packet_bytes: endpoint.maximum_packet_bytes(),
+                        interval: endpoint.interval(),
                     });
                 }
             }

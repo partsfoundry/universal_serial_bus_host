@@ -292,27 +292,69 @@ impl core::error::Error for StatusChangeBitmapError {}
 
 /// **A hub, and where its status changes arrive.** Everything the driver needs to configure the
 /// hub and the host controller's endpoint. Only [`find_hub`] builds one, so every value describes
-/// an endpoint a device sent, and a later release may add a field, so a pattern on it ends in
-/// `..`.
+/// an endpoint a device sent, and
+/// its fields are private, each read through a method of the same name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Hub {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
-    pub configuration: u8,
+    configuration: u8,
     /// The hub interface's number.
-    pub interface: u8,
+    interface: u8,
     /// `bInterfaceProtocol` at alternate setting 0: [`PROTOCOL_FULL_SPEED_HUB`] or
     /// [`PROTOCOL_SINGLE_TRANSACTION_TRANSLATOR`]. A hub with a translator per port offers
     /// [`PROTOCOL_MULTIPLE_TRANSACTION_TRANSLATORS`] at alternate setting 1, which
     /// [`SetupPacket::set_interface`] selects and this crate does not choose.
-    pub protocol: u8,
+    protocol: u8,
     /// The status change endpoint's number and direction (`0x81` for endpoint 1 `IN`). The
     /// reserved bits 6:4 of `bEndpointAddress` are cleared.
-    pub endpoint: u8,
+    endpoint: u8,
     /// The endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0); at least 1.
-    pub maximum_packet_bytes: u16,
+    maximum_packet_bytes: u16,
     /// `bInterval` as the device sent it.
-    pub interval: u8,
+    interval: u8,
+}
+
+impl Hub {
+    /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
+    #[must_use]
+    pub const fn configuration(&self) -> u8 {
+        self.configuration
+    }
+
+    /// The hub interface's number.
+    #[must_use]
+    pub const fn interface(&self) -> u8 {
+        self.interface
+    }
+
+    /// `bInterfaceProtocol` at alternate setting 0: [`PROTOCOL_FULL_SPEED_HUB`] or
+    /// [`PROTOCOL_SINGLE_TRANSACTION_TRANSLATOR`]. A hub with a translator per port offers
+    /// [`PROTOCOL_MULTIPLE_TRANSACTION_TRANSLATORS`] at alternate setting 1, which
+    /// [`SetupPacket::set_interface`] selects and this crate does not choose.
+    #[must_use]
+    pub const fn protocol(&self) -> u8 {
+        self.protocol
+    }
+
+    /// The status change endpoint's number and direction (`0x81` for endpoint 1 `IN`). The
+    /// reserved bits 6:4 of `bEndpointAddress` are cleared.
+    #[must_use]
+    pub const fn endpoint(&self) -> u8 {
+        self.endpoint
+    }
+
+    /// The endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0); at least 1.
+    #[must_use]
+    pub const fn maximum_packet_bytes(&self) -> u16 {
+        self.maximum_packet_bytes
+    }
+
+    /// `bInterval` as the device sent it.
+    #[must_use]
+    pub const fn interval(&self) -> u8 {
+        self.interval
+    }
 }
 
 /// **Find the hub's status change endpoint in a configuration** (USB 2.0 section 11.12.1): the
@@ -340,8 +382,8 @@ pub struct Hub {
 ///     7, 5, 0x81, 3, 2, 0, 0xff, // endpoint 1 `IN`, interrupt, 2 bytes, every 255 frames
 /// ];
 /// let hub = find_hub(&configuration)?;
-/// assert_eq!((hub.configuration, hub.interface, hub.endpoint), (1, 0, 0x81));
-/// assert_eq!((hub.maximum_packet_bytes, hub.interval), (2, 0xff));
+/// assert_eq!((hub.configuration(), hub.interface(), hub.endpoint()), (1, 0, 0x81));
+/// assert_eq!((hub.maximum_packet_bytes(), hub.interval()), (2, 0xff));
 /// # Ok(())
 /// # }
 /// ```
@@ -352,7 +394,7 @@ pub fn find_hub(configuration: &[u8]) -> Result<Hub, HubError> {
     for descriptor in walk {
         match descriptor? {
             WalkedDescriptor::Interface(interface) if is_hub(&interface) => {
-                first_hub_interface = first_hub_interface.or(Some(interface.number));
+                first_hub_interface = first_hub_interface.or(Some(interface.number()));
             }
             WalkedDescriptor::Endpoint {
                 interface_descriptor: interface,
@@ -362,15 +404,15 @@ pub fn find_hub(configuration: &[u8]) -> Result<Hub, HubError> {
                 && endpoint.transfer_type() == TransferType::Interrupt
                 && endpoint.direction() == Direction::DeviceToHost
                 && endpoint.number() != 0
-                && endpoint.maximum_packet_bytes != 0 =>
+                && endpoint.maximum_packet_bytes() != 0 =>
             {
                 return Ok(Hub {
-                    configuration: header.value,
-                    interface: interface.number,
-                    protocol: interface.protocol,
-                    endpoint: endpoint.number_and_direction,
-                    maximum_packet_bytes: endpoint.maximum_packet_bytes,
-                    interval: endpoint.interval,
+                    configuration: header.value(),
+                    interface: interface.number(),
+                    protocol: interface.protocol(),
+                    endpoint: endpoint.number_and_direction(),
+                    maximum_packet_bytes: endpoint.maximum_packet_bytes(),
+                    interval: endpoint.interval(),
                 });
             }
             _ => {}
@@ -385,9 +427,9 @@ pub fn find_hub(configuration: &[u8]) -> Result<Hub, HubError> {
 /// Whether `interface` is a hub interface at alternate setting 0, the one `SET_CONFIGURATION`
 /// selects.
 fn is_hub(interface: &crate::descriptor::InterfaceDescriptor) -> bool {
-    interface.alternate_setting == 0
-        && interface.class == CLASS_HUB
-        && interface.subclass == SUBCLASS_HUB
+    interface.alternate_setting() == 0
+        && interface.class() == CLASS_HUB
+        && interface.subclass() == SUBCLASS_HUB
 }
 
 /// **How a hub switches its ports' power**: `wHubCharacteristics` bits 1:0 (USB 2.0 Table 11-13).
@@ -419,31 +461,66 @@ const BITMAP_MAXIMUM_BYTES: usize = 32;
 
 /// **The hub descriptor** (USB 2.0 section 11.23.2.1, Table 11-13): how many ports the hub has, how
 /// it powers them and guards them, and which hold a device that cannot be unplugged. Only
-/// [`HubDescriptor::parse`] builds one, and a later release may add a field, so a pattern on it
-/// ends in `..`.
+/// [`HubDescriptor::parse`] builds one, and
+/// its fields are private, each read through a method of the same name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct HubDescriptor {
     /// `bNbrPorts`: how many downstream ports the hub has, at least 1. Ports are numbered from 1.
     #[doc(alias = "bNbrPorts")]
-    pub ports: u8,
+    ports: u8,
     /// `wHubCharacteristics` as the hub sent it. [`HubDescriptor::power_switching`],
     /// [`HubDescriptor::is_compound_device`], [`HubDescriptor::over_current_protection`],
     /// [`HubDescriptor::transaction_translator_think_time_bit_times`] and
     /// [`HubDescriptor::has_port_indicators`] read its fields.
     #[doc(alias = "wHubCharacteristics")]
-    pub characteristics: u16,
+    characteristics: u16,
     /// (`power_on_to_power_good_code`, `bPwrOn2PwrGood` in USB 2.0 Table 11-13): how long a port
     /// takes from the start of power-on until its power is good, in units of 2 milliseconds, so a
     /// code carrying no unit. [`HubDescriptor::power_on_to_power_good_milliseconds`] converts it.
     #[doc(alias = "bPwrOn2PwrGood")]
-    pub power_on_to_power_good_code: u8,
+    power_on_to_power_good_code: u8,
     /// `bHubContrCurrent`: the most current the hub's controller draws, in milliamperes.
     #[doc(alias = "bHubContrCurrent")]
-    pub controller_current_milliamperes: u8,
+    controller_current_milliamperes: u8,
     /// `DeviceRemovable` as the hub sent it, one bit for each port, bit 0 reserved, then zero.
     /// [`HubDescriptor::is_device_removable`] reads no bit past the port count.
     removable: [u8; BITMAP_MAXIMUM_BYTES],
+}
+
+impl HubDescriptor {
+    /// `bNbrPorts`: how many downstream ports the hub has, at least 1. Ports are numbered from 1.
+    #[doc(alias = "bNbrPorts")]
+    #[must_use]
+    pub const fn ports(&self) -> u8 {
+        self.ports
+    }
+
+    /// `wHubCharacteristics` as the hub sent it. [`HubDescriptor::power_switching`],
+    /// [`HubDescriptor::is_compound_device`], [`HubDescriptor::over_current_protection`],
+    /// [`HubDescriptor::transaction_translator_think_time_bit_times`] and
+    /// [`HubDescriptor::has_port_indicators`] read its fields.
+    #[doc(alias = "wHubCharacteristics")]
+    #[must_use]
+    pub const fn characteristics(&self) -> u16 {
+        self.characteristics
+    }
+
+    /// (`power_on_to_power_good_code`, `bPwrOn2PwrGood` in USB 2.0 Table 11-13): how long a port
+    /// takes from the start of power-on until its power is good, in units of 2 milliseconds, so a
+    /// code carrying no unit. [`HubDescriptor::power_on_to_power_good_milliseconds`] converts it.
+    #[doc(alias = "bPwrOn2PwrGood")]
+    #[must_use]
+    pub const fn power_on_to_power_good_code(&self) -> u8 {
+        self.power_on_to_power_good_code
+    }
+
+    /// `bHubContrCurrent`: the most current the hub's controller draws, in milliamperes.
+    #[doc(alias = "bHubContrCurrent")]
+    #[must_use]
+    pub const fn controller_current_milliamperes(&self) -> u8 {
+        self.controller_current_milliamperes
+    }
 }
 
 /// How many bytes a bitmap with one bit for the hub and one for each of `ports` ports holds (USB
@@ -478,7 +555,7 @@ impl HubDescriptor {
     ///
     /// # fn main() -> Result<(), HubError> {
     /// let hub = HubDescriptor::parse(&[10, 0x29, 8, 0x0a, 0, 1, 0, 0, 0, 0xff])?;
-    /// assert_eq!(hub.ports, 8);
+    /// assert_eq!(hub.ports(), 8);
     /// assert_eq!(hub.power_switching(), PowerSwitching::None);
     /// assert_eq!(hub.power_on_to_power_good_milliseconds(), 2);
     /// # Ok(())

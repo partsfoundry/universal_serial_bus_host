@@ -170,37 +170,85 @@ impl core::fmt::Display for MassStorageError {
 impl core::error::Error for MassStorageError {}
 
 /// **A bulk-only mass storage interface, and its two endpoints.** Only [`find_mass_storage`]
-/// builds one, so every value describes endpoints a device sent, and a later release may add a
-/// field, so a pattern on it ends in `..`.
+/// builds one, so every value describes endpoints a device sent, and
+/// its fields are private, each read through a method of the same name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct MassStorage {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
-    pub configuration: u8,
+    configuration: u8,
     /// The interface number, for the two class requests.
-    pub interface: u8,
+    interface: u8,
     /// The interface's subclass: the command set the command blocks are written in.
     /// [`SUBCLASS_SMALL_COMPUTER_SYSTEM_INTERFACE_TRANSPARENT_COMMAND_SET`] is the common one, and the caller decides
     /// whether it speaks the one the device names.
-    pub subclass: u8,
+    subclass: u8,
     /// The bulk `IN` endpoint's number and direction (`0x81` for endpoint 1 `IN`), with the
     /// reserved bits 6:4 of `bEndpointAddress` cleared.
-    pub bulk_in_endpoint: u8,
+    bulk_in_endpoint: u8,
     /// The bulk `IN` endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0), at least 1.
-    pub bulk_in_maximum_packet_bytes: u16,
+    bulk_in_maximum_packet_bytes: u16,
     /// The bulk `OUT` endpoint's number and direction (`0x02` for endpoint 2 `OUT`), with the
     /// reserved bits cleared.
-    pub bulk_out_endpoint: u8,
+    bulk_out_endpoint: u8,
     /// The bulk `OUT` endpoint's packet size in bytes, at least 1.
-    pub bulk_out_maximum_packet_bytes: u16,
+    bulk_out_maximum_packet_bytes: u16,
+}
+
+impl MassStorage {
+    /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
+    #[must_use]
+    pub const fn configuration(&self) -> u8 {
+        self.configuration
+    }
+
+    /// The interface number, for the two class requests.
+    #[must_use]
+    pub const fn interface(&self) -> u8 {
+        self.interface
+    }
+
+    /// The interface's subclass: the command set the command blocks are written in.
+    /// [`SUBCLASS_SMALL_COMPUTER_SYSTEM_INTERFACE_TRANSPARENT_COMMAND_SET`] is the common one, and the caller decides
+    /// whether it speaks the one the device names.
+    #[must_use]
+    pub const fn subclass(&self) -> u8 {
+        self.subclass
+    }
+
+    /// The bulk `IN` endpoint's number and direction (`0x81` for endpoint 1 `IN`), with the
+    /// reserved bits 6:4 of `bEndpointAddress` cleared.
+    #[must_use]
+    pub const fn bulk_in_endpoint(&self) -> u8 {
+        self.bulk_in_endpoint
+    }
+
+    /// The bulk `IN` endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0), at least 1.
+    #[must_use]
+    pub const fn bulk_in_maximum_packet_bytes(&self) -> u16 {
+        self.bulk_in_maximum_packet_bytes
+    }
+
+    /// The bulk `OUT` endpoint's number and direction (`0x02` for endpoint 2 `OUT`), with the
+    /// reserved bits cleared.
+    #[must_use]
+    pub const fn bulk_out_endpoint(&self) -> u8 {
+        self.bulk_out_endpoint
+    }
+
+    /// The bulk `OUT` endpoint's packet size in bytes, at least 1.
+    #[must_use]
+    pub const fn bulk_out_maximum_packet_bytes(&self) -> u16 {
+        self.bulk_out_maximum_packet_bytes
+    }
 }
 
 /// Whether `interface` is a bulk-only mass storage interface at alternate setting 0, of any
 /// command set.
 fn is_bulk_only(interface: &InterfaceDescriptor) -> bool {
-    interface.alternate_setting == 0
-        && interface.class == CLASS_MASS_STORAGE
-        && interface.protocol == PROTOCOL_BULK_ONLY_TRANSPORT
+    interface.alternate_setting() == 0
+        && interface.class() == CLASS_MASS_STORAGE
+        && interface.protocol() == PROTOCOL_BULK_ONLY_TRANSPORT
 }
 
 /// The bulk-only interface the walk is inside, and the endpoints found in it so far: each an
@@ -243,10 +291,10 @@ struct Candidate {
 ///     7, 5, 0x02, 2, 0, 2, 0, // endpoint 2 `OUT`, bulk, 512 bytes
 /// ];
 /// let storage = find_mass_storage(&configuration)?;
-/// assert_eq!(storage.subclass, SUBCLASS_SMALL_COMPUTER_SYSTEM_INTERFACE_TRANSPARENT_COMMAND_SET);
-/// assert_eq!((storage.bulk_in_endpoint, storage.bulk_out_endpoint), (0x81, 0x02));
-/// assert_eq!(storage.bulk_in_maximum_packet_bytes, 512);
-/// assert_eq!(storage.bulk_out_maximum_packet_bytes, 512);
+/// assert_eq!(storage.subclass(), SUBCLASS_SMALL_COMPUTER_SYSTEM_INTERFACE_TRANSPARENT_COMMAND_SET);
+/// assert_eq!((storage.bulk_in_endpoint(), storage.bulk_out_endpoint()), (0x81, 0x02));
+/// assert_eq!(storage.bulk_in_maximum_packet_bytes(), 512);
+/// assert_eq!(storage.bulk_out_maximum_packet_bytes(), 512);
 /// # Ok(())
 /// # }
 /// ```
@@ -263,7 +311,7 @@ pub fn find_mass_storage(configuration: &[u8]) -> Result<MassStorage, MassStorag
         match descriptor? {
             WalkedDescriptor::Interface(interface) => {
                 if let Some(left) = &candidate {
-                    incomplete = Some(left.interface.number);
+                    incomplete = Some(left.interface.number());
                 }
                 candidate = is_bulk_only(&interface).then_some(Candidate {
                     interface,
@@ -278,7 +326,7 @@ pub fn find_mass_storage(configuration: &[u8]) -> Result<MassStorage, MassStorag
                 ..
             } if endpoint.transfer_type() == TransferType::Bulk
                 && endpoint.number() != 0
-                && endpoint.maximum_packet_bytes != 0 =>
+                && endpoint.maximum_packet_bytes() != 0 =>
             {
                 let Some(found) = candidate.as_mut() else {
                     continue;
@@ -287,12 +335,15 @@ pub fn find_mass_storage(configuration: &[u8]) -> Result<MassStorage, MassStorag
                     Direction::DeviceToHost => &mut found.bulk_in,
                     Direction::HostToDevice => &mut found.bulk_out,
                 };
-                slot.get_or_insert((endpoint.number_and_direction, endpoint.maximum_packet_bytes));
+                slot.get_or_insert((
+                    endpoint.number_and_direction(),
+                    endpoint.maximum_packet_bytes(),
+                ));
                 if let (Some(bulk_in), Some(bulk_out)) = (found.bulk_in, found.bulk_out) {
                     return Ok(MassStorage {
-                        configuration: header.value,
-                        interface: found.interface.number,
-                        subclass: found.interface.subclass,
+                        configuration: header.value(),
+                        interface: found.interface.number(),
+                        subclass: found.interface.subclass(),
                         bulk_in_endpoint: bulk_in.0,
                         bulk_in_maximum_packet_bytes: bulk_in.1,
                         bulk_out_endpoint: bulk_out.0,
@@ -305,7 +356,7 @@ pub fn find_mass_storage(configuration: &[u8]) -> Result<MassStorage, MassStorag
             _ => {}
         }
     }
-    match candidate.map(|left| left.interface.number).or(incomplete) {
+    match candidate.map(|left| left.interface.number()).or(incomplete) {
         Some(interface) => Err(MassStorageError::NoBulkEndpoint { interface }),
         None => Err(MassStorageError::NoBulkOnlyInterface),
     }

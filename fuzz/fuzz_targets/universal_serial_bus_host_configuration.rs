@@ -34,7 +34,7 @@ use universal_serial_bus_host::mass_storage::find_mass_storage;
 fuzz_target!(|data: &[u8]| {
     if let Ok(device) = DeviceDescriptor::parse(data) {
         for speed in [Speed::Low, Speed::Full, Speed::High, Speed::Super] {
-            let _ = control_maximum_packet_bytes(device.control_packet_size_code, speed);
+            let _ = control_maximum_packet_bytes(device.control_packet_size_code(), speed);
         }
     }
     if let Ok(code) = control_packet_size_code(data) {
@@ -71,47 +71,47 @@ fn walk(configuration: &[u8]) {
                     ..
                 } => {
                     assert_eq!(last, Some(interface));
-                    assert_eq!(endpoint.number_and_direction & 0x70, 0);
+                    assert_eq!(endpoint.number_and_direction() & 0x70, 0);
                 }
                 _ => {}
             }
         }
     }
     if let Ok(keyboard) = find_boot_keyboard(configuration) {
-        assert!(keyboard.endpoint & 0x80 != 0);
-        assert!(keyboard.endpoint & 0x0f != 0);
-        assert!(keyboard.maximum_packet_bytes >= 8);
+        assert!(keyboard.endpoint() & 0x80 != 0);
+        assert!(keyboard.endpoint() & 0x0f != 0);
+        assert!(keyboard.maximum_packet_bytes() >= 8);
     }
     if let Ok(mouse) = find_boot_mouse(configuration) {
-        assert!(mouse.endpoint & 0x80 != 0);
-        assert!(mouse.endpoint & 0x0f != 0);
-        assert!(mouse.maximum_packet_bytes >= 3);
+        assert!(mouse.endpoint() & 0x80 != 0);
+        assert!(mouse.endpoint() & 0x0f != 0);
+        assert!(mouse.maximum_packet_bytes() >= 3);
     }
     if let Ok(storage) = find_mass_storage(configuration) {
-        assert!(storage.bulk_in_endpoint & 0x80 != 0 && storage.bulk_in_endpoint & 0x0f != 0);
-        assert!(storage.bulk_out_endpoint & 0x80 == 0 && storage.bulk_out_endpoint & 0x0f != 0);
+        assert!(storage.bulk_in_endpoint() & 0x80 != 0 && storage.bulk_in_endpoint() & 0x0f != 0);
+        assert!(storage.bulk_out_endpoint() & 0x80 == 0 && storage.bulk_out_endpoint() & 0x0f != 0);
         assert!(
-            storage.bulk_in_maximum_packet_bytes != 0 && storage.bulk_out_maximum_packet_bytes != 0
+            storage.bulk_in_maximum_packet_bytes() != 0 && storage.bulk_out_maximum_packet_bytes() != 0
         );
     }
     if let Ok(hub) = find_hub(configuration) {
-        assert!(hub.endpoint & 0x80 != 0);
-        assert!(hub.endpoint & 0x0f != 0);
-        assert!(hub.maximum_packet_bytes >= 1);
+        assert!(hub.endpoint() & 0x80 != 0);
+        assert!(hub.endpoint() & 0x0f != 0);
+        assert!(hub.maximum_packet_bytes() >= 1);
     }
     if let Ok(device) = find_human_interface_device(configuration) {
-        assert!(device.endpoint & 0x80 != 0 && device.endpoint & 0x0f != 0);
-        assert!(device.maximum_packet_bytes != 0 && device.report_descriptor_bytes != 0);
+        assert!(device.endpoint() & 0x80 != 0 && device.endpoint() & 0x0f != 0);
+        assert!(device.maximum_packet_bytes() != 0 && device.report_descriptor_bytes() != 0);
     }
     if let Ok(serial) = find_abstract_control_model(configuration) {
         assert!(
-            serial.notification_endpoint & 0x80 != 0 && serial.notification_endpoint & 0x0f != 0
+            serial.notification_endpoint() & 0x80 != 0 && serial.notification_endpoint() & 0x0f != 0
         );
-        assert!(serial.bulk_in_endpoint & 0x80 != 0 && serial.bulk_in_endpoint & 0x0f != 0);
-        assert!(serial.bulk_out_endpoint & 0x80 == 0 && serial.bulk_out_endpoint & 0x0f != 0);
-        assert!(serial.protocol <= MAXIMUM_SERIAL_PROTOCOL);
+        assert!(serial.bulk_in_endpoint() & 0x80 != 0 && serial.bulk_in_endpoint() & 0x0f != 0);
+        assert!(serial.bulk_out_endpoint() & 0x80 == 0 && serial.bulk_out_endpoint() & 0x0f != 0);
+        assert!(serial.protocol() <= MAXIMUM_SERIAL_PROTOCOL);
         assert!(
-            serial.bulk_in_maximum_packet_bytes != 0 && serial.bulk_out_maximum_packet_bytes != 0
+            serial.bulk_in_maximum_packet_bytes() != 0 && serial.bulk_out_maximum_packet_bytes() != 0
         );
     }
 }
@@ -132,7 +132,7 @@ fn hub(data: &[u8]) {
             StatusChange::Hub => 0,
             StatusChange::Port(port) => port.get(),
         };
-        assert!(number <= hub.ports);
+        assert!(number <= hub.ports());
         assert!(last < Some(number));
         last = Some(number);
     }

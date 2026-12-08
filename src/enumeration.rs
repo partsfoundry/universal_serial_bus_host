@@ -211,7 +211,7 @@ pub struct ControlTransfer {
 /// **An enumerated device**: its address, its device descriptor, and the header of its first
 /// configuration, whose whole bytes were the reply to [`EnumerationStep::ReadConfiguration`].
 /// The device is in the address state; [`SetupPacket::set_configuration`] with
-/// `configuration_header.value` configures it. Only [`Enumeration::advance`] builds one, and a
+/// `configuration_header().value()` configures it. Only [`Enumeration::advance`] builds one, and a
 /// later release may add a field, so a pattern on it ends in `..`.
 ///
 /// # Its class module
@@ -238,24 +238,60 @@ pub struct ControlTransfer {
 /// host controller reports its own address step done, which leaves it in the address state this
 /// value stands in, and
 /// [`DeviceEvent::SetConfiguration`](crate::device_state::DeviceEvent::SetConfiguration) with
-/// `configuration_header.value` once the device acknowledges the request that configures it.
+/// `configuration_header().value()` once the device acknowledges the request that configures it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct EnumeratedDevice {
     /// The address the device answers at: the plan's, or the one the host controller reported to
     /// [`Enumeration::note_bus_address_assigned`].
-    pub bus_address: BusAddress,
+    bus_address: BusAddress,
     /// The control endpoint's packet size in bytes.
-    pub control_maximum_packet_bytes: u16,
+    control_maximum_packet_bytes: u16,
     /// The whole device descriptor.
-    pub device_descriptor: DeviceDescriptor,
+    device_descriptor: DeviceDescriptor,
     /// The first configuration's header. The configuration's bytes, all `total_length` of them,
     /// were checked to hold that length and that header; what lies beneath the header is the
     /// caller's to walk.
-    pub configuration_header: ConfigurationHeader,
+    configuration_header: ConfigurationHeader,
     /// The first language the device offers, when the plan read strings and the device lists
     /// one; the strings were read in it.
-    pub language: Option<u16>,
+    language: Option<u16>,
+}
+
+impl EnumeratedDevice {
+    /// The address the device answers at: the plan's, or the one the host controller reported to
+    /// [`Enumeration::note_bus_address_assigned`].
+    #[must_use]
+    pub const fn bus_address(&self) -> BusAddress {
+        self.bus_address
+    }
+
+    /// The control endpoint's packet size in bytes.
+    #[must_use]
+    pub const fn control_maximum_packet_bytes(&self) -> u16 {
+        self.control_maximum_packet_bytes
+    }
+
+    /// The whole device descriptor.
+    #[must_use]
+    pub const fn device_descriptor(&self) -> DeviceDescriptor {
+        self.device_descriptor
+    }
+
+    /// The first configuration's header. The configuration's bytes, all `total_length` of them,
+    /// were checked to hold that length and that header; what lies beneath the header is the
+    /// caller's to walk.
+    #[must_use]
+    pub const fn configuration_header(&self) -> ConfigurationHeader {
+        self.configuration_header
+    }
+
+    /// The first language the device offers, when the plan read strings and the device lists
+    /// one; the strings were read in it.
+    #[must_use]
+    pub const fn language(&self) -> Option<u16> {
+        self.language
+    }
 }
 
 /// **What [`Enumeration::advance`] answers**: the plan with its next step, or the enumerated
@@ -306,9 +342,9 @@ impl DeviceString {
     /// The string's index in `device`, zero for none.
     fn index(self, device: &DeviceDescriptor) -> u8 {
         match self {
-            Self::Manufacturer => device.manufacturer_string_index,
-            Self::Product => device.product_string_index,
-            Self::SerialNumber => device.serial_number_string_index,
+            Self::Manufacturer => device.manufacturer_string_index(),
+            Self::Product => device.product_string_index(),
+            Self::SerialNumber => device.serial_number_string_index(),
         }
     }
 
@@ -364,8 +400,8 @@ const DEVICE_STRINGS: [DeviceString; 3] = [
 ///             EnumerationProgress::Enumerated(device) => break device,
 ///         }
 ///     };
-///     assert_eq!((device.bus_address.get(), device.device_descriptor.vendor), (1, 0x0627));
-///     assert_eq!(device.configuration_header.total_length, 34);
+///     assert_eq!((device.bus_address().get(), device.device_descriptor().vendor()), (1, 0x0627));
+///     assert_eq!(device.configuration_header().total_length(), 34);
 ///     Ok(())
 /// }
 /// ```
@@ -551,7 +587,7 @@ impl Enumeration {
                 SetupPacket::get_descriptor(CONFIGURATION, 0, CONFIGURATION_HEADER_BYTES as u16),
             ),
             Stage::ReadConfiguration { header, .. } => at_new_bus_address(
-                SetupPacket::get_descriptor(CONFIGURATION, 0, header.total_length),
+                SetupPacket::get_descriptor(CONFIGURATION, 0, header.total_length()),
             ),
             Stage::ReadLanguages { .. } => {
                 at_new_bus_address(SetupPacket::get_string_descriptor(0, 0, STRING_READ_BYTES))
@@ -631,13 +667,13 @@ impl Enumeration {
             Stage::SetBusAddress => Stage::ReadDeviceDescriptor,
             Stage::ReadDeviceDescriptor => {
                 let device = DeviceDescriptor::parse(reply).map_err(descriptor)?;
-                if device.control_packet_size_code != self.control_packet_size_code {
+                if device.control_packet_size_code() != self.control_packet_size_code {
                     return Err(refuse(EnumerationErrorKind::ControlPacketSizeChanged {
                         first_read_code: self.control_packet_size_code,
-                        whole_read_code: device.control_packet_size_code,
+                        whole_read_code: device.control_packet_size_code(),
                     }));
                 }
-                if device.configurations == 0 {
+                if device.configurations() == 0 {
                     return Err(refuse(EnumerationErrorKind::NoConfiguration));
                 }
                 Stage::ReadConfigurationHeader { device }
@@ -645,7 +681,7 @@ impl Enumeration {
             Stage::ReadConfigurationHeader { device } => {
                 let header = ConfigurationHeader::parse(reply).map_err(descriptor)?;
                 // A header longer than the configuration it heads would be read past its end.
-                if usize::from(header.total_length) < usize::from(reply[0]) {
+                if usize::from(header.total_length()) < usize::from(reply[0]) {
                     return Err(descriptor(DescriptorError::Malformed { offset: 0 }));
                 }
                 Stage::ReadConfiguration { device, header }
@@ -740,33 +776,6 @@ pub(crate) mod verification {
     use crate::device_state::BusAddress;
     use crate::device_state::verification::any_bus_address;
 
-    fn any_device() -> DeviceDescriptor {
-        DeviceDescriptor {
-            usb_release_binary_coded_decimal: kani::any(),
-            class: kani::any(),
-            subclass: kani::any(),
-            protocol: kani::any(),
-            control_packet_size_code: kani::any(),
-            vendor: kani::any(),
-            product: kani::any(),
-            device_release_binary_coded_decimal: kani::any(),
-            manufacturer_string_index: kani::any(),
-            product_string_index: kani::any(),
-            serial_number_string_index: kani::any(),
-            configurations: kani::any(),
-        }
-    }
-
-    fn any_configuration() -> ConfigurationHeader {
-        ConfigurationHeader {
-            total_length: kani::any(),
-            interfaces: kani::any(),
-            value: kani::any(),
-            attributes: kani::any(),
-            maximum_power_code: kani::any(),
-        }
-    }
-
     /// Any speed.
     pub(crate) fn any_speed() -> Speed {
         match kani::any::<u8>() {
@@ -781,8 +790,8 @@ pub(crate) mod verification {
     /// from [`Enumeration::new`] reaches it. A property proven of one step from here holds at
     /// every step of every run.
     pub(crate) fn any_enumeration() -> Enumeration {
-        let device = any_device();
-        let configuration = any_configuration();
+        let device = kani::any::<DeviceDescriptor>();
+        let configuration = kani::any::<ConfigurationHeader>();
         let stage = match kani::any::<u8>() {
             0 => Stage::ReadControlPacketSize,
             1 => Stage::SetBusAddress,
@@ -969,15 +978,16 @@ mod tests {
             ConfigurationHeader::parse(&QEMU_KEYBOARD_CONFIGURATION).unwrap()
         );
         assert_eq!(enumerated.language, None);
+        let keyboard = find_boot_keyboard(configuration).unwrap();
         assert_eq!(
-            find_boot_keyboard(configuration),
-            Ok(BootKeyboard {
-                configuration: 1,
-                interface: 0,
-                endpoint: 0x81,
-                maximum_packet_bytes: 8,
-                interval: 7,
-            })
+            (
+                keyboard.configuration(),
+                keyboard.interface(),
+                keyboard.endpoint(),
+                keyboard.maximum_packet_bytes(),
+                keyboard.interval(),
+            ),
+            (1, 0, 0x81, 8, 7)
         );
         assert_eq!(
             find_boot_keyboard(configuration),
@@ -1204,7 +1214,7 @@ mod tests {
             ..qemu_keyboard()
         };
         let (enumerated, configuration) = run(plan(Speed::Full), &device, &mut Vec::new()).unwrap();
-        assert_eq!(enumerated.configuration_header.total_length, 9);
+        assert_eq!(enumerated.configuration_header.total_length(), 9);
         assert_eq!(configuration.len(), 9);
     }
 
@@ -1512,7 +1522,7 @@ mod tests {
             strings: &[],
         };
         let (enumerated, read) = run(plan(speed), &device, &mut Vec::new()).unwrap();
-        assert_eq!(enumerated.device_descriptor.class, class);
+        assert_eq!(enumerated.device_descriptor.class(), class);
         assert_eq!(
             read, configuration,
             "the plan reads the whole configuration"
@@ -1526,11 +1536,11 @@ mod tests {
     #[test]
     fn each_class_module_matches_the_configuration_the_plan_read() {
         let hub = find_hub(configuration_read(Speed::Full, 9, 8, &HUB_CONFIGURATION)).unwrap();
-        assert_eq!((hub.configuration, hub.endpoint), (1, 0x81));
+        assert_eq!((hub.configuration(), hub.endpoint()), (1, 0x81));
 
         let mouse =
             find_boot_mouse(configuration_read(Speed::Full, 0, 8, &MOUSE_CONFIGURATION)).unwrap();
-        assert_eq!((mouse.endpoint, mouse.maximum_packet_bytes), (0x81, 4));
+        assert_eq!((mouse.endpoint(), mouse.maximum_packet_bytes()), (0x81, 4));
 
         let tablet = find_human_interface_device(configuration_read(
             Speed::Full,
@@ -1540,7 +1550,7 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(
-            (tablet.report_descriptor_bytes, tablet.endpoint),
+            (tablet.report_descriptor_bytes(), tablet.endpoint()),
             (74, 0x81)
         );
 
@@ -1552,10 +1562,10 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(
-            (disk.bulk_in_endpoint, disk.bulk_out_endpoint),
+            (disk.bulk_in_endpoint(), disk.bulk_out_endpoint()),
             (0x81, 0x02)
         );
-        assert_eq!(disk.bulk_in_maximum_packet_bytes, 512);
+        assert_eq!(disk.bulk_in_maximum_packet_bytes(), 512);
 
         let serial = find_abstract_control_model(configuration_read(
             Speed::Full,
@@ -1564,7 +1574,10 @@ mod tests {
             &SERIAL_PORT_CONFIGURATION,
         ))
         .unwrap();
-        assert_eq!((serial.control_interface, serial.data_interface), (0, 1));
+        assert_eq!(
+            (serial.control_interface(), serial.data_interface()),
+            (0, 1)
+        );
     }
 
     /// **A device behind a hub is enumerated at the speed its port status names.** The hub is
@@ -1655,7 +1668,7 @@ mod tests {
         assert_eq!(state, DeviceState::Addressed { bus_address });
         let configured = state
             .transition(DeviceEvent::SetConfiguration {
-                value: enumerated.configuration_header.value,
+                value: enumerated.configuration_header.value(),
             })
             .unwrap();
         assert!(matches!(configured, DeviceState::Configured { .. }));
@@ -1718,7 +1731,7 @@ mod tests {
         );
         let configured = state
             .transition(DeviceEvent::SetConfiguration {
-                value: enumerated.configuration_header.value,
+                value: enumerated.configuration_header.value(),
             })
             .unwrap();
         assert_eq!(configured.bus_address(), Some(CHOSEN));
