@@ -11,7 +11,7 @@ diff --git a/src/communications_device.rs b/src/communications_device.rs
 index 65aee2f..461c1ba 100644
 --- a/src/communications_device.rs
 +++ b/src/communications_device.rs
-@@ -481,8 +481,7 @@ pub fn find_abstract_control_model(
+@@ -481,8 +481,7 @@
                      }
                      State::Waiting(ready)
                          if interface.class() == CLASS_DATA

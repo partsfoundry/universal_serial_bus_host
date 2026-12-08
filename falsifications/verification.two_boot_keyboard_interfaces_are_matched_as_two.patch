@@ -10,7 +10,7 @@ diff --git a/src/boot_keyboard.rs b/src/boot_keyboard.rs
 index 03a99e3..f9965e0 100644
 --- a/src/boot_keyboard.rs
 +++ b/src/boot_keyboard.rs
-@@ -184,8 +184,7 @@ impl BootKeyboard {
+@@ -184,8 +184,7 @@
  /// Whether `interface` is a boot keyboard at alternate setting 0, the one `SET_CONFIGURATION`
  /// selects.
  fn is_boot_keyboard(interface: &InterfaceDescriptor) -> bool {

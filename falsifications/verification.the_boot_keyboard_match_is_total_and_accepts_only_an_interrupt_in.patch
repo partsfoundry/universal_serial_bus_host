@@ -9,7 +9,7 @@ diff --git a/src/boot_keyboard.rs b/src/boot_keyboard.rs
 index 03a99e3..f9f43bc 100644
 --- a/src/boot_keyboard.rs
 +++ b/src/boot_keyboard.rs
-@@ -255,7 +255,6 @@ pub fn find_boot_keyboard(configuration: &[u8]) -> Result<BootKeyboard, BootKeyb
+@@ -255,7 +255,6 @@
                  ..
              } if is_boot_keyboard(&interface)
                  && endpoint.transfer_type() == TransferType::Interrupt
