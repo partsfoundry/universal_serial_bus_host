@@ -786,6 +786,21 @@ pub struct Usage {
 }
 
 impl Usage {
+    /// A usage from its page and its identifier. Any pair is a usage, so nothing is refused.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use universal_serial_bus_host::human_interface_device::Usage;
+    ///
+    /// let mouse = Usage::new(1, 2);
+    /// assert_eq!((mouse.page(), mouse.id()), (1, 2));
+    /// ```
+    #[must_use]
+    pub const fn new(page: u16, id: u16) -> Self {
+        Usage { page, id }
+    }
+
     /// The usage page, from the `Usage Page` in effect at the main item, or the top half of a
     /// four-byte usage.
     #[must_use]
@@ -964,8 +979,7 @@ impl<'a> ReportField<'a> {
     /// };
     /// let ids: Vec<u16> = field.usages().map(|usage| usage.id()).collect();
     /// assert_eq!(ids, [0xe0, 0xe1, 0xe2, 0xe3, 0xe4, 0xe5, 0xe6, 0xe7, 0x04, 0x05, 0x06]);
-    /// let tenth = field.usages().nth(9).unwrap();
-    /// assert_eq!((tenth.page(), tenth.id()), (7, 0x05));
+    /// assert_eq!(field.usages().nth(9), Some(Usage::new(7, 0x05)));
     /// ```
     pub fn usages(&self) -> Usages<'a> {
         Usages {
@@ -1262,8 +1276,7 @@ pub struct MainItems<'a> {
 /// let mut parse = main_items(&report_descriptor);
 /// let Some(Ok(MainItem::Collection { collection_type, usage, .. })) = parse.next() else { panic!() };
 /// assert_eq!(collection_type, COLLECTION_APPLICATION);
-/// let usage = usage.unwrap();
-/// assert_eq!((usage.page(), usage.id()), (1, 2));
+/// assert_eq!(usage, Some(Usage::new(1, 2)));
 /// let fields: Vec<_> = parse
 ///     .filter_map(|item| match item {
 ///         Ok(MainItem::Field(field)) => Some(field),
@@ -1773,6 +1786,13 @@ mod verification {
 #[cfg(test)]
 mod accessor_tests {
     use super::*;
+
+    /// **`Usage::new` keeps the page and the identifier it is given**, each in its own place.
+    #[test]
+    fn a_usage_built_from_a_pair_answers_that_pair() {
+        let usage = Usage::new(0x0c, 0x1234);
+        assert_eq!((usage.page(), usage.id()), (0x0c, 0x1234));
+    }
 
     /// **Each accessor of `HumanInterfaceDevice` answers the field it is named for**, each held at a value of its own.
     #[test]

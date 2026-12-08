@@ -11,9 +11,10 @@ sentence beside it.
   The structs are `EnumeratedDevice`, `DeviceDescriptor`, `ConfigurationHeader`,
   `InterfaceDescriptor`, `EndpointDescriptor`, `HubDescriptor`, `Hub`, `BootKeyboard`,
   `KeyChange`, `BootMouse`, `HumanInterfaceDevice`, `Item`, `Usage`, `ReportField`,
-  `MassStorage` and `AbstractControlModel`. A caller never builds one, and `Usage` has no
-  constructor. The structs a caller builds to send keep their public fields: `ControlLines`,
-  `Lights`, `SetupPacket`, `ControlTransfer`, and `EnumerationError`, which the plan builds.
+  `MassStorage` and `AbstractControlModel`. Only `Usage` gains a constructor, `Usage::new` (a
+  provisional name), which builds one from a page and an identifier and refuses nothing. The
+  structs a caller builds to send keep their public fields: `ControlLines`, `Lights`,
+  `SetupPacket`, `ControlTransfer`, and `EnumerationError`, which the plan builds.
 - `EnumerationProgress` stays exhaustive and `BusAddress` is confirmed, both ruled.
 
 ## 0.1.0-pre.2
