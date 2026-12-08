@@ -375,7 +375,7 @@ layer: `no_std`, no allocation, no `unsafe`, no input or output of its own, and 
 less than either. Its limits: USB 2.0 hubs only, the first configuration only, no decoding of
 strings, no extraction of values from a report, companion descriptors skipped, and no Binary
 Object Store (BOS) or Interface Association Descriptor (IAD). BUGS has the rest, and
-[docs/compared-crates.toml](docs/compared-crates.toml) dates each version read.
+[docs/compared-crates.toml](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/compared-crates.toml) dates each version read.
 
 ## Minimum Rust version
 
