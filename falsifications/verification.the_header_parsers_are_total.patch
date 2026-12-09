@@ -9,7 +9,7 @@ diff --git a/src/descriptor.rs b/src/descriptor.rs
 index b3aae1d..829a8a1 100644
 --- a/src/descriptor.rs
 +++ b/src/descriptor.rs
-@@ -311,9 +311,6 @@ impl DeviceDescriptor {
+@@ -311,9 +311,6 @@
      /// }
      /// ```
      pub fn parse(bytes: &[u8]) -> Result<DeviceDescriptor, DescriptorError> {

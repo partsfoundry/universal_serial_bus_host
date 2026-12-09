@@ -9,7 +9,7 @@ diff --git a/src/request.rs b/src/request.rs
 index 12694fe..2b13da2 100644
 --- a/src/request.rs
 +++ b/src/request.rs
-@@ -706,9 +706,7 @@ fn status_word(bytes: &[u8], defined: u16) -> Result<u16, StandardStatusError> {
+@@ -706,9 +706,7 @@
          });
      };
      let status_word = u16::from_le_bytes([low, high]);

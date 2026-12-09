@@ -10,7 +10,7 @@ diff --git a/src/human_interface_device.rs b/src/human_interface_device.rs
 index c9e049c..43cc5a8 100644
 --- a/src/human_interface_device.rs
 +++ b/src/human_interface_device.rs
-@@ -1217,7 +1217,8 @@ impl Locals {
+@@ -1217,7 +1217,8 @@
          }
          let (low, high) = (minimum.value as u16, maximum.value as u16);
          let below = ReportDescriptorError::UsageMaximumBelowMinimum { offset };

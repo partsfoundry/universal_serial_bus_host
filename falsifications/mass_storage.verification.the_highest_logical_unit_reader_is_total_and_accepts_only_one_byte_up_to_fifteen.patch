@@ -10,7 +10,7 @@ diff --git a/src/mass_storage.rs b/src/mass_storage.rs
 index c66cb06..f7a288f 100644
 --- a/src/mass_storage.rs
 +++ b/src/mass_storage.rs
-@@ -446,7 +446,7 @@ pub fn highest_logical_unit(reply: &[u8]) -> Result<LogicalUnit, MaximumLogicalU
+@@ -446,7 +446,7 @@
              received_bytes: reply.len(),
          });
      };

@@ -9,7 +9,7 @@ diff --git a/src/enumeration.rs b/src/enumeration.rs
 index adca12d..4a0ad04 100644
 --- a/src/enumeration.rs
 +++ b/src/enumeration.rs
-@@ -574,7 +574,7 @@ impl Enumeration {
+@@ -574,7 +574,7 @@
                  setup_packet: SetupPacket::get_descriptor(DEVICE, 0, FIRST_READ_BYTES),
              },
              Stage::SetBusAddress => ControlTransfer {

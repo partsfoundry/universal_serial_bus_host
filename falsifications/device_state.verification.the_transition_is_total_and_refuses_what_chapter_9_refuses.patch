@@ -10,7 +10,7 @@ diff --git a/src/device_state.rs b/src/device_state.rs
 index fb94c20..946c033 100644
 --- a/src/device_state.rs
 +++ b/src/device_state.rs
-@@ -431,9 +431,6 @@ impl DeviceState {
+@@ -431,9 +431,6 @@
          if bus_address > MAXIMUM_BUS_ADDRESS {
              return Err(TransitionError::BusAddressAboveMaximum { bus_address });
          }

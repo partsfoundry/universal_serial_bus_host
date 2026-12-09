@@ -9,7 +9,7 @@ diff --git a/src/enumeration.rs b/src/enumeration.rs
 index adca12d..b962a1f 100644
 --- a/src/enumeration.rs
 +++ b/src/enumeration.rs
-@@ -511,9 +511,6 @@ impl Enumeration {
+@@ -511,9 +511,6 @@
      /// ```
      #[doc(alias = "Address Device")]
      pub const fn note_bus_address_assigned(self, bus_address: BusAddress) -> Option<Enumeration> {

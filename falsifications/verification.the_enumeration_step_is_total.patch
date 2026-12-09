@@ -9,7 +9,7 @@ diff --git a/src/enumeration.rs b/src/enumeration.rs
 index adca12d..a83d351 100644
 --- a/src/enumeration.rs
 +++ b/src/enumeration.rs
-@@ -651,7 +651,7 @@ impl Enumeration {
+@@ -651,7 +651,7 @@
          let descriptor = |refusal| refuse(EnumerationErrorKind::Descriptor(refusal));
          let stage = match self.stage {
              Stage::ReadControlPacketSize => {

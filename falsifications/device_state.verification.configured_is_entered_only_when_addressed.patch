@@ -10,7 +10,7 @@ diff --git a/src/device_state.rs b/src/device_state.rs
 index fb94c20..1972da1 100644
 --- a/src/device_state.rs
 +++ b/src/device_state.rs
-@@ -445,10 +445,11 @@ impl DeviceState {
+@@ -445,10 +445,11 @@
          if let Some(refusal) = self.request_refusal() {
              return Err(refusal);
          }

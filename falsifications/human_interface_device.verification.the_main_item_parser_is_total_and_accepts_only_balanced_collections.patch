@@ -11,7 +11,7 @@ diff --git a/src/human_interface_device.rs b/src/human_interface_device.rs
 index c9e049c..6351091 100644
 --- a/src/human_interface_device.rs
 +++ b/src/human_interface_device.rs
-@@ -1452,7 +1452,7 @@ impl<'a> MainItems<'a> {
+@@ -1452,7 +1452,7 @@
                  Some(Ok(item)) => item,
                  Some(Err(refusal)) => return Some(Err(refusal)),
                  None => {

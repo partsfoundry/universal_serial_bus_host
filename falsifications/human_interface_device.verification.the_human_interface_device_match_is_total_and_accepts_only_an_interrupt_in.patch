@@ -10,7 +10,7 @@ diff --git a/src/human_interface_device.rs b/src/human_interface_device.rs
 index c9e049c..fb07978 100644
 --- a/src/human_interface_device.rs
 +++ b/src/human_interface_device.rs
-@@ -285,7 +285,6 @@ fn is_human_interface_device(interface: &InterfaceDescriptor) -> bool {
+@@ -285,7 +285,6 @@
  /// numbered above 0, with packets of at least a byte.
  fn is_report_endpoint(endpoint: &EndpointDescriptor) -> bool {
      endpoint.transfer_type() == TransferType::Interrupt

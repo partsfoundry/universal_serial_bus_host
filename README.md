@@ -60,7 +60,7 @@ Each device class is a module of its own:
   interface.
 - `hub`, a USB 2.0 hub, from chapter 11. It parses the hub descriptor (`HubDescriptor`): the port
   count, how the hub switches power and reports over-current, how long a port takes to power up, and
-  which ports hold a device that cannot be unplugged. It builds the class requests
+  which ports hold a device that the user cannot remove. It builds the class requests
   as functions: `get_hub_descriptor`, `get_hub_status`, `get_port_status`, `set_hub_depth`, and
   for the features `set_port_power`, `clear_port_power`, `set_port_reset`, `clear_port_enable`,
   `set_port_suspend`, `clear_port_suspend` and `clear_port_change`. It parses the hub's and a port's status and change bits
@@ -99,7 +99,7 @@ Each device class is a module of its own:
 
 ### Using it
 
-The crate is not on crates.io yet, and it has no dependencies. Until it is published, depend on
+The crate is not on crates.io yet, and it has no dependencies. Until it has a release, depend on
 it by git, and add `rev = "<commit>"` to keep a build repeatable:
 
 ```toml
@@ -295,7 +295,7 @@ fuzz job runs every target for a bounded time.
   configuration descriptors. It does not wait out reset recovery or the settle time after
   `SET_ADDRESS`, and models no device detached from its port: a caller drops the state then.
 - A USB 2.0 hub only: `HubDescriptor::parse` refuses the USB 3 hub descriptor as
-  `HubError::SuperSpeedHub`, and nothing reads a USB 3 port's status. No hub has been sent
+  `HubError::SuperSpeedHub`, and nothing reads a USB 3 port's status. Nothing sends any hub
   `set_hub_depth`. The hub module builds no transaction translator request, so a hub with a
   translator per port runs with one shared translator. It reads no `PortPwrCtrlMask`, builds neither
   the port test nor the port indicator request, and leaves power budgeting to the host.

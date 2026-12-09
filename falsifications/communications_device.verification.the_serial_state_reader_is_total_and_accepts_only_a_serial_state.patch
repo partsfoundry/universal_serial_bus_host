@@ -10,7 +10,7 @@ diff --git a/src/communications_device.rs b/src/communications_device.rs
 index e1237c1..6e5fc79 100644
 --- a/src/communications_device.rs
 +++ b/src/communications_device.rs
-@@ -1012,7 +1012,7 @@ impl SerialState {
+@@ -1012,7 +1012,7 @@
              RequestKind::Class,
              Recipient::Interface,
          );

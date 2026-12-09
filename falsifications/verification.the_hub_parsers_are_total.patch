@@ -10,7 +10,7 @@ diff --git a/src/hub/descriptor.rs b/src/hub/descriptor.rs
 index b849434..2fb4397 100644
 --- a/src/hub/descriptor.rs
 +++ b/src/hub/descriptor.rs
-@@ -149,9 +149,6 @@ impl HubDescriptor {
+@@ -149,9 +149,6 @@
          if usize::from(bytes[0]) < end {
              return Err(DescriptorError::NotThatDescriptor.into());
          }

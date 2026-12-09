@@ -11,7 +11,7 @@ diff --git a/src/descriptor.rs b/src/descriptor.rs
 index b3aae1d..ffb4e12 100644
 --- a/src/descriptor.rs
 +++ b/src/descriptor.rs
-@@ -1080,9 +1080,6 @@ impl<'a> Iterator for Descriptors<'a> {
+@@ -1080,9 +1080,6 @@
              ENDPOINT => ENDPOINT_DESCRIPTOR_BYTES,
              _ => 2,
          };

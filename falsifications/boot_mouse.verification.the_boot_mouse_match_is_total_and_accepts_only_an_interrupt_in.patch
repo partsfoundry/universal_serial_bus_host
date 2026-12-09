@@ -11,7 +11,7 @@ diff --git a/src/boot_mouse.rs b/src/boot_mouse.rs
 index 6387bd9..e5b134c 100644
 --- a/src/boot_mouse.rs
 +++ b/src/boot_mouse.rs
-@@ -239,7 +239,6 @@ pub fn find_boot_mouse(configuration: &[u8]) -> Result<BootMouse, BootMouseError
+@@ -239,7 +239,6 @@
                  ..
              } if is_boot_mouse(&interface)
                  && endpoint.transfer_type() == TransferType::Interrupt

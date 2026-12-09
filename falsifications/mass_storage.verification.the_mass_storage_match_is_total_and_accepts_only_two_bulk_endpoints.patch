@@ -11,7 +11,7 @@ diff --git a/src/mass_storage.rs b/src/mass_storage.rs
 index c66cb06..226e0ff 100644
 --- a/src/mass_storage.rs
 +++ b/src/mass_storage.rs
-@@ -330,7 +330,6 @@ pub fn find_mass_storage(configuration: &[u8]) -> Result<MassStorage, MassStorag
+@@ -330,7 +330,6 @@
                  endpoint_descriptor: endpoint,
                  ..
              } if endpoint.transfer_type() == TransferType::Bulk

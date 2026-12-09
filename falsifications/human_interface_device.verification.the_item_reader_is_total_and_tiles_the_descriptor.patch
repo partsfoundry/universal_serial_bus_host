@@ -10,7 +10,7 @@ diff --git a/src/human_interface_device.rs b/src/human_interface_device.rs
 index c9e049c..d325429 100644
 --- a/src/human_interface_device.rs
 +++ b/src/human_interface_device.rs
-@@ -748,7 +748,7 @@ impl<'a> Iterator for Items<'a> {
+@@ -748,7 +748,7 @@
                  _ => ItemType::Reserved,
              };
              let data_bytes = match prefix & 3 {

@@ -11,7 +11,7 @@ diff --git a/src/mass_storage.rs b/src/mass_storage.rs
 index c66cb06..a713823 100644
 --- a/src/mass_storage.rs
 +++ b/src/mass_storage.rs
-@@ -559,7 +559,7 @@ impl CommandBlockWrapper {
+@@ -559,7 +559,7 @@
          if command_block.is_empty() {
              return Err(CommandBlockError::Empty);
          }

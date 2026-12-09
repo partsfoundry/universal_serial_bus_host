@@ -10,7 +10,7 @@ diff --git a/src/human_interface_device.rs b/src/human_interface_device.rs
 index c9e049c..f1e7ce1 100644
 --- a/src/human_interface_device.rs
 +++ b/src/human_interface_device.rs
-@@ -1044,7 +1044,8 @@ impl Usages<'_> {
+@@ -1044,7 +1044,8 @@
                  USAGE_MAXIMUM => {
                      if let Some(minimum) = self.minimum.take() {
                          let first = minimum.resolve(self.page);

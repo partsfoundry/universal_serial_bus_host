@@ -10,7 +10,7 @@ diff --git a/src/boot_keyboard.rs b/src/boot_keyboard.rs
 index 9e42d95..caf5b0f 100644
 --- a/src/boot_keyboard.rs
 +++ b/src/boot_keyboard.rs
-@@ -394,8 +394,8 @@ impl Lights {
+@@ -394,8 +394,8 @@
      /// ```
      pub const fn to_le_bytes(self) -> [u8; LIGHTS_BYTES] {
          [(self.num_lock as u8)

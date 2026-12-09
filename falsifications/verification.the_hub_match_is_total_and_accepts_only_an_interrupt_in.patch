@@ -9,7 +9,7 @@ diff --git a/src/hub.rs b/src/hub.rs
 index 1cbec3e..69530aa 100644
 --- a/src/hub.rs
 +++ b/src/hub.rs
-@@ -402,7 +402,6 @@ pub fn find_hub(configuration: &[u8]) -> Result<Hub, HubError> {
+@@ -402,7 +402,6 @@
                  ..
              } if is_hub(&interface)
                  && endpoint.transfer_type() == TransferType::Interrupt
