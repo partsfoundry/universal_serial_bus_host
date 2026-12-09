@@ -7,7 +7,7 @@ Expected to fail: the harness's `"an IN endpoint"` assertion. Kani 0.68.0 descri
 placeholder for a message it cannot format, at the line of that assertion.
 
 diff --git a/src/human_interface_device.rs b/src/human_interface_device.rs
-index 8a1ae68..7bb98b6 100644
+index c9e049c..fb07978 100644
 --- a/src/human_interface_device.rs
 +++ b/src/human_interface_device.rs
 @@ -285,7 +285,6 @@

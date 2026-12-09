@@ -10,7 +10,7 @@ diff --git a/src/mass_storage/transaction.rs b/src/mass_storage/transaction.rs
 index b0132dc..5492030 100644
 --- a/src/mass_storage/transaction.rs
 +++ b/src/mass_storage/transaction.rs
-@@ -490,6 +490,7 @@ fn after_reset_step(step: ResetStep, reason: ResetReason, failed: bool) -> State
+@@ -490,6 +490,7 @@
      let next = match step {
          ResetStep::ClassReset => ResetStep::ClearBulkIn,
          ResetStep::ClearBulkIn => ResetStep::ClearBulkOut,

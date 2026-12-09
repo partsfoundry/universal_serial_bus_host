@@ -6,10 +6,10 @@ every device reports its vendor number as its product number.
 Expected to fail: the harness's `assert!(device.product == word(10), "idProduct")`.
 
 diff --git a/src/descriptor.rs b/src/descriptor.rs
-index ec37b1d..7dd5fb4 100644
+index b3aae1d..ad1f474 100644
 --- a/src/descriptor.rs
 +++ b/src/descriptor.rs
-@@ -192,7 +192,7 @@ impl DeviceDescriptor {
+@@ -324,7 +324,7 @@
              protocol: bytes[6],
              control_packet_size_code: bytes[7],
              vendor: u16::from_le_bytes([bytes[8], bytes[9]]),

@@ -10,7 +10,7 @@ diff --git a/src/mass_storage/transaction.rs b/src/mass_storage/transaction.rs
 index b0132dc..f4db49b 100644
 --- a/src/mass_storage/transaction.rs
 +++ b/src/mass_storage/transaction.rs
-@@ -322,7 +322,7 @@ impl BulkOnlyTransaction {
+@@ -322,7 +322,7 @@
                  bytes: self.wrapper.data_transfer_bytes,
              },
              State::DataClear => Action::ClearHalt {

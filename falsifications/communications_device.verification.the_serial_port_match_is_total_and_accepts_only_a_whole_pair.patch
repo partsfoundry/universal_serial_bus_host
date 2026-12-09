@@ -8,7 +8,7 @@ Expected to fail: the harness's `"the data interface the union names"` assertion
 describes it with its placeholder for a message it cannot format, at the line of that assertion.
 
 diff --git a/src/communications_device.rs b/src/communications_device.rs
-index 65aee2f..461c1ba 100644
+index e1237c1..40f0a80 100644
 --- a/src/communications_device.rs
 +++ b/src/communications_device.rs
 @@ -481,8 +481,7 @@

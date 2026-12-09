@@ -8,10 +8,10 @@ block meets the 16-byte field. Kani describes it with its placeholder message fo
 formatted at run time.
 
 diff --git a/src/mass_storage.rs b/src/mass_storage.rs
-index 96ba25b..8cd3578 100644
+index c66cb06..a713823 100644
 --- a/src/mass_storage.rs
 +++ b/src/mass_storage.rs
-@@ -492,7 +492,7 @@ impl CommandBlockWrapper {
+@@ -559,7 +559,7 @@
          if command_block.is_empty() {
              return Err(CommandBlockError::Empty);
          }

@@ -7,10 +7,10 @@ Expected to fail: the harness's `"data bits the specification defines"` assertio
 describes it with its placeholder for a message it cannot format, at the line of that assertion.
 
 diff --git a/src/communications_device.rs b/src/communications_device.rs
-index 66fbb07..bc46158 100644
+index e1237c1..fdc5cc2 100644
 --- a/src/communications_device.rs
 +++ b/src/communications_device.rs
-@@ -693,7 +693,7 @@
+@@ -809,7 +809,7 @@
          data_bits: u8,
      ) -> Result<LineCoding, LineCodingError> {
          match data_bits {

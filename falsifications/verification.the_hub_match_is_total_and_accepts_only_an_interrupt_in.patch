@@ -6,7 +6,7 @@ returned as the hub's status change endpoint.
 Expected to fail: the harness's `assert!(hub.endpoint & 0x80 != 0, "an IN endpoint")`.
 
 diff --git a/src/hub.rs b/src/hub.rs
-index 3ce9de9..115fb54 100644
+index 1cbec3e..69530aa 100644
 --- a/src/hub.rs
 +++ b/src/hub.rs
 @@ -402,7 +402,6 @@

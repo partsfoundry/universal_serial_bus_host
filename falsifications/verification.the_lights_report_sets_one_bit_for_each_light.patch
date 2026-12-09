@@ -7,10 +7,10 @@ Expected to fail: the harness's `"one bit for each light"` assertion. Kani 0.68.
 describes it with its placeholder for a message it cannot format, at the line of that assertion.
 
 diff --git a/src/boot_keyboard.rs b/src/boot_keyboard.rs
-index 0958b2f..65b754e 100644
+index 9e42d95..caf5b0f 100644
 --- a/src/boot_keyboard.rs
 +++ b/src/boot_keyboard.rs
-@@ -366,8 +366,8 @@ impl Lights {
+@@ -394,8 +394,8 @@
      /// ```
      pub const fn to_le_bytes(self) -> [u8; LIGHTS_BYTES] {
          [(self.num_lock as u8)

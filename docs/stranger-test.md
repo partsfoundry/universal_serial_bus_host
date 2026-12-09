@@ -18,11 +18,12 @@ What a run is:
    not against the stranger.
 4. Record the date on the line below.
 
-Last run: 2026-12-01
+Last run: 2026-12-08
 
-Result of that run: the stranger reached a passing build, 40 unit tests and 27 documentation
-tests, the bare-metal builds, the minimum version, all 6 Kani proofs in about 6 minutes, one
-falsification patch and both fuzz targets. It built and ran a program of its own against the
-crate without reading any source file. Kani and the toolchains were already installed, so the run
-could not show whether the install steps work. It found one false claim and sixteen gaps, and
-[the run's record](stranger-test-run-2026-12-01.md) gives each one with its fix.
+Result of that run: the stranger started with no Rust toolchain, installed everything from the
+README, and reached a passing build, the tests, the documentation, the bare-metal builds, the
+minimum version, all 36 Kani proofs in about 36 minutes, one falsification patch and all three fuzz
+targets. It built and ran a program of its own against the crate with every class finder. It found
+no failure in the crate and 16 gaps in the README, and [the run's record](stranger-test-run-2026-12-08.md)
+gives each one with its fix. [The first run](stranger-test-run-2026-12-01.md) came before most of
+the crate existed.

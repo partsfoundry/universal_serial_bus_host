@@ -7,10 +7,10 @@ state, as if the request had deconfigured it.
 Expected to fail: the assertion "SET_ADDRESS in configured is refused".
 
 diff --git a/src/device_state.rs b/src/device_state.rs
-index aeacbf8..7369a95 100644
+index fb94c20..946c033 100644
 --- a/src/device_state.rs
 +++ b/src/device_state.rs
-@@ -393,9 +393,6 @@ impl DeviceState {
+@@ -431,9 +431,6 @@
          if bus_address > MAXIMUM_BUS_ADDRESS {
              return Err(TransitionError::BusAddressAboveMaximum { bus_address });
          }

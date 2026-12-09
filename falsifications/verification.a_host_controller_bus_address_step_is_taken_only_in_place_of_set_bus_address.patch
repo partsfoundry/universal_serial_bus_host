@@ -6,9 +6,10 @@ read descriptors at one address moves to another, and one at address 0 skips the
 Expected to fail: the harness's `assert!(enumeration.rank() == 1, "only at SET_ADDRESS")`.
 
 diff --git a/src/enumeration.rs b/src/enumeration.rs
+index adca12d..b962a1f 100644
 --- a/src/enumeration.rs
 +++ b/src/enumeration.rs
-@@ -478,9 +478,6 @@ impl Enumeration {
+@@ -511,9 +511,6 @@
      /// ```
      #[doc(alias = "Address Device")]
      pub const fn note_bus_address_assigned(self, bus_address: BusAddress) -> Option<Enumeration> {
