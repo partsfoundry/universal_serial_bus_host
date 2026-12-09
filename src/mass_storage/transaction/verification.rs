@@ -172,7 +172,10 @@ fn every_action_is_one_the_transport_allows_at_that_point() {
                     "the data stage only second, with data"
                 );
                 assert!(direction == wrapper.direction, "the wrapper's direction");
-                assert!(bytes == wrapper.data_transfer_bytes, "the wrapper's length");
+                assert!(
+                    bytes == wrapper.data_transfer_length_bytes,
+                    "the wrapper's length"
+                );
             }
             Action::ClearHalt { direction } => {
                 assert_clear_follows(previous, direction, wrapper.direction);
@@ -236,7 +239,7 @@ fn assert_outcome_follows(
                 "a command outcome only from a reply"
             );
             assert!(
-                residue_bytes <= wrapper.data_transfer_bytes,
+                residue_bytes <= wrapper.data_transfer_length_bytes,
                 "a residue within the length"
             );
         }

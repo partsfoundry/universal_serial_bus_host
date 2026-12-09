@@ -86,7 +86,7 @@ pub enum BootKeyboardError {
     #[non_exhaustive]
     PacketTooSmall {
         /// What the endpoint descriptor declared.
-        maximum_packet_bytes: u16,
+        maximum_packet_size_bytes: u16,
     },
 }
 
@@ -110,10 +110,10 @@ impl core::fmt::Display for BootKeyboardError {
                 "boot keyboard interface {interface} has no interrupt in endpoint"
             ),
             Self::PacketTooSmall {
-                maximum_packet_bytes,
+                maximum_packet_size_bytes,
             } => write!(
                 f,
-                "interrupt endpoint packets of {maximum_packet_bytes} bytes cannot hold an \
+                "interrupt endpoint packets of {maximum_packet_size_bytes} bytes cannot hold an \
                  eight-byte boot report"
             ),
         }
@@ -140,7 +140,7 @@ pub struct BootKeyboard {
     endpoint: u8,
     /// The endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0); at least 8, or the walk
     /// refused it.
-    maximum_packet_bytes: u16,
+    maximum_packet_size_bytes: u16,
     /// `bInterval` as the device sent it. What it means depends on the speed, which is the host
     /// controller driver's business.
     interval: u8,
@@ -169,8 +169,8 @@ impl BootKeyboard {
     /// The endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0); at least 8, or the walk
     /// refused it.
     #[must_use]
-    pub const fn maximum_packet_bytes(&self) -> u16 {
-        self.maximum_packet_bytes
+    pub const fn maximum_packet_size_bytes(&self) -> u16 {
+        self.maximum_packet_size_bytes
     }
 
     /// `bInterval` as the device sent it. What it means depends on the speed, which is the host
@@ -224,7 +224,7 @@ fn is_boot_keyboard(interface: &InterfaceDescriptor) -> bool {
 /// ];
 /// let keyboard = find_boot_keyboard(&configuration)?;
 /// assert_eq!((keyboard.configuration(), keyboard.interface(), keyboard.endpoint()), (1, 0, 0x81));
-/// assert_eq!((keyboard.maximum_packet_bytes(), keyboard.interval()), (8, 10));
+/// assert_eq!((keyboard.maximum_packet_size_bytes(), keyboard.interval()), (8, 10));
 /// # Ok(())
 /// # }
 /// ```
@@ -258,14 +258,14 @@ pub fn find_boot_keyboard(configuration: &[u8]) -> Result<BootKeyboard, BootKeyb
                 && endpoint.direction() == Direction::DeviceToHost
                 && endpoint.number() != 0 =>
             {
-                if endpoint.maximum_packet_bytes() < REPORT_BYTES as u16 {
-                    too_small = Some(endpoint.maximum_packet_bytes());
+                if endpoint.maximum_packet_size_bytes() < REPORT_BYTES as u16 {
+                    too_small = Some(endpoint.maximum_packet_size_bytes());
                 } else {
                     return Ok(BootKeyboard {
                         configuration: header.value(),
                         interface: interface.number(),
                         endpoint: endpoint.number_and_direction(),
-                        maximum_packet_bytes: endpoint.maximum_packet_bytes(),
+                        maximum_packet_size_bytes: endpoint.maximum_packet_size_bytes(),
                         interval: endpoint.interval(),
                     });
                 }
@@ -276,9 +276,9 @@ pub fn find_boot_keyboard(configuration: &[u8]) -> Result<BootKeyboard, BootKeyb
             _ => {}
         }
     }
-    if let Some(maximum_packet_bytes) = too_small {
+    if let Some(maximum_packet_size_bytes) = too_small {
         return Err(BootKeyboardError::PacketTooSmall {
-            maximum_packet_bytes,
+            maximum_packet_size_bytes,
         });
     }
     match candidate.or(without_endpoint) {
@@ -1029,7 +1029,7 @@ mod tests {
         );
         assert_eq!(
             BootKeyboardError::PacketTooSmall {
-                maximum_packet_bytes: 4
+                maximum_packet_size_bytes: 4
             }
             .to_string(),
             "interrupt endpoint packets of 4 bytes cannot hold an eight-byte boot report"
@@ -1044,7 +1044,7 @@ mod tests {
                 configuration: 1,
                 interface: 0,
                 endpoint: 0x81,
-                maximum_packet_bytes: 8,
+                maximum_packet_size_bytes: 8,
                 interval: 7,
             })
         );
@@ -1165,7 +1165,7 @@ mod tests {
             assert_eq!(
                 find_boot_keyboard(&QEMU_USB_KEYBOARD[..len]),
                 Err(BootKeyboardError::Descriptor(DescriptorError::Incomplete {
-                    received_bytes: len as u16,
+                    received_length_bytes: len as u16,
                     total_length: 34,
                 }))
             );
@@ -1176,7 +1176,7 @@ mod tests {
         assert_eq!(
             Descriptors::new(&configuration).err(),
             Some(DescriptorError::Incomplete {
-                received_bytes: 34,
+                received_length_bytes: 34,
                 total_length: 0xffff,
             })
         );
@@ -1300,7 +1300,7 @@ mod tests {
         ];
         let k = find_boot_keyboard(&configuration).unwrap();
         assert_eq!(
-            (k.interface, k.endpoint, k.maximum_packet_bytes),
+            (k.interface, k.endpoint, k.maximum_packet_size_bytes),
             (0, 0x82, 8)
         );
     }
@@ -1330,7 +1330,7 @@ mod tests {
         assert_eq!(
             find_boot_keyboard(&configuration),
             Err(BootKeyboardError::PacketTooSmall {
-                maximum_packet_bytes: 4
+                maximum_packet_size_bytes: 4
             })
         );
     }
@@ -1601,13 +1601,13 @@ mod accessor_tests {
             configuration: 10,
             interface: 17,
             endpoint: 24,
-            maximum_packet_bytes: 321,
+            maximum_packet_size_bytes: 321,
             interval: 38,
         };
         assert_eq!(value.configuration(), 10);
         assert_eq!(value.interface(), 17);
         assert_eq!(value.endpoint(), 24);
-        assert_eq!(value.maximum_packet_bytes(), 321);
+        assert_eq!(value.maximum_packet_size_bytes(), 321);
         assert_eq!(value.interval(), 38);
     }
 

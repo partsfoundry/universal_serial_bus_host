@@ -13,9 +13,9 @@ index c9e049c..d325429 100644
 @@ -748,7 +748,7 @@
                  _ => ItemType::Reserved,
              };
-             let data_bytes = match prefix & 3 {
+             let data_length_bytes = match prefix & 3 {
 -                3 => 4,
 +                3 => 3,
                  code => usize::from(code),
              };
-             (item_type, prefix >> 4, 1, data_bytes)
+             (item_type, prefix >> 4, 1, data_length_bytes)

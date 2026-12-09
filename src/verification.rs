@@ -50,7 +50,10 @@ fn the_configuration_walk_is_total_and_pairs_each_endpoint_with_its_interface() 
                     endpoint.number_and_direction() & 0x70 == 0,
                     "reserved bits cleared"
                 );
-                assert!(endpoint.maximum_packet_bytes() <= 0x07ff, "eleven bits");
+                assert!(
+                    endpoint.maximum_packet_size_bytes() <= 0x07ff,
+                    "eleven bits"
+                );
                 paired = true;
             }
             Ok(WalkedDescriptor::Other(other)) => {
@@ -90,7 +93,7 @@ fn the_boot_keyboard_match_is_total_and_accepts_only_an_interrupt_in() {
         assert!(k.endpoint() & 0x80 != 0, "an IN endpoint");
         assert!(k.endpoint() & 0x0f != 0, "never endpoint zero");
         assert!(
-            k.maximum_packet_bytes() >= 8,
+            k.maximum_packet_size_bytes() >= 8,
             "a whole boot report fits one packet"
         );
     }
@@ -286,7 +289,7 @@ fn two_boot_keyboard_interfaces_are_matched_as_two() {
         assert!(
             result
                 == Err(BootKeyboardError::Descriptor(DescriptorError::Incomplete {
-                    received_bytes: len as u16,
+                    received_length_bytes: len as u16,
                     total_length: u16::from(total),
                 })),
             "a buffer short of its total is refused whole"
@@ -297,7 +300,7 @@ fn two_boot_keyboard_interfaces_are_matched_as_two() {
             assert!(k.endpoint() & 0x80 != 0, "an IN endpoint");
             assert!(k.endpoint() & 0x0f != 0, "never endpoint zero");
             assert!(
-                k.maximum_packet_bytes() >= 8,
+                k.maximum_packet_size_bytes() >= 8,
                 "a whole boot report fits one packet"
             );
             // The endpoint is one that follows a boot interface, and the interface named is that
@@ -321,10 +324,10 @@ fn two_boot_keyboard_interfaces_are_matched_as_two() {
             );
         }
         Err(BootKeyboardError::PacketTooSmall {
-            maximum_packet_bytes,
+            maximum_packet_size_bytes,
         }) => {
             assert!(
-                maximum_packet_bytes < 8,
+                maximum_packet_size_bytes < 8,
                 "only a small packet is refused for its size"
             );
         }
@@ -710,7 +713,7 @@ fn the_hub_parsers_are_total() {
 /// **The status change bitmap reader never names a port past the hub's port count**, for every
 /// hub of up to 15 ports and every bitmap of up to 3 bytes the solver can choose. What it names
 /// is in ascending order, the hub first, and is every set bit of the bitmap's first
-/// [`HubDescriptor::status_change_bytes`] bytes: none is dropped. 15 ports put the last port at
+/// [`HubDescriptor::status_change_bitmap_size_bytes`] bytes: none is dropped. 15 ports put the last port at
 /// every place in its byte, in a bitmap of one byte and of two, and the third byte is a tail the
 /// reader must ignore. A wider hub repeats the same byte arithmetic further along.
 ///
@@ -746,7 +749,7 @@ fn the_status_change_bitmap_names_no_port_past_the_count() {
         named += 1;
         reached_last_port |= number == ports;
     }
-    let set: u32 = bitmap[..hub.status_change_bytes()]
+    let set: u32 = bitmap[..hub.status_change_bitmap_size_bytes()]
         .iter()
         .map(|byte| byte.count_ones())
         .sum();
@@ -771,7 +774,7 @@ fn the_hub_match_is_total_and_accepts_only_an_interrupt_in() {
     if let Ok(hub) = found {
         assert!(hub.endpoint() & 0x80 != 0, "an IN endpoint");
         assert!(hub.endpoint() & 0x0f != 0, "never endpoint zero");
-        assert!(hub.maximum_packet_bytes() >= 1, "room for a bitmap");
+        assert!(hub.maximum_packet_size_bytes() >= 1, "room for a bitmap");
     }
     // Not vacuous: some 25-byte configuration is accepted.
     kani::cover!(found.is_ok());

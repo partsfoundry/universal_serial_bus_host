@@ -15,6 +15,6 @@ index adca12d..4a0ad04 100644
              Stage::SetBusAddress => ControlTransfer {
 -                bus_address: DEFAULT_BUS_ADDRESS,
 +                bus_address: self.bus_address.get(),
-                 maximum_packet_bytes: self.control_maximum_packet_bytes,
+                 maximum_packet_size_bytes: self.control_maximum_packet_size_bytes,
                  setup_packet: SetupPacket::set_bus_address(self.bus_address.get()),
              },

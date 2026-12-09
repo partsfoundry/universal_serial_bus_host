@@ -215,11 +215,11 @@ pub struct HumanInterfaceDevice {
     /// The report descriptor's length in bytes (`wDescriptorLength` of its entry in the class
     /// descriptor), at least 1: the `length` to ask [`get_report_descriptor`] for.
     #[doc(alias = "wDescriptorLength")]
-    report_descriptor_bytes: u16,
+    report_descriptor_length_bytes: u16,
     /// The interrupt `IN` endpoint's number and direction (`0x81` for endpoint 1 `IN`).
     endpoint: u8,
     /// The endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0), at least 1.
-    maximum_packet_bytes: u16,
+    maximum_packet_size_bytes: u16,
     /// `bInterval` as the device sent it.
     interval: u8,
 }
@@ -253,8 +253,8 @@ impl HumanInterfaceDevice {
     /// descriptor), at least 1: the `length` to ask [`get_report_descriptor`] for.
     #[doc(alias = "wDescriptorLength")]
     #[must_use]
-    pub const fn report_descriptor_bytes(&self) -> u16 {
-        self.report_descriptor_bytes
+    pub const fn report_descriptor_length_bytes(&self) -> u16 {
+        self.report_descriptor_length_bytes
     }
 
     /// The interrupt `IN` endpoint's number and direction (`0x81` for endpoint 1 `IN`).
@@ -265,8 +265,8 @@ impl HumanInterfaceDevice {
 
     /// The endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0), at least 1.
     #[must_use]
-    pub const fn maximum_packet_bytes(&self) -> u16 {
-        self.maximum_packet_bytes
+    pub const fn maximum_packet_size_bytes(&self) -> u16 {
+        self.maximum_packet_size_bytes
     }
 
     /// `bInterval` as the device sent it.
@@ -287,14 +287,14 @@ fn is_report_endpoint(endpoint: &EndpointDescriptor) -> bool {
     endpoint.transfer_type() == TransferType::Interrupt
         && endpoint.direction() == Direction::DeviceToHost
         && endpoint.number() != 0
-        && endpoint.maximum_packet_bytes() != 0
+        && endpoint.maximum_packet_size_bytes() != 0
 }
 
 /// The report descriptor's length from a class descriptor of type
 /// [`HUMAN_INTERFACE_DEVICE_DESCRIPTOR_TYPE`] (HID 1.11 section 6.2.1): byte 5 counts the class
 /// descriptors that follow from byte 6, three bytes each (a type, then a length), and the first
 /// one of type [`REPORT_DESCRIPTOR_TYPE`] with a length above 0 is the answer.
-fn report_descriptor_bytes(descriptor: &[u8]) -> Option<u16> {
+fn report_descriptor_length_bytes(descriptor: &[u8]) -> Option<u16> {
     let count = usize::from(*descriptor.get(5)?);
     let mut at = 6;
     for _ in 0..count {
@@ -312,7 +312,7 @@ fn report_descriptor_bytes(descriptor: &[u8]) -> Option<u16> {
 #[derive(Clone, Copy)]
 struct Candidate {
     interface: InterfaceDescriptor,
-    report_descriptor_bytes: Option<u16>,
+    report_descriptor_length_bytes: Option<u16>,
     endpoint: Option<EndpointDescriptor>,
 }
 
@@ -320,7 +320,7 @@ impl Candidate {
     /// Why this interface, now over, did not match.
     fn refusal(&self) -> HumanInterfaceDeviceError {
         let interface = self.interface.number();
-        match self.report_descriptor_bytes {
+        match self.report_descriptor_length_bytes {
             None => HumanInterfaceDeviceError::NoReportDescriptor { interface },
             Some(_) => HumanInterfaceDeviceError::NoInterruptIn { interface },
         }
@@ -361,8 +361,8 @@ impl Candidate {
 /// ];
 /// let tablet = find_human_interface_device(&configuration)?;
 /// assert_eq!((tablet.interface(), tablet.subclass(), tablet.protocol()), (0, 0, 0));
-/// assert_eq!(tablet.report_descriptor_bytes(), 74);
-/// assert_eq!((tablet.endpoint(), tablet.maximum_packet_bytes()), (0x81, 8));
+/// assert_eq!(tablet.report_descriptor_length_bytes(), 74);
+/// assert_eq!((tablet.endpoint(), tablet.maximum_packet_size_bytes()), (0x81, 8));
 /// # Ok(())
 /// # }
 /// ```
@@ -382,7 +382,7 @@ pub fn find_human_interface_device(
                 }
                 candidate = is_human_interface_device(&interface).then_some(Candidate {
                     interface,
-                    report_descriptor_bytes: None,
+                    report_descriptor_length_bytes: None,
                     endpoint: None,
                 });
             }
@@ -390,9 +390,9 @@ pub fn find_human_interface_device(
                 if bytes.get(1) == Some(&HUMAN_INTERFACE_DEVICE_DESCRIPTOR_TYPE) =>
             {
                 if let Some(reading) = candidate.as_mut() {
-                    reading.report_descriptor_bytes = reading
-                        .report_descriptor_bytes
-                        .or(report_descriptor_bytes(bytes));
+                    reading.report_descriptor_length_bytes = reading
+                        .report_descriptor_length_bytes
+                        .or(report_descriptor_length_bytes(bytes));
                 }
             }
             WalkedDescriptor::Endpoint {
@@ -409,7 +409,7 @@ pub fn find_human_interface_device(
         }
         if let Some(Candidate {
             interface,
-            report_descriptor_bytes: Some(report_descriptor_bytes),
+            report_descriptor_length_bytes: Some(report_descriptor_length_bytes),
             endpoint: Some(endpoint),
         }) = candidate
         {
@@ -418,9 +418,9 @@ pub fn find_human_interface_device(
                 interface: interface.number(),
                 subclass: interface.subclass(),
                 protocol: interface.protocol(),
-                report_descriptor_bytes,
+                report_descriptor_length_bytes,
                 endpoint: endpoint.number_and_direction(),
-                maximum_packet_bytes: endpoint.maximum_packet_bytes(),
+                maximum_packet_size_bytes: endpoint.maximum_packet_size_bytes(),
                 interval: endpoint.interval(),
             });
         }
@@ -429,7 +429,7 @@ pub fn find_human_interface_device(
 }
 
 /// **`GET_DESCRIPTOR` of the report descriptor, from `interface`** (HID 1.11 section 7.1.1): at
-/// most `length` bytes, which is [`HumanInterfaceDevice::report_descriptor_bytes`].
+/// most `length` bytes, which is [`HumanInterfaceDevice::report_descriptor_length_bytes`].
 ///
 /// # Examples
 ///
@@ -735,7 +735,8 @@ impl<'a> Iterator for Items<'a> {
         let offset = self.at;
         let rest = self.bytes.get(offset..)?;
         let prefix = *rest.first()?;
-        let (item_type, tag, header_bytes, data_bytes) = if prefix == LONG_ITEM_PREFIX {
+        let (item_type, tag, header_length_bytes, data_length_bytes) = if prefix == LONG_ITEM_PREFIX
+        {
             match rest.get(1..3) {
                 Some(&[length, tag]) => (ItemType::Long, tag, 3, usize::from(length)),
                 _ => (ItemType::Long, 0, 3, 0),
@@ -747,14 +748,14 @@ impl<'a> Iterator for Items<'a> {
                 2 => ItemType::Local,
                 _ => ItemType::Reserved,
             };
-            let data_bytes = match prefix & 3 {
+            let data_length_bytes = match prefix & 3 {
                 3 => 4,
                 code => usize::from(code),
             };
-            (item_type, prefix >> 4, 1, data_bytes)
+            (item_type, prefix >> 4, 1, data_length_bytes)
         };
-        let end = header_bytes + data_bytes;
-        match rest.get(header_bytes..end) {
+        let end = header_length_bytes + data_length_bytes;
+        match rest.get(header_length_bytes..end) {
             Some(data) => {
                 self.at = offset + end;
                 Some(Ok(Item {
@@ -1524,11 +1525,11 @@ mod verification {
             assert!(device.endpoint & 0x80 != 0, "an IN endpoint");
             assert!(device.endpoint & 0x0f != 0, "never endpoint zero");
             assert!(
-                device.maximum_packet_bytes != 0,
+                device.maximum_packet_size_bytes != 0,
                 "packets of a byte or more"
             );
             assert!(
-                device.report_descriptor_bytes != 0,
+                device.report_descriptor_length_bytes != 0,
                 "a report descriptor to fetch"
             );
         }
@@ -1557,7 +1558,7 @@ mod verification {
                         item.offset == position,
                         "each item starts where the last ended"
                     );
-                    let header_bytes = if item.item_type == ItemType::Long {
+                    let header_length_bytes = if item.item_type == ItemType::Long {
                         3
                     } else {
                         1
@@ -1569,7 +1570,7 @@ mod verification {
                         );
                         assert!(item.to_u32().is_some(), "short data is a number");
                     }
-                    position += header_bytes + item.data.len();
+                    position += header_length_bytes + item.data.len();
                 }
                 Err(ReportDescriptorError::Truncated { offset }) => {
                     assert!(
@@ -1802,18 +1803,18 @@ mod accessor_tests {
             interface: 17,
             subclass: 24,
             protocol: 31,
-            report_descriptor_bytes: 328,
+            report_descriptor_length_bytes: 328,
             endpoint: 45,
-            maximum_packet_bytes: 342,
+            maximum_packet_size_bytes: 342,
             interval: 59,
         };
         assert_eq!(value.configuration(), 10);
         assert_eq!(value.interface(), 17);
         assert_eq!(value.subclass(), 24);
         assert_eq!(value.protocol(), 31);
-        assert_eq!(value.report_descriptor_bytes(), 328);
+        assert_eq!(value.report_descriptor_length_bytes(), 328);
         assert_eq!(value.endpoint(), 45);
-        assert_eq!(value.maximum_packet_bytes(), 342);
+        assert_eq!(value.maximum_packet_size_bytes(), 342);
         assert_eq!(value.interval(), 59);
     }
 

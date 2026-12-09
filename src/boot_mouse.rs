@@ -69,7 +69,7 @@ pub enum BootMouseError {
     #[non_exhaustive]
     PacketTooSmall {
         /// What the endpoint descriptor declared.
-        maximum_packet_bytes: u16,
+        maximum_packet_size_bytes: u16,
     },
 }
 
@@ -93,10 +93,10 @@ impl core::fmt::Display for BootMouseError {
                 "boot mouse interface {interface} has no interrupt in endpoint"
             ),
             Self::PacketTooSmall {
-                maximum_packet_bytes,
+                maximum_packet_size_bytes,
             } => write!(
                 f,
-                "interrupt endpoint packets of {maximum_packet_bytes} bytes cannot hold a \
+                "interrupt endpoint packets of {maximum_packet_size_bytes} bytes cannot hold a \
                  three-byte boot report"
             ),
         }
@@ -124,7 +124,7 @@ pub struct BootMouse {
     /// The endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0); at least 3, or the match
     /// refused it. A report may fill the whole packet, so this is also the buffer a driver reads
     /// each report into.
-    maximum_packet_bytes: u16,
+    maximum_packet_size_bytes: u16,
     /// `bInterval` as the device sent it. What it means depends on the speed, which is the host
     /// controller driver's business.
     interval: u8,
@@ -154,8 +154,8 @@ impl BootMouse {
     /// refused it. A report may fill the whole packet, so this is also the buffer a driver reads
     /// each report into.
     #[must_use]
-    pub const fn maximum_packet_bytes(&self) -> u16 {
-        self.maximum_packet_bytes
+    pub const fn maximum_packet_size_bytes(&self) -> u16 {
+        self.maximum_packet_size_bytes
     }
 
     /// `bInterval` as the device sent it. What it means depends on the speed, which is the host
@@ -208,7 +208,7 @@ fn is_boot_mouse(interface: &InterfaceDescriptor) -> bool {
 /// ];
 /// let mouse = find_boot_mouse(&configuration)?;
 /// assert_eq!((mouse.configuration(), mouse.interface(), mouse.endpoint()), (1, 0, 0x81));
-/// assert_eq!((mouse.maximum_packet_bytes(), mouse.interval()), (4, 7));
+/// assert_eq!((mouse.maximum_packet_size_bytes(), mouse.interval()), (4, 7));
 /// # Ok(())
 /// # }
 /// ```
@@ -242,14 +242,14 @@ pub fn find_boot_mouse(configuration: &[u8]) -> Result<BootMouse, BootMouseError
                 && endpoint.direction() == Direction::DeviceToHost
                 && endpoint.number() != 0 =>
             {
-                if endpoint.maximum_packet_bytes() < MINIMUM_REPORT_BYTES as u16 {
-                    too_small = Some(endpoint.maximum_packet_bytes());
+                if endpoint.maximum_packet_size_bytes() < MINIMUM_REPORT_BYTES as u16 {
+                    too_small = Some(endpoint.maximum_packet_size_bytes());
                 } else {
                     return Ok(BootMouse {
                         configuration: header.value(),
                         interface: interface.number(),
                         endpoint: endpoint.number_and_direction(),
-                        maximum_packet_bytes: endpoint.maximum_packet_bytes(),
+                        maximum_packet_size_bytes: endpoint.maximum_packet_size_bytes(),
                         interval: endpoint.interval(),
                     });
                 }
@@ -260,9 +260,9 @@ pub fn find_boot_mouse(configuration: &[u8]) -> Result<BootMouse, BootMouseError
             _ => {}
         }
     }
-    if let Some(maximum_packet_bytes) = too_small {
+    if let Some(maximum_packet_size_bytes) = too_small {
         return Err(BootMouseError::PacketTooSmall {
-            maximum_packet_bytes,
+            maximum_packet_size_bytes,
         });
     }
     match candidate.or(without_endpoint) {
@@ -431,7 +431,7 @@ mod tests {
                 configuration: 1,
                 interface: 0,
                 endpoint: 0x81,
-                maximum_packet_bytes: 4,
+                maximum_packet_size_bytes: 4,
                 interval: 7,
             })
         );
@@ -478,7 +478,7 @@ mod tests {
         );
         assert_eq!(
             BootMouseError::PacketTooSmall {
-                maximum_packet_bytes: 2
+                maximum_packet_size_bytes: 2
             }
             .to_string(),
             "interrupt endpoint packets of 2 bytes cannot hold a three-byte boot report"
@@ -558,14 +558,14 @@ mod tests {
         let mut configuration = QEMU_USB_MOUSE;
         configuration[31] = 3;
         assert_eq!(
-            find_boot_mouse(&configuration).map(|m| m.maximum_packet_bytes),
+            find_boot_mouse(&configuration).map(|m| m.maximum_packet_size_bytes),
             Ok(3)
         );
         configuration[31] = 2;
         assert_eq!(
             find_boot_mouse(&configuration),
             Err(BootMouseError::PacketTooSmall {
-                maximum_packet_bytes: 2
+                maximum_packet_size_bytes: 2
             })
         );
         let configuration = [
@@ -587,7 +587,7 @@ mod tests {
             assert_eq!(
                 find_boot_mouse(&QEMU_USB_MOUSE[..len]),
                 Err(BootMouseError::Descriptor(DescriptorError::Incomplete {
-                    received_bytes: len as u16,
+                    received_length_bytes: len as u16,
                     total_length: 34,
                 }))
             );
@@ -678,7 +678,7 @@ mod verification {
             assert!(m.endpoint & 0x80 != 0, "an IN endpoint");
             assert!(m.endpoint & 0x0f != 0, "never endpoint zero");
             assert!(
-                usize::from(m.maximum_packet_bytes) >= MINIMUM_REPORT_BYTES,
+                usize::from(m.maximum_packet_size_bytes) >= MINIMUM_REPORT_BYTES,
                 "a whole boot report fits one packet"
             );
         }
@@ -725,13 +725,13 @@ mod accessor_tests {
             configuration: 10,
             interface: 17,
             endpoint: 24,
-            maximum_packet_bytes: 321,
+            maximum_packet_size_bytes: 321,
             interval: 38,
         };
         assert_eq!(value.configuration(), 10);
         assert_eq!(value.interface(), 17);
         assert_eq!(value.endpoint(), 24);
-        assert_eq!(value.maximum_packet_bytes(), 321);
+        assert_eq!(value.maximum_packet_size_bytes(), 321);
         assert_eq!(value.interval(), 38);
     }
 }

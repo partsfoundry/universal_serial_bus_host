@@ -15,8 +15,8 @@ index c66cb06..690d2e7 100644
              2 => return Ok(CommandStatus::PhaseError),
              status => return Err(CommandStatusError::UndefinedStatus { status }),
          };
--        if residue_bytes > self.data_transfer_bytes {
-+        if residue_bytes > self.data_transfer_bytes.saturating_add(1) {
+-        if residue_bytes > self.data_transfer_length_bytes {
++        if residue_bytes > self.data_transfer_length_bytes.saturating_add(1) {
              return Err(CommandStatusError::ResidueTooLarge {
                  status: bytes[12],
                  residue_bytes,

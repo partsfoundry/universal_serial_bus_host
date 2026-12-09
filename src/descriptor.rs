@@ -64,7 +64,7 @@ pub enum DescriptorError {
     #[non_exhaustive]
     Incomplete {
         /// How many bytes the buffer holds.
-        received_bytes: u16,
+        received_length_bytes: u16,
         /// (`total_length`, `wTotalLength` in USB 2.0 Table 9-10): the configuration's length in
         /// bytes, as its header declares it.
         #[doc(alias = "wTotalLength")]
@@ -86,11 +86,11 @@ impl core::fmt::Display for DescriptorError {
                 )
             }
             Self::Incomplete {
-                received_bytes,
+                received_length_bytes,
                 total_length,
             } => write!(
                 f,
-                "configuration of {received_bytes} bytes is shorter than its total length of \
+                "configuration of {received_length_bytes} bytes is shorter than its total length of \
                  {total_length} bytes"
             ),
         }
@@ -124,7 +124,7 @@ pub struct DeviceDescriptor {
     protocol: u8,
     /// (`control_packet_size_code`, `bMaxPacketSize0` at byte 7 of USB 2.0 Table 9-8): the control
     /// endpoint's packet size in bytes below `SuperSpeed`, and the exponent of it at `SuperSpeed`
-    /// and above, so a code to interpret and carrying no unit. [`control_maximum_packet_bytes`]
+    /// and above, so a code to interpret and carrying no unit. [`control_maximum_packet_size_bytes`]
     /// interprets it.
     #[doc(alias = "bMaxPacketSize0")]
     control_packet_size_code: u8,
@@ -225,7 +225,7 @@ impl DeviceDescriptor {
 
     /// (`control_packet_size_code`, `bMaxPacketSize0` at byte 7 of USB 2.0 Table 9-8): the control
     /// endpoint's packet size in bytes below `SuperSpeed`, and the exponent of it at `SuperSpeed`
-    /// and above, so a code to interpret and carrying no unit. [`control_maximum_packet_bytes`]
+    /// and above, so a code to interpret and carrying no unit. [`control_maximum_packet_size_bytes`]
     /// interprets it.
     #[doc(alias = "bMaxPacketSize0")]
     #[must_use]
@@ -343,7 +343,7 @@ const CONTROL_PACKET_SIZE_CODE_BYTES: usize = 8;
 /// knows the control endpoint's packet size, because every speed allows a packet of at least 8, and
 /// [`DeviceDescriptor::parse`] refuses them because it needs all eighteen. This reads the one
 /// field, after the same checks: enough bytes, the device descriptor's type, and a `bLength` that
-/// claims the whole layout. [`control_maximum_packet_bytes`] turns the code into bytes.
+/// claims the whole layout. [`control_maximum_packet_size_bytes`] turns the code into bytes.
 ///
 /// # Errors
 ///
@@ -355,14 +355,14 @@ const CONTROL_PACKET_SIZE_CODE_BYTES: usize = 8;
 ///
 /// ```
 /// use universal_serial_bus_host::DescriptorError;
-/// use universal_serial_bus_host::descriptor::{Speed, control_maximum_packet_bytes};
+/// use universal_serial_bus_host::descriptor::{Speed, control_maximum_packet_size_bytes};
 /// use universal_serial_bus_host::descriptor::control_packet_size_code;
 ///
 /// fn main() -> Result<(), DescriptorError> {
 ///     // The first eight bytes of a full-speed device's descriptor: a 64-byte control endpoint.
 ///     let first = [18, 1, 0, 2, 0, 0, 0, 64];
 ///     let code = control_packet_size_code(&first)?;
-///     assert_eq!(control_maximum_packet_bytes(code, Speed::Full), Some(64));
+///     assert_eq!(control_maximum_packet_size_bytes(code, Speed::Full), Some(64));
 ///     assert_eq!(control_packet_size_code(&first[..7]), Err(DescriptorError::Truncated));
 ///     Ok(())
 /// }
@@ -418,13 +418,16 @@ pub enum Speed {
 /// # Examples
 ///
 /// ```
-/// use universal_serial_bus_host::descriptor::{Speed, control_maximum_packet_bytes};
+/// use universal_serial_bus_host::descriptor::{Speed, control_maximum_packet_size_bytes};
 ///
-/// assert_eq!(control_maximum_packet_bytes(64, Speed::Full), Some(64));
-/// assert_eq!(control_maximum_packet_bytes(9, Speed::Super), Some(512));
-/// assert_eq!(control_maximum_packet_bytes(16, Speed::Low), None); // low speed allows only 8
+/// assert_eq!(control_maximum_packet_size_bytes(64, Speed::Full), Some(64));
+/// assert_eq!(control_maximum_packet_size_bytes(9, Speed::Super), Some(512));
+/// assert_eq!(control_maximum_packet_size_bytes(16, Speed::Low), None); // low speed allows only 8
 /// ```
-pub fn control_maximum_packet_bytes(control_packet_size_code: u8, speed: Speed) -> Option<u16> {
+pub fn control_maximum_packet_size_bytes(
+    control_packet_size_code: u8,
+    speed: Speed,
+) -> Option<u16> {
     match (speed, control_packet_size_code) {
         (Speed::Low, 8) | (Speed::Full, 8 | 16 | 32 | 64) | (Speed::High, 64) => {
             Some(u16::from(control_packet_size_code))
@@ -795,7 +798,7 @@ pub struct EndpointDescriptor {
     /// The packet size in bytes, bits 10:0 of `wMaxPacketSize`. Bits 12:11, the additional
     /// transactions a high-speed periodic endpoint makes per microframe, are not part of it.
     #[doc(alias = "wMaxPacketSize")]
-    maximum_packet_bytes: u16,
+    maximum_packet_size_bytes: u16,
     /// `bInterval` as the device sent it. What it means depends on the speed and the transfer
     /// type, which is the host controller driver's business.
     interval: u8,
@@ -822,8 +825,8 @@ impl EndpointDescriptor {
     /// transactions a high-speed periodic endpoint makes per microframe, are not part of it.
     #[doc(alias = "wMaxPacketSize")]
     #[must_use]
-    pub const fn maximum_packet_bytes(&self) -> u16 {
-        self.maximum_packet_bytes
+    pub const fn maximum_packet_size_bytes(&self) -> u16 {
+        self.maximum_packet_size_bytes
     }
 
     /// `bInterval` as the device sent it. What it means depends on the speed and the transfer
@@ -856,7 +859,7 @@ impl EndpointDescriptor {
     ///     assert_eq!(endpoint.number(), 2);
     ///     assert_eq!(endpoint.direction(), Direction::HostToDevice);
     ///     assert_eq!(endpoint.transfer_type(), TransferType::Bulk);
-    ///     assert_eq!(endpoint.maximum_packet_bytes(), 512);
+    ///     assert_eq!(endpoint.maximum_packet_size_bytes(), 512);
     ///     Ok(())
     /// }
     /// ```
@@ -875,7 +878,7 @@ impl EndpointDescriptor {
         EndpointDescriptor {
             number_and_direction: bytes[2] & 0x8f,
             attributes: bytes[3],
-            maximum_packet_bytes: u16::from_le_bytes([bytes[4], bytes[5]]) & 0x07ff,
+            maximum_packet_size_bytes: u16::from_le_bytes([bytes[4], bytes[5]]) & 0x07ff,
             interval: bytes[6],
         }
     }
@@ -1010,7 +1013,7 @@ impl<'a> Descriptors<'a> {
         if configuration.len() < usize::from(header.total_length) {
             return Err(DescriptorError::Incomplete {
                 // Shorter than a `u16` total, so it fits.
-                received_bytes: u16::try_from(configuration.len()).unwrap_or(u16::MAX),
+                received_length_bytes: u16::try_from(configuration.len()).unwrap_or(u16::MAX),
                 total_length: header.total_length,
             });
         }
@@ -1244,7 +1247,7 @@ mod tests {
             ),
             (
                 DescriptorError::Incomplete {
-                    received_bytes: 20,
+                    received_length_bytes: 20,
                     total_length: 34,
                 },
                 "configuration of 20 bytes is shorter than its total length of 34 bytes",
@@ -1432,20 +1435,23 @@ mod tests {
     /// high-speed one that declares 8, is refused.
     #[test]
     fn the_control_packet_size_is_checked_against_the_speed() {
-        assert_eq!(control_maximum_packet_bytes(8, Speed::Low), Some(8));
-        assert_eq!(control_maximum_packet_bytes(64, Speed::Low), None);
+        assert_eq!(control_maximum_packet_size_bytes(8, Speed::Low), Some(8));
+        assert_eq!(control_maximum_packet_size_bytes(64, Speed::Low), None);
         for size in [8, 16, 32, 64] {
             assert_eq!(
-                control_maximum_packet_bytes(size, Speed::Full),
+                control_maximum_packet_size_bytes(size, Speed::Full),
                 Some(u16::from(size))
             );
         }
-        assert_eq!(control_maximum_packet_bytes(64, Speed::High), Some(64));
-        assert_eq!(control_maximum_packet_bytes(8, Speed::High), None);
-        assert_eq!(control_maximum_packet_bytes(9, Speed::Super), Some(512));
-        assert_eq!(control_maximum_packet_bytes(9, Speed::Full), None);
-        assert_eq!(control_maximum_packet_bytes(0, Speed::Full), None);
-        assert_eq!(control_maximum_packet_bytes(64, Speed::Super), None);
+        assert_eq!(control_maximum_packet_size_bytes(64, Speed::High), Some(64));
+        assert_eq!(control_maximum_packet_size_bytes(8, Speed::High), None);
+        assert_eq!(
+            control_maximum_packet_size_bytes(9, Speed::Super),
+            Some(512)
+        );
+        assert_eq!(control_maximum_packet_size_bytes(9, Speed::Full), None);
+        assert_eq!(control_maximum_packet_size_bytes(0, Speed::Full), None);
+        assert_eq!(control_maximum_packet_size_bytes(64, Speed::Super), None);
     }
 
     /// The first eight bytes of a device descriptor carry the control packet size code, read
@@ -1530,7 +1536,7 @@ mod tests {
                     endpoint_descriptor: EndpointDescriptor {
                         number_and_direction: 0x81,
                         attributes: 3,
-                        maximum_packet_bytes: 8,
+                        maximum_packet_size_bytes: 8,
                         interval: 7,
                     },
                 },
@@ -1590,7 +1596,7 @@ mod tests {
         assert_eq!(
             ConfigurationWalk::new(&configuration).err(),
             Some(DescriptorError::Incomplete {
-                received_bytes: 34,
+                received_length_bytes: 34,
                 total_length: 0x122,
             })
         );
@@ -1629,7 +1635,7 @@ mod tests {
         assert_eq!(endpoint.number(), 1);
         assert_eq!(endpoint.direction(), Direction::DeviceToHost);
         assert_eq!(endpoint.transfer_type(), TransferType::Isochronous);
-        assert_eq!(endpoint.maximum_packet_bytes, 0x400);
+        assert_eq!(endpoint.maximum_packet_size_bytes, 0x400);
         for (attributes, transfer_type) in [
             (0, TransferType::Control),
             (1, TransferType::Isochronous),
@@ -1722,12 +1728,12 @@ mod accessor_tests {
         let value = EndpointDescriptor {
             number_and_direction: 10,
             attributes: 17,
-            maximum_packet_bytes: 314,
+            maximum_packet_size_bytes: 314,
             interval: 31,
         };
         assert_eq!(value.number_and_direction(), 10);
         assert_eq!(value.attributes(), 17);
-        assert_eq!(value.maximum_packet_bytes(), 314);
+        assert_eq!(value.maximum_packet_size_bytes(), 314);
         assert_eq!(value.interval(), 31);
     }
 }

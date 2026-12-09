@@ -18,4 +18,4 @@ index 6387bd9..e5b134c 100644
 -                && endpoint.direction() == Direction::DeviceToHost
                  && endpoint.number() != 0 =>
              {
-                 if endpoint.maximum_packet_bytes() < MINIMUM_REPORT_BYTES as u16 {
+                 if endpoint.maximum_packet_size_bytes() < MINIMUM_REPORT_BYTES as u16 {

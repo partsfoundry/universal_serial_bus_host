@@ -207,7 +207,7 @@ pub enum StatusReplyError {
     #[non_exhaustive]
     Truncated {
         /// How many bytes arrived.
-        received_bytes: usize,
+        received_length_bytes: usize,
     },
     /// The reply sets a bit the specification reserves, in the status word, the change word or
     /// both. Both words are given as the hub sent them.
@@ -224,9 +224,11 @@ pub enum StatusReplyError {
 impl core::fmt::Display for StatusReplyError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Self::Truncated { received_bytes } => write!(
+            Self::Truncated {
+                received_length_bytes,
+            } => write!(
                 f,
-                "status reply of {received_bytes} bytes is shorter than its four bytes"
+                "status reply of {received_length_bytes} bytes is shorter than its four bytes"
             ),
             Self::ReservedBits {
                 status_word,
@@ -253,9 +255,9 @@ pub enum StatusChangeBitmapError {
     #[non_exhaustive]
     Truncated {
         /// How many bytes arrived.
-        received_bytes: usize,
+        received_length_bytes: usize,
         /// How many the hub's port count needs.
-        bitmap_bytes: usize,
+        bitmap_size_bytes: usize,
     },
     /// The bitmap sets a bit past the hub's last port, naming a port the hub does not have.
     #[non_exhaustive]
@@ -272,12 +274,12 @@ impl core::fmt::Display for StatusChangeBitmapError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Truncated {
-                received_bytes,
-                bitmap_bytes,
+                received_length_bytes,
+                bitmap_size_bytes,
             } => write!(
                 f,
-                "status change bitmap of {received_bytes} bytes is shorter than the \
-                 {bitmap_bytes} bytes its ports need"
+                "status change bitmap of {received_length_bytes} bytes is shorter than the \
+                 {bitmap_size_bytes} bytes its ports need"
             ),
             Self::PortPastCount { port, ports } => write!(
                 f,
@@ -310,7 +312,7 @@ pub struct Hub {
     /// reserved bits 6:4 of `bEndpointAddress` are cleared.
     endpoint: u8,
     /// The endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0); at least 1.
-    maximum_packet_bytes: u16,
+    maximum_packet_size_bytes: u16,
     /// `bInterval` as the device sent it.
     interval: u8,
 }
@@ -346,8 +348,8 @@ impl Hub {
 
     /// The endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0); at least 1.
     #[must_use]
-    pub const fn maximum_packet_bytes(&self) -> u16 {
-        self.maximum_packet_bytes
+    pub const fn maximum_packet_size_bytes(&self) -> u16 {
+        self.maximum_packet_size_bytes
     }
 
     /// `bInterval` as the device sent it.
@@ -383,7 +385,7 @@ impl Hub {
 /// ];
 /// let hub = find_hub(&configuration)?;
 /// assert_eq!((hub.configuration(), hub.interface(), hub.endpoint()), (1, 0, 0x81));
-/// assert_eq!((hub.maximum_packet_bytes(), hub.interval()), (2, 0xff));
+/// assert_eq!((hub.maximum_packet_size_bytes(), hub.interval()), (2, 0xff));
 /// # Ok(())
 /// # }
 /// ```
@@ -404,14 +406,14 @@ pub fn find_hub(configuration: &[u8]) -> Result<Hub, HubError> {
                 && endpoint.transfer_type() == TransferType::Interrupt
                 && endpoint.direction() == Direction::DeviceToHost
                 && endpoint.number() != 0
-                && endpoint.maximum_packet_bytes() != 0 =>
+                && endpoint.maximum_packet_size_bytes() != 0 =>
             {
                 return Ok(Hub {
                     configuration: header.value(),
                     interface: interface.number(),
                     protocol: interface.protocol(),
                     endpoint: endpoint.number_and_direction(),
-                    maximum_packet_bytes: endpoint.maximum_packet_bytes(),
+                    maximum_packet_size_bytes: endpoint.maximum_packet_size_bytes(),
                     interval: endpoint.interval(),
                 });
             }
@@ -440,7 +442,7 @@ fn status_words(
 ) -> Result<(u16, u16), StatusReplyError> {
     if bytes.len() < STATUS_REPLY_BYTES {
         return Err(StatusReplyError::Truncated {
-            received_bytes: bytes.len(),
+            received_length_bytes: bytes.len(),
         });
     }
     let status_word = u16::from_le_bytes([bytes[0], bytes[1]]);
@@ -1653,14 +1655,14 @@ mod accessor_tests {
             interface: 17,
             protocol: 24,
             endpoint: 31,
-            maximum_packet_bytes: 328,
+            maximum_packet_size_bytes: 328,
             interval: 45,
         };
         assert_eq!(value.configuration(), 10);
         assert_eq!(value.interface(), 17);
         assert_eq!(value.protocol(), 24);
         assert_eq!(value.endpoint(), 31);
-        assert_eq!(value.maximum_packet_bytes(), 328);
+        assert_eq!(value.maximum_packet_size_bytes(), 328);
         assert_eq!(value.interval(), 45);
     }
 }

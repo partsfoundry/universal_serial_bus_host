@@ -192,7 +192,7 @@ pub struct AbstractControlModel {
     /// reserved bits 6:4 of `bEndpointAddress` cleared.
     notification_endpoint: u8,
     /// The notification endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0), at least 1.
-    notification_maximum_packet_bytes: u16,
+    notification_maximum_packet_size_bytes: u16,
     /// The notification endpoint's `bInterval`, as the device sent it.
     notification_interval: u8,
     /// The data interface's number, as the union names it.
@@ -200,11 +200,11 @@ pub struct AbstractControlModel {
     /// The bulk `IN` endpoint's number and direction, with the reserved bits cleared.
     bulk_in_endpoint: u8,
     /// The bulk `IN` endpoint's packet size in bytes, at least 1.
-    bulk_in_maximum_packet_bytes: u16,
+    bulk_in_maximum_packet_size_bytes: u16,
     /// The bulk `OUT` endpoint's number and direction, with the reserved bits cleared.
     bulk_out_endpoint: u8,
     /// The bulk `OUT` endpoint's packet size in bytes, at least 1.
-    bulk_out_maximum_packet_bytes: u16,
+    bulk_out_maximum_packet_size_bytes: u16,
 }
 
 impl AbstractControlModel {
@@ -243,8 +243,8 @@ impl AbstractControlModel {
 
     /// The notification endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0), at least 1.
     #[must_use]
-    pub const fn notification_maximum_packet_bytes(&self) -> u16 {
-        self.notification_maximum_packet_bytes
+    pub const fn notification_maximum_packet_size_bytes(&self) -> u16 {
+        self.notification_maximum_packet_size_bytes
     }
 
     /// The notification endpoint's `bInterval`, as the device sent it.
@@ -267,8 +267,8 @@ impl AbstractControlModel {
 
     /// The bulk `IN` endpoint's packet size in bytes, at least 1.
     #[must_use]
-    pub const fn bulk_in_maximum_packet_bytes(&self) -> u16 {
-        self.bulk_in_maximum_packet_bytes
+    pub const fn bulk_in_maximum_packet_size_bytes(&self) -> u16 {
+        self.bulk_in_maximum_packet_size_bytes
     }
 
     /// The bulk `OUT` endpoint's number and direction, with the reserved bits cleared.
@@ -279,8 +279,8 @@ impl AbstractControlModel {
 
     /// The bulk `OUT` endpoint's packet size in bytes, at least 1.
     #[must_use]
-    pub const fn bulk_out_maximum_packet_bytes(&self) -> u16 {
-        self.bulk_out_maximum_packet_bytes
+    pub const fn bulk_out_maximum_packet_size_bytes(&self) -> u16 {
+        self.bulk_out_maximum_packet_size_bytes
     }
 }
 
@@ -303,7 +303,7 @@ fn is_usable(
     endpoint.transfer_type() == transfer_type
         && endpoint.direction() == direction
         && endpoint.number() != 0
-        && endpoint.maximum_packet_bytes() != 0
+        && endpoint.maximum_packet_size_bytes() != 0
 }
 
 /// The communications interface the walk is inside, and what it has shown so far.
@@ -541,13 +541,13 @@ fn serial_port(
         protocol: ready.control.protocol(),
         capabilities: ready.capabilities,
         notification_endpoint: ready.notification.number_and_direction(),
-        notification_maximum_packet_bytes: ready.notification.maximum_packet_bytes(),
+        notification_maximum_packet_size_bytes: ready.notification.maximum_packet_size_bytes(),
         notification_interval: ready.notification.interval(),
         data_interface: ready.data_interface,
         bulk_in_endpoint: bulk_in.number_and_direction(),
-        bulk_in_maximum_packet_bytes: bulk_in.maximum_packet_bytes(),
+        bulk_in_maximum_packet_size_bytes: bulk_in.maximum_packet_size_bytes(),
         bulk_out_endpoint: bulk_out.number_and_direction(),
-        bulk_out_maximum_packet_bytes: bulk_out.maximum_packet_bytes(),
+        bulk_out_maximum_packet_size_bytes: bulk_out.maximum_packet_size_bytes(),
     }
 }
 
@@ -731,7 +731,7 @@ pub enum LineCodingError {
     #[non_exhaustive]
     WrongLength {
         /// How many bytes there were.
-        received_bytes: usize,
+        received_length_bytes: usize,
     },
     /// `bCharFormat` above 2.
     #[non_exhaustive]
@@ -757,8 +757,10 @@ pub enum LineCodingError {
 impl core::fmt::Display for LineCodingError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Self::WrongLength { received_bytes } => {
-                write!(f, "a line coding of {received_bytes} bytes, not 7")
+            Self::WrongLength {
+                received_length_bytes,
+            } => {
+                write!(f, "a line coding of {received_length_bytes} bytes, not 7")
             }
             Self::UndefinedStopBits { code } => write!(f, "undefined stop bits code {code}"),
             Self::UndefinedParity { code } => write!(f, "undefined parity code {code}"),
@@ -841,7 +843,7 @@ impl LineCoding {
     pub fn parse(bytes: &[u8]) -> Result<LineCoding, LineCodingError> {
         let &[rate_0, rate_1, rate_2, rate_3, stop_bits, parity, data_bits] = bytes else {
             return Err(LineCodingError::WrongLength {
-                received_bytes: bytes.len(),
+                received_length_bytes: bytes.len(),
             });
         };
         let stop_bits = match stop_bits {
@@ -920,7 +922,7 @@ pub enum SerialStateError {
     #[non_exhaustive]
     WrongLength {
         /// How many bytes there were.
-        received_bytes: usize,
+        received_length_bytes: usize,
     },
     /// A header other than a class notification from an interface, with `bNotification` 0x20,
     /// `wValue` 0 and `wLength` 2. Another notification (`NETWORK_CONNECTION`,
@@ -938,10 +940,12 @@ pub enum SerialStateError {
 impl core::fmt::Display for SerialStateError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Self::WrongLength { received_bytes } => {
+            Self::WrongLength {
+                received_length_bytes,
+            } => {
                 write!(
                     f,
-                    "a serial state notification of {received_bytes} bytes, not 10"
+                    "a serial state notification of {received_length_bytes} bytes, not 10"
                 )
             }
             Self::NotSerialState => f.write_str("not a serial state notification"),
@@ -1004,7 +1008,9 @@ impl SerialState {
         else {
             return Err(match bytes.len() {
                 SERIAL_STATE_NOTIFICATION_BYTES => SerialStateError::NotSerialState,
-                received_bytes => SerialStateError::WrongLength { received_bytes },
+                received_length_bytes => SerialStateError::WrongLength {
+                    received_length_bytes,
+                },
             });
         };
         let class_from_interface = RequestType::new(
@@ -1108,7 +1114,7 @@ pub struct SerialStateReassembler {
     bytes: [u8; SERIAL_STATE_NOTIFICATION_BYTES],
     /// How many bytes of it have arrived. Past ten only for a longer notification, whose bytes
     /// past the tenth are counted and not kept.
-    received_bytes: usize,
+    received_length_bytes: usize,
 }
 
 impl SerialStateReassembler {
@@ -1116,7 +1122,7 @@ impl SerialStateReassembler {
     pub const fn new() -> SerialStateReassembler {
         SerialStateReassembler {
             bytes: [0; SERIAL_STATE_NOTIFICATION_BYTES],
-            received_bytes: 0,
+            received_length_bytes: 0,
         }
     }
 
@@ -1126,39 +1132,48 @@ impl SerialStateReassembler {
     /// # Errors
     ///
     /// - [`SerialStateError::WrongLength`] when a packet runs past the end the header's `wLength`
-    ///   sets, or when a zero-length packet ends the transfer before that end. `received_bytes`
+    ///   sets, or when a zero-length packet ends the transfer before that end. `received_length_bytes`
     ///   counts the notification's bytes, this packet's included.
     /// - [`SerialStateError::NotSerialState`] for a whole notification of another kind, or a
     ///   `SERIAL_STATE` header whose `wLength` is not 2.
     /// - [`SerialStateError::ReservedBits`] as [`SerialState::parse`] answers it.
     pub fn push_packet(&mut self, packet: &[u8]) -> Result<Option<SerialState>, SerialStateError> {
-        let received_bytes = self.received_bytes.saturating_add(packet.len());
+        let received_length_bytes = self.received_length_bytes.saturating_add(packet.len());
         if packet.is_empty() {
             *self = SerialStateReassembler::new();
-            return match received_bytes {
+            return match received_length_bytes {
                 0 => Ok(None),
-                received_bytes => Err(SerialStateError::WrongLength { received_bytes }),
+                received_length_bytes => Err(SerialStateError::WrongLength {
+                    received_length_bytes,
+                }),
             };
         }
-        for (slot, &byte) in self.bytes.iter_mut().skip(self.received_bytes).zip(packet) {
+        for (slot, &byte) in self
+            .bytes
+            .iter_mut()
+            .skip(self.received_length_bytes)
+            .zip(packet)
+        {
             *slot = byte;
         }
-        if received_bytes < NOTIFICATION_HEADER_BYTES {
-            self.received_bytes = received_bytes;
+        if received_length_bytes < NOTIFICATION_HEADER_BYTES {
+            self.received_length_bytes = received_length_bytes;
             return Ok(None);
         }
-        let notification_bytes = NOTIFICATION_HEADER_BYTES
+        let notification_length_bytes = NOTIFICATION_HEADER_BYTES
             + usize::from(u16::from_le_bytes([self.bytes[6], self.bytes[7]]));
-        if received_bytes < notification_bytes {
-            self.received_bytes = received_bytes;
+        if received_length_bytes < notification_length_bytes {
+            self.received_length_bytes = received_length_bytes;
             return Ok(None);
         }
         let bytes = self.bytes;
         *self = SerialStateReassembler::new();
-        if received_bytes > notification_bytes {
-            return Err(SerialStateError::WrongLength { received_bytes });
+        if received_length_bytes > notification_length_bytes {
+            return Err(SerialStateError::WrongLength {
+                received_length_bytes,
+            });
         }
-        if notification_bytes != SERIAL_STATE_NOTIFICATION_BYTES {
+        if notification_length_bytes != SERIAL_STATE_NOTIFICATION_BYTES {
             return Err(SerialStateError::NotSerialState);
         }
         SerialState::parse(&bytes).map(Some)
@@ -1237,13 +1252,13 @@ mod tests {
                 protocol: 1,
                 capabilities: CAPABILITY_LINE_CODING | CAPABILITY_SEND_BREAK,
                 notification_endpoint: 0x83,
-                notification_maximum_packet_bytes: 10,
+                notification_maximum_packet_size_bytes: 10,
                 notification_interval: 32,
                 data_interface: 1,
                 bulk_in_endpoint: 0x81,
-                bulk_in_maximum_packet_bytes: 512,
+                bulk_in_maximum_packet_size_bytes: 512,
                 bulk_out_endpoint: 0x02,
-                bulk_out_maximum_packet_bytes: 512,
+                bulk_out_maximum_packet_size_bytes: 512,
             }
         );
     }
@@ -1270,7 +1285,7 @@ mod tests {
         assert_eq!(
             (
                 serial.notification_endpoint,
-                serial.notification_maximum_packet_bytes,
+                serial.notification_maximum_packet_size_bytes,
                 serial.notification_interval
             ),
             (0x81, 16, 32)
@@ -1281,8 +1296,8 @@ mod tests {
         );
         assert_eq!(
             (
-                serial.bulk_in_maximum_packet_bytes,
-                serial.bulk_out_maximum_packet_bytes
+                serial.bulk_in_maximum_packet_size_bytes,
+                serial.bulk_out_maximum_packet_size_bytes
             ),
             (64, 64)
         );
@@ -1519,11 +1534,15 @@ mod tests {
         use LineCodingError::*;
         assert_eq!(
             LineCoding::parse(&[0; 6]),
-            Err(WrongLength { received_bytes: 6 })
+            Err(WrongLength {
+                received_length_bytes: 6
+            })
         );
         assert_eq!(
             LineCoding::parse(&[0; 8]),
-            Err(WrongLength { received_bytes: 8 })
+            Err(WrongLength {
+                received_length_bytes: 8
+            })
         );
         assert_eq!(
             LineCoding::parse(&[0, 0, 0, 0, 3, 0, 8]),
@@ -1573,7 +1592,9 @@ mod tests {
         assert!(SerialState::parse(&good).is_ok());
         assert_eq!(
             SerialState::parse(&good[..9]),
-            Err(WrongLength { received_bytes: 9 })
+            Err(WrongLength {
+                received_length_bytes: 9
+            })
         );
         // Each header byte changed: request type, notification, value, length.
         for (index, value) in [(0, 0x21), (1, 0x01), (2, 1), (3, 1), (6, 3), (7, 1)] {
@@ -1599,14 +1620,14 @@ mod tests {
         );
     }
 
-    /// Every packet of a notification fed in order, `packet_bytes` at a time.
+    /// Every packet of a notification fed in order, `packet_length_bytes` at a time.
     fn reassemble(
         notification: &[u8],
-        packet_bytes: usize,
+        packet_length_bytes: usize,
     ) -> Result<Option<SerialState>, SerialStateError> {
         let mut reassembler = SerialStateReassembler::new();
         let mut answer = Ok(None);
-        for (index, packet) in notification.chunks(packet_bytes).enumerate() {
+        for (index, packet) in notification.chunks(packet_length_bytes).enumerate() {
             assert_eq!(answer, Ok(None), "an answer before packet {index}");
             answer = reassembler.push_packet(packet);
         }
@@ -1618,11 +1639,11 @@ mod tests {
     fn the_reassembler_answers_a_state_split_at_any_width() {
         let notification = [0xa1, 0x20, 0, 0, 3, 0, 2, 0, 0x41, 0];
         let whole = SerialState::parse(&notification);
-        for packet_bytes in 1..=10 {
+        for packet_length_bytes in 1..=10 {
             assert_eq!(
-                reassemble(&notification, packet_bytes),
+                reassemble(&notification, packet_length_bytes),
                 whole.map(Some),
-                "packets of {packet_bytes}"
+                "packets of {packet_length_bytes}"
             );
         }
         let mut reserved = notification;
@@ -1673,7 +1694,9 @@ mod tests {
         );
         assert_eq!(
             reassembler.push_packet(&[0, 0, 0, 0]),
-            Err(SerialStateError::WrongLength { received_bytes: 12 })
+            Err(SerialStateError::WrongLength {
+                received_length_bytes: 12
+            })
         );
         assert_eq!(reassembler, SerialStateReassembler::new());
         // A zero-length packet ends the transfer: before the end it is a refusal, and between
@@ -1682,7 +1705,9 @@ mod tests {
         assert_eq!(reassembler.push_packet(&[0xa1, 0x20, 0, 0, 0]), Ok(None));
         assert_eq!(
             reassembler.push_packet(&[]),
-            Err(SerialStateError::WrongLength { received_bytes: 5 })
+            Err(SerialStateError::WrongLength {
+                received_length_bytes: 5
+            })
         );
         assert_eq!(reassembler, SerialStateReassembler::new());
         assert_eq!(
@@ -1691,7 +1716,9 @@ mod tests {
         );
         assert_eq!(
             reassembler.push_packet(&[]),
-            Err(SerialStateError::WrongLength { received_bytes: 9 })
+            Err(SerialStateError::WrongLength {
+                received_length_bytes: 9
+            })
         );
         assert_eq!(
             SerialStateReassembler::default(),
@@ -1724,7 +1751,10 @@ mod tests {
             "data interface 1 lacks a bulk in or a bulk out endpoint"
         );
         assert_eq!(
-            LineCodingError::WrongLength { received_bytes: 6 }.to_string(),
+            LineCodingError::WrongLength {
+                received_length_bytes: 6
+            }
+            .to_string(),
             "a line coding of 6 bytes, not 7"
         );
         assert_eq!(
@@ -1740,7 +1770,10 @@ mod tests {
             "undefined data bits 9"
         );
         assert_eq!(
-            SerialStateError::WrongLength { received_bytes: 9 }.to_string(),
+            SerialStateError::WrongLength {
+                received_length_bytes: 9
+            }
+            .to_string(),
             "a serial state notification of 9 bytes, not 10"
         );
         assert_eq!(
@@ -1826,9 +1859,9 @@ mod verification {
                 "a bulk OUT endpoint, never endpoint zero"
             );
             assert!(
-                serial.notification_maximum_packet_bytes != 0
-                    && serial.bulk_in_maximum_packet_bytes != 0
-                    && serial.bulk_out_maximum_packet_bytes != 0,
+                serial.notification_maximum_packet_size_bytes != 0
+                    && serial.bulk_in_maximum_packet_size_bytes != 0
+                    && serial.bulk_out_maximum_packet_size_bytes != 0,
                 "packets of a byte or more"
             );
         }
@@ -1898,25 +1931,25 @@ mod accessor_tests {
             protocol: 24,
             capabilities: 31,
             notification_endpoint: 38,
-            notification_maximum_packet_bytes: 335,
+            notification_maximum_packet_size_bytes: 335,
             notification_interval: 52,
             data_interface: 59,
             bulk_in_endpoint: 66,
-            bulk_in_maximum_packet_bytes: 363,
+            bulk_in_maximum_packet_size_bytes: 363,
             bulk_out_endpoint: 80,
-            bulk_out_maximum_packet_bytes: 377,
+            bulk_out_maximum_packet_size_bytes: 377,
         };
         assert_eq!(value.configuration(), 10);
         assert_eq!(value.control_interface(), 17);
         assert_eq!(value.protocol(), 24);
         assert_eq!(value.capabilities(), 31);
         assert_eq!(value.notification_endpoint(), 38);
-        assert_eq!(value.notification_maximum_packet_bytes(), 335);
+        assert_eq!(value.notification_maximum_packet_size_bytes(), 335);
         assert_eq!(value.notification_interval(), 52);
         assert_eq!(value.data_interface(), 59);
         assert_eq!(value.bulk_in_endpoint(), 66);
-        assert_eq!(value.bulk_in_maximum_packet_bytes(), 363);
+        assert_eq!(value.bulk_in_maximum_packet_size_bytes(), 363);
         assert_eq!(value.bulk_out_endpoint(), 80);
-        assert_eq!(value.bulk_out_maximum_packet_bytes(), 377);
+        assert_eq!(value.bulk_out_maximum_packet_size_bytes(), 377);
     }
 }

@@ -72,7 +72,7 @@ fn the_captured_hub_descriptor_reads_as_qemu_declares_it() {
     assert_eq!(hub.power_on_to_power_good_code(), 1);
     assert_eq!(hub.power_on_to_power_good_milliseconds(), 2);
     assert_eq!(hub.controller_current_milliamperes(), 0);
-    assert_eq!(hub.status_change_bytes(), 2);
+    assert_eq!(hub.status_change_bitmap_size_bytes(), 2);
     for number in 1..=8 {
         assert_eq!(hub.is_device_removable(port(number)), Some(true));
     }
@@ -89,12 +89,14 @@ fn the_captured_configuration_finds_the_status_change_endpoint() {
             interface: 0,
             protocol: PROTOCOL_FULL_SPEED_HUB,
             endpoint: 0x81,
-            maximum_packet_bytes: 2,
+            maximum_packet_size_bytes: 2,
             interval: 0xff,
         }
     );
     let descriptor = HubDescriptor::parse(&QEMU_USB_HUB_DESCRIPTOR).unwrap();
-    assert!(usize::from(hub.maximum_packet_bytes) >= descriptor.status_change_bytes());
+    assert!(
+        usize::from(hub.maximum_packet_size_bytes) >= descriptor.status_change_bitmap_size_bytes()
+    );
 }
 
 #[test]
@@ -339,7 +341,7 @@ fn the_status_parsers_refuse_short_replies_and_reserved_bits() {
     for length in 0..STATUS_REPLY_BYTES {
         let bytes = [0x01, 0x01, 0x01, 0x00];
         let truncated = StatusReplyError::Truncated {
-            received_bytes: length,
+            received_length_bytes: length,
         };
         assert_eq!(PortStatus::parse(&bytes[..length]), Err(truncated));
         assert_eq!(HubStatus::parse(&bytes[..length]), Err(truncated));
@@ -440,9 +442,9 @@ fn the_hub_descriptor_parser_refuses_what_is_not_one() {
     // truncated, not malformed.
     let sixteen = [10, 0x29, 16, 0, 0, 1, 0, 0, 0];
     assert_eq!(HubDescriptor::parse(&sixteen), truncated);
-    assert_eq!(hub_of(16).status_change_bytes(), 3);
-    assert_eq!(hub_of(255).status_change_bytes(), 32);
-    assert_eq!(hub_of(7).status_change_bytes(), 1);
+    assert_eq!(hub_of(16).status_change_bitmap_size_bytes(), 3);
+    assert_eq!(hub_of(255).status_change_bitmap_size_bytes(), 32);
+    assert_eq!(hub_of(7).status_change_bitmap_size_bytes(), 1);
 }
 
 #[test]
@@ -543,15 +545,15 @@ fn the_bitmap_reader_refuses_short_bitmaps_and_ports_past_the_count() {
     assert_eq!(
         hub.status_changes(&[0x08]).unwrap_err(),
         StatusChangeBitmapError::Truncated {
-            received_bytes: 1,
-            bitmap_bytes: 2
+            received_length_bytes: 1,
+            bitmap_size_bytes: 2
         }
     );
     assert_eq!(
         hub.status_changes(&[]).unwrap_err(),
         StatusChangeBitmapError::Truncated {
-            received_bytes: 0,
-            bitmap_bytes: 2
+            received_length_bytes: 0,
+            bitmap_size_bytes: 2
         }
     );
     for bit in 1..8 {
@@ -643,7 +645,7 @@ fn find_hub_reads_a_high_speed_hub_with_one_translator() {
     ];
     let hub = find_hub(&configuration).unwrap();
     assert_eq!(hub.protocol, PROTOCOL_SINGLE_TRANSACTION_TRANSLATOR);
-    assert_eq!((hub.maximum_packet_bytes, hub.interval), (1, 12));
+    assert_eq!((hub.maximum_packet_size_bytes, hub.interval), (1, 12));
     assert_ne!(hub.protocol, PROTOCOL_MULTIPLE_TRANSACTION_TRANSLATORS);
 }
 
@@ -685,7 +687,9 @@ fn the_refusals_name_their_fact() {
 fn the_status_reply_refusals_name_their_fact() {
     let cases = [
         (
-            StatusReplyError::Truncated { received_bytes: 2 },
+            StatusReplyError::Truncated {
+                received_length_bytes: 2,
+            },
             "status reply of 2 bytes is shorter than its four bytes".to_string(),
         ),
         (
@@ -707,8 +711,8 @@ fn the_bitmap_refusals_name_their_fact() {
     let cases = [
         (
             StatusChangeBitmapError::Truncated {
-                received_bytes: 1,
-                bitmap_bytes: 2,
+                received_length_bytes: 1,
+                bitmap_size_bytes: 2,
             },
             "status change bitmap of 1 bytes is shorter than the 2 bytes its ports need"
                 .to_string(),
@@ -1200,7 +1204,9 @@ fn a_refused_status_reply_ends_the_plan() {
     assert_eq!(
         plan.advance(&[1, 1]),
         Err(PortConnectionError::StatusReply(
-            StatusReplyError::Truncated { received_bytes: 2 }
+            StatusReplyError::Truncated {
+                received_length_bytes: 2
+            }
         ))
     );
     assert!(matches!(
@@ -1214,7 +1220,9 @@ fn a_refused_status_reply_ends_the_plan() {
 #[test]
 fn each_refusal_prints_one_line() {
     for refusal in [
-        PortConnectionError::StatusReply(StatusReplyError::Truncated { received_bytes: 0 }),
+        PortConnectionError::StatusReply(StatusReplyError::Truncated {
+            received_length_bytes: 0,
+        }),
         PortConnectionError::NotPowered,
         PortConnectionError::ConnectionUnstable,
         PortConnectionError::ResetTimedOut,
@@ -1224,7 +1232,9 @@ fn each_refusal_prints_one_line() {
         assert!(!line.is_empty() && !line.contains('\n') && !line.ends_with('.'));
         assert!(core::error::Error::source(&refusal).is_none());
     }
-    let truncated = StatusReplyError::Truncated { received_bytes: 3 };
+    let truncated = StatusReplyError::Truncated {
+        received_length_bytes: 3,
+    };
     assert_eq!(
         PortConnectionError::from(truncated),
         PortConnectionError::StatusReply(truncated)

@@ -670,7 +670,7 @@ pub enum StandardStatusError {
     #[non_exhaustive]
     Truncated {
         /// How many bytes arrived.
-        received_bytes: usize,
+        received_length_bytes: usize,
     },
     /// The reply sets a bit the specification reserves.
     #[non_exhaustive]
@@ -684,9 +684,11 @@ pub enum StandardStatusError {
 impl core::fmt::Display for StandardStatusError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Self::Truncated { received_bytes } => write!(
+            Self::Truncated {
+                received_length_bytes,
+            } => write!(
                 f,
-                "status reply of {received_bytes} bytes is shorter than its two bytes"
+                "status reply of {received_length_bytes} bytes is shorter than its two bytes"
             ),
             Self::ReservedBits { status_word } => {
                 write!(f, "status reply sets reserved bits: {status_word:#06x}")
@@ -702,7 +704,7 @@ impl core::error::Error for StandardStatusError {}
 fn status_word(bytes: &[u8], defined: u16) -> Result<u16, StandardStatusError> {
     let Some(&[low, high]) = bytes.first_chunk::<STANDARD_STATUS_REPLY_BYTES>() else {
         return Err(StandardStatusError::Truncated {
-            received_bytes: bytes.len(),
+            received_length_bytes: bytes.len(),
         });
     };
     let status_word = u16::from_le_bytes([low, high]);
@@ -1013,7 +1015,9 @@ mod tests {
                 Err(error) => assert!(word > 1 && error == refused),
             }
         }
-        let short = StandardStatusError::Truncated { received_bytes: 1 };
+        let short = StandardStatusError::Truncated {
+            received_length_bytes: 1,
+        };
         assert_eq!(DeviceStatus::parse(&[1]), Err(short));
         assert_eq!(EndpointStatus::parse(&[1]), Err(short));
         assert!(DeviceStatus::parse(&[1, 0, 0xff]).is_ok());
@@ -1026,7 +1030,10 @@ mod tests {
         extern crate std;
         use std::string::ToString;
         assert_eq!(
-            StandardStatusError::Truncated { received_bytes: 1 }.to_string(),
+            StandardStatusError::Truncated {
+                received_length_bytes: 1
+            }
+            .to_string(),
             "status reply of 1 bytes is shorter than its two bytes"
         );
         assert_eq!(

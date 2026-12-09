@@ -294,7 +294,9 @@ fn an_invalid_status_runs_reset_recovery_without_a_retry() {
     let cases: [(&[u8], CommandStatusError); 5] = [
         (
             &status(0, 0)[..12],
-            CommandStatusError::WrongLength { received_bytes: 12 },
+            CommandStatusError::WrongLength {
+                received_length_bytes: 12,
+            },
         ),
         (
             &status_with(super::super::COMMAND_BLOCK_WRAPPER_SIGNATURE, TAG, 0, 0),
@@ -318,7 +320,7 @@ fn an_invalid_status_runs_reset_recovery_without_a_retry() {
             CommandStatusError::ResidueTooLarge {
                 status: 0,
                 residue_bytes: 513,
-                data_transfer_bytes: 512,
+                data_transfer_length_bytes: 512,
             },
         ),
     ];
@@ -482,7 +484,9 @@ fn the_tolerances_do_not_rescue_a_wrong_length_or_an_undefined_status() {
     for (reply, error) in [
         (
             &long[..],
-            CommandStatusError::WrongLength { received_bytes: 14 },
+            CommandStatusError::WrongLength {
+                received_length_bytes: 14,
+            },
         ),
         (
             &undefined[..],
