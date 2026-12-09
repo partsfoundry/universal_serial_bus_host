@@ -261,7 +261,7 @@ pub struct BulkOnlyTransaction {
     /// The departures the caller allows.
     tolerances: WireTolerances,
     /// The bytes the data stage moved, at most the wrapper's length.
-    transferred_bytes: u32,
+    transferred_length_bytes: u32,
     /// Where it stands.
     state: State,
 }
@@ -288,7 +288,7 @@ impl BulkOnlyTransaction {
         BulkOnlyTransaction {
             wrapper,
             tolerances,
-            transferred_bytes: 0,
+            transferred_length_bytes: 0,
             state: State::Command,
         }
     }
@@ -319,7 +319,7 @@ impl BulkOnlyTransaction {
             },
             State::Data => Action::TransferData {
                 direction: self.wrapper.direction,
-                bytes: self.wrapper.data_transfer_bytes,
+                bytes: self.wrapper.data_transfer_length_bytes,
             },
             State::DataClear => Action::ClearHalt {
                 direction: self.wrapper.direction,
@@ -394,7 +394,7 @@ impl BulkOnlyTransaction {
     fn after_command(&self, completion: Completion<'_>) -> State {
         match completion {
             Completion::Transferred { bytes } if bytes as usize == COMMAND_BLOCK_WRAPPER_BYTES => {
-                if self.wrapper.data_transfer_bytes == 0 {
+                if self.wrapper.data_transfer_length_bytes == 0 {
                     State::Status { retried: false }
                 } else {
                     State::Data
@@ -407,8 +407,10 @@ impl BulkOnlyTransaction {
     /// After the data stage: the status, a clear of the stalled endpoint, or reset recovery.
     fn after_data(&mut self, completion: Completion<'_>) -> State {
         match completion {
-            Completion::Transferred { bytes } if bytes <= self.wrapper.data_transfer_bytes => {
-                self.transferred_bytes = bytes;
+            Completion::Transferred { bytes }
+                if bytes <= self.wrapper.data_transfer_length_bytes =>
+            {
+                self.transferred_length_bytes = bytes;
                 State::Status { retried: false }
             }
             Completion::Stalled => State::DataClear,
@@ -454,7 +456,8 @@ impl BulkOnlyTransaction {
             bytes[4..8].copy_from_slice(&self.wrapper.tag.to_le_bytes());
         }
         if tolerances.ignore_residue {
-            let remaining_bytes = self.wrapper.data_transfer_bytes - self.transferred_bytes;
+            let remaining_bytes =
+                self.wrapper.data_transfer_length_bytes - self.transferred_length_bytes;
             bytes[8..12].copy_from_slice(&remaining_bytes.to_le_bytes());
         }
         self.wrapper.check_status(&bytes)

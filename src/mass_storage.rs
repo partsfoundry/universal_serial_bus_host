@@ -192,12 +192,12 @@ pub struct MassStorage {
     /// reserved bits 6:4 of `bEndpointAddress` cleared.
     bulk_in_endpoint: u8,
     /// The bulk `IN` endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0), at least 1.
-    bulk_in_maximum_packet_bytes: u16,
+    bulk_in_maximum_packet_size_bytes: u16,
     /// The bulk `OUT` endpoint's number and direction (`0x02` for endpoint 2 `OUT`), with the
     /// reserved bits cleared.
     bulk_out_endpoint: u8,
     /// The bulk `OUT` endpoint's packet size in bytes, at least 1.
-    bulk_out_maximum_packet_bytes: u16,
+    bulk_out_maximum_packet_size_bytes: u16,
 }
 
 impl MassStorage {
@@ -230,8 +230,8 @@ impl MassStorage {
 
     /// The bulk `IN` endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0), at least 1.
     #[must_use]
-    pub const fn bulk_in_maximum_packet_bytes(&self) -> u16 {
-        self.bulk_in_maximum_packet_bytes
+    pub const fn bulk_in_maximum_packet_size_bytes(&self) -> u16 {
+        self.bulk_in_maximum_packet_size_bytes
     }
 
     /// The bulk `OUT` endpoint's number and direction (`0x02` for endpoint 2 `OUT`), with the
@@ -243,8 +243,8 @@ impl MassStorage {
 
     /// The bulk `OUT` endpoint's packet size in bytes, at least 1.
     #[must_use]
-    pub const fn bulk_out_maximum_packet_bytes(&self) -> u16 {
-        self.bulk_out_maximum_packet_bytes
+    pub const fn bulk_out_maximum_packet_size_bytes(&self) -> u16 {
+        self.bulk_out_maximum_packet_size_bytes
     }
 }
 
@@ -298,8 +298,8 @@ struct Candidate {
 /// let storage = find_mass_storage(&configuration)?;
 /// assert_eq!(storage.subclass(), SUBCLASS_SMALL_COMPUTER_SYSTEM_INTERFACE_TRANSPARENT_COMMAND_SET);
 /// assert_eq!((storage.bulk_in_endpoint(), storage.bulk_out_endpoint()), (0x81, 0x02));
-/// assert_eq!(storage.bulk_in_maximum_packet_bytes(), 512);
-/// assert_eq!(storage.bulk_out_maximum_packet_bytes(), 512);
+/// assert_eq!(storage.bulk_in_maximum_packet_size_bytes(), 512);
+/// assert_eq!(storage.bulk_out_maximum_packet_size_bytes(), 512);
 /// # Ok(())
 /// # }
 /// ```
@@ -331,7 +331,7 @@ pub fn find_mass_storage(configuration: &[u8]) -> Result<MassStorage, MassStorag
                 ..
             } if endpoint.transfer_type() == TransferType::Bulk
                 && endpoint.number() != 0
-                && endpoint.maximum_packet_bytes() != 0 =>
+                && endpoint.maximum_packet_size_bytes() != 0 =>
             {
                 let Some(found) = candidate.as_mut() else {
                     continue;
@@ -342,7 +342,7 @@ pub fn find_mass_storage(configuration: &[u8]) -> Result<MassStorage, MassStorag
                 };
                 slot.get_or_insert((
                     endpoint.number_and_direction(),
-                    endpoint.maximum_packet_bytes(),
+                    endpoint.maximum_packet_size_bytes(),
                 ));
                 if let (Some(bulk_in), Some(bulk_out)) = (found.bulk_in, found.bulk_out) {
                     return Ok(MassStorage {
@@ -350,9 +350,9 @@ pub fn find_mass_storage(configuration: &[u8]) -> Result<MassStorage, MassStorag
                         interface: found.interface.number(),
                         subclass: found.interface.subclass(),
                         bulk_in_endpoint: bulk_in.0,
-                        bulk_in_maximum_packet_bytes: bulk_in.1,
+                        bulk_in_maximum_packet_size_bytes: bulk_in.1,
                         bulk_out_endpoint: bulk_out.0,
-                        bulk_out_maximum_packet_bytes: bulk_out.1,
+                        bulk_out_maximum_packet_size_bytes: bulk_out.1,
                     });
                 }
             }
@@ -443,7 +443,7 @@ pub const fn get_maximum_logical_unit(interface: u8) -> SetupPacket {
 pub fn highest_logical_unit(reply: &[u8]) -> Result<LogicalUnit, MaximumLogicalUnitError> {
     let [highest] = *reply else {
         return Err(MaximumLogicalUnitError::WrongLength {
-            received_bytes: reply.len(),
+            received_length_bytes: reply.len(),
         });
     };
     LogicalUnit::new(highest).ok_or(MaximumLogicalUnitError::AboveMaximum {
@@ -462,7 +462,7 @@ pub enum MaximumLogicalUnitError {
     #[non_exhaustive]
     WrongLength {
         /// How many bytes arrived.
-        received_bytes: usize,
+        received_length_bytes: usize,
     },
     /// The reply named a logical unit above [`MAXIMUM_LOGICAL_UNIT`], which four bits of
     /// `bCBWLUN` cannot address.
@@ -477,9 +477,11 @@ pub enum MaximumLogicalUnitError {
 impl core::fmt::Display for MaximumLogicalUnitError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Self::WrongLength { received_bytes } => write!(
+            Self::WrongLength {
+                received_length_bytes,
+            } => write!(
                 f,
-                "a maximum logical unit reply of {received_bytes} bytes, not 1"
+                "a maximum logical unit reply of {received_length_bytes} bytes, not 1"
             ),
             Self::AboveMaximum {
                 highest_logical_unit,
@@ -504,20 +506,20 @@ pub struct CommandBlockWrapper {
     /// `dCBWTag`, which the device echoes in its status.
     tag: u32,
     /// `dCBWDataTransferLength`.
-    data_transfer_bytes: u32,
+    data_transfer_length_bytes: u32,
     /// Bit 7 of `bmCBWFlags`.
     direction: Direction,
     /// `bCBWLUN`.
     logical_unit: LogicalUnit,
-    /// `CBWCB`, zero past `command_block_bytes`.
+    /// `CBWCB`, zero past `command_block_length_bytes`.
     command_block: [u8; MAXIMUM_COMMAND_BLOCK_BYTES],
     /// `bCBWCBLength`, 1 to 16.
-    command_block_bytes: u8,
+    command_block_length_bytes: u8,
 }
 
 impl CommandBlockWrapper {
     /// Build a wrapper. `tag` is the caller's to choose, and the device echoes it; a caller with
-    /// one command in flight at a time may count up from 1. `data_transfer_bytes` is how many
+    /// one command in flight at a time may count up from 1. `data_transfer_length_bytes` is how many
     /// bytes the data stage moves, and `direction` which way: [`Direction::DeviceToHost`] for a
     /// read. Section 5.1 tells the device to ignore the direction when the length is 0.
     ///
@@ -551,7 +553,7 @@ impl CommandBlockWrapper {
     /// ```
     pub fn new(
         tag: u32,
-        data_transfer_bytes: u32,
+        data_transfer_length_bytes: u32,
         direction: Direction,
         logical_unit: LogicalUnit,
         command_block: &[u8],
@@ -561,18 +563,18 @@ impl CommandBlockWrapper {
         }
         if command_block.len() > MAXIMUM_COMMAND_BLOCK_BYTES {
             return Err(CommandBlockError::TooLong {
-                command_block_bytes: command_block.len(),
+                command_block_length_bytes: command_block.len(),
             });
         }
         let mut block = [0u8; MAXIMUM_COMMAND_BLOCK_BYTES];
         block[..command_block.len()].copy_from_slice(command_block);
         Ok(CommandBlockWrapper {
             tag,
-            data_transfer_bytes,
+            data_transfer_length_bytes,
             direction,
             logical_unit,
             command_block: block,
-            command_block_bytes: command_block.len() as u8,
+            command_block_length_bytes: command_block.len() as u8,
         })
     }
 
@@ -603,11 +605,11 @@ impl CommandBlockWrapper {
     /// let read_capacity = [0x25, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     /// let unit = LogicalUnit::FIRST;
     /// let wrapper = CommandBlockWrapper::new(3, 8, Direction::DeviceToHost, unit, &read_capacity);
-    /// assert_eq!(wrapper.map(|w| w.data_transfer_bytes()), Ok(8));
+    /// assert_eq!(wrapper.map(|w| w.data_transfer_length_bytes()), Ok(8));
     /// ```
     #[doc(alias = "dCBWDataTransferLength")]
-    pub fn data_transfer_bytes(&self) -> u32 {
-        self.data_transfer_bytes
+    pub fn data_transfer_length_bytes(&self) -> u32 {
+        self.data_transfer_length_bytes
     }
 
     /// The 31 bytes to send on the bulk `OUT` endpoint, little-endian as section 5.1 lays them
@@ -629,13 +631,13 @@ impl CommandBlockWrapper {
         let mut bytes = [0u8; COMMAND_BLOCK_WRAPPER_BYTES];
         bytes[0..4].copy_from_slice(&COMMAND_BLOCK_WRAPPER_SIGNATURE.to_le_bytes());
         bytes[4..8].copy_from_slice(&self.tag.to_le_bytes());
-        bytes[8..12].copy_from_slice(&self.data_transfer_bytes.to_le_bytes());
+        bytes[8..12].copy_from_slice(&self.data_transfer_length_bytes.to_le_bytes());
         bytes[12] = match self.direction {
             Direction::DeviceToHost => 0x80,
             Direction::HostToDevice => 0x00,
         };
         bytes[13] = self.logical_unit.get();
-        bytes[14] = self.command_block_bytes;
+        bytes[14] = self.command_block_length_bytes;
         bytes[15..].copy_from_slice(&self.command_block);
         bytes
     }
@@ -673,7 +675,7 @@ impl CommandBlockWrapper {
     pub fn check_status(&self, reply: &[u8]) -> Result<CommandStatus, CommandStatusError> {
         let Ok(bytes) = <[u8; COMMAND_STATUS_WRAPPER_BYTES]>::try_from(reply) else {
             return Err(CommandStatusError::WrongLength {
-                received_bytes: reply.len(),
+                received_length_bytes: reply.len(),
             });
         };
         let word = |at: usize| {
@@ -697,11 +699,11 @@ impl CommandBlockWrapper {
             2 => return Ok(CommandStatus::PhaseError),
             status => return Err(CommandStatusError::UndefinedStatus { status }),
         };
-        if residue_bytes > self.data_transfer_bytes {
+        if residue_bytes > self.data_transfer_length_bytes {
             return Err(CommandStatusError::ResidueTooLarge {
                 status: bytes[12],
                 residue_bytes,
-                data_transfer_bytes: self.data_transfer_bytes,
+                data_transfer_length_bytes: self.data_transfer_length_bytes,
             });
         }
         Ok(status)
@@ -722,7 +724,7 @@ pub enum CommandBlockError {
     #[non_exhaustive]
     TooLong {
         /// How many bytes it held.
-        command_block_bytes: usize,
+        command_block_length_bytes: usize,
     },
 }
 
@@ -732,10 +734,10 @@ impl core::fmt::Display for CommandBlockError {
         match self {
             Self::Empty => f.write_str("an empty command block"),
             Self::TooLong {
-                command_block_bytes,
+                command_block_length_bytes,
             } => write!(
                 f,
-                "a command block of {command_block_bytes} bytes, more than 16"
+                "a command block of {command_block_length_bytes} bytes, more than 16"
             ),
         }
     }
@@ -780,7 +782,7 @@ pub enum CommandStatusError {
     #[non_exhaustive]
     WrongLength {
         /// How many bytes arrived.
-        received_bytes: usize,
+        received_length_bytes: usize,
     },
     /// The first four bytes were not `USBS`.
     #[non_exhaustive]
@@ -816,7 +818,7 @@ pub enum CommandStatusError {
         #[doc(alias = "dCSWDataResidue")]
         residue_bytes: u32,
         /// The command's transfer length.
-        data_transfer_bytes: u32,
+        data_transfer_length_bytes: u32,
     },
 }
 
@@ -824,9 +826,11 @@ pub enum CommandStatusError {
 impl core::fmt::Display for CommandStatusError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Self::WrongLength { received_bytes } => write!(
+            Self::WrongLength {
+                received_length_bytes,
+            } => write!(
                 f,
-                "a command status wrapper of {received_bytes} bytes, not 13"
+                "a command status wrapper of {received_length_bytes} bytes, not 13"
             ),
             Self::WrongSignature { signature } => write!(
                 f,
@@ -842,10 +846,10 @@ impl core::fmt::Display for CommandStatusError {
             Self::ResidueTooLarge {
                 status,
                 residue_bytes,
-                data_transfer_bytes,
+                data_transfer_length_bytes,
             } => write!(
                 f,
-                "a residue of {residue_bytes} bytes from a transfer of {data_transfer_bytes}, status {status}"
+                "a residue of {residue_bytes} bytes from a transfer of {data_transfer_length_bytes}, status {status}"
             ),
         }
     }
@@ -960,10 +964,10 @@ mod tests {
     }
 
     /// A wrapper with this tag and transfer length, for the status tests.
-    fn command(tag: u32, data_transfer_bytes: u32) -> CommandBlockWrapper {
+    fn command(tag: u32, data_transfer_length_bytes: u32) -> CommandBlockWrapper {
         CommandBlockWrapper::new(
             tag,
-            data_transfer_bytes,
+            data_transfer_length_bytes,
             Direction::DeviceToHost,
             LogicalUnit::FIRST,
             &[0; 6],
@@ -980,9 +984,9 @@ mod tests {
                 interface: 0,
                 subclass: SUBCLASS_SMALL_COMPUTER_SYSTEM_INTERFACE_TRANSPARENT_COMMAND_SET,
                 bulk_in_endpoint: 0x81,
-                bulk_in_maximum_packet_bytes: 512,
+                bulk_in_maximum_packet_size_bytes: 512,
                 bulk_out_endpoint: 0x02,
-                bulk_out_maximum_packet_bytes: 512,
+                bulk_out_maximum_packet_size_bytes: 512,
             })
         );
     }
@@ -996,9 +1000,9 @@ mod tests {
                 interface: 0,
                 subclass: SUBCLASS_SMALL_COMPUTER_SYSTEM_INTERFACE_TRANSPARENT_COMMAND_SET,
                 bulk_in_endpoint: 0x81,
-                bulk_in_maximum_packet_bytes: 1024,
+                bulk_in_maximum_packet_size_bytes: 1024,
                 bulk_out_endpoint: 0x02,
-                bulk_out_maximum_packet_bytes: 1024,
+                bulk_out_maximum_packet_size_bytes: 1024,
             })
         );
     }
@@ -1165,11 +1169,15 @@ mod tests {
         );
         assert_eq!(
             highest_logical_unit(&[]),
-            Err(MaximumLogicalUnitError::WrongLength { received_bytes: 0 })
+            Err(MaximumLogicalUnitError::WrongLength {
+                received_length_bytes: 0
+            })
         );
         assert_eq!(
             highest_logical_unit(&[0, 0]),
-            Err(MaximumLogicalUnitError::WrongLength { received_bytes: 2 })
+            Err(MaximumLogicalUnitError::WrongLength {
+                received_length_bytes: 2
+            })
         );
     }
 
@@ -1193,7 +1201,7 @@ mod tests {
                     .unwrap();
             assert_eq!(wrapper.to_le_bytes(), wire, "command {tag}");
             assert_eq!(wrapper.tag(), tag);
-            assert_eq!(wrapper.data_transfer_bytes(), length);
+            assert_eq!(wrapper.data_transfer_length_bytes(), length);
             // And QEMU's reply to each passes.
             assert_eq!(
                 wrapper.check_status(&captured_status(wire[4])),
@@ -1213,7 +1221,7 @@ mod tests {
         assert_eq!(
             CommandBlockWrapper::new(1, 0, in_, zero, &[0; 17]),
             Err(CommandBlockError::TooLong {
-                command_block_bytes: 17
+                command_block_length_bytes: 17
             })
         );
         let fifteen = LogicalUnit::new(15).unwrap();
@@ -1231,11 +1239,15 @@ mod tests {
         let reply = captured_status(1);
         assert_eq!(
             wrapper.check_status(&reply[..12]),
-            Err(CommandStatusError::WrongLength { received_bytes: 12 })
+            Err(CommandStatusError::WrongLength {
+                received_length_bytes: 12
+            })
         );
         assert_eq!(
             wrapper.check_status(&[0; 14]),
-            Err(CommandStatusError::WrongLength { received_bytes: 14 })
+            Err(CommandStatusError::WrongLength {
+                received_length_bytes: 14
+            })
         );
         let mut signed = reply;
         signed[3] = 0x43; // `USBC`, a command wrapper echoed back
@@ -1276,7 +1288,7 @@ mod tests {
             Err(CommandStatusError::ResidueTooLarge {
                 status: 1,
                 residue_bytes: 37,
-                data_transfer_bytes: 36
+                data_transfer_length_bytes: 36
             })
         );
         // The refusal keeps the status, so a passed command is told from a failed one.
@@ -1286,7 +1298,7 @@ mod tests {
             Err(CommandStatusError::ResidueTooLarge {
                 status: 0,
                 residue_bytes: 37,
-                data_transfer_bytes: 36
+                data_transfer_length_bytes: 36
             })
         );
         // A phase error is taken whatever its residue says.
@@ -1316,7 +1328,10 @@ mod tests {
             "bulk-only interface 2 lacks a bulk in or a bulk out endpoint"
         );
         assert_eq!(
-            CommandStatusError::WrongLength { received_bytes: 12 }.to_string(),
+            CommandStatusError::WrongLength {
+                received_length_bytes: 12
+            }
+            .to_string(),
             "a command status wrapper of 12 bytes, not 13"
         );
         assert_eq!(
@@ -1342,7 +1357,7 @@ mod tests {
             CommandStatusError::ResidueTooLarge {
                 status: 0,
                 residue_bytes: 37,
-                data_transfer_bytes: 36
+                data_transfer_length_bytes: 36
             }
             .to_string(),
             "a residue of 37 bytes from a transfer of 36, status 0"
@@ -1353,13 +1368,16 @@ mod tests {
         );
         assert_eq!(
             CommandBlockError::TooLong {
-                command_block_bytes: 17
+                command_block_length_bytes: 17
             }
             .to_string(),
             "a command block of 17 bytes, more than 16"
         );
         assert_eq!(
-            MaximumLogicalUnitError::WrongLength { received_bytes: 2 }.to_string(),
+            MaximumLogicalUnitError::WrongLength {
+                received_length_bytes: 2
+            }
+            .to_string(),
             "a maximum logical unit reply of 2 bytes, not 1"
         );
         assert_eq!(
@@ -1406,11 +1424,11 @@ mod verification {
             assert!(storage.bulk_in_endpoint & 0x0f != 0, "never endpoint zero");
             assert!(storage.bulk_out_endpoint & 0x0f != 0, "never endpoint zero");
             assert!(
-                storage.bulk_in_maximum_packet_bytes != 0,
+                storage.bulk_in_maximum_packet_size_bytes != 0,
                 "IN packets carry a byte"
             );
             assert!(
-                storage.bulk_out_maximum_packet_bytes != 0,
+                storage.bulk_out_maximum_packet_size_bytes != 0,
                 "OUT packets carry a byte"
             );
         }
@@ -1426,7 +1444,7 @@ mod verification {
     #[kani::unwind(18)]
     fn the_command_block_wrapper_is_built_exactly_as_section_five_one_lays_it_out() {
         let tag: u32 = kani::any();
-        let data_transfer_bytes: u32 = kani::any();
+        let data_transfer_length_bytes: u32 = kani::any();
         let direction = if kani::any() {
             Direction::DeviceToHost
         } else {
@@ -1442,7 +1460,7 @@ mod verification {
         kani::assume(len <= block.len());
         let built = CommandBlockWrapper::new(
             tag,
-            data_transfer_bytes,
+            data_transfer_length_bytes,
             direction,
             logical_unit,
             &block[..len],
@@ -1454,9 +1472,9 @@ mod verification {
         match built {
             Err(CommandBlockError::Empty) => assert!(len == 0, "empty names an empty block"),
             Err(CommandBlockError::TooLong {
-                command_block_bytes,
+                command_block_length_bytes,
             }) => assert!(
-                command_block_bytes == len && len > MAXIMUM_COMMAND_BLOCK_BYTES,
+                command_block_length_bytes == len && len > MAXIMUM_COMMAND_BLOCK_BYTES,
                 "too long names the length of a long block"
             ),
             Ok(_) => {}
@@ -1468,7 +1486,10 @@ mod verification {
                 "signature"
             );
             assert!(bytes[4..8] == tag.to_le_bytes(), "tag");
-            assert!(bytes[8..12] == data_transfer_bytes.to_le_bytes(), "length");
+            assert!(
+                bytes[8..12] == data_transfer_length_bytes.to_le_bytes(),
+                "length"
+            );
             let flags = if direction == Direction::DeviceToHost {
                 0x80
             } else {
@@ -1500,8 +1521,10 @@ mod verification {
                 assert!(highest.get() == reply[0], "the byte read");
                 assert!(highest.get() <= MAXIMUM_LOGICAL_UNIT, "at most 15");
             }
-            Err(super::MaximumLogicalUnitError::WrongLength { received_bytes }) => {
-                assert!(len != 1 && received_bytes == len, "the length named");
+            Err(super::MaximumLogicalUnitError::WrongLength {
+                received_length_bytes,
+            }) => {
+                assert!(len != 1 && received_length_bytes == len, "the length named");
             }
             Err(super::MaximumLogicalUnitError::AboveMaximum {
                 highest_logical_unit,
@@ -1521,10 +1544,10 @@ mod verification {
     #[kani::unwind(15)]
     fn the_status_check_is_total_and_accepts_only_valid_meaningful_answers() {
         let tag: u32 = kani::any();
-        let data_transfer_bytes: u32 = kani::any();
+        let data_transfer_length_bytes: u32 = kani::any();
         let Ok(wrapper) = CommandBlockWrapper::new(
             tag,
-            data_transfer_bytes,
+            data_transfer_length_bytes,
             Direction::DeviceToHost,
             LogicalUnit::FIRST,
             &[0],
@@ -1548,13 +1571,19 @@ mod verification {
                     residue_bytes: read,
                 } => {
                     assert!(reply[12] == 0 && read == residue, "passed");
-                    assert!(read <= data_transfer_bytes, "residue within the transfer");
+                    assert!(
+                        read <= data_transfer_length_bytes,
+                        "residue within the transfer"
+                    );
                 }
                 CommandStatus::Failed {
                     residue_bytes: read,
                 } => {
                     assert!(reply[12] == 1 && read == residue, "failed");
-                    assert!(read <= data_transfer_bytes, "residue within the transfer");
+                    assert!(
+                        read <= data_transfer_length_bytes,
+                        "residue within the transfer"
+                    );
                 }
                 CommandStatus::PhaseError => assert!(reply[12] == 2, "phase error"),
             }
@@ -1575,16 +1604,16 @@ mod accessor_tests {
             interface: 17,
             subclass: 24,
             bulk_in_endpoint: 31,
-            bulk_in_maximum_packet_bytes: 328,
+            bulk_in_maximum_packet_size_bytes: 328,
             bulk_out_endpoint: 45,
-            bulk_out_maximum_packet_bytes: 342,
+            bulk_out_maximum_packet_size_bytes: 342,
         };
         assert_eq!(value.configuration(), 10);
         assert_eq!(value.interface(), 17);
         assert_eq!(value.subclass(), 24);
         assert_eq!(value.bulk_in_endpoint(), 31);
-        assert_eq!(value.bulk_in_maximum_packet_bytes(), 328);
+        assert_eq!(value.bulk_in_maximum_packet_size_bytes(), 328);
         assert_eq!(value.bulk_out_endpoint(), 45);
-        assert_eq!(value.bulk_out_maximum_packet_bytes(), 342);
+        assert_eq!(value.bulk_out_maximum_packet_size_bytes(), 342);
     }
 }

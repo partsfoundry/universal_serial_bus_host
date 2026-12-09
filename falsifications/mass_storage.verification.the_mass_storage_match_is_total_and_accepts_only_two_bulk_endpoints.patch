@@ -16,6 +16,6 @@ index c66cb06..226e0ff 100644
                  ..
              } if endpoint.transfer_type() == TransferType::Bulk
 -                && endpoint.number() != 0
-                 && endpoint.maximum_packet_bytes() != 0 =>
+                 && endpoint.maximum_packet_size_bytes() != 0 =>
              {
                  let Some(found) = candidate.as_mut() else {

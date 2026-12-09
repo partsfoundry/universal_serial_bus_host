@@ -18,5 +18,5 @@ index c66cb06..a713823 100644
 -        if command_block.len() > MAXIMUM_COMMAND_BLOCK_BYTES {
 +        if command_block.len() > MAXIMUM_COMMAND_BLOCK_BYTES + 1 {
              return Err(CommandBlockError::TooLong {
-                 command_block_bytes: command_block.len(),
+                 command_block_length_bytes: command_block.len(),
              });

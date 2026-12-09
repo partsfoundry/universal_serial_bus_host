@@ -97,19 +97,22 @@ fn the_three_captured_devices_are_found_with_their_report_descriptor_lengths() {
     let mouse = found(&MOUSE_CONFIGURATION);
     assert_eq!((mouse.configuration, mouse.interface), (1, 0));
     assert_eq!((mouse.subclass, mouse.protocol), (1, 2));
-    assert_eq!(mouse.report_descriptor_bytes, 52);
-    assert_eq!((mouse.endpoint, mouse.maximum_packet_bytes), (0x81, 4));
+    assert_eq!(mouse.report_descriptor_length_bytes, 52);
+    assert_eq!((mouse.endpoint, mouse.maximum_packet_size_bytes), (0x81, 4));
     assert_eq!(mouse.interval, 7);
 
     let tablet = found(&TABLET_CONFIGURATION);
     assert_eq!((tablet.subclass, tablet.protocol), (0, 0));
-    assert_eq!(tablet.report_descriptor_bytes, 74);
-    assert_eq!((tablet.maximum_packet_bytes, tablet.interval), (8, 4));
+    assert_eq!(tablet.report_descriptor_length_bytes, 74);
+    assert_eq!((tablet.maximum_packet_size_bytes, tablet.interval), (8, 4));
 
     let keyboard = found(&KEYBOARD_CONFIGURATION);
     assert_eq!((keyboard.subclass, keyboard.protocol), (1, 1));
-    assert_eq!(keyboard.report_descriptor_bytes, 63);
-    assert_eq!((keyboard.maximum_packet_bytes, keyboard.interval), (8, 7));
+    assert_eq!(keyboard.report_descriptor_length_bytes, 63);
+    assert_eq!(
+        (keyboard.maximum_packet_size_bytes, keyboard.interval),
+        (8, 7)
+    );
 }
 
 #[test]
@@ -180,7 +183,10 @@ fn a_class_descriptor_after_the_endpoint_and_a_later_interface_are_read() {
     swapped[18..25].copy_from_slice(&MOUSE_CONFIGURATION[27..]);
     swapped[25..].copy_from_slice(&MOUSE_CONFIGURATION[18..27]);
     let mouse = find_human_interface_device(&swapped).unwrap();
-    assert_eq!((mouse.report_descriptor_bytes, mouse.endpoint), (52, 0x81));
+    assert_eq!(
+        (mouse.report_descriptor_length_bytes, mouse.endpoint),
+        (52, 0x81)
+    );
 
     // Interface 0 has no report descriptor; interface 1, the tablet's, is taken.
     let mut two = [0; 50];
@@ -191,7 +197,10 @@ fn a_class_descriptor_after_the_endpoint_and_a_later_interface_are_read() {
     two[34..].copy_from_slice(&TABLET_CONFIGURATION[18..]);
     two[27] = 1; // the tablet is interface 1
     let tablet = find_human_interface_device(&two).unwrap();
-    assert_eq!((tablet.interface, tablet.report_descriptor_bytes), (1, 74));
+    assert_eq!(
+        (tablet.interface, tablet.report_descriptor_length_bytes),
+        (1, 74)
+    );
     assert_eq!(tablet.endpoint, 0x81);
 }
 
@@ -398,7 +407,7 @@ fn the_report_entry_is_found_among_several_and_only_in_the_class_descriptor() {
     configuration.extend_from_slice(&MOUSE_CONFIGURATION[27..]);
     configuration[2] = configuration.len() as u8;
     let mouse = find_human_interface_device(&configuration).unwrap();
-    assert_eq!(mouse.report_descriptor_bytes, 52);
+    assert_eq!(mouse.report_descriptor_length_bytes, 52);
 }
 
 #[test]

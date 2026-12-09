@@ -16,5 +16,5 @@ index c9e049c..fb07978 100644
      endpoint.transfer_type() == TransferType::Interrupt
 -        && endpoint.direction() == Direction::DeviceToHost
          && endpoint.number() != 0
-         && endpoint.maximum_packet_bytes() != 0
+         && endpoint.maximum_packet_size_bytes() != 0
  }

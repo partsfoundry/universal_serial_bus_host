@@ -41,7 +41,7 @@
 use crate::descriptor::{
     CONFIGURATION, CONFIGURATION_HEADER_BYTES, ConfigurationHeader, DEVICE,
     DEVICE_DESCRIPTOR_BYTES, DescriptorError, Descriptors, DeviceDescriptor, Speed,
-    StringDescriptor, control_maximum_packet_bytes, control_packet_size_code,
+    StringDescriptor, control_maximum_packet_size_bytes, control_packet_size_code,
 };
 use crate::device_state::BusAddress;
 use crate::request::SetupPacket;
@@ -60,7 +60,7 @@ const STRING_READ_BYTES: u16 = 255;
 /// device at `speed` must accept. Eight at low and full speed, where 8 is the smallest size
 /// either allows (USB 2.0 section 5.5.3); 64 at high speed, the only size it allows; 512 at
 /// `SuperSpeed` and above (USB 3.2 section 9.6.1).
-const fn first_control_packet_bytes(speed: Speed) -> u16 {
+const fn first_control_packet_size_bytes(speed: Speed) -> u16 {
     match speed {
         Speed::Low | Speed::Full => 8,
         Speed::High => 64,
@@ -122,7 +122,7 @@ pub enum EnumerationErrorKind {
     /// The reply is not the descriptor the step asked for, or is cut short.
     Descriptor(DescriptorError),
     /// `bMaxPacketSize0` is not a size the device's speed allows
-    /// ([`control_maximum_packet_bytes`]), so the host controller cannot be told a packet size
+    /// ([`control_maximum_packet_size_bytes`]), so the host controller cannot be told a packet size
     /// for the control endpoint.
     #[non_exhaustive]
     ControlPacketSizeNotAllowed {
@@ -203,7 +203,7 @@ pub struct ControlTransfer {
     /// for the first read, and the device's own `bMaxPacketSize0`, interpreted, after it. A host
     /// controller that keeps this per device (an Extensible Host Controller Interface's endpoint
     /// context) is told the new value before the second transfer.
-    pub maximum_packet_bytes: u16,
+    pub maximum_packet_size_bytes: u16,
     /// The setup packet.
     pub setup_packet: SetupPacket,
 }
@@ -246,7 +246,7 @@ pub struct EnumeratedDevice {
     /// [`Enumeration::note_bus_address_assigned`].
     bus_address: BusAddress,
     /// The control endpoint's packet size in bytes.
-    control_maximum_packet_bytes: u16,
+    control_maximum_packet_size_bytes: u16,
     /// The whole device descriptor.
     device_descriptor: DeviceDescriptor,
     /// The first configuration's header. The configuration's bytes, all `total_length` of them,
@@ -268,8 +268,8 @@ impl EnumeratedDevice {
 
     /// The control endpoint's packet size in bytes.
     #[must_use]
-    pub const fn control_maximum_packet_bytes(&self) -> u16 {
-        self.control_maximum_packet_bytes
+    pub const fn control_maximum_packet_size_bytes(&self) -> u16 {
+        self.control_maximum_packet_size_bytes
     }
 
     /// The whole device descriptor.
@@ -413,7 +413,7 @@ pub struct Enumeration {
     read_strings: bool,
     /// The control endpoint's packet size: the speed's first size until the first reply, then
     /// the device's.
-    control_maximum_packet_bytes: u16,
+    control_maximum_packet_size_bytes: u16,
     /// (`control_packet_size_code`, `bMaxPacketSize0` at byte 7 of USB 2.0 Table 9-8): the code
     /// from the first reply, zero before it.
     #[doc(alias = "bMaxPacketSize0")]
@@ -446,7 +446,7 @@ impl Enumeration {
             speed,
             bus_address,
             read_strings: false,
-            control_maximum_packet_bytes: first_control_packet_bytes(speed),
+            control_maximum_packet_size_bytes: first_control_packet_size_bytes(speed),
             control_packet_size_code: 0,
         }
     }
@@ -558,24 +558,24 @@ impl Enumeration {
     ///
     /// let bus_address = BusAddress::new(1).expect("1 is an address");
     /// let transfer = Enumeration::new(Speed::Full, bus_address).transfer();
-    /// assert_eq!((transfer.bus_address, transfer.maximum_packet_bytes), (0, 8));
+    /// assert_eq!((transfer.bus_address, transfer.maximum_packet_size_bytes), (0, 8));
     /// assert_eq!(transfer.setup_packet.to_le_bytes(), [0x80, 6, 0, 1, 0, 0, 8, 0]);
     /// ```
     pub fn transfer(&self) -> ControlTransfer {
         let at_new_bus_address = |setup_packet| ControlTransfer {
             bus_address: self.bus_address.get(),
-            maximum_packet_bytes: self.control_maximum_packet_bytes,
+            maximum_packet_size_bytes: self.control_maximum_packet_size_bytes,
             setup_packet,
         };
         match self.stage {
             Stage::ReadControlPacketSize => ControlTransfer {
                 bus_address: DEFAULT_BUS_ADDRESS,
-                maximum_packet_bytes: self.control_maximum_packet_bytes,
+                maximum_packet_size_bytes: self.control_maximum_packet_size_bytes,
                 setup_packet: SetupPacket::get_descriptor(DEVICE, 0, FIRST_READ_BYTES),
             },
             Stage::SetBusAddress => ControlTransfer {
                 bus_address: DEFAULT_BUS_ADDRESS,
-                maximum_packet_bytes: self.control_maximum_packet_bytes,
+                maximum_packet_size_bytes: self.control_maximum_packet_size_bytes,
                 setup_packet: SetupPacket::set_bus_address(self.bus_address.get()),
             },
             Stage::ReadDeviceDescriptor => at_new_bus_address(SetupPacket::get_descriptor(
@@ -618,7 +618,7 @@ impl Enumeration {
     /// [`Descriptors::new`] for the whole configuration, which is not walked further, and
     /// [`StringDescriptor::parse`] for the language list and the strings. It is
     /// [`EnumerationErrorKind::ControlPacketSizeNotAllowed`] for a `bMaxPacketSize0` the speed
-    /// does not allow ([`control_maximum_packet_bytes`]),
+    /// does not allow ([`control_maximum_packet_size_bytes`]),
     /// [`EnumerationErrorKind::ControlPacketSizeChanged`] for a whole device descriptor whose
     /// `bMaxPacketSize0` differs from the first read's, and
     /// [`EnumerationErrorKind::NoConfiguration`] for one that offers no configuration.
@@ -639,7 +639,7 @@ impl Enumeration {
     ///     panic!("eight bytes of a full-speed device descriptor");
     /// };
     /// assert_eq!(next.step(), EnumerationStep::SetBusAddress);
-    /// assert_eq!(next.transfer().maximum_packet_bytes, 64);
+    /// assert_eq!(next.transfer().maximum_packet_size_bytes, 64);
     ///
     /// let refusal = enumeration.advance(&[18, 1, 0, 2]).unwrap_err();
     /// assert_eq!(refusal.step, EnumerationStep::ReadControlPacketSize);
@@ -652,14 +652,14 @@ impl Enumeration {
         let stage = match self.stage {
             Stage::ReadControlPacketSize => {
                 let code = control_packet_size_code(reply).map_err(descriptor)?;
-                let Some(bytes) = control_maximum_packet_bytes(code, self.speed) else {
+                let Some(bytes) = control_maximum_packet_size_bytes(code, self.speed) else {
                     return Err(refuse(EnumerationErrorKind::ControlPacketSizeNotAllowed {
                         control_packet_size_code: code,
                     }));
                 };
                 return Ok(EnumerationProgress::Continue(Enumeration {
                     stage: Stage::SetBusAddress,
-                    control_maximum_packet_bytes: bytes,
+                    control_maximum_packet_size_bytes: bytes,
                     control_packet_size_code: code,
                     ..self
                 }));
@@ -759,7 +759,7 @@ impl Enumeration {
     ) -> EnumerationProgress {
         EnumerationProgress::Enumerated(EnumeratedDevice {
             bus_address: self.bus_address,
-            control_maximum_packet_bytes: self.control_maximum_packet_bytes,
+            control_maximum_packet_size_bytes: self.control_maximum_packet_size_bytes,
             device_descriptor: device,
             configuration_header: configuration,
             language,
@@ -821,7 +821,7 @@ pub(crate) mod verification {
             speed: any_speed(),
             bus_address: any_bus_address(),
             read_strings: kani::any(),
-            control_maximum_packet_bytes: kani::any(),
+            control_maximum_packet_size_bytes: kani::any(),
             control_packet_size_code: kani::any(),
         }
     }
@@ -968,7 +968,7 @@ mod tests {
         let (enumerated, configuration) =
             run(plan(Speed::Full), &qemu_keyboard(), &mut transfers).unwrap();
         assert_eq!(enumerated.bus_address, checked_bus_address(5));
-        assert_eq!(enumerated.control_maximum_packet_bytes, 8);
+        assert_eq!(enumerated.control_maximum_packet_size_bytes, 8);
         assert_eq!(
             enumerated.device_descriptor,
             DeviceDescriptor::parse(&QEMU_KEYBOARD_DEVICE).unwrap()
@@ -984,7 +984,7 @@ mod tests {
                 keyboard.configuration(),
                 keyboard.interface(),
                 keyboard.endpoint(),
-                keyboard.maximum_packet_bytes(),
+                keyboard.maximum_packet_size_bytes(),
                 keyboard.interval(),
             ),
             (1, 0, 0x81, 8, 7)
@@ -998,7 +998,7 @@ mod tests {
             .map(|t| {
                 (
                     t.bus_address,
-                    t.maximum_packet_bytes,
+                    t.maximum_packet_size_bytes,
                     t.setup_packet.to_le_bytes(),
                 )
             })
@@ -1025,7 +1025,7 @@ mod tests {
             (Speed::High, 64),
             (Speed::Super, 512),
         ] {
-            assert_eq!(plan(speed).transfer().maximum_packet_bytes, first);
+            assert_eq!(plan(speed).transfer().maximum_packet_size_bytes, first);
         }
         let mut high = QEMU_KEYBOARD_DEVICE;
         high[7] = 64;
@@ -1035,8 +1035,8 @@ mod tests {
         };
         let mut transfers = Vec::new();
         let (enumerated, _) = run(plan(Speed::High), &device, &mut transfers).unwrap();
-        assert_eq!(enumerated.control_maximum_packet_bytes, 64);
-        assert!(transfers.iter().all(|t| t.maximum_packet_bytes == 64));
+        assert_eq!(enumerated.control_maximum_packet_size_bytes, 64);
+        assert!(transfers.iter().all(|t| t.maximum_packet_size_bytes == 64));
         let mut superspeed = QEMU_KEYBOARD_DEVICE;
         superspeed[7] = 9;
         let device = Device {
@@ -1044,7 +1044,7 @@ mod tests {
             ..qemu_keyboard()
         };
         let (enumerated, _) = run(plan(Speed::Super), &device, &mut Vec::new()).unwrap();
-        assert_eq!(enumerated.control_maximum_packet_bytes, 512);
+        assert_eq!(enumerated.control_maximum_packet_size_bytes, 512);
     }
 
     /// The plan's address, here the lowest and the highest, is the one `SET_ADDRESS` carries and
@@ -1252,7 +1252,7 @@ mod tests {
             Err(EnumerationError {
                 step: EnumerationStep::ReadConfiguration,
                 kind: EnumerationErrorKind::Descriptor(DescriptorError::Incomplete {
-                    received_bytes: 34,
+                    received_length_bytes: 34,
                     total_length: 40,
                 }),
             })
@@ -1540,7 +1540,10 @@ mod tests {
 
         let mouse =
             find_boot_mouse(configuration_read(Speed::Full, 0, 8, &MOUSE_CONFIGURATION)).unwrap();
-        assert_eq!((mouse.endpoint(), mouse.maximum_packet_bytes()), (0x81, 4));
+        assert_eq!(
+            (mouse.endpoint(), mouse.maximum_packet_size_bytes()),
+            (0x81, 4)
+        );
 
         let tablet = find_human_interface_device(configuration_read(
             Speed::Full,
@@ -1550,7 +1553,7 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(
-            (tablet.report_descriptor_bytes(), tablet.endpoint()),
+            (tablet.report_descriptor_length_bytes(), tablet.endpoint()),
             (74, 0x81)
         );
 
@@ -1565,7 +1568,7 @@ mod tests {
             (disk.bulk_in_endpoint(), disk.bulk_out_endpoint()),
             (0x81, 0x02)
         );
-        assert_eq!(disk.bulk_in_maximum_packet_bytes(), 512);
+        assert_eq!(disk.bulk_in_maximum_packet_size_bytes(), 512);
 
         let serial = find_abstract_control_model(configuration_read(
             Speed::Full,
@@ -1618,10 +1621,10 @@ mod tests {
         let plan_for_mouse = Enumeration::new(speed, checked_bus_address(2));
         let (mouse, configuration) = run(plan_for_mouse, &mouse_device, &mut transfers).unwrap();
         assert_eq!(mouse.bus_address, checked_bus_address(2));
-        assert_eq!(mouse.control_maximum_packet_bytes, 8);
+        assert_eq!(mouse.control_maximum_packet_size_bytes, 8);
         let addresses: Vec<(u8, u16)> = transfers
             .iter()
-            .map(|t| (t.bus_address, t.maximum_packet_bytes))
+            .map(|t| (t.bus_address, t.maximum_packet_size_bytes))
             .collect();
         assert_eq!(addresses, [(0, 8), (0, 8), (2, 8), (2, 8), (2, 8)]);
         assert!(find_boot_mouse(configuration).is_ok());
@@ -1747,7 +1750,7 @@ mod accessor_tests {
     fn the_enumerated_device_accessors_answer_their_fields() {
         let value = EnumeratedDevice {
             bus_address: crate::device_state::BusAddress::new(9).unwrap(),
-            control_maximum_packet_bytes: 307,
+            control_maximum_packet_size_bytes: 307,
             device_descriptor: DeviceDescriptor::parse(&[
                 18, 1, 0, 2, 0, 0, 0, 64, 0x27, 0x06, 1, 0, 0, 0, 1, 2, 3, 1,
             ])
@@ -1762,7 +1765,7 @@ mod accessor_tests {
             value.bus_address(),
             crate::device_state::BusAddress::new(9).unwrap()
         );
-        assert_eq!(value.control_maximum_packet_bytes(), 307);
+        assert_eq!(value.control_maximum_packet_size_bytes(), 307);
         assert_eq!(
             value.device_descriptor(),
             DeviceDescriptor::parse(&[

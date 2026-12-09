@@ -15,6 +15,6 @@ index adca12d..a83d351 100644
              Stage::ReadControlPacketSize => {
 -                let code = control_packet_size_code(reply).map_err(descriptor)?;
 +                let code = reply[7];
-                 let Some(bytes) = control_maximum_packet_bytes(code, self.speed) else {
+                 let Some(bytes) = control_maximum_packet_size_bytes(code, self.speed) else {
                      return Err(refuse(EnumerationErrorKind::ControlPacketSizeNotAllowed {
                          control_packet_size_code: code,

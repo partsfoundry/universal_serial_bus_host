@@ -96,7 +96,7 @@ impl HubDescriptor {
 /// How many bytes a bitmap with one bit for the hub and one for each of `ports` ports holds (USB
 /// 2.0 section 11.12.4 and Table 11-13): bit 0 is the hub's, bit `n` is port `n`'s, and the bitmap
 /// is padded to a whole byte.
-const fn bitmap_bytes(ports: u8) -> usize {
+const fn bitmap_size_bytes(ports: u8) -> usize {
     ports as usize / 8 + 1
 }
 
@@ -145,7 +145,7 @@ impl HubDescriptor {
         if ports == 0 {
             return Err(HubError::NoPorts);
         }
-        let end = HUB_DESCRIPTOR_HEADER_BYTES + bitmap_bytes(ports);
+        let end = HUB_DESCRIPTOR_HEADER_BYTES + bitmap_size_bytes(ports);
         if usize::from(bytes[0]) < end {
             return Err(DescriptorError::NotThatDescriptor.into());
         }
@@ -301,21 +301,21 @@ impl HubDescriptor {
     /// use universal_serial_bus_host::hub::HubDescriptor;
     ///
     /// let hub = HubDescriptor::parse(&[10, 0x29, 8, 0x0a, 0, 1, 0, 0, 0, 0xff]).unwrap();
-    /// assert_eq!(hub.status_change_bytes(), 2); // bits 0 to 8
+    /// assert_eq!(hub.status_change_bitmap_size_bytes(), 2); // bits 0 to 8
     /// ```
-    pub const fn status_change_bytes(&self) -> usize {
-        bitmap_bytes(self.ports)
+    pub const fn status_change_bitmap_size_bytes(&self) -> usize {
+        bitmap_size_bytes(self.ports)
     }
 
     /// **Read the status change endpoint's bitmap** (USB 2.0 section 11.12.4, Figure 11-22): bit 0
     /// says the hub's own status changed, and bit `n` that port `n`'s did. The iterator yields
     /// each change in bit order, the hub first. A buffer longer than
-    /// [`HubDescriptor::status_change_bytes`] is accepted and its tail ignored.
+    /// [`HubDescriptor::status_change_bitmap_size_bytes`] is accepted and its tail ignored.
     ///
     /// # Errors
     ///
     /// [`StatusChangeBitmapError::Truncated`] when `bitmap` holds fewer than
-    /// [`HubDescriptor::status_change_bytes`] bytes, and
+    /// [`HubDescriptor::status_change_bitmap_size_bytes`] bytes, and
     /// [`StatusChangeBitmapError::PortPastCount`] when a bit past the last port is set.
     ///
     /// # Examples
@@ -338,11 +338,11 @@ impl HubDescriptor {
         &self,
         bitmap: &'a [u8],
     ) -> Result<StatusChanges<'a>, StatusChangeBitmapError> {
-        let bytes = self.status_change_bytes();
+        let bytes = self.status_change_bitmap_size_bytes();
         let Some(bitmap) = bitmap.get(..bytes) else {
             return Err(StatusChangeBitmapError::Truncated {
-                received_bytes: bitmap.len(),
-                bitmap_bytes: bytes,
+                received_length_bytes: bitmap.len(),
+                bitmap_size_bytes: bytes,
             });
         };
         let last = bitmap[bytes - 1];
