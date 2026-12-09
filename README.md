@@ -295,8 +295,8 @@ fuzz job runs every target for a bounded time.
   configuration descriptors. It does not wait out reset recovery or the settle time after
   `SET_ADDRESS`, and models no device detached from its port: a caller drops the state then.
 - A USB 2.0 hub only: `HubDescriptor::parse` refuses the USB 3 hub descriptor as
-  `HubError::SuperSpeedHub`, and nothing reads a USB 3 port's status. Nothing sends any hub
-  `set_hub_depth`. The hub module builds no transaction translator request, so a hub with a
+  `HubError::SuperSpeedHub`, and nothing reads a USB 3 port's status. No test has sent
+  `set_hub_depth` to a real hub. The hub module builds no transaction translator request, so a hub with a
   translator per port runs with one shared translator. It reads no `PortPwrCtrlMask`, builds neither
   the port test nor the port indicator request, and leaves power budgeting to the host.
   `PortConnection` clears every change bit it reads, but reports a change other than a connection
