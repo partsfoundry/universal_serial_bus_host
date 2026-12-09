@@ -3,7 +3,7 @@
 Dates are UTC. One line per release, what changed and why, so a reader of the diff has the
 sentence beside it.
 
-## Unreleased
+## 0.1.0-pre.3
 
 - Breaking, before 0.1.0: every accessor, field and parameter that counts bytes puts a quantity word
   (size, length, capacity, remaining, maximum, residue) right before `_bytes`, so a reader knows
