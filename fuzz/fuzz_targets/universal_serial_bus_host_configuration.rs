@@ -102,7 +102,9 @@ fn walk(configuration: &[u8]) {
     }
     if let Ok(device) = find_human_interface_device(configuration) {
         assert!(device.endpoint() & 0x80 != 0 && device.endpoint() & 0x0f != 0);
-        assert!(device.maximum_packet_size_bytes() != 0 && device.report_descriptor_length_bytes() != 0);
+        assert!(
+            device.maximum_packet_size_bytes() != 0 && device.report_descriptor_length_bytes() != 0
+        );
     }
     if let Ok(serial) = find_abstract_control_model(configuration) {
         assert!(

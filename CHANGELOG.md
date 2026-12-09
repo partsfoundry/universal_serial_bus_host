@@ -7,15 +7,18 @@ sentence beside it.
 
 - Breaking, before 0.1.0: every accessor, field and parameter that counts bytes puts a quantity word
   (size, length, capacity, remaining, maximum, residue) right before `_bytes`, so a reader knows
-  which count it is. The renames: `received_bytes` is `received_length_bytes` (also in
-  `DescriptorError::Incomplete`), `maximum_packet_bytes` is `maximum_packet_size_bytes`
-  (and `bulk_in_`, `bulk_out_`, `control_` and `notification_` forms), `first_control_packet_bytes`
-  is `first_control_packet_size_bytes`, `report_descriptor_bytes` is `report_descriptor_length_bytes`,
-  `command_block_bytes` is `command_block_length_bytes`, `data_transfer_bytes` is
-  `data_transfer_length_bytes`, `HubDescriptor::status_change_bytes` is
-  `status_change_bitmap_size_bytes`, `bitmap_bytes` (including `StatusChangeBitmapError::Truncated`)
-  is `bitmap_size_bytes`, and `transferred_bytes` is `transferred_length_bytes`. `residue_bytes`
-  already names a quantity and stays.
+  which count it is. These are the renames.
+  - `received_bytes` is `received_length_bytes`, also in `DescriptorError::Incomplete`.
+  - `maximum_packet_bytes` is `maximum_packet_size_bytes`, and the `bulk_in_`, `bulk_out_`,
+    `control_` and `notification_` forms follow.
+  - `first_control_packet_bytes` is `first_control_packet_size_bytes`.
+  - `report_descriptor_bytes` is `report_descriptor_length_bytes`.
+  - `command_block_bytes` is `command_block_length_bytes`.
+  - `data_transfer_bytes` is `data_transfer_length_bytes`.
+  - `HubDescriptor::status_change_bytes` is `status_change_bitmap_size_bytes`.
+  - `bitmap_bytes` is `bitmap_size_bytes`, also in `StatusChangeBitmapError::Truncated`.
+  - `transferred_bytes` is `transferred_length_bytes`.
+  - `residue_bytes` already names a quantity and stays.
 - Breaking, before 0.1.0: the fields of every public struct whose values come from what a device
   sends are private. Each is read through a `const fn` of the same name, so a caller adds
   parentheses. A later release may then validate a value or hold it differently without a break.
