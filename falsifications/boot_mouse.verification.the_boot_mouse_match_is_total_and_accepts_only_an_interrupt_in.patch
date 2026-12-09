@@ -8,10 +8,10 @@ failed check. Kani 0.68.0 describes it with its placeholder for a message it can
 line of that assertion.
 
 diff --git a/src/boot_mouse.rs b/src/boot_mouse.rs
-index e45ed1e..380a8b8 100644
+index 6387bd9..e5b134c 100644
 --- a/src/boot_mouse.rs
 +++ b/src/boot_mouse.rs
-@@ -239,7 +239,6 @@
+@@ -239,7 +239,6 @@ pub fn find_boot_mouse(configuration: &[u8]) -> Result<BootMouse, BootMouseError
                  ..
              } if is_boot_mouse(&interface)
                  && endpoint.transfer_type() == TransferType::Interrupt

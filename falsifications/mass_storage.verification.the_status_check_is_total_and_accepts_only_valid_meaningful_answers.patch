@@ -8,10 +8,10 @@ passed and for status failed, which Kani describes with its placeholder message 
 formatted at run time.
 
 diff --git a/src/mass_storage.rs b/src/mass_storage.rs
-index 3f0a08a..c06bb97 100644
+index c66cb06..690d2e7 100644
 --- a/src/mass_storage.rs
 +++ b/src/mass_storage.rs
-@@ -641,7 +641,7 @@
+@@ -697,7 +697,7 @@ impl CommandBlockWrapper {
              2 => return Ok(CommandStatus::PhaseError),
              status => return Err(CommandStatusError::UndefinedStatus { status }),
          };

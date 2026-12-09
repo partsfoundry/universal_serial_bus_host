@@ -7,10 +7,10 @@ Expected to fail: the harness's `"the usage at that place in order"` assertion. 
 describes it with its placeholder for a message it cannot format, at the line of that assertion.
 
 diff --git a/src/human_interface_device.rs b/src/human_interface_device.rs
-index 7951009..05f69d1 100644
+index c9e049c..f1e7ce1 100644
 --- a/src/human_interface_device.rs
 +++ b/src/human_interface_device.rs
-@@ -849,7 +849,8 @@ impl Usages<'_> {
+@@ -1044,7 +1044,8 @@ impl Usages<'_> {
                  USAGE_MAXIMUM => {
                      if let Some(minimum) = self.minimum.take() {
                          let first = minimum.resolve(self.page);

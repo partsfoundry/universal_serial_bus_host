@@ -9,7 +9,7 @@ diff --git a/src/hub/descriptor.rs b/src/hub/descriptor.rs
 index b849434..cac57df 100644
 --- a/src/hub/descriptor.rs
 +++ b/src/hub/descriptor.rs
-@@ -346,7 +346,7 @@
+@@ -346,7 +346,7 @@ impl HubDescriptor {
              });
          };
          let last = bitmap[bytes - 1];
