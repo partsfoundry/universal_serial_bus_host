@@ -51,3 +51,9 @@ in the proof:
 - `configured_is_entered_only_when_addressed`: one event moves a device into configured, awake or
   suspended, only from address, and a device starts in attached. By induction, no sequence of
   events of any length reaches configured without passing through address.
+
+## What lies outside the proofs
+
+Two things lie outside the proofs. A configuration longer than 25 bytes in any shape but the fixed
+one is what a real composite device sends; unit tests and a fuzz target reach those. The converse
+of the report proof, that every key which changed produces an event, has tests and no proof.

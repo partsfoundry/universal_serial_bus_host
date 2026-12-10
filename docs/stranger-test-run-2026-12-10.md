@@ -12,7 +12,7 @@ as a result.
   told it not to read the crate's source to learn how it works.
 - It cloned `main` at `88c96aa`, version `0.1.0-pre.3`, into an empty directory. It left the
   tracked files unchanged, apart from the one falsification patch, which it reverted.
-- Toolchains: stable 1.100.1, the minimum version 1.85.1, nightly 2026-12-09, Kani 0.68.0 with CBMC
+- Toolchains: stable 1.100.1, the minimum version 1.85.1, nightly 2026-12-09, Kani 0.68.0 with the C Bounded Model Checker (CBMC)
   6.11.0, cargo-fuzz 0.13.2, on a Linux `x86_64` host. The Kani, cargo-fuzz and bare-metal target
   installs were already present, so their first-time install was not timed.
 - Task text, in short: build, test, document, build for the three bare-metal targets and check the

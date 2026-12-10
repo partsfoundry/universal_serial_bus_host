@@ -216,15 +216,12 @@ own. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial
 chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/class-module-proofs.md) the other
 twenty-five.
 
-Two things lie outside the proofs. A configuration longer than 25 bytes in any shape but the fixed
-one is what a real composite device sends; unit tests and a fuzz target reach those. The converse
-of the report proof, that every key which changed produces an event, has tests and no proof.
+What lies outside the proofs is in [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md#what-lies-outside-the-proofs).
 
 The usage table of `evdev_code` takes its usages and names from the USB Implementers Forum's
 HID Usage Tables 1.5 and its numbers from the `KEY_*` names of FreeBSD's `input-event-codes.h`, an
 Application Binary Interface (ABI) header. It copies no driver text. A unit test compares the table
-with Linux's `hid_keyboard[]` as a cross-check only: the table agrees on 140 of its 144 rows. The
-test names the four that differ, and in each the Usage Tables' name decides. `evdev_code` lists six
+with Linux's `hid_keyboard[]` as a cross-check only: the table agrees on 140 of its 144 rows. `evdev_code` lists six
 things the sources leave open and how this crate chose them.
 
 ## Building and testing
@@ -284,8 +281,7 @@ cargo +nightly fuzz run universal_serial_bus_host_configuration -- -max_total_ti
 about 20 seconds compiling, and each target starts from an empty corpus.
 
 Without `-max_total_time` a target runs until it finds a crash or you stop it. Inputs go in
-`fuzz/corpus/<target>/` and crashes in `fuzz/artifacts/<target>/`; git ignores both. The weekly
-fuzz job runs every target for a bounded time.
+`fuzz/corpus/<target>/` and crashes in `fuzz/artifacts/<target>/`; git ignores both.
 
 ## Hardware evidence
 
