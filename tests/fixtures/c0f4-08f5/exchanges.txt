@@ -1,0 +1,2 @@
+boot_keyboard set_protocol Ok(())   [runs: x1,x2,x2b,x2c,x2d]
+boot_keyboard set_idle Ok(())   [runs: x1,x2,x2b,x2c,x2d]

@@ -1,0 +1,6 @@
+configuration 0 find_boot_keyboard refused NoBootKeyboard
+configuration 0 find_boot_mouse refused NoBootMouse
+configuration 0 find_mass_storage refused NoBulkOnlyInterface
+configuration 0 find_human_interface_device refused NoHumanInterfaceDevice
+configuration 0 find_abstract_control_model ok AbstractControlModel { configuration: 1, control_interface: 0, protocol: 1, capabilities: 2, notification_endpoint: 131, notification_maximum_packet_size_bytes: 16, notification_interval: 1, data_interface: 1, bulk_in_endpoint: 130, bulk_in_maximum_packet_size_bytes: 64, bulk_out_endpoint: 2, bulk_out_maximum_packet_size_bytes: 32 }
+configuration 0 find_hub refused NoHub

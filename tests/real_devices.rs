@@ -1,0 +1,379 @@
+//! Descriptors that real devices sent, run through every class module's find function.
+//!
+//! Each directory of `tests/fixtures` holds one device a bench session met, named for its vendor
+//! and product (both in hexadecimal) and never for the unit. The files are described in
+//! `tests/fixtures/README.md`. The bytes under `device.bin`, `configuration.bin`,
+//! `hub-descriptor.bin`, `report-descriptor-interface-<n>.bin` and `line-coding.bin` are what the
+//! device sent to a host built on this crate. `results.txt` is what the crate answered then. The
+//! `linux-` files are what Linux read from the same device on the same machine.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use universal_serial_bus_host::boot_keyboard::find_boot_keyboard;
+use universal_serial_bus_host::boot_mouse::find_boot_mouse;
+use universal_serial_bus_host::communications_device::{
+    LineCoding, Parity, StopBits, find_abstract_control_model,
+};
+use universal_serial_bus_host::descriptor::{ConfigurationWalk, DeviceDescriptor};
+use universal_serial_bus_host::hub::{HubDescriptor, HubError, find_hub};
+use universal_serial_bus_host::human_interface_device::{
+    find_human_interface_device, items, main_items,
+};
+use universal_serial_bus_host::mass_storage::find_mass_storage;
+
+/// The number of devices the 2026-12-09 bench session met. A directory removed from the fixtures
+/// fails the test instead of passing it with one device fewer.
+const DEVICES: usize = 10;
+
+/// Every fixture directory, in name order.
+fn directories() -> Vec<PathBuf> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let mut found: Vec<PathBuf> = fs::read_dir(&root)
+        .expect("tests/fixtures exists")
+        .map(|entry| entry.expect("a readable entry").path())
+        .filter(|path| path.is_dir())
+        .collect();
+    found.sort();
+    found
+}
+
+fn bytes(directory: &Path, name: &str) -> Vec<u8> {
+    fs::read(directory.join(name))
+        .unwrap_or_else(|error| panic!("{}/{name}: {error}", directory.display()))
+}
+
+fn optional_bytes(directory: &Path, name: &str) -> Option<Vec<u8>> {
+    directory
+        .join(name)
+        .exists()
+        .then(|| bytes(directory, name))
+}
+
+fn text(directory: &Path, name: &str) -> String {
+    fs::read_to_string(directory.join(name))
+        .unwrap_or_else(|error| panic!("{}/{name}: {error}", directory.display()))
+}
+
+/// One find function's answer as the probe printed it: `ok` and the value, or `refused` and the
+/// error.
+fn answer<T: core::fmt::Debug, E: core::fmt::Debug>(name: &str, found: Result<T, E>) -> String {
+    match found {
+        Ok(value) => format!("configuration 0 {name} ok {value:?}"),
+        Err(error) => format!("configuration 0 {name} refused {error:?}"),
+    }
+}
+
+/// Every answer the crate gives for a fixture, in the order the probe printed them: the six find
+/// functions, then the hub descriptor of a hub, then the report descriptor of a human interface
+/// device. Also the report descriptor's interface number, when there is one.
+fn answers(directory: &Path) -> Vec<String> {
+    let configuration = bytes(directory, "configuration.bin");
+    let mut lines = vec![
+        answer("find_boot_keyboard", find_boot_keyboard(&configuration)),
+        answer("find_boot_mouse", find_boot_mouse(&configuration)),
+        answer("find_mass_storage", find_mass_storage(&configuration)),
+    ];
+    let human_interface_device = find_human_interface_device(&configuration);
+    lines.push(answer(
+        "find_human_interface_device",
+        human_interface_device,
+    ));
+    lines.push(answer(
+        "find_abstract_control_model",
+        find_abstract_control_model(&configuration),
+    ));
+    let hub = find_hub(&configuration);
+    lines.push(answer("find_hub", hub));
+
+    if let Some(descriptor) = optional_bytes(directory, "hub-descriptor.bin") {
+        lines.push(match HubDescriptor::parse(&descriptor) {
+            Ok(hub) => format!(
+                "HubDescriptor ok ports {} power-good-milliseconds {} think-time-bit-times {}",
+                hub.ports(),
+                hub.power_on_to_power_good_milliseconds(),
+                hub.transaction_translator_think_time_bit_times(),
+            ),
+            Err(error) => format!("HubDescriptor Err({error:?})"),
+        });
+    }
+
+    if let Ok(device) = human_interface_device {
+        let report = bytes(
+            directory,
+            &format!("report-descriptor-interface-{}.bin", device.interface()),
+        );
+        assert_eq!(
+            report.len(),
+            usize::from(device.report_descriptor_length_bytes()),
+            "{}: the interface names the report descriptor's length",
+            directory.display()
+        );
+        lines.push(format!(
+            "items ok {}",
+            items(&report)
+                .collect::<Result<Vec<_>, _>>()
+                .expect("items")
+                .len()
+        ));
+        for item in main_items(&report) {
+            lines.push(format!("main_items ok {:?}", item.expect("a main item")));
+        }
+    }
+    lines
+}
+
+#[test]
+fn every_fixture_gets_the_answer_the_probe_recorded() {
+    let directories = directories();
+    assert_eq!(directories.len(), DEVICES);
+    for directory in &directories {
+        let recorded: Vec<String> = text(directory, "results.txt")
+            .lines()
+            .map(str::to_owned)
+            .collect();
+        assert_eq!(answers(directory), recorded, "{}", directory.display());
+    }
+}
+
+#[test]
+fn every_device_descriptor_is_the_directorys_vendor_and_product() {
+    for directory in directories() {
+        let name = directory
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("a name");
+        let device =
+            DeviceDescriptor::parse(&bytes(&directory, "device.bin")).expect("a device descriptor");
+        assert_eq!(
+            name,
+            format!("{:04x}-{:04x}", device.vendor(), device.product())
+        );
+        assert_eq!(
+            device.configurations(),
+            1,
+            "{name}: the fixtures hold the first configuration only"
+        );
+    }
+}
+
+#[test]
+fn every_configuration_walks_to_its_end() {
+    for directory in directories() {
+        let configuration = bytes(&directory, "configuration.bin");
+        let walk = ConfigurationWalk::new(&configuration).expect("a configuration header");
+        assert_eq!(
+            usize::from(walk.header().total_length()),
+            configuration.len(),
+            "{}",
+            directory.display()
+        );
+        for descriptor in walk {
+            descriptor.expect("a descriptor of the configuration");
+        }
+    }
+}
+
+#[test]
+fn each_class_module_accepted_a_real_device() {
+    let mut accepted = [0_usize; 6];
+    for directory in directories() {
+        let configuration = bytes(&directory, "configuration.bin");
+        accepted[0] += usize::from(find_boot_keyboard(&configuration).is_ok());
+        accepted[1] += usize::from(find_boot_mouse(&configuration).is_ok());
+        accepted[2] += usize::from(find_mass_storage(&configuration).is_ok());
+        accepted[3] += usize::from(find_human_interface_device(&configuration).is_ok());
+        accepted[4] += usize::from(find_abstract_control_model(&configuration).is_ok());
+        accepted[5] += usize::from(find_hub(&configuration).is_ok());
+    }
+    for (count, class) in accepted.iter().zip([
+        "boot keyboard",
+        "boot mouse",
+        "mass storage",
+        "human interface device",
+        "serial port",
+        "hub",
+    ]) {
+        assert!(*count > 0, "no fixture is a {class}");
+    }
+}
+
+/// What Linux read from the same device is what the probe read, except where `README.md` records a
+/// difference.
+#[test]
+fn the_probe_and_linux_read_the_same_bytes() {
+    let mut compared = 0;
+    for directory in directories() {
+        let Some(linux) = optional_bytes(&directory, "linux-descriptors.bin") else {
+            continue;
+        };
+        compared += 1;
+        let mut probe = bytes(&directory, "device.bin");
+        probe.extend(bytes(&directory, "configuration.bin"));
+        assert_eq!(
+            probe,
+            linux,
+            "{}: device and configuration",
+            directory.display()
+        );
+    }
+    // The CH343 serial adapter was not attached during the Linux boot, so it has no Linux bytes.
+    assert_eq!(compared, DEVICES - 1);
+}
+
+#[test]
+fn the_probe_and_linux_read_the_same_report_descriptors() {
+    for directory in directories() {
+        for number in 0..8 {
+            let name = format!("report-descriptor-interface-{number}.bin");
+            let Some(linux) = optional_bytes(&directory, &format!("linux-{name}")) else {
+                continue;
+            };
+            match optional_bytes(&directory, &name) {
+                Some(probe) => assert_eq!(probe, linux, "{}: {name}", directory.display()),
+                // Linux read an interface the probe did not (README.md records which): the crate
+                // must still read what Linux read, whole.
+                None => {
+                    assert!(
+                        items(&linux).all(|item| item.is_ok()),
+                        "{}: {name}",
+                        directory.display()
+                    );
+                    assert!(
+                        main_items(&linux).all(|item| item.is_ok()),
+                        "{}: {name}",
+                        directory.display()
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// The value after `name` on the line of `lsusb -v` that starts with it, in decimal or `0x` hexadecimal.
+fn lsusb_number(description: &str, name: &str) -> u32 {
+    let line = description
+        .lines()
+        .find(|line| line.trim_start().starts_with(name))
+        .unwrap_or_else(|| panic!("no {name} line"));
+    let value = line.trim_start()[name.len()..]
+        .split_whitespace()
+        .next()
+        .expect("a value");
+    match value.strip_prefix("0x") {
+        Some(hexadecimal) => u32::from_str_radix(hexadecimal, 16).expect("hexadecimal"),
+        None => value.parse().expect("decimal"),
+    }
+}
+
+#[test]
+fn the_hub_descriptors_read_as_linux_reads_them() {
+    let high_speed = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/0bda-5411");
+    let linux = text(&high_speed, "linux-hub.txt");
+    let hub =
+        HubDescriptor::parse(&bytes(&high_speed, "hub-descriptor.bin")).expect("a hub descriptor");
+    assert_eq!(u32::from(hub.ports()), lsusb_number(&linux, "nNbrPorts"));
+    assert_eq!(
+        u32::from(hub.characteristics()),
+        lsusb_number(&linux, "wHubCharacteristic")
+    );
+    assert_eq!(
+        u32::from(hub.power_on_to_power_good_milliseconds()),
+        2 * lsusb_number(&linux, "bPwrOn2PwrGood")
+    );
+    assert_eq!(
+        u32::from(hub.controller_current_milliamperes()),
+        lsusb_number(&linux, "bHubContrCurrent")
+    );
+    assert_eq!(
+        u32::from(hub.transaction_translator_think_time_bit_times()),
+        lsusb_number(&linux, "TT think time")
+    );
+
+    // The crate refuses a SuperSpeed hub descriptor (BUGS), so these fields are read from the bytes
+    // by position, as the USB 3.2 specification lays them out.
+    let super_speed = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/0bda-0411");
+    let linux = text(&super_speed, "linux-hub.txt");
+    let descriptor = bytes(&super_speed, "hub-descriptor.bin");
+    assert_eq!(
+        HubDescriptor::parse(&descriptor),
+        Err(HubError::SuperSpeedHub)
+    );
+    assert_eq!(u32::from(descriptor[0]), lsusb_number(&linux, "bLength"));
+    assert_eq!(
+        u32::from(descriptor[1]),
+        lsusb_number(&linux, "bDescriptorType")
+    );
+    assert_eq!(u32::from(descriptor[2]), lsusb_number(&linux, "nNbrPorts"));
+    assert_eq!(
+        u32::from(u16::from_le_bytes([descriptor[3], descriptor[4]])),
+        lsusb_number(&linux, "wHubCharacteristic")
+    );
+    assert_eq!(
+        u32::from(descriptor[5]),
+        lsusb_number(&linux, "bPwrOn2PwrGood")
+    );
+    // `bHubContrCurrent` counts units of 4 milliamperes in a SuperSpeed hub's descriptor.
+    assert_eq!(
+        4 * u32::from(descriptor[6]),
+        lsusb_number(&linux, "bHubContrCurrent")
+    );
+    // `wHubDelay` is in nanoseconds.
+    assert_eq!(
+        u32::from(u16::from_le_bytes([descriptor[8], descriptor[9]])),
+        lsusb_number(&linux, "wHubDelay")
+    );
+}
+
+/// The vendor, product and revision of a storage device's INQUIRY, which the probe printed padded
+/// with the `.` it shows for a space, against the SCSI identity Linux read.
+#[test]
+fn inquiry_answers_are_the_identity_linux_read() {
+    let mut compared = 0;
+    for directory in directories() {
+        let Some(linux) = optional_bytes(&directory, "linux-scsi.txt") else {
+            continue;
+        };
+        let linux = String::from_utf8(linux).expect("text");
+        let linux: Vec<&str> = linux.trim_end().split('|').map(str::trim).collect();
+        let exchanges = text(&directory, "exchanges.txt");
+        let Some(line) = exchanges
+            .lines()
+            .find(|line| line.starts_with("mass_storage inquiry peripheral"))
+        else {
+            // The device never answered INQUIRY: the Ultra, which timed out on GET_MAX_LUN first.
+            assert!(
+                exchanges.contains("get_max_lun failed Timeout"),
+                "{}",
+                directory.display()
+            );
+            continue;
+        };
+        compared += 1;
+        let quoted: Vec<&str> = line
+            .split('"')
+            .skip(1)
+            .step_by(2)
+            .map(|part| part.trim_end_matches(['.', ' ']))
+            .collect();
+        assert_eq!(quoted, linux, "{}", directory.display());
+    }
+    assert_eq!(compared, 2);
+}
+
+#[test]
+fn the_serial_adapters_line_coding_reads_back_as_set() {
+    let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/1a86-55d3");
+    let line_coding = bytes(&directory, "line-coding.bin");
+    let coding = LineCoding::parse(&line_coding).expect("a line coding");
+    assert_eq!(
+        (
+            coding.bits_per_second(),
+            coding.stop_bits(),
+            coding.parity(),
+            coding.data_bits()
+        ),
+        (9600, StopBits::One, Parity::None, 8)
+    );
+    assert_eq!(coding.to_le_bytes().as_slice(), line_coding.as_slice());
+}

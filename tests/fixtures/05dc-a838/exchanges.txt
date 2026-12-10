@@ -1,0 +1,3 @@
+mass_storage get_max_lun Ok(LogicalUnit(0))   [runs: x1]
+mass_storage inquiry peripheral 0x00 vendor "Lexar   " product "USB Flash Drive " revision "1100"   [runs: x1]
+mass_storage inquiry ended Passed   [runs: x1]

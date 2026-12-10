@@ -1,0 +1,14 @@
+configuration 0 find_boot_keyboard ok BootKeyboard { configuration: 1, interface: 0, endpoint: 129, maximum_packet_size_bytes: 8, interval: 8 }
+configuration 0 find_boot_mouse refused NoBootMouse
+configuration 0 find_mass_storage refused NoBulkOnlyInterface
+configuration 0 find_human_interface_device ok HumanInterfaceDevice { configuration: 1, interface: 0, subclass: 1, protocol: 1, report_descriptor_length_bytes: 65, endpoint: 129, maximum_packet_size_bytes: 8, interval: 8 }
+configuration 0 find_abstract_control_model refused NoAbstractControlModel
+configuration 0 find_hub refused NoHub
+items ok 32
+main_items ok Collection { collection_type: 1, usage: Some(Usage { page: 1, id: 6 }) }
+main_items ok Field(ReportField { kind: Input, flags: 2, report_id: None, report_size_bits: 1, report_count: 8, logical_minimum: 0, logical_maximum: 1, physical_minimum: 0, physical_maximum: 0, unit_exponent: 0, unit: 0, local_items: [25, 224, 41, 231, 21, 0, 37, 1, 117, 1, 149, 8], usage_page: 7, usage_count: 8 })
+main_items ok Field(ReportField { kind: Input, flags: 1, report_id: None, report_size_bits: 8, report_count: 1, logical_minimum: 0, logical_maximum: 1, physical_minimum: 0, physical_maximum: 0, unit_exponent: 0, unit: 0, local_items: [], usage_page: 7, usage_count: 0 })
+main_items ok Field(ReportField { kind: Output, flags: 2, report_id: None, report_size_bits: 1, report_count: 5, logical_minimum: 0, logical_maximum: 1, physical_minimum: 0, physical_maximum: 0, unit_exponent: 0, unit: 0, local_items: [25, 1, 41, 5], usage_page: 8, usage_count: 5 })
+main_items ok Field(ReportField { kind: Output, flags: 1, report_id: None, report_size_bits: 3, report_count: 1, logical_minimum: 0, logical_maximum: 1, physical_minimum: 0, physical_maximum: 0, unit_exponent: 0, unit: 0, local_items: [], usage_page: 8, usage_count: 0 })
+main_items ok Field(ReportField { kind: Input, flags: 0, report_id: None, report_size_bits: 8, report_count: 6, logical_minimum: 0, logical_maximum: 255, physical_minimum: 0, physical_maximum: 0, unit_exponent: 0, unit: 0, local_items: [25, 0, 42, 255, 0], usage_page: 7, usage_count: 256 })
+main_items ok EndCollection

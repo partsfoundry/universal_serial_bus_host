@@ -1,0 +1,2 @@
+set_line_coding Ok(())   [runs: x2c]
+line-coding unchanged true   [runs: x2c]

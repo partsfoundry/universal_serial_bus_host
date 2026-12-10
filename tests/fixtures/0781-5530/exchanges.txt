@@ -1,0 +1,3 @@
+mass_storage get_max_lun Ok(LogicalUnit(0))   [runs: x1,x2,x2b,x2c,x2d]
+mass_storage inquiry peripheral 0x00 vendor "SanDisk." product "Cruzer.........." revision "1.00"   [runs: x1,x2,x2b,x2c,x2d]
+mass_storage inquiry ended Passed   [runs: x1,x2,x2b,x2c,x2d]
