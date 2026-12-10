@@ -3,6 +3,11 @@
 Dates are UTC. One line per release, what changed and why, so a reader of the diff has the
 sentence beside it.
 
+## 0.1.0-pre.4
+
+- No API change. Adds the descriptors ten real devices sent, with Linux's reading of each, as test
+  fixtures, and the README names the version that ran on hardware.
+
 ## 0.1.0-pre.3
 
 - Breaking, before 0.1.0: every accessor, field and parameter that counts bytes puts a quantity word
