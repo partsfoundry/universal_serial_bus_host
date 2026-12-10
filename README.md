@@ -97,6 +97,9 @@ Each device class is a module of its own:
 
 ## EXAMPLES
 
+The repository has no `examples/` directory. The programs below are documentation tests, which
+`cargo test` runs, and each prints nothing and exits 0 when its assertions hold.
+
 ### Using it
 
 The crate is not on crates.io yet, and it has no dependencies. Until it has a release, depend on
@@ -213,15 +216,12 @@ own. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial
 chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/class-module-proofs.md) the other
 twenty-five.
 
-Two things lie outside the proofs. A configuration longer than 25 bytes in any shape but the fixed
-one is what a real composite device sends; unit tests and a fuzz target reach those. The converse
-of the report proof, that every key which changed produces an event, has tests and no proof.
+What lies outside the proofs is in [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md#what-lies-outside-the-proofs).
 
 The usage table of `evdev_code` takes its usages and names from the USB Implementers Forum's
 HID Usage Tables 1.5 and its numbers from the `KEY_*` names of FreeBSD's `input-event-codes.h`, an
 Application Binary Interface (ABI) header. It copies no driver text. A unit test compares the table
-with Linux's `hid_keyboard[]` as a cross-check only: the table agrees on 140 of its 144 rows. The
-test names the four that differ, and in each the Usage Tables' name decides. `evdev_code` lists six
+with Linux's `hid_keyboard[]` as a cross-check only: the table agrees on 140 of its 144 rows. `evdev_code` lists six
 things the sources leave open and how this crate chose them.
 
 ## Building and testing
@@ -232,12 +232,13 @@ replaying a falsification patch needs `patch`.
 ```sh
 cargo build
 cargo test
+cargo doc --no-deps --open   # builds the API documentation; it prints no warnings
 rustup target add x86_64-unknown-none aarch64-unknown-none-softfloat riscv64imac-unknown-none-elf
 cargo build --lib --target x86_64-unknown-none   # also aarch64-unknown-none-softfloat, riscv64imac-unknown-none-elf
 ```
 
-A passing `cargo test` prints `test result: ok` twice, once for the unit tests and once for the
-documentation tests. Without `rustup target add`, the first bare-metal build stops with `can't find
+A passing `cargo test` prints `test result: ok` three times: for the unit tests, for the
+real-device tests in `tests/real_devices.rs` and for the documentation tests. Without `rustup target add`, the first bare-metal build stops with `can't find
 crate for core`.
 
 ### Running the proofs
@@ -248,7 +249,7 @@ The proofs need [Kani](https://github.com/model-checking/kani) 0.68.0. From the 
 cargo install --locked kani-verifier --version 0.68.0
 cargo kani setup
 cargo kani --harness verification::the_header_parsers_are_total --exact   # one harness, seconds
-patch -p1 < falsifications/verification.the_header_parsers_are_total.patch
+patch -p1 --no-backup-if-mismatch < falsifications/verification.the_header_parsers_are_total.patch
 cargo kani --harness verification::the_header_parsers_are_total --exact   # now fails
 git checkout -- src
 cargo kani                                                                # all thirty-six
@@ -261,7 +262,7 @@ of a passing run.
 
 ### Fuzzing
 
-Three cargo-fuzz targets in `fuzz/`, which the crates.io package leaves out, reach what the proofs
+Three cargo-fuzz targets in `fuzz/`, which the published package will leave out, reach what the proofs
 bound. `universal_serial_bus_host_configuration` feeds arbitrary bytes to the descriptor parsers,
 the configuration walk, the boot keyboard, boot mouse, hub, mass storage, human interface device
 and serial port matches, the hub descriptor and status parsers and the status change bitmap reader.
@@ -276,9 +277,11 @@ cargo install --locked cargo-fuzz
 cargo +nightly fuzz run universal_serial_bus_host_configuration -- -max_total_time=60
 ```
 
+`cargo +nightly fuzz list` names all three targets; run each the same way. The first run spends
+about 20 seconds compiling, and each target starts from an empty corpus.
+
 Without `-max_total_time` a target runs until it finds a crash or you stop it. Inputs go in
-`fuzz/corpus/<target>/` and crashes in `fuzz/artifacts/<target>/`; git ignores both. The weekly
-fuzz job runs every target for a bounded time.
+`fuzz/corpus/<target>/` and crashes in `fuzz/artifacts/<target>/`; git ignores both.
 
 ## Hardware evidence
 
