@@ -124,6 +124,7 @@ fn answers(directory: &Path) -> Vec<String> {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn every_fixture_gets_the_answer_the_probe_recorded() {
     let directories = directories();
     assert_eq!(directories.len(), DEVICES);
@@ -137,6 +138,7 @@ fn every_fixture_gets_the_answer_the_probe_recorded() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn a_directory_is_named_for_its_devices_vendor_and_product() {
     for directory in directories() {
         let name = directory
@@ -158,6 +160,7 @@ fn a_directory_is_named_for_its_devices_vendor_and_product() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn every_configuration_walks_to_its_end() {
     for directory in directories() {
         let configuration = bytes(&directory, "configuration.bin");
@@ -175,6 +178,7 @@ fn every_configuration_walks_to_its_end() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn each_class_module_accepted_a_real_device() {
     let mut accepted = [0_usize; 6];
     for directory in directories() {
@@ -201,6 +205,7 @@ fn each_class_module_accepted_a_real_device() {
 /// What Linux read from the same device is what the probe read, except where `README.md` records a
 /// difference.
 #[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn the_probe_and_linux_read_the_same_bytes() {
     let mut compared = 0;
     for directory in directories() {
@@ -222,6 +227,7 @@ fn the_probe_and_linux_read_the_same_bytes() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn the_probe_and_linux_read_the_same_report_descriptors() {
     for directory in directories() {
         for number in 0..8 {
@@ -267,6 +273,7 @@ fn lsusb_number(description: &str, name: &str) -> u32 {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn the_hub_descriptors_read_as_linux_reads_them() {
     let high_speed = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/0bda-5411");
     let linux = text(&high_speed, "linux-hub.txt");
@@ -328,6 +335,7 @@ fn the_hub_descriptors_read_as_linux_reads_them() {
 /// The vendor, product and revision of a storage device's `INQUIRY`, which the probe printed padded
 /// with the `.` it shows for a space, against the SCSI identity Linux read.
 #[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn inquiry_answers_are_the_identity_linux_read() {
     let mut compared = 0;
     for directory in directories() {
@@ -362,6 +370,7 @@ fn inquiry_answers_are_the_identity_linux_read() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn the_serial_adapters_line_coding_reads_back_as_set() {
     let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/1a86-55d3");
     let line_coding = bytes(&directory, "line-coding.bin");
