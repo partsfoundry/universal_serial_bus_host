@@ -30,7 +30,7 @@ A passing run prints several lines that look alarming. Expect all of them:
 - Hundreds of `aborting path on assume(false)` lines. They mark paths that a harness's assumptions
   rule out.
 - Checks described as unreachable code. They report code that cannot run, and none is a failure.
-- Checks, one or more in each harness, described as `internal error: entered unreachable code`, in
+- Checks, in most harnesses, described as `internal error: entered unreachable code`, in
   `kani::rustc_intrinsics::ToISize`, inside Kani's own library. Each reads `Status: SUCCESS`: the
   description names what the check guards, and the check passed.
 - Source paths under `/home/runner/.rustup`, a directory that does not exist on your machine. They

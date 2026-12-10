@@ -272,7 +272,8 @@ pub fn find_boot_mouse(configuration: &[u8]) -> Result<BootMouse, BootMouseError
 }
 
 /// **One boot mouse report**: the buttons held, and how far the mouse moved since the last report
-/// (HID 1.11 Appendix B.2). Only [`BootReport::parse`] builds one.
+/// (HID 1.11 Appendix B.2). [`BootReport::parse`] builds one from a device's bytes, and
+/// [`BootReport::default`] is no buttons and no movement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct BootReport {
     /// Byte 0.
