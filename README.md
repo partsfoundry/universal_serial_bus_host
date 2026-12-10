@@ -280,6 +280,16 @@ Without `-max_total_time` a target runs until it finds a crash or you stop it. I
 `fuzz/corpus/<target>/` and crashes in `fuzz/artifacts/<target>/`; git ignores both. The weekly
 fuzz job runs every target for a bounded time.
 
+## Hardware evidence
+
+Version 0.1.0-pre.3 ran on a machine with an Intel 200-series Platform Controller Hub (PCH)
+Extensible Host Controller Interface (xHCI) controller, on 2026-12-09 (UTC). A host followed this
+crate's enumeration plan for every device on a root port and behind a USB 2.0 hub. Each class
+module's find function accepted a real device, and the exchanges that followed completed, except the
+one under BUGS. `tests/fixtures` holds the descriptors with the Linux kernel's reading of the same
+devices, and `tests/real_devices.rs` runs them. Not shown: a device behind a USB 3 hub, and
+`set_hub_depth` to a real hub.
+
 ## BUGS
 
 - Six device classes: the crate has the boot keyboard, boot mouse, hub, mass storage, human
@@ -325,6 +335,12 @@ fuzz job runs every target for a bounded time.
   `boot_mouse::BootReport` reads the three bytes the boot protocol promises. A wheel, and buttons
   past the third, are the device's own bytes and bits, which the caller reads from the buffer
   itself.
+- `GET_MAX_LUN` sent straight after `SET_CONFIGURATION` got no answer in 5 seconds from one
+  device, the Ultra flash drive (`0781:556c`), in each of five boots. Linux sends it 1.027 seconds
+  after `SET_CONFIGURATION`, as its `usb_storage` driver waits one second, and the drive answers in
+  119 microseconds. A host should wait as Linux does before it sends a storage device its first
+  class request; the crate keeps no time. No run has waited, so whether the drive ignores an early
+  request or the host's control transfer fails on it is not established.
 - Bulk-only transport only: `find_mass_storage` finds an interface of class 8 and protocol 0x50
   at alternate setting 0. A device that offers only the USB Attached SCSI protocol, or the older
   control, bulk and interrupt transport, is refused as `MassStorageError::NoBulkOnlyInterface`.

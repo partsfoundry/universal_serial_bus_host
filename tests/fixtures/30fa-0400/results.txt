@@ -1,0 +1,15 @@
+configuration 0 find_boot_keyboard refused NoBootKeyboard
+configuration 0 find_boot_mouse ok BootMouse { configuration: 1, interface: 0, endpoint: 129, maximum_packet_size_bytes: 5, interval: 10 }
+configuration 0 find_mass_storage refused NoBulkOnlyInterface
+configuration 0 find_human_interface_device ok HumanInterfaceDevice { configuration: 1, interface: 0, subclass: 1, protocol: 2, report_descriptor_length_bytes: 64, endpoint: 129, maximum_packet_size_bytes: 5, interval: 10 }
+configuration 0 find_abstract_control_model refused NoAbstractControlModel
+configuration 0 find_hub refused NoHub
+items ok 32
+main_items ok Collection { collection_type: 1, usage: Some(Usage { page: 1, id: 2 }) }
+main_items ok Collection { collection_type: 0, usage: Some(Usage { page: 1, id: 1 }) }
+main_items ok Field(ReportField { kind: Input, flags: 2, report_id: None, report_size_bits: 1, report_count: 5, logical_minimum: 0, logical_maximum: 1, physical_minimum: 0, physical_maximum: 0, unit_exponent: 0, unit: 0, local_items: [25, 1, 41, 5, 21, 0, 37, 1, 149, 5, 117, 1], usage_page: 9, usage_count: 5 })
+main_items ok Field(ReportField { kind: Input, flags: 1, report_id: None, report_size_bits: 3, report_count: 1, logical_minimum: 0, logical_maximum: 1, physical_minimum: 0, physical_maximum: 0, unit_exponent: 0, unit: 0, local_items: [], usage_page: 9, usage_count: 0 })
+main_items ok Field(ReportField { kind: Input, flags: 6, report_id: None, report_size_bits: 12, report_count: 2, logical_minimum: -2048, logical_maximum: 2047, physical_minimum: 0, physical_maximum: 0, unit_exponent: 0, unit: 0, local_items: [9, 48, 9, 49, 22, 0, 248, 38, 255, 7, 117, 12, 149, 2], usage_page: 1, usage_count: 2 })
+main_items ok Field(ReportField { kind: Input, flags: 6, report_id: None, report_size_bits: 8, report_count: 1, logical_minimum: -127, logical_maximum: 127, physical_minimum: 0, physical_maximum: 0, unit_exponent: 0, unit: 0, local_items: [9, 56, 21, 129, 37, 127, 117, 8, 149, 1], usage_page: 1, usage_count: 1 })
+main_items ok EndCollection
+main_items ok EndCollection
