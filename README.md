@@ -282,22 +282,13 @@ fuzz job runs every target for a bounded time.
 
 ## Hardware evidence
 
-Version 0.1.0-pre.3 ran on a PC with an Intel 200-series Platform Controller Hub (PCH) Extensible
-Host Controller Interface (xHCI) controller, in a bench session on 2026-12-09 (UTC). A host
-controller driver followed this crate's enumeration plan for every device on a root port and behind a
-USB 2.0 hub, and ran each class module's find function on each configuration. Each find function
-accepted a real device: a boot keyboard, a boot mouse, three flash drives, three human interface
-devices (the keyboard, the mouse and a microphone), a serial port and a USB 2.0 hub. The exchanges
-that followed completed on them: boot reports from the keyboard and the mouse, `GET_MAX_LUN` and
-INQUIRY on two flash drives, the report descriptor of three devices, and a serial adapter's line
-coding read, set and read back unchanged.
-
-The descriptors every device sent are in `tests/fixtures`, beside the bytes the Linux kernel read
-from the same devices on the same machine, and `tests/real_devices.rs` runs them through every find
-function. `tests/fixtures/README.md` lists the devices and every difference between the two readings.
-
-Not shown: a device behind a USB 3 hub, which the crate does not enumerate, and `set_hub_depth`
-to a real hub. One serial adapter had no Linux reading. BUGS has the one device that failed.
+Version 0.1.0-pre.3 ran on a machine with an Intel 200-series Platform Controller Hub (PCH)
+Extensible Host Controller Interface (xHCI) controller, on 2026-12-09 (UTC). A host followed this
+crate's enumeration plan for every device on a root port and behind a USB 2.0 hub. Each class
+module's find function accepted a real device, and the exchanges that followed completed, except the
+one under BUGS. `tests/fixtures` holds the descriptors with the Linux kernel's reading of the same
+devices, and `tests/real_devices.rs` runs them. Not shown: a device behind a USB 3 hub, and
+`set_hub_depth` to a real hub.
 
 ## BUGS
 
@@ -344,14 +335,12 @@ to a real hub. One serial adapter had no Linux reading. BUGS has the one device 
   `boot_mouse::BootReport` reads the three bytes the boot protocol promises. A wheel, and buttons
   past the third, are the device's own bytes and bits, which the caller reads from the buffer
   itself.
-- `GET_MAX_LUN` sent straight after `SET_CONFIGURATION` timed out on one device, the Ultra
-  flash drive (`0781:556c`): it gave no answer in 5 seconds, in each of five boots. Linux sends the
-  same setup packet 1.027 seconds after `SET_CONFIGURATION`, because its `usb_storage` driver
-  waits one second before it touches a new storage device, and the Ultra answers in 119
-  microseconds. A host should wait as Linux does before it sends a storage device its first class
-  request. The crate keeps no time and builds no wait. A run that waits one second has not been
-  made, so whether the Ultra ignores a request that comes too soon or the host's control transfer
-  path fails on it is not established.
+- `GET_MAX_LUN` sent straight after `SET_CONFIGURATION` got no answer in 5 seconds from one
+  device, the Ultra flash drive (`0781:556c`), in each of five boots. Linux sends it 1.027 seconds
+  after `SET_CONFIGURATION`, as its `usb_storage` driver waits one second, and the drive answers in
+  119 microseconds. A host should wait as Linux does before it sends a storage device its first
+  class request; the crate keeps no time. No run has waited, so whether the drive ignores an early
+  request or the host's control transfer fails on it is not established.
 - Bulk-only transport only: `find_mass_storage` finds an interface of class 8 and protocol 0x50
   at alternate setting 0. A device that offers only the USB Attached SCSI protocol, or the older
   control, bulk and interrupt transport, is refused as `MassStorageError::NoBulkOnlyInterface`.
