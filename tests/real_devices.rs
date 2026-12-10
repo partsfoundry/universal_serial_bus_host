@@ -137,7 +137,7 @@ fn every_fixture_gets_the_answer_the_probe_recorded() {
 }
 
 #[test]
-fn every_device_descriptor_is_the_directorys_vendor_and_product() {
+fn a_directory_is_named_for_its_devices_vendor_and_product() {
     for directory in directories() {
         let name = directory
             .file_name()
@@ -325,7 +325,7 @@ fn the_hub_descriptors_read_as_linux_reads_them() {
     );
 }
 
-/// The vendor, product and revision of a storage device's INQUIRY, which the probe printed padded
+/// The vendor, product and revision of a storage device's `INQUIRY`, which the probe printed padded
 /// with the `.` it shows for a space, against the SCSI identity Linux read.
 #[test]
 fn inquiry_answers_are_the_identity_linux_read() {
