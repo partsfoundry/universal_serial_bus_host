@@ -45,7 +45,7 @@ The crate worked at every step and no command failed because of it.
 |---|---|---|
 | 1 | The README said a passing `cargo test` prints `test result: ok` twice. It prints it three times: the integration test `tests/real_devices.rs` has its own. | The README names all three. |
 | 2 | No command built the documentation. | The build block has `cargo doc --no-deps --open`. |
-| 3 | The heading `EXAMPLES` was in capitals, and a stranger may look for `cargo run --example` in a repository with no `examples/` directory. | The heading reads `Examples`, and says the programs are documentation tests that print nothing and exit 0. |
+| 3 | A stranger may look for `cargo run --example` in a repository with no `examples/` directory. | The README says the programs are documentation tests that print nothing and exit 0. The heading stays `EXAMPLES` in capitals, because the shared template's standalone check requires that exact heading. |
 | 4 | Fuzzing gave a run command for one of three targets. | The README names `cargo +nightly fuzz list` and says the first run compiles for about 20 seconds from an empty corpus. |
 | 5 | The README's `patch` command differed from the one in `docs/running-the-proofs.md`. | Both use `--no-backup-if-mismatch`. |
 | 6 | `docs/class-module-proofs.md` said the README lists the chapter 9 proofs. It links to `docs/chapter-9-proofs.md`. | The page links there. |

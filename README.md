@@ -95,7 +95,7 @@ Each device class is a module of its own:
   (`LineCoding`), and reads the `SERIAL_STATE` notification (`SerialState`), from smaller packets
   too (`SerialStateReassembler`).
 
-## Examples
+## EXAMPLES
 
 The repository has no `examples/` directory. The programs below are documentation tests, which
 `cargo test` runs, and each prints nothing and exits 0 when its assertions hold.
