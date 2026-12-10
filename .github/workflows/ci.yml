@@ -24,5 +24,3 @@ jobs:
       # Features that cannot be combined, space-separated, left out of the all-features clippy pass.
       # Empty lints with every feature, the strict default; list a feature only with the reason beside it.
       exclude-features: ''
-      # The soak publishes nothing, so the manifest carries publish = false on purpose.
-      allow-unpublished: true
