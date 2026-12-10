@@ -102,12 +102,10 @@ The repository has no `examples/` directory. The programs below are documentatio
 
 ### Using it
 
-The crate is not on crates.io yet, and it has no dependencies. Until it has a release, depend on
-it by git, and add `rev = "<commit>"` to keep a build repeatable:
+The crate has no dependencies. Add it to a project with Cargo:
 
-```toml
-[dependencies]
-universal_serial_bus_host = { git = "https://github.com/partsfoundry/universal_serial_bus_host" }
+```sh
+cargo add universal_serial_bus_host
 ```
 
 ### A first program
@@ -262,7 +260,7 @@ of a passing run.
 
 ### Fuzzing
 
-Three cargo-fuzz targets in `fuzz/`, which the published package will leave out, reach what the proofs
+Three cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
 bound. `universal_serial_bus_host_configuration` feeds arbitrary bytes to the descriptor parsers,
 the configuration walk, the boot keyboard, boot mouse, hub, mass storage, human interface device
 and serial port matches, the hub descriptor and status parsers and the status change bitmap reader.
