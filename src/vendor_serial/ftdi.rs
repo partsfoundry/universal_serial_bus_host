@@ -20,7 +20,9 @@
 //!
 //! The requests are OpenBSD's `uftdi` in shape and the divisor arithmetic is AN232B-05's, written
 //! from the arithmetic and the published table and copying no driver text. The FT8U232AM of
-//! release 0x0200 and older takes a different divisor encoding and is refused.
+//! release 0x0200 and older takes a different divisor encoding and is refused. The FT245 parallel
+//! first in, first out (FIFO) input shares the FT232's product id and interface shape, so `find`
+//! accepts one, and the requests it builds are the UART's rather than the FIFO's.
 
 use crate::descriptor::DescriptorError;
 use crate::request::{Direction, Recipient, RequestKind, RequestType, SetupPacket};

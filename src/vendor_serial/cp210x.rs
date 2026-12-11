@@ -503,7 +503,7 @@ impl core::fmt::Display for FlowControlError {
 impl core::error::Error for FlowControlError {}
 
 impl FlowControl {
-    /// The flow control block for `lines`, with hardware RTS and CTS or software XON and XOFF, as
+    /// The flow control block for `lines`, with hardware request to send and clear to send (CTS), or software XON and XOFF, as
     /// AN571 lays the block out: a CTS handshake leaves RTS to the handshake, and no handshake
     /// leaves RTS as a static line.
     #[must_use]

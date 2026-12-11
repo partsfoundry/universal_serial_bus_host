@@ -8,7 +8,7 @@
 //! requests. The three families differ in their requests, their register arithmetic and the way
 //! they report the modem lines, so each is a module of its own:
 //!
-//! - [`ftdi`] drives an FTDI part: the 48 MHz FT232B, FT2232D, FT232R and FT-X series, and the
+//! - [`ftdi`] drives an FTDI part: the 48 megahertz (MHz) FT232B, FT2232D, FT232R and FT-X series, and the
 //!   120 MHz FT232H, FT2232H and FT4232H. The chip prefixes every bulk `IN` transfer with two
 //!   status bytes, and [`ftdi::Status::parse`] reads them.
 //! - [`cp210x`] drives a Silicon Labs `CP210x` part. It sets the line with `SET_LINE_CTL`, reads the
@@ -49,7 +49,7 @@ impl Family {
     /// The family `vendor_id` and `product_id` name, or `None` for any other pair.
     ///
     /// The three families share a vendor id with parts that are not serial adapters (an FTDI
-    /// parallel FIFO, a Silicon Labs microcontroller). The product ids here are the serial parts
+    /// parallel first in, first out (FIFO) input, a Silicon Labs microcontroller). The product ids here are the serial parts
     /// each vendor publishes and the ones OpenBSD's `uftdi`, `uslcom` and `uchcom` match. An
     /// adapter that reports another product id goes straight to its family's `find` function.
     ///
