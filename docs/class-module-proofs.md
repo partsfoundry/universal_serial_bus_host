@@ -1,7 +1,7 @@
 # The class modules' proofs
 
 [The chapter 9 page](chapter-9-proofs.md) lists the eleven proofs about chapter 9. These are the
-other twenty-five, about the class modules. Each holds for every input up to the bound it names. The boot keyboard's and the hub's
+other twenty-seven, about the class modules. Each holds for every input up to the bound it names. The boot keyboard's and the hub's
 are in `src/verification.rs`, the bulk-only transaction's in
 `src/mass_storage/transaction/verification.rs`, and each other later module's in a `verification`
 module at the end of its own file.
