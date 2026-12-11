@@ -66,7 +66,7 @@ Each device class is a module of its own:
   how long a port takes to power up, and which ports hold a device the user cannot remove. It
   builds the class requests as functions, including `get_hub_descriptor`, `get_super_speed_hub_descriptor`,
   `get_port_status`, `set_hub_depth`, `set_port_reset`, `set_port_link_state`,
-  `set_port_warm_reset` and each `clear_port_change`. It parses the hub's and a port's status and
+  `set_port_warm_reset` and the change clears. It parses the hub's and a port's status and
   change bits (`HubStatus`, `PortStatus`, `SuperSpeedPortStatus` with its `LinkState`), and reads
   the status change bitmap the hub's interrupt endpoint sends. `find_hub` finds that endpoint.
   `PortConnection` brings one port from a connection to a device at address 0: it debounces,

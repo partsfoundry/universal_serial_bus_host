@@ -338,7 +338,7 @@ pub const fn set_port_link_state(port: NonZeroU8, state: LinkState) -> SetupPack
         request_type: to_port(Direction::HostToDevice),
         request: SET_FEATURE,
         value: PORT_LINK_STATE_SELECTOR,
-        index: (port.get() as u16) | ((state.code() as u16) << 8),
+        index: (port.get() as u16) + ((state.code() as u16) << 8),
         length: 0,
     }
 }
