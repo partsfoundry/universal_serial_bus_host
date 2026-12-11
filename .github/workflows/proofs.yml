@@ -18,6 +18,6 @@ jobs:
   proofs:
     uses: partsfoundry/crate-workflows/.github/workflows/proofs.yml@f205f03b5bc2901e65d26142f9e1cdfef54ff87f
     with:
-      # The harnesses take about 23 minutes in one job, over its 20-minute budget, so they run in two
+      # The harnesses take about 45 minutes in one job, over its 20-minute budget, so they run in four
       # shards, balanced by `.github/kani-harness-seconds`.
-      kani-shards: 2
+      kani-shards: 4

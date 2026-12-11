@@ -16,6 +16,7 @@ use universal_serial_bus_host::communications_device::{
     LineCoding, Parity, StopBits, find_abstract_control_model,
 };
 use universal_serial_bus_host::descriptor::{ConfigurationWalk, DeviceDescriptor};
+use universal_serial_bus_host::ethernet_device::find_ethernet_device;
 use universal_serial_bus_host::hub::{HubDescriptor, HubError, find_hub};
 use universal_serial_bus_host::human_interface_device::{
     find_human_interface_device, items, main_items,
@@ -24,7 +25,7 @@ use universal_serial_bus_host::mass_storage::find_mass_storage;
 
 /// The number of devices the 2026-12-09 bench session met. A directory removed from the fixtures
 /// fails the test instead of passing it with one device fewer.
-const DEVICES: usize = 10;
+const DEVICES: usize = 12;
 
 /// Every fixture directory, in name order.
 fn directories() -> Vec<PathBuf> {
@@ -82,6 +83,10 @@ fn answers(directory: &Path) -> Vec<String> {
     lines.push(answer(
         "find_abstract_control_model",
         find_abstract_control_model(&configuration),
+    ));
+    lines.push(answer(
+        "find_ethernet_device",
+        find_ethernet_device(&configuration),
     ));
     let hub = find_hub(&configuration);
     lines.push(answer("find_hub", hub));
@@ -180,7 +185,7 @@ fn every_configuration_walks_to_its_end() {
 #[test]
 #[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn each_class_module_accepted_a_real_device() {
-    let mut accepted = [0_usize; 6];
+    let mut accepted = [0_usize; 7];
     for directory in directories() {
         let configuration = bytes(&directory, "configuration.bin");
         accepted[0] += usize::from(find_boot_keyboard(&configuration).is_ok());
@@ -189,6 +194,7 @@ fn each_class_module_accepted_a_real_device() {
         accepted[3] += usize::from(find_human_interface_device(&configuration).is_ok());
         accepted[4] += usize::from(find_abstract_control_model(&configuration).is_ok());
         accepted[5] += usize::from(find_hub(&configuration).is_ok());
+        accepted[6] += usize::from(find_ethernet_device(&configuration).is_ok());
     }
     for (count, class) in accepted.iter().zip([
         "boot keyboard",
@@ -197,6 +203,7 @@ fn each_class_module_accepted_a_real_device() {
         "human interface device",
         "serial port",
         "hub",
+        "Ethernet function",
     ]) {
         assert!(*count > 0, "no fixture is a {class}");
     }

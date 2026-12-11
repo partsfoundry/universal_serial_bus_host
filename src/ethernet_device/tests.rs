@@ -1,0 +1,394 @@
+//! The tests of the Ethernet module, over descriptors captured from two devices and the
+//! notifications and requests of ECM 1.2.
+
+use super::*;
+use EthernetDeviceError::*;
+
+/// A Huawei E3372 long-term evolution (LTE) modem in its ECM mode, as a Linux host read its
+/// configuration: one
+/// communications interface of subclass 6, its three functional descriptors and its notification
+/// endpoint, the data interface with its bulk pair, and the modem's mass storage interface, which
+/// the match passes over. The capture is in `tests/fixtures/12d1-14dc/`.
+const HUAWEI_E3372_ECM: &[u8; 94] =
+    include_bytes!("../../tests/fixtures/12d1-14dc/configuration.bin");
+
+/// A Google Pixel 6a sharing its connection over NCM, as a Linux host read its configuration: an
+/// interface association, the communications interface of subclass 13 with its header, union,
+/// Ethernet networking and NCM functional descriptors, and a data interface whose alternate
+/// setting 0 has no endpoint and whose alternate setting 1 has the bulk pair. The capture is in
+/// `tests/fixtures/18d1-4eeb/`.
+const GOOGLE_PIXEL_6A_NCM: &[u8; 94] =
+    include_bytes!("../../tests/fixtures/18d1-4eeb/configuration.bin");
+
+/// QEMU's `usb-net` in its Ethernet control model configuration, whose data interface offers the
+/// bulk pair only at alternate setting 1.
+const QEMU_ETHERNET: [u8; 80] = [
+    0x09, 0x02, 0x50, 0x00, 0x02, 0x01, 0x07, 0xc0, 0x32, //
+    0x09, 0x04, 0x00, 0x00, 0x01, 0x02, 0x06, 0x00, 0x05, //
+    0x05, 0x24, 0x00, 0x10, 0x01, //
+    0x05, 0x24, 0x06, 0x00, 0x01, //
+    0x0d, 0x24, 0x0f, 0x03, 0x00, 0x00, 0x00, 0x00, 0xea, 0x05, 0x00, 0x00, 0x00, //
+    0x07, 0x05, 0x81, 0x03, 0x10, 0x00, 0x20, //
+    0x09, 0x04, 0x01, 0x00, 0x00, 0x0a, 0x00, 0x00, 0x00, //
+    0x09, 0x04, 0x01, 0x01, 0x02, 0x0a, 0x00, 0x00, 0x04, //
+    0x07, 0x05, 0x82, 0x02, 0x40, 0x00, 0x00, //
+    0x07, 0x05, 0x02, 0x02, 0x40, 0x00, 0x00,
+];
+
+/// `configuration` with the descriptor at `offset`, of `length` bytes, removed.
+fn without<const N: usize>(
+    configuration: &[u8; N],
+    offset: usize,
+    length: usize,
+) -> ([u8; N], usize) {
+    let mut changed = [0u8; N];
+    changed[..offset].copy_from_slice(&configuration[..offset]);
+    changed[offset..N - length].copy_from_slice(&configuration[offset + length..]);
+    let total = N - length;
+    changed[2] = total as u8;
+    (changed, total)
+}
+
+#[test]
+fn the_huawei_e3372_fixture_is_an_ecm_function() {
+    let ethernet = find_ethernet_device(HUAWEI_E3372_ECM).unwrap();
+    assert_eq!(ethernet.configuration(), 1);
+    assert_eq!(ethernet.model(), EthernetModel::EthernetControlModel);
+    assert_eq!(ethernet.control_interface(), 0);
+    assert_eq!(ethernet.mac_address_string_index(), 7);
+    assert_eq!(ethernet.maximum_segment_size(), 1514);
+    assert_eq!(ethernet.ncm_version_binary_coded_decimal(), None);
+    assert_eq!(ethernet.ncm_network_capabilities(), None);
+    assert_eq!(ethernet.notification_endpoint(), 0x83);
+    assert_eq!(ethernet.notification_maximum_packet_bytes(), 16);
+    assert_eq!(ethernet.notification_interval(), 5);
+    assert_eq!(ethernet.data_interface(), 1);
+    assert_eq!(ethernet.data_alternate_setting(), 0);
+    assert_eq!(ethernet.bulk_in_endpoint(), 0x82);
+    assert_eq!(ethernet.bulk_in_maximum_packet_bytes(), 512);
+    assert_eq!(ethernet.bulk_out_endpoint(), 0x02);
+    assert_eq!(ethernet.bulk_out_maximum_packet_bytes(), 512);
+}
+
+#[test]
+fn the_google_pixel_fixture_is_an_ncm_function() {
+    let ethernet = find_ethernet_device(GOOGLE_PIXEL_6A_NCM).unwrap();
+    assert_eq!(ethernet.configuration(), 1);
+    assert_eq!(ethernet.model(), EthernetModel::NetworkControlModel);
+    assert_eq!(ethernet.control_interface(), 0);
+    assert_eq!(ethernet.mac_address_string_index(), 5);
+    assert_eq!(ethernet.maximum_segment_size(), 1514);
+    assert_eq!(ethernet.ncm_version_binary_coded_decimal(), Some(0x0100));
+    assert_eq!(ethernet.ncm_network_capabilities(), Some(0x11));
+    assert_eq!(ethernet.notification_endpoint(), 0x82);
+    assert_eq!(ethernet.notification_maximum_packet_bytes(), 16);
+    assert_eq!(ethernet.notification_interval(), 9);
+    assert_eq!(ethernet.data_interface(), 1);
+    assert_eq!(ethernet.data_alternate_setting(), 1);
+    assert_eq!(ethernet.bulk_in_endpoint(), 0x81);
+    assert_eq!(ethernet.bulk_in_maximum_packet_bytes(), 512);
+    assert_eq!(ethernet.bulk_out_endpoint(), 0x01);
+    assert_eq!(ethernet.bulk_out_maximum_packet_bytes(), 512);
+}
+
+#[test]
+fn the_data_interface_alternate_setting_that_holds_the_pair_is_the_one_taken() {
+    let ethernet = find_ethernet_device(&QEMU_ETHERNET).unwrap();
+    assert_eq!(ethernet.model(), EthernetModel::EthernetControlModel);
+    assert_eq!(ethernet.data_alternate_setting(), 1);
+    assert_eq!(
+        (ethernet.bulk_in_endpoint(), ethernet.bulk_out_endpoint()),
+        (0x82, 0x02)
+    );
+    assert_eq!(
+        (
+            ethernet.bulk_in_maximum_packet_bytes(),
+            ethernet.bulk_out_maximum_packet_bytes()
+        ),
+        (64, 64)
+    );
+}
+
+#[test]
+fn each_functional_descriptor_is_required() {
+    // The header, the union and the Ethernet networking descriptor.
+    for (offset, length) in [(18, 5), (23, 5), (28, 13)] {
+        let (configuration, total) = without(HUAWEI_E3372_ECM, offset, length);
+        assert_eq!(
+            find_ethernet_device(&configuration[..total]),
+            Err(NoFunctionalDescriptor { interface: 0 }),
+            "without the descriptor at {offset}"
+        );
+    }
+    // NCM needs its own functional descriptor, and ECM refuses a device without one.
+    let (configuration, total) = without(GOOGLE_PIXEL_6A_NCM, 49, 6);
+    assert_eq!(
+        find_ethernet_device(&configuration[..total]),
+        Err(NoFunctionalDescriptor { interface: 0 })
+    );
+}
+
+#[test]
+fn the_union_must_name_its_own_interface() {
+    let mut configuration = *HUAWEI_E3372_ECM;
+    configuration[26] = 2;
+    assert_eq!(
+        find_ethernet_device(&configuration),
+        Err(NoFunctionalDescriptor { interface: 0 })
+    );
+}
+
+#[test]
+fn the_notification_endpoint_is_required() {
+    let (configuration, total) = without(HUAWEI_E3372_ECM, 41, 7);
+    assert_eq!(
+        find_ethernet_device(&configuration[..total]),
+        Err(NoNotificationEndpoint { interface: 0 })
+    );
+    // An interrupt `OUT` endpoint is not one.
+    let mut configuration = *HUAWEI_E3372_ECM;
+    configuration[43] = 0x03;
+    assert_eq!(
+        find_ethernet_device(&configuration),
+        Err(NoNotificationEndpoint { interface: 0 })
+    );
+}
+
+#[test]
+fn the_data_interface_must_follow_with_the_number_the_union_names() {
+    let mut configuration = *HUAWEI_E3372_ECM;
+    configuration[27] = 3;
+    assert_eq!(
+        find_ethernet_device(&configuration),
+        Err(NoDataInterface { interface: 3 })
+    );
+}
+
+#[test]
+fn the_data_interface_needs_both_bulk_endpoints_in_one_alternate_setting() {
+    // The data interface's only `IN` endpoint removed.
+    let (configuration, total) = without(HUAWEI_E3372_ECM, 57, 7);
+    assert_eq!(
+        find_ethernet_device(&configuration[..total]),
+        Err(NoBulkEndpoint { interface: 1 })
+    );
+    // An `IN` endpoint at alternate setting 0 and an `OUT` endpoint at alternate setting 1.
+    let split: [u8; 80] = [
+        9, 2, 80, 0, 2, 1, 0, 0x80, 50, //
+        9, 4, 0, 0, 1, 2, 6, 0, 0, //
+        5, 0x24, 0, 0x10, 1, //
+        5, 0x24, 6, 0, 1, //
+        13, 0x24, 0x0f, 0, 0, 0, 0, 0, 0xea, 0x05, 0, 0, 0, //
+        7, 5, 0x83, 3, 16, 0, 5, //
+        9, 4, 1, 0, 1, 10, 0, 0, 0, //
+        7, 5, 0x81, 2, 0, 2, 0, //
+        9, 4, 1, 1, 1, 10, 0, 0, 0, //
+        7, 5, 0x02, 2, 0, 2, 0,
+    ];
+    assert_eq!(
+        find_ethernet_device(&split),
+        Err(NoBulkEndpoint { interface: 1 })
+    );
+}
+
+#[test]
+fn a_serial_port_and_a_short_configuration_are_refused() {
+    let serial = [
+        9, 2, 32, 0, 1, 1, 0, 0x80, 50, //
+        9, 4, 0, 0, 1, 2, 2, 1, 0, //
+        5, 0x24, 0, 0x20, 1, //
+        4, 0x24, 2, 2, //
+        5, 0x24, 6, 0, 0, //
+        7, 5, 0x81, 3, 10, 0, 10,
+    ];
+    assert_eq!(find_ethernet_device(&serial), Err(NoEthernetFunction));
+    assert!(matches!(
+        find_ethernet_device(&HUAWEI_E3372_ECM[..40]),
+        Err(Descriptor(_))
+    ));
+}
+
+#[test]
+fn the_packet_filter_is_laid_out_as_section_six_two_three_says() {
+    assert_eq!(
+        set_ethernet_packet_filter(0, PACKET_FILTER_PROMISCUOUS).to_le_bytes(),
+        [0x21, 0x43, 1, 0, 0, 0, 0, 0]
+    );
+    assert_eq!(
+        set_ethernet_packet_filter(
+            3,
+            PACKET_FILTER_DIRECTED | PACKET_FILTER_BROADCAST | PACKET_FILTER_MULTICAST
+        )
+        .to_le_bytes(),
+        [0x21, 0x43, 0x1c, 0, 3, 0, 0, 0]
+    );
+    assert_eq!(
+        PACKET_FILTER_PROMISCUOUS
+            | PACKET_FILTER_ALL_MULTICAST
+            | PACKET_FILTER_DIRECTED
+            | PACKET_FILTER_BROADCAST
+            | PACKET_FILTER_MULTICAST,
+        0x1f
+    );
+}
+
+#[test]
+fn the_network_connection_reads_both_values() {
+    let connected = NetworkConnection::parse(&[0xa1, 0x00, 1, 0, 3, 0, 0, 0]).unwrap();
+    assert!(connected.is_connected());
+    assert_eq!(connected.interface(), 3);
+    let disconnected = NetworkConnection::parse(&[0xa1, 0x00, 0, 0, 0, 0, 0, 0]).unwrap();
+    assert!(!disconnected.is_connected());
+}
+
+#[test]
+fn the_network_connection_refuses_other_notifications_and_values() {
+    let good = [0xa1, 0x00, 1, 0, 0, 0, 0, 0];
+    assert_eq!(
+        NetworkConnection::parse(&good[..7]),
+        Err(NotificationError::WrongLength {
+            received_bytes: 7,
+            expected_bytes: 8
+        })
+    );
+    // Each header byte changed: request type, notification, value and length.
+    for (index, value) in [(0, 0x21), (1, 0x2a), (2, 2), (3, 1), (6, 1), (7, 1)] {
+        let mut notification = good;
+        notification[index] = value;
+        assert_eq!(
+            NetworkConnection::parse(&notification),
+            Err(NotificationError::NotThisNotification),
+            "byte {index}"
+        );
+    }
+}
+
+#[test]
+fn the_speed_change_reads_both_rates() {
+    let change = ConnectionSpeedChange::parse(&[
+        0xa1, 0x2a, 0, 0, 5, 0, 8, 0, //
+        0x00, 0xe1, 0xf5, 0x05, 0x80, 0x84, 0x1e, 0x00,
+    ])
+    .unwrap();
+    assert_eq!(change.interface(), 5);
+    assert_eq!(change.downlink_bits_per_second(), 100_000_000);
+    assert_eq!(change.uplink_bits_per_second(), 2_000_000);
+}
+
+#[test]
+fn the_speed_change_refuses_other_notifications_and_lengths() {
+    let good = [0xa1, 0x2a, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    assert_eq!(
+        ConnectionSpeedChange::parse(&good[..15]),
+        Err(NotificationError::WrongLength {
+            received_bytes: 15,
+            expected_bytes: 16
+        })
+    );
+    for (index, value) in [(0, 0xa0), (1, 0x00), (2, 1), (3, 1), (6, 4), (7, 1)] {
+        let mut notification = good;
+        notification[index] = value;
+        assert_eq!(
+            ConnectionSpeedChange::parse(&notification),
+            Err(NotificationError::NotThisNotification),
+            "byte {index}"
+        );
+    }
+}
+
+#[test]
+fn the_notification_parser_dispatches_by_code() {
+    assert!(matches!(
+        Notification::parse(&[0xa1, 0x00, 1, 0, 2, 0, 0, 0]),
+        Ok(Notification::NetworkConnection(connection))
+            if connection.interface() == 2 && connection.is_connected()
+    ));
+    assert!(matches!(
+        Notification::parse(&[0xa1, 0x2a, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+        Ok(Notification::ConnectionSpeedChange(change)) if change.interface() == 0
+    ));
+    assert_eq!(
+        Notification::parse(&[0xa1, 0x20, 0, 0, 0, 0, 0, 0]),
+        Err(NotificationError::NotThisNotification)
+    );
+    assert_eq!(
+        Notification::parse(&[]),
+        Err(NotificationError::NotThisNotification)
+    );
+}
+
+#[test]
+fn the_refusals_print_one_line_each() {
+    extern crate std;
+    use std::string::ToString;
+    assert_eq!(
+        NoEthernetFunction.to_string(),
+        "no Ethernet control model or network control model interface"
+    );
+    assert_eq!(
+        NoFunctionalDescriptor { interface: 0 }.to_string(),
+        "communications interface 0 lacks a header, union, Ethernet networking or NCM functional descriptor"
+    );
+    assert_eq!(
+        NoNotificationEndpoint { interface: 0 }.to_string(),
+        "communications interface 0 lacks an interrupt in endpoint"
+    );
+    assert_eq!(
+        NoDataInterface { interface: 1 }.to_string(),
+        "data interface 1 does not follow its union"
+    );
+    assert_eq!(
+        NoBulkEndpoint { interface: 1 }.to_string(),
+        "data interface 1 has no alternate setting with a bulk in and a bulk out endpoint"
+    );
+    assert_eq!(
+        NotificationError::WrongLength {
+            received_bytes: 7,
+            expected_bytes: 8
+        }
+        .to_string(),
+        "a notification of 7 bytes, not 8"
+    );
+    assert_eq!(
+        NotificationError::NotThisNotification.to_string(),
+        "not this Ethernet notification"
+    );
+}
+
+#[test]
+fn the_accessors_answer_their_fields() {
+    let value = EthernetDevice {
+        configuration: 10,
+        model: EthernetModel::NetworkControlModel,
+        control_interface: 17,
+        mac_address_string_index: 24,
+        maximum_segment_size: 335,
+        ncm_version_binary_coded_decimal: Some(0x0110),
+        ncm_network_capabilities: Some(0x33),
+        notification_endpoint: 38,
+        notification_maximum_packet_bytes: 335,
+        notification_interval: 52,
+        data_interface: 59,
+        data_alternate_setting: 66,
+        bulk_in_endpoint: 73,
+        bulk_in_maximum_packet_bytes: 363,
+        bulk_out_endpoint: 80,
+        bulk_out_maximum_packet_bytes: 377,
+    };
+    assert_eq!(value.configuration(), 10);
+    assert_eq!(value.model(), EthernetModel::NetworkControlModel);
+    assert_eq!(value.control_interface(), 17);
+    assert_eq!(value.mac_address_string_index(), 24);
+    assert_eq!(value.maximum_segment_size(), 335);
+    assert_eq!(value.ncm_version_binary_coded_decimal(), Some(0x0110));
+    assert_eq!(value.ncm_network_capabilities(), Some(0x33));
+    assert_eq!(value.notification_endpoint(), 38);
+    assert_eq!(value.notification_maximum_packet_bytes(), 335);
+    assert_eq!(value.notification_interval(), 52);
+    assert_eq!(value.data_interface(), 59);
+    assert_eq!(value.data_alternate_setting(), 66);
+    assert_eq!(value.bulk_in_endpoint(), 73);
+    assert_eq!(value.bulk_in_maximum_packet_bytes(), 363);
+    assert_eq!(value.bulk_out_endpoint(), 80);
+    assert_eq!(value.bulk_out_maximum_packet_bytes(), 377);
+}

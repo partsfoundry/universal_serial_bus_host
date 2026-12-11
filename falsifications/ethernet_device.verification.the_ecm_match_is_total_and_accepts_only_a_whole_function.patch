@@ -1,0 +1,19 @@
+Falsifies `universal_serial_bus_host::ethernet_device.verification.the_ecm_match_is_total_and_accepts_only_a_whole_function`.
+
+The defect: the Ethernet networking descriptor's `wMaxSegmentSize` is read high byte first, so
+every accepted function reports its segment size with the two bytes swapped.
+
+Expected to fail: the harness's `"wMaxSegmentSize"` assertion.
+
+diff --git a/src/ethernet_device.rs b/src/ethernet_device.rs
+--- a/src/ethernet_device.rs
++++ b/src/ethernet_device.rs
+@@ -421,7 +421,7 @@
+                 self.mac_address_string_index
+                     .get_or_insert(mac_address_string_index);
+                 self.maximum_segment_size_bytes
+-                    .get_or_insert(u16::from_le_bytes([segment_0, segment_1]));
++                    .get_or_insert(u16::from_le_bytes([segment_1, segment_0]));
+             }
+             [
+                 _,

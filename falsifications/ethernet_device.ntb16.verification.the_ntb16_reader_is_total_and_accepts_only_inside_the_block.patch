@@ -1,0 +1,19 @@
+Falsifies `universal_serial_bus_host::ethernet_device.ntb16.verification.the_ntb16_reader_is_total_and_accepts_only_inside_the_block`.
+
+The defect: a datagram pointer entry is accepted when its offset lands inside the datagram
+pointer itself, so a datagram can overlap the structure that names it.
+
+Expected to fail: the harness's `"after its pointer"` assertion.
+
+diff --git a/src/ethernet_device/ntb16.rs b/src/ethernet_device/ntb16.rs
+--- a/src/ethernet_device/ntb16.rs
++++ b/src/ethernet_device/ntb16.rs
+@@ -477,7 +477,7 @@
+                 if datagram_length == 0 {
+                     return Err(Ntb16Error::EmptyDatagram { index });
+                 }
+-                if start % NDP16_ENTRY_BYTES != 0 || start < pointer_end {
++                if start % NDP16_ENTRY_BYTES != 0 {
+                     return Err(Ntb16Error::DatagramBeforePointer {
+                         index,
+                         pointer_end: pointer_end as u16,

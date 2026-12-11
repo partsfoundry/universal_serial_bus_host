@@ -34,3 +34,10 @@ path = "fuzz_targets/universal_serial_bus_host_report_descriptor.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "universal_serial_bus_host_ntb16"
+path = "fuzz_targets/universal_serial_bus_host_ntb16.rs"
+test = false
+doc = false
+bench = false

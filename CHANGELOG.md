@@ -3,6 +3,15 @@
 Dates are UTC. One line per release, what changed and why, so a reader of the diff has the
 sentence beside it.
 
+## Unreleased
+
+- `ethernet_device` reads an Ethernet control model (ECM) or network control model (NCM) function.
+  `find_ethernet_device` matches its interfaces and the alternate setting that holds the bulk pair,
+  `set_ethernet_packet_filter` builds the class request, `NetworkConnection` and
+  `ConnectionSpeedChange` read the notifications, and `ethernet_device::ntb16` reads and builds
+  NCM's 16-bit transfer blocks. Two captures, a Huawei E3372 in ECM mode and a Google Pixel 6a in
+  NCM mode, join `tests/fixtures`.
+
 ## 0.1.0 (2026-12-10)
 
 - First release. The host side of Universal Serial Bus (USB) chapter 9 as pure computation, with

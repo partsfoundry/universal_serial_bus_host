@@ -1,0 +1,20 @@
+Falsifies `universal_serial_bus_host::ethernet_device.ntb16.verification.the_ntb16_header_round_trips`.
+
+The defect: the transfer header parser accepts eleven bytes and reads the twelfth, which is
+outside them, so a short string is neither refused nor safe.
+
+Expected to fail: the harness's refusal of an eleven-byte string, at the panics the missing check
+let through.
+
+diff --git a/src/ethernet_device/ntb16.rs b/src/ethernet_device/ntb16.rs
+--- a/src/ethernet_device/ntb16.rs
++++ b/src/ethernet_device/ntb16.rs
+@@ -301,7 +301,7 @@
+     /// );
+     /// ```
+     pub fn parse(bytes: &[u8]) -> Result<Ntb16Header, Ntb16Error> {
+-        if bytes.len() < NTB16_HEADER_BYTES {
++        if bytes.len() < NTB16_HEADER_BYTES - 1 {
+             return Err(Ntb16Error::WrongLength {
+                 received_bytes: bytes.len(),
+                 required_bytes: NTB16_HEADER_BYTES,
