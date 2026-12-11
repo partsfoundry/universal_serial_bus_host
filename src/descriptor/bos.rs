@@ -465,7 +465,12 @@ mod tests {
             ),
             (10, 32)
         );
+    }
 
+    /// A truncated or incomplete BOS and a malformed, unread or short capability are refused or
+    /// yielded whole, and the walk ends where the last capability does.
+    #[test]
+    fn a_bos_refuses_what_it_cannot_read() {
         assert_eq!(BosDescriptor::parse(&[5, 0x0f]), Err(BosError::Truncated));
         assert_eq!(
             BosDescriptor::parse(&[5, 0x10, 5, 0, 0]),
