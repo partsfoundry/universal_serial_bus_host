@@ -93,7 +93,7 @@ or a status reply of up to 14 bytes the solver chooses.
   `IN` and a clear of bulk `OUT` in that order, then the end. A passed or failed outcome comes only right after a status reply, with
   a residue within the length.
 
-Five are about any human interface device, in `src/human_interface_device.rs`:
+Seven are about any human interface device, in `src/human_interface_device.rs`:
 
 - `the_human_interface_device_match_is_total_and_accepts_only_an_interrupt_in`: for every
   34-byte configuration laid out as a configuration, an interface, a class descriptor and an
@@ -120,6 +120,15 @@ Five are about any human interface device, in `src/human_interface_device.rs`:
 - `a_field_yields_its_usages_in_item_order`: for any three such items the parser accepts, the
   usages are the model's list in order, `nth` lands on any one of them, and the count left is
   exact at every step.
+- `the_report_layout_is_total_and_packs_each_report`: from any bit offset, kind, report ID, and
+  report size and count, reading one `Input` field either yields a field of that report that
+  starts at the step's offset and moves the offset by exactly its bits, or moves it by nothing.
+  The first step starts at bit 0, so by induction every field of a report starts where the field
+  before it ended. Fields of another report or kind take no room.
+- `reading_a_field_never_leaves_the_report`: for any report of up to 12 bytes and any field of up
+  to two values of at most 32 bits within 32 bits of the start, reading either refuses or yields
+  exactly the field's count of values, after checking that the field's last bit is inside the
+  report. Every value is read, so each byte read is a bounds check.
 
 Three are about a serial port, in `src/communications_device.rs`:
 

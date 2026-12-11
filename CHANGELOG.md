@@ -3,6 +3,15 @@
 Dates are UTC. One line per release, what changed and why, so a reader of the diff has the
 sentence beside it.
 
+## Unreleased
+
+- `human_interface_device::report_fields` gives each field of one report its bit offset, per
+  report kind and `Report ID`, from `main_items`, and `ReportFieldPosition::values` reads the
+  field's values from a report, signed or unsigned by its logical minimum. It refuses a field
+  wider than 32 bits, a report too short for the field, and a numbered report whose first byte is
+  another ID, as `ReportValueError`. `ReportFieldPosition`, `ReportFields`, `ReportValues`,
+  `ReportValueError` and `MAXIMUM_VALUE_BITS` are provisional names.
+
 ## 0.1.0 (2026-12-10)
 
 - First release. The host side of Universal Serial Bus (USB) chapter 9 as pure computation, with
