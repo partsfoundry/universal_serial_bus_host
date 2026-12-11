@@ -7,10 +7,10 @@ Expected to fail: the harness's XON limit assertion after the parse. Kani 0.68.0
 the line of that assertion.
 
 diff --git a/src/vendor_serial/cp210x.rs b/src/vendor_serial/cp210x.rs
-index 3821db3..03b22d0 100644
+index 2ec3628..62020d5 100644
 --- a/src/vendor_serial/cp210x.rs
 +++ b/src/vendor_serial/cp210x.rs
-@@ -592,7 +592,7 @@
+@@ -594,7 +594,7 @@ impl FlowControl {
          let mut bytes = [0u8; FLOW_CONTROL_BYTES];
          bytes[0..4].copy_from_slice(&self.control_handshake.to_le_bytes());
          bytes[4..8].copy_from_slice(&self.flow_replace.to_le_bytes());

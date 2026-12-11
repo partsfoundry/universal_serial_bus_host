@@ -7,10 +7,10 @@ Expected to fail: the harness's `"the interface number"` assertion. Kani 0.68.0 
 the line of that assertion.
 
 diff --git a/src/vendor_serial/ftdi.rs b/src/vendor_serial/ftdi.rs
-index 19fbe7b..e5ac469 100644
+index cc492e9..1998e9d 100644
 --- a/src/vendor_serial/ftdi.rs
 +++ b/src/vendor_serial/ftdi.rs
-@@ -775,7 +775,7 @@
+@@ -779,7 +779,7 @@ pub fn find(
      };
      Ok(Serial {
          configuration: found.configuration(),

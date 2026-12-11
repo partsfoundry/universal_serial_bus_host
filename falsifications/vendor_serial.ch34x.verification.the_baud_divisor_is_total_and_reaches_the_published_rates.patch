@@ -7,10 +7,10 @@ Expected to fail: the harness's `"the datasheet's table"` assertion for 3,000,00
 describes it at the line of that assertion.
 
 diff --git a/src/vendor_serial/ch34x.rs b/src/vendor_serial/ch34x.rs
-index cc9741e..623d801 100644
+index c446882..6f631a6 100644
 --- a/src/vendor_serial/ch34x.rs
 +++ b/src/vendor_serial/ch34x.rs
-@@ -456,7 +456,7 @@
+@@ -456,7 +456,7 @@ pub fn divisor(bits_per_second: u32) -> Result<BaudDivisor, Ch34xError> {
          if prescaler == 1 && divisor <= 8 {
              continue;
          }

@@ -10,7 +10,7 @@ diff --git a/src/vendor_serial.rs b/src/vendor_serial.rs
 index 5ecb571..86f58f9 100644
 --- a/src/vendor_serial.rs
 +++ b/src/vendor_serial.rs
-@@ -145,7 +145,7 @@
+@@ -145,7 +145,7 @@ impl LineSettings {
          stop_bits: StopBits,
      ) -> Result<LineSettings, LineSettingsError> {
          match data_bits {

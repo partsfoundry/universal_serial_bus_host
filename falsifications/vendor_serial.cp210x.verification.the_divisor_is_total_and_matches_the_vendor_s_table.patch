@@ -7,10 +7,10 @@ Expected to fail: the harness's `"the rounded quotient"` assertion. Kani 0.68.0 
 the line of that assertion.
 
 diff --git a/src/vendor_serial/cp210x.rs b/src/vendor_serial/cp210x.rs
-index 3821db3..93c9e3d 100644
+index 2ec3628..b816c6f 100644
 --- a/src/vendor_serial/cp210x.rs
 +++ b/src/vendor_serial/cp210x.rs
-@@ -381,8 +381,7 @@
+@@ -383,8 +383,7 @@ pub fn divisor(bits_per_second: u32) -> Result<u16, Cp210xError> {
      if bits_per_second == 0 || bits_per_second > BAUD_RATE_GENERATOR_HERTZ {
          return Err(Cp210xError::NoBaudDivisor { bits_per_second });
      }
