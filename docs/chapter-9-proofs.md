@@ -32,9 +32,9 @@ Nine are about chapter 9's descriptors, BOS and status replies:
   companion, and reads each field from its byte.
 - `the_bos_parser_and_capability_walk_are_total_and_yield_whole_capabilities`: for every byte
   string of up to 25 bytes, the BOS parser and its capability walk never panic. Every capability
-  yielded is whole and inside `wTotalLength`, and a walk that ends quietly ends exactly there. A
-  USB 2.0 extension and a `SuperSpeed` capability are read as themselves exactly when they hold
-  their layout, each field from its own byte.
+  yielded is whole and inside `wTotalLength`, and a walk that ends quietly ends exactly there. The
+  walk reads a USB 2.0 extension and a `SuperSpeed` capability as themselves exactly when they
+  hold their layout, each field from its own byte.
 - `the_standard_status_parsers_are_total_and_read_only_defined_bits`: for replies of up to
   three bytes, neither status parser panics or takes a reserved bit.
 
