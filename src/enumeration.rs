@@ -26,9 +26,8 @@
 //! match), and selects the configuration with [`SetupPacket::set_configuration`].
 //!
 //! The plan reads one configuration, index 0 unless [`Enumeration::with_configuration`] chooses
-//! another, and goes no further. A device that offers several is read one plan at a time, from
-//! index 0 to the count its device descriptor reports, and the caller chooses the one it
-//! configures the device with.
+//! another. A device that offers several is read one plan per index, and the caller chooses the
+//! one it configures the device with.
 //!
 //! # A device behind a hub
 //!
