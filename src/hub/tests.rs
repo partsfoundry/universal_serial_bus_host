@@ -658,7 +658,11 @@ fn the_refusals_name_their_fact() {
         ),
         (
             HubError::SuperSpeedHub,
-            "a USB 3 hub descriptor, which is not read here".to_string(),
+            "a USB 3 hub descriptor, read by SuperSpeedHubDescriptor".to_string(),
+        ),
+        (
+            HubError::SuperSpeedPortsPastMaximum { ports: 16 },
+            "a USB 3 hub descriptor declares 16 ports, past the bitmap's 15".to_string(),
         ),
         (
             HubError::NoPorts,
@@ -698,6 +702,10 @@ fn the_status_reply_refusals_name_their_fact() {
                 change_word: 0,
             },
             "status reply sets reserved bits: status 0x0020, change 0x0000".to_string(),
+        ),
+        (
+            StatusReplyError::ReservedLinkState { link_state: 13 },
+            "status reply sets reserved link state 13".to_string(),
         ),
     ];
     for (refusal, text) in cases {
@@ -1246,5 +1254,561 @@ fn each_refusal_prints_one_line() {
     assert_eq!(
         PortConnectionError::ConnectionUnstable.to_string(),
         "the connection did not hold still for 100 milliseconds in 1000 milliseconds"
+    );
+}
+
+/// The USB 3 hub descriptor that the four-port hub in `tests/fixtures/0bda-0411` sent.
+const CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR: [u8; 12] =
+    [12, 0x2a, 4, 0x09, 0, 50, 2, 2, 0xc8, 0, 0, 0];
+
+#[test]
+fn the_captured_super_speed_hub_descriptor_reads_as_linux_reads_it() {
+    let hub = SuperSpeedHubDescriptor::parse(&CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR).unwrap();
+    assert_eq!(hub.ports(), 4);
+    assert_eq!(hub.characteristics(), 0x0009);
+    assert_eq!(hub.power_switching(), PowerSwitching::Individual);
+    assert!(!hub.is_compound_device());
+    assert_eq!(
+        hub.over_current_protection(),
+        OverCurrentProtection::Individual
+    );
+    assert!(!hub.has_port_indicators());
+    assert_eq!(hub.power_on_to_power_good_code(), 50);
+    assert_eq!(hub.power_on_to_power_good_milliseconds(), 100);
+    assert_eq!(hub.controller_current_code(), 2);
+    assert_eq!(hub.controller_current_milliamperes(), 8);
+    assert_eq!(hub.header_decode_latency_code(), 2);
+    assert_eq!(hub.header_decode_latency_nanoseconds(), 200);
+    assert_eq!(hub.hub_delay_nanoseconds(), 200);
+    assert_eq!(hub.status_change_bitmap_size_bytes(), 1);
+    for number in 1..=4 {
+        assert_eq!(hub.is_device_removable(port(number)), Some(true));
+    }
+    assert_eq!(hub.is_device_removable(port(5)), None);
+
+    // A longer buffer is read for its twelve bytes.
+    let mut longer = CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR.to_vec();
+    longer.extend([0xff; 3]);
+    assert_eq!(SuperSpeedHubDescriptor::parse(&longer).unwrap(), hub);
+}
+
+#[test]
+fn the_super_speed_hub_descriptor_parser_refuses_what_is_not_one() {
+    let truncated = Err(HubError::Descriptor(DescriptorError::Truncated));
+    let not_that = Err(HubError::Descriptor(DescriptorError::NotThatDescriptor));
+    for length in 0..CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR.len() {
+        assert_eq!(
+            SuperSpeedHubDescriptor::parse(&CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR[..length]),
+            truncated,
+            "{length}"
+        );
+    }
+    let mut usb2 = CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR;
+    usb2[1] = HUB_DESCRIPTOR_TYPE;
+    assert_eq!(SuperSpeedHubDescriptor::parse(&usb2), not_that);
+
+    let mut short_length = CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR;
+    short_length[0] = 11;
+    assert_eq!(SuperSpeedHubDescriptor::parse(&short_length), not_that);
+
+    let mut none = CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR;
+    none[2] = 0;
+    assert_eq!(
+        SuperSpeedHubDescriptor::parse(&none),
+        Err(HubError::NoPorts)
+    );
+
+    let mut too_many = CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR;
+    too_many[2] = 16;
+    assert_eq!(
+        SuperSpeedHubDescriptor::parse(&too_many),
+        Err(HubError::SuperSpeedPortsPastMaximum { ports: 16 })
+    );
+
+    // The status change bitmap is one bit for the hub and one for each port.
+    let mut fifteen = CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR;
+    fifteen[2] = 15;
+    assert_eq!(
+        SuperSpeedHubDescriptor::parse(&fifteen)
+            .unwrap()
+            .status_change_bitmap_size_bytes(),
+        2
+    );
+}
+
+#[test]
+fn the_captured_super_speed_port_status_reads_its_link_state() {
+    // Port 1 of the captured hub: powered, in Rx.Detect, with no device.
+    let idle = SuperSpeedPortStatus::parse(&[0xa0, 0x02, 0, 0]).unwrap();
+    assert!(!idle.is_connected() && !idle.is_enabled() && idle.is_powered());
+    assert_eq!(idle.link_state(), LinkState::ReceiveDetect);
+    assert!(!idle.is_suspended());
+    assert_eq!(idle.speed(), None);
+    assert_eq!(idle.changes().count(), 0);
+
+    // Port 4: connected, enabled, powered and in U0.
+    let enabled = SuperSpeedPortStatus::parse(&[0x03, 0x02, 0, 0]).unwrap();
+    assert!(enabled.is_connected() && enabled.is_enabled() && enabled.is_powered());
+    assert_eq!(enabled.link_state(), LinkState::U0);
+    assert_eq!(enabled.speed(), Some(Speed::Super));
+
+    // U3 is the suspend state of a USB 3 port.
+    let suspended = SuperSpeedPortStatus::parse(&[0x60, 0x02, 0, 0]).unwrap();
+    assert_eq!(suspended.link_state(), LinkState::U3);
+    assert!(suspended.is_suspended());
+}
+
+#[test]
+fn each_super_speed_port_status_and_change_bit_reads_alone() {
+    for bit in 0..16 {
+        let word = 1u16 << bit;
+        let [low, high] = word.to_le_bytes();
+        let status = SuperSpeedPortStatus::parse(&[low, high, 0, 0]);
+        let change = SuperSpeedPortStatus::parse(&[0, 0, low, high]);
+        assert_eq!(
+            status.is_ok(),
+            SUPER_SPEED_PORT_STATUS_DEFINED & word != 0 && bit < 13,
+            "{bit}"
+        );
+        assert_eq!(
+            change.is_ok(),
+            SUPER_SPEED_PORT_CHANGE_DEFINED & word != 0,
+            "{bit}"
+        );
+    }
+    for change in SuperSpeedPortChange::DEFINED {
+        let bits = change.bit().to_le_bytes();
+        let status = SuperSpeedPortStatus::parse(&[0, 0, bits[0], bits[1]]).unwrap();
+        assert_eq!(status.changes().collect::<Vec<_>>(), [change]);
+    }
+    // The reserved change bit 2 is refused, and so is a reserved link state.
+    assert!(matches!(
+        SuperSpeedPortStatus::parse(&[0, 0, 0x04, 0]),
+        Err(StatusReplyError::ReservedBits { .. })
+    ));
+    for state in 12..=14u16 {
+        let word = state << 5;
+        assert_eq!(
+            SuperSpeedPortStatus::parse(&[word as u8, (word >> 8) as u8, 0, 0]),
+            Err(StatusReplyError::ReservedLinkState {
+                link_state: state as u8
+            })
+        );
+    }
+    assert_eq!(
+        PortStatus::parse(&[0x60, 0x02, 0, 0]),
+        Err(StatusReplyError::ReservedBits {
+            status_word: 0x0260,
+            change_word: 0
+        })
+    );
+}
+
+#[test]
+fn the_super_speed_link_states_name_their_codes() {
+    let states = [
+        (0, LinkState::U0),
+        (1, LinkState::U1),
+        (2, LinkState::U2),
+        (3, LinkState::U3),
+        (4, LinkState::Disabled),
+        (5, LinkState::ReceiveDetect),
+        (6, LinkState::Inactive),
+        (7, LinkState::Polling),
+        (8, LinkState::Recovery),
+        (9, LinkState::HotReset),
+        (10, LinkState::ComplianceMode),
+        (11, LinkState::Loopback),
+        (15, LinkState::Resume),
+    ];
+    for (code, state) in states {
+        assert_eq!(state.code(), code);
+        assert_eq!(LinkState::from_code(code), Some(state));
+    }
+    assert_eq!(LinkState::from_code(12), None);
+    assert_eq!(LinkState::from_code(13), None);
+    assert_eq!(LinkState::from_code(14), None);
+    assert!(LinkState::U3.is_suspended());
+    assert!(!LinkState::U0.is_suspended());
+    for state in [
+        LinkState::U3,
+        LinkState::Inactive,
+        LinkState::ComplianceMode,
+        LinkState::Loopback,
+    ] {
+        assert!(state.requires_warm_reset());
+    }
+    for state in [
+        LinkState::U0,
+        LinkState::U1,
+        LinkState::U2,
+        LinkState::ReceiveDetect,
+    ] {
+        assert!(!state.requires_warm_reset());
+    }
+}
+
+#[test]
+fn the_super_speed_requests_follow_the_tables() {
+    let two = port(2);
+    assert_eq!(
+        get_super_speed_hub_descriptor(SUPER_SPEED_HUB_DESCRIPTOR_BYTES as u16).to_le_bytes(),
+        [0xa0, 6, 0, 0x2a, 0, 0, 12, 0]
+    );
+    assert_eq!(
+        set_port_warm_reset(two).to_le_bytes(),
+        [0x23, 3, 28, 0, 2, 0, 0, 0]
+    );
+    assert_eq!(
+        set_port_link_state(two, LinkState::U3).to_le_bytes(),
+        [0x23, 3, 5, 0, 2, 3, 0, 0]
+    );
+    assert_eq!(
+        set_port_link_state(two, LinkState::U0).to_le_bytes(),
+        [0x23, 3, 5, 0, 2, 0, 0, 0]
+    );
+    let cases = [
+        (SuperSpeedPortChange::Connection, 16),
+        (SuperSpeedPortChange::Enable, 17),
+        (SuperSpeedPortChange::OverCurrent, 19),
+        (SuperSpeedPortChange::Reset, 20),
+        (SuperSpeedPortChange::WarmReset, 29),
+        (SuperSpeedPortChange::LinkState, 25),
+        (SuperSpeedPortChange::ConfigurationError, 26),
+    ];
+    for (change, selector) in cases {
+        assert_eq!(
+            clear_super_speed_port_change(two, change).to_le_bytes(),
+            [0x23, 1, selector, 0, 2, 0, 0, 0],
+            "{change:?}"
+        );
+    }
+}
+
+/// A stand-in USB 3 hub port for the plan's tests: it answers each request as a USB 3 hub does,
+/// and counts what it was asked.
+struct FakeSuperSpeedPort {
+    status: u16,
+    change: u16,
+    /// After a warm reset request, the status and change the port shows once the reset ends.
+    after_warm: (u16, u16),
+    /// How many status reads the warm reset lasts.
+    warm_reads: u8,
+    /// After a hot reset request, the status and change the port shows once the reset ends.
+    after_reset: (u16, u16),
+    /// How many status reads the hot reset lasts.
+    reset_reads: u8,
+    warming: bool,
+    resetting: bool,
+    warms: u8,
+    resets: u8,
+    waited: u32,
+}
+
+impl FakeSuperSpeedPort {
+    fn new(status: u16, change: u16) -> FakeSuperSpeedPort {
+        FakeSuperSpeedPort {
+            status,
+            change,
+            after_warm: (0x0203, 0x0020),
+            warm_reads: 0,
+            after_reset: (0x0203, 0x0010),
+            reset_reads: 0,
+            warming: false,
+            resetting: false,
+            warms: 0,
+            resets: 0,
+            waited: 0,
+        }
+    }
+
+    /// Drive `plan` to its end, answering as this port.
+    fn run(&mut self, mut plan: PortConnection) -> Result<PortProgress, PortConnectionError> {
+        for _ in 0..3000 {
+            let mut reply = [0u8; 4];
+            let bytes: &[u8] = match plan.action() {
+                PortAction::Wait { milliseconds } => {
+                    self.waited += u32::from(milliseconds);
+                    &[]
+                }
+                PortAction::Request(packet) => {
+                    assert_eq!(packet.index & 0xff, u16::from(plan.port().get()));
+                    match (packet.request, packet.value) {
+                        (GET_STATUS, 0) => {
+                            assert_eq!(packet.length, 4);
+                            if self.warming && self.warm_reads == 0 {
+                                (self.status, self.change) = self.after_warm;
+                                self.warming = false;
+                            } else if self.warming {
+                                self.warm_reads -= 1;
+                            }
+                            if self.resetting && self.reset_reads == 0 {
+                                (self.status, self.change) = self.after_reset;
+                                self.resetting = false;
+                            } else if self.resetting {
+                                self.reset_reads -= 1;
+                            }
+                            reply[..2].copy_from_slice(&self.status.to_le_bytes());
+                            reply[2..].copy_from_slice(&self.change.to_le_bytes());
+                            &reply
+                        }
+                        (CLEAR_FEATURE, selector) => {
+                            let bit = match selector {
+                                16 => 1 << 0,
+                                17 => 1 << 1,
+                                19 => 1 << 3,
+                                20 => 1 << 4,
+                                25 => 1 << 6,
+                                26 => 1 << 7,
+                                29 => 1 << 5,
+                                other => panic!("unexpected clear {other}"),
+                            };
+                            assert!(self.change & bit != 0, "cleared a bit not set");
+                            self.change &= !bit;
+                            &[]
+                        }
+                        (SET_FEATURE, 28) => {
+                            self.warms += 1;
+                            self.warming = true;
+                            &[]
+                        }
+                        (SET_FEATURE, 4) => {
+                            self.resets += 1;
+                            self.resetting = true;
+                            &[]
+                        }
+                        other => panic!("unexpected request {other:?}"),
+                    }
+                }
+            };
+            match plan.advance(bytes)? {
+                PortProgress::Continue(next) => plan = next,
+                ended => return Ok(ended),
+            }
+        }
+        panic!("the plan did not end");
+    }
+}
+
+/// U3 needs a warm reset before the hot reset that enables the port.
+#[test]
+fn a_super_speed_port_in_u3_is_warmed_then_reset_and_enabled() {
+    let mut hub = FakeSuperSpeedPort::new(0x0261, 0x0001);
+    let ended = hub.run(PortConnection::new_super_speed(port(1))).unwrap();
+    assert_eq!(
+        ended,
+        PortProgress::Enabled {
+            speed: Speed::Super
+        }
+    );
+    assert_eq!((hub.warms, hub.resets), (1, 1));
+    assert_eq!(hub.change, 0, "every change bit cleared");
+    assert_eq!(
+        hub.waited,
+        u32::from(CONNECTION_DEBOUNCE_MILLISECONDS)
+            + 2 * u32::from(RESET_POLL_MILLISECONDS)
+            + u32::from(RESET_RECOVERY_MILLISECONDS)
+    );
+}
+
+/// A port already in U0 skips the warm reset.
+#[test]
+fn a_super_speed_port_in_u0_is_reset_without_a_warm_reset() {
+    let mut hub = FakeSuperSpeedPort::new(0x0203, 0x0001);
+    let ended = hub.run(PortConnection::new_super_speed(port(1))).unwrap();
+    assert_eq!(
+        ended,
+        PortProgress::Enabled {
+            speed: Speed::Super
+        }
+    );
+    assert_eq!((hub.warms, hub.resets), (0, 1));
+}
+
+/// A link-state change that is not a connection change is cleared and reported, and the port is
+/// not reset: U3 is the suspend state the USB 2.0 change bit used to report.
+#[test]
+fn a_super_speed_link_state_change_is_cleared_and_reported() {
+    let mut hub = FakeSuperSpeedPort::new(0x0263, 0x0040);
+    let ended = hub
+        .run(PortConnection::after_status_change_super_speed(port(2)))
+        .unwrap();
+    assert!(matches!(
+        ended,
+        PortProgress::SuperSpeedOtherChange(status)
+            if status.link_state() == LinkState::U3 && status.has_changed(SuperSpeedPortChange::LinkState)
+    ));
+    assert_eq!(
+        (hub.change, hub.warms, hub.resets, hub.waited),
+        (0, 0, 0, 0)
+    );
+}
+
+/// A warm reset that never ends gives up at its timeout, not before and not after.
+#[test]
+fn a_super_speed_warm_reset_that_never_ends_times_out() {
+    let mut hub = FakeSuperSpeedPort::new(0x0261, 0x0001);
+    hub.warm_reads = u8::MAX;
+    assert_eq!(
+        hub.run(PortConnection::new_super_speed(port(1))),
+        Err(PortConnectionError::WarmResetTimedOut)
+    );
+    assert_eq!((hub.warms, hub.resets), (1, 0));
+    assert_eq!(
+        hub.waited,
+        u32::from(CONNECTION_DEBOUNCE_MILLISECONDS) + u32::from(WARM_RESET_TIMEOUT_MILLISECONDS)
+    );
+}
+
+/// Every USB 3 change bit the plan clears reaches its own selector, including the two whose bits
+/// are not adjacent.
+#[test]
+fn the_super_speed_plan_clears_each_change_bit_it_can_read() {
+    for change in SuperSpeedPortChange::DEFINED {
+        if change == SuperSpeedPortChange::Connection {
+            continue;
+        }
+        let mut hub = FakeSuperSpeedPort::new(0x0203, change.bit());
+        let ended = hub
+            .run(PortConnection::after_status_change_super_speed(port(1)))
+            .unwrap();
+        assert!(matches!(ended, PortProgress::SuperSpeedOtherChange(_)));
+        assert_eq!(hub.change, 0, "{change:?}");
+        assert_eq!((hub.warms, hub.resets), (0, 0), "{change:?}");
+    }
+}
+
+#[test]
+fn the_super_speed_plan_keeps_its_kind() {
+    let plan = PortConnection::new_super_speed(port(3));
+    assert!(plan.is_super_speed());
+    let plan = PortConnection::after_status_change_super_speed(port(3));
+    assert!(plan.is_super_speed());
+    assert!(!PortConnection::new(port(3)).is_super_speed());
+}
+
+#[test]
+fn each_super_speed_port_status_bit_reads_alone() {
+    let read =
+        |status: u16| SuperSpeedPortStatus::parse(&[status as u8, (status >> 8) as u8, 0, 0]);
+    type Predicate = fn(&SuperSpeedPortStatus) -> bool;
+    let predicates: [(u16, Predicate); 5] = [
+        (PORT_CONNECTION, SuperSpeedPortStatus::is_connected),
+        (PORT_ENABLE, SuperSpeedPortStatus::is_enabled),
+        (PORT_OVER_CURRENT, SuperSpeedPortStatus::is_over_current),
+        (PORT_RESET, SuperSpeedPortStatus::is_resetting),
+        (SUPER_SPEED_PORT_POWER, SuperSpeedPortStatus::is_powered),
+    ];
+    for (bit, _) in predicates {
+        let status = read(bit).unwrap();
+        for (other, predicate) in predicates {
+            assert_eq!(
+                predicate(&status),
+                other == bit && bit != 0,
+                "{bit:#x} {other:#x}"
+            );
+        }
+        assert_eq!(read(bit).unwrap().link_state(), LinkState::U0, "{bit:#x}");
+        assert_eq!(read(bit).unwrap().speed(), None, "{bit:#x}");
+    }
+    assert_eq!(
+        read(PORT_CONNECTION | PORT_ENABLE).unwrap().speed(),
+        Some(Speed::Super)
+    );
+    assert_eq!(
+        read(PORT_CONNECTION | PORT_ENABLE | SUPER_SPEED_PORT_POWER)
+            .unwrap()
+            .speed(),
+        Some(Speed::Super)
+    );
+}
+
+#[test]
+fn every_super_speed_link_state_reads_from_its_bits() {
+    let states = [
+        (0, LinkState::U0),
+        (1, LinkState::U1),
+        (2, LinkState::U2),
+        (3, LinkState::U3),
+        (4, LinkState::Disabled),
+        (5, LinkState::ReceiveDetect),
+        (6, LinkState::Inactive),
+        (7, LinkState::Polling),
+        (8, LinkState::Recovery),
+        (9, LinkState::HotReset),
+        (10, LinkState::ComplianceMode),
+        (11, LinkState::Loopback),
+        (15, LinkState::Resume),
+    ];
+    for (code, state) in states {
+        let word = (code as u16) << 5;
+        let status = SuperSpeedPortStatus::parse(&[word as u8, (word >> 8) as u8, 0, 0]).unwrap();
+        assert_eq!(status.link_state(), state, "{code}");
+        assert_eq!(status.status_word(), word, "{code}");
+        assert_eq!(status.change_word(), 0, "{code}");
+    }
+}
+
+#[test]
+fn the_super_speed_characteristics_fields_read_each_value() {
+    let with = |characteristics: u16| {
+        let [low, high] = characteristics.to_le_bytes();
+        SuperSpeedHubDescriptor::parse(&[12, 0x2a, 4, low, high, 0, 0, 0, 0, 0, 0, 0]).unwrap()
+    };
+    assert_eq!(with(0).power_switching(), PowerSwitching::Ganged);
+    assert_eq!(with(1).power_switching(), PowerSwitching::Individual);
+    assert_eq!(with(2).power_switching(), PowerSwitching::None);
+    assert_eq!(with(3).power_switching(), PowerSwitching::None);
+    assert!(!with(0).is_compound_device());
+    assert!(with(0x4).is_compound_device());
+    assert_eq!(
+        with(0).over_current_protection(),
+        OverCurrentProtection::Global
+    );
+    assert_eq!(
+        with(0x08).over_current_protection(),
+        OverCurrentProtection::Individual
+    );
+    assert_eq!(
+        with(0x10).over_current_protection(),
+        OverCurrentProtection::None
+    );
+    assert_eq!(
+        with(0x18).over_current_protection(),
+        OverCurrentProtection::None
+    );
+    assert!(!with(0).has_port_indicators());
+    assert!(with(0x80).has_port_indicators());
+}
+
+#[test]
+fn the_super_speed_device_removable_bitmap_reads_each_port() {
+    // Ports 1 and 2 cannot be unplugged; port 3 can. Bit 0 is reserved.
+    let hub = SuperSpeedHubDescriptor::parse(&[12, 0x2a, 4, 0, 0, 0, 0, 0, 0, 0, 0x06, 0]).unwrap();
+    assert_eq!(hub.is_device_removable(port(1)), Some(false));
+    assert_eq!(hub.is_device_removable(port(2)), Some(false));
+    assert_eq!(hub.is_device_removable(port(3)), Some(true));
+    assert_eq!(hub.is_device_removable(port(4)), Some(true));
+    assert_eq!(hub.is_device_removable(port(5)), None);
+}
+
+#[test]
+fn the_super_speed_status_change_bitmap_names_its_ports() {
+    let hub = SuperSpeedHubDescriptor::parse(&CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR).unwrap();
+    assert_eq!(
+        hub.status_changes(&[0x08]).unwrap().collect::<Vec<_>>(),
+        [StatusChange::Port(port(3))]
+    );
+    assert_eq!(hub.status_changes(&[0x00]).unwrap().count(), 0);
+    assert_eq!(
+        hub.status_changes(&[0x20]).unwrap_err(),
+        StatusChangeBitmapError::PortPastCount { port: 5, ports: 4 }
+    );
+    assert_eq!(
+        hub.status_changes(&[]).unwrap_err(),
+        StatusChangeBitmapError::Truncated {
+            received_length_bytes: 0,
+            bitmap_size_bytes: 1
+        }
     );
 }

@@ -24,12 +24,10 @@
 //!
 //! # What this module leaves out
 //!
-//! The USB 3 hub descriptor (type 0x2a, USB 3.2 section 10.15.2.1) and the USB 3 port status layout
-//! differ from the USB 2.0 ones: [`HubDescriptor::parse`] refuses that descriptor as
-//! [`HubError::SuperSpeedHub`], and nothing here reads a USB 3 port. The one USB 3 hub request
-//! built is [`set_hub_depth`]. A high-speed hub carries a full-speed or low-speed device's traffic
-//! through a transaction translator, which this module names and does not drive: [`Hub::protocol`]
-//! says how many translators the hub has,
+//! The USB 3 hub descriptor and port status differ from the USB 2.0 ones, so each has its own
+//! parser: [`SuperSpeedHubDescriptor`] and [`SuperSpeedPortStatus`]. A high-speed hub carries a
+//! full-speed or low-speed device's traffic through a transaction translator, which this module
+//! names and does not drive: [`Hub::protocol`] says how many translators the hub has,
 //! [`HubDescriptor::transaction_translator_think_time_bit_times`] how long each needs between
 //! transactions, and [`PortStatus::speed`] which devices need one. Power budgeting is the host's,
 //! and so is keeping time: [`PortConnection`] says how long to wait, and the host waits.
@@ -74,6 +72,12 @@ pub const HUB_DESCRIPTOR_HEADER_BYTES: usize = 7;
 /// of 32 bytes each for a hub of 255 ports. A host that asks for this many with
 /// [`get_hub_descriptor`] gets the whole descriptor of any hub in one request.
 pub const MAXIMUM_HUB_DESCRIPTOR_BYTES: u16 = 7 + 32 + 32;
+/// How many bytes the USB 3 hub descriptor holds (USB 3.2 section 10.15.2.1): the USB 2.0
+/// header, then `bHubHdrDecLat`, `wHubDelay` and a two-byte `DeviceRemovable` bitmap.
+pub const SUPER_SPEED_HUB_DESCRIPTOR_BYTES: usize = 12;
+/// The most ports a USB 3 hub descriptor can describe: the two `DeviceRemovable` bytes hold a
+/// reserved bit and one bit for each port (USB 3.2 section 10.15.2.1).
+pub const MAXIMUM_SUPER_SPEED_PORTS: u8 = 15;
 /// How many bytes a hub's or a port's `GET_STATUS` reply holds (USB 2.0 sections 11.24.2.6 and
 /// 11.24.2.7): the status word, then the change word.
 pub const STATUS_REPLY_BYTES: usize = 4;
@@ -133,6 +137,24 @@ const PORT_CHANGE_DEFINED: u16 = 0x001f;
 /// reserved.
 const HUB_STATUS_DEFINED: u16 = 0x0003;
 
+/// `wPortStatus` bits 8:5, the USB 3 link state (USB 3.2 Table 10-10).
+const SUPER_SPEED_PORT_LINK_STATE: u16 = 0x01e0;
+/// `wPortStatus` bit 9, Port Power of a USB 3 hub (USB 3.2 Table 10-10).
+const SUPER_SPEED_PORT_POWER: u16 = 1 << 9;
+/// The `wPortStatus` mask of a USB 3 port (USB 3.2 Table 10-10): bits 0 to 4, the four link-state
+/// bits and power at bit 9, and the speed field at bits 12:10. Bits 13 to 15 are reserved.
+const SUPER_SPEED_PORT_STATUS_DEFINED: u16 = 0x1fff;
+/// The `wPortChange` mask of a USB 3 port (USB 3.2 Table 10-11): connection, enable, over-current,
+/// reset, the warm-reset change, the link-state change and the configuration error. Bit 2, the
+/// USB 2.0 suspend change, is reserved for a USB 3 port, as are bits 8 to 15.
+const SUPER_SPEED_PORT_CHANGE_DEFINED: u16 = 0x00fb;
+/// The feature selector `PORT_LINK_STATE` (USB 3.2 Table 10-7), whose value goes in the high byte
+/// of `wIndex`.
+const PORT_LINK_STATE_SELECTOR: u16 = 5;
+/// The feature selector `BH_PORT_RESET`, the warm reset (USB 3.2 Table 10-7). The hub clears it
+/// when the reset ends.
+const WARM_PORT_RESET_SELECTOR: u16 = 28;
+
 /// **Why a configuration offered no usable hub, or a hub's descriptor was refused**, from
 /// [`find_hub`] and [`HubDescriptor::parse`]. Each names the fact a person at the bench needs,
 /// because "the devices behind the hub do not work" is the report a driver would otherwise produce
@@ -151,11 +173,18 @@ pub enum HubError {
     /// for its layout ([`DescriptorError::Truncated`]), or not a hub descriptor
     /// ([`DescriptorError::NotThatDescriptor`]).
     Descriptor(DescriptorError),
-    /// The descriptor is the USB 3 hub descriptor (type 0x2a), whose layout this crate does not
-    /// read. Its ports report a different status layout too.
+    /// The descriptor is the USB 3 hub descriptor (type 0x2a), which [`SuperSpeedHubDescriptor`]
+    /// reads and [`HubDescriptor::parse`] refuses.
     SuperSpeedHub,
     /// The hub descriptor declares zero ports. No hub has none.
     NoPorts,
+    /// The USB 3 hub descriptor declares more ports than its two-byte `DeviceRemovable`
+    /// bitmap has bits for.
+    #[non_exhaustive]
+    SuperSpeedPortsPastMaximum {
+        /// How many ports the hub declares.
+        ports: u8,
+    },
     /// The configuration has no interface of class 9, subclass 0 at alternate setting 0.
     NoHub,
     /// The hub interface has no interrupt `IN` endpoint that can carry a bitmap, so the hub
@@ -181,8 +210,14 @@ impl core::fmt::Display for HubError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Descriptor(refusal) => refusal.fmt(f),
-            Self::SuperSpeedHub => f.write_str("a USB 3 hub descriptor, which is not read here"),
+            Self::SuperSpeedHub => {
+                f.write_str("a USB 3 hub descriptor, read by SuperSpeedHubDescriptor")
+            }
             Self::NoPorts => f.write_str("hub descriptor declares no ports"),
+            Self::SuperSpeedPortsPastMaximum { ports } => write!(
+                f,
+                "a USB 3 hub descriptor declares {ports} ports, past the bitmap's {MAXIMUM_SUPER_SPEED_PORTS}"
+            ),
             Self::NoHub => f.write_str("no hub interface in the configuration"),
             Self::NoInterruptIn { interface } => {
                 write!(f, "hub interface {interface} has no interrupt in endpoint")
@@ -218,6 +253,12 @@ pub enum StatusReplyError {
         /// The second word of the reply, `wHubChange` or `wPortChange`.
         change_word: u16,
     },
+    /// A USB 3 port's `wPortStatus` holds a link state the specification reserves: 12, 13 or 14.
+    #[non_exhaustive]
+    ReservedLinkState {
+        /// The link state as the status word's bits 8:5 held it.
+        link_state: u8,
+    },
 }
 
 /// One line in lower case with no closing period, naming the fields a variant carries.
@@ -237,6 +278,9 @@ impl core::fmt::Display for StatusReplyError {
                 f,
                 "status reply sets reserved bits: status {status_word:#06x}, change {change_word:#06x}"
             ),
+            Self::ReservedLinkState { link_state } => {
+                write!(f, "status reply sets reserved link state {link_state}")
+            }
         }
     }
 }
@@ -1201,6 +1245,10 @@ pub const RESET_POLL_MILLISECONDS: u16 = 10;
 /// same. A hub drives the reset for 10 to 20 milliseconds, the `TDRST` of USB 2.0 section 11.5.1.5
 /// and Table 7-13, so this leaves room for a slow hub and a slow host.
 pub const RESET_TIMEOUT_MILLISECONDS: u16 = 500;
+/// **How long [`PortConnection`] waits for a hub to end a USB 3 port's warm reset** before it
+/// gives up: 1000 milliseconds, the bound FreeBSD's `usbd_req_warm_reset_port`
+/// (`sys/dev/usb/usb_request.c`) gives its ten-millisecond polls.
+pub const WARM_RESET_TIMEOUT_MILLISECONDS: u16 = 1000;
 /// **How long a device may take to recover from a reset** before the host sends it a request:
 /// 250 milliseconds, OpenBSD's `USB_PORT_RESET_RECOVERY` (`sys/dev/usb/usb.h`).
 ///
@@ -1280,6 +1328,124 @@ pub enum PortProgress {
     /// powers, as after an over-current, has lost its device too, and the host powers it again
     /// before it starts a new plan.
     OtherChange(PortStatus),
+    /// The same for a USB 3 port: a link-state change, such as U3, resume or the inactive state, an
+    /// over-current, or the hub disabling the port. A link-state change clears the same way, and
+    /// the host reads the link state in the returned status.
+    SuperSpeedOtherChange(SuperSpeedPortStatus),
+}
+
+/// How the plan reads a port's status and acknowledges its changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PortKind {
+    /// A USB 2.0 port, whose status is [`PortStatus`].
+    Usb2,
+    /// A USB 3 port, whose status is [`SuperSpeedPortStatus`].
+    SuperSpeed,
+}
+
+impl PortKind {
+    /// Parse a `GET_STATUS` reply as this kind of port reads it.
+    fn parse(self, reply: &[u8]) -> Result<ObservedStatus, StatusReplyError> {
+        Ok(match self {
+            PortKind::Usb2 => ObservedStatus::Usb2(PortStatus::parse(reply)?),
+            PortKind::SuperSpeed => ObservedStatus::SuperSpeed(SuperSpeedPortStatus::parse(reply)?),
+        })
+    }
+}
+
+/// A port's status as either kind of port reports it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ObservedStatus {
+    /// A USB 2.0 port's status.
+    Usb2(PortStatus),
+    /// A USB 3 port's status.
+    SuperSpeed(SuperSpeedPortStatus),
+}
+
+impl ObservedStatus {
+    /// Whether a device is plugged into the port.
+    pub(crate) const fn is_connected(self) -> bool {
+        match self {
+            ObservedStatus::Usb2(status) => status.is_connected(),
+            ObservedStatus::SuperSpeed(status) => status.is_connected(),
+        }
+    }
+
+    /// Whether the port is powered.
+    pub(crate) const fn is_powered(self) -> bool {
+        match self {
+            ObservedStatus::Usb2(status) => status.is_powered(),
+            ObservedStatus::SuperSpeed(status) => status.is_powered(),
+        }
+    }
+
+    /// Whether the port is enabled and carries traffic.
+    pub(crate) const fn is_enabled(self) -> bool {
+        match self {
+            ObservedStatus::Usb2(status) => status.is_enabled(),
+            ObservedStatus::SuperSpeed(status) => status.is_enabled(),
+        }
+    }
+
+    /// The device's speed when the port reports one.
+    pub(crate) const fn speed(self) -> Option<Speed> {
+        match self {
+            ObservedStatus::Usb2(status) => status.speed(),
+            ObservedStatus::SuperSpeed(status) => status.speed(),
+        }
+    }
+
+    /// Whether the connection changed.
+    pub(crate) const fn has_connection_change(self) -> bool {
+        match self {
+            ObservedStatus::Usb2(status) => status.has_changed(PortChange::Connection),
+            ObservedStatus::SuperSpeed(status) => {
+                status.has_changed(SuperSpeedPortChange::Connection)
+            }
+        }
+    }
+
+    /// Whether the port finished a reset.
+    pub(crate) const fn has_reset_change(self) -> bool {
+        match self {
+            ObservedStatus::Usb2(status) => status.has_changed(PortChange::Reset),
+            ObservedStatus::SuperSpeed(status) => status.has_changed(SuperSpeedPortChange::Reset),
+        }
+    }
+
+    /// Whether the port finished a warm reset. Only a USB 3 port has one.
+    pub(crate) const fn has_warm_reset_change(self) -> bool {
+        match self {
+            ObservedStatus::Usb2(_) => false,
+            ObservedStatus::SuperSpeed(status) => {
+                status.has_changed(SuperSpeedPortChange::WarmReset)
+            }
+        }
+    }
+
+    /// Whether the port's link state needs a warm reset before a hot reset.
+    pub(crate) const fn requires_warm_reset(self) -> bool {
+        match self {
+            ObservedStatus::Usb2(_) => false,
+            ObservedStatus::SuperSpeed(status) => status.link_state().requires_warm_reset(),
+        }
+    }
+
+    /// The change bits the hub set.
+    pub(crate) const fn change_bits(self) -> u16 {
+        match self {
+            ObservedStatus::Usb2(status) => status.change_word(),
+            ObservedStatus::SuperSpeed(status) => status.change_word(),
+        }
+    }
+
+    /// The change as the host reports it.
+    pub(crate) fn other_change(self) -> PortProgress {
+        match self {
+            ObservedStatus::Usb2(status) => PortProgress::OtherChange(status),
+            ObservedStatus::SuperSpeed(status) => PortProgress::SuperSpeedOtherChange(status),
+        }
+    }
 }
 
 /// **Why a port could not be brought up.** A later release may add a refusal, so a `match` on
@@ -1293,7 +1459,7 @@ pub enum PortProgress {
 /// [`PortConnectionError::ConnectionUnstable`] the port may be enabled too, when the connection
 /// changed as a reset ended and the debounce that followed never held still. After
 /// [`PortConnectionError::NotEnabled`] read while `PORT_RESET` still showed the port resetting,
-/// the hub may yet enable it. After any of the three, before the host resets another port, it
+/// the hub may yet enable it. After any of the four, before the host resets another port, it
 /// disables this one with [`clear_port_enable`]. To try the port again, the host starts a new plan
 /// with [`PortConnection::new`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1310,6 +1476,10 @@ pub enum PortConnectionError {
     /// [`RESET_TIMEOUT_MILLISECONDS`]. It may still be resetting the port, or it may have enabled
     /// the port without setting the bit.
     ResetTimedOut,
+    /// The hub did not report the end of a USB 3 port's warm reset (`C_BH_PORT_RESET`) within
+    /// [`WARM_RESET_TIMEOUT_MILLISECONDS`]. It may still be warming the port, or it may have
+    /// retrained the link without setting the bit.
+    WarmResetTimedOut,
     /// The hub ended the reset without enabling the port, which it does when the device does not
     /// answer the reset as a device of any speed should.
     NotEnabled,
@@ -1335,6 +1505,9 @@ impl core::fmt::Display for PortConnectionError {
                  milliseconds in {CONNECTION_DEBOUNCE_TIMEOUT_MILLISECONDS} milliseconds"
             ),
             Self::ResetTimedOut => f.write_str("the hub did not end the port's reset in time"),
+            Self::WarmResetTimedOut => {
+                f.write_str("the hub did not end the port's warm reset in time")
+            }
             Self::NotEnabled => f.write_str("the reset ended with the port disabled"),
         }
     }
@@ -1358,6 +1531,8 @@ pub(crate) enum Phase {
     },
     /// The hub is resetting the port.
     Resetting { elapsed: u16 },
+    /// The hub is warming a USB 3 port's link.
+    Warming { elapsed: u16 },
 }
 
 /// Where the plan is.
@@ -1369,11 +1544,13 @@ pub(crate) enum Stage {
     /// `phase`.
     Clear {
         pending: u16,
-        status: PortStatus,
+        status: ObservedStatus,
         phase: Phase,
     },
     /// Wait `milliseconds`, then read the status again in `phase`.
     Wait { milliseconds: u16, phase: Phase },
+    /// Ask the hub to warm-reset a USB 3 port.
+    WarmReset,
     /// Ask the hub to reset the port.
     Reset,
     /// Wait the reset recovery time, then report the port enabled at `speed`.
@@ -1392,11 +1569,13 @@ pub(crate) enum Stage {
 /// requests and keeps the time. [`PortConnection::advance`] takes the plan by value, so a plan
 /// that has ended cannot be driven further. Every request it builds goes to its own port.
 ///
-/// Start one with [`PortConnection::new`] for each port after the hub is powered on, and with
-/// [`PortConnection::after_status_change`] for each port the status change endpoint names
-/// ([`HubDescriptor::status_changes`]). Only one device may answer at address 0 at a time, so a
-/// host brings up one port and enumerates its device to the end of `SET_ADDRESS` before it resets
-/// the next. [`PortConnection::action`] shows the host's loop.
+/// Start one with [`PortConnection::new`] for each USB 2.0 port after the hub is powered on, and
+/// with [`PortConnection::after_status_change`] for each one the status change endpoint names
+/// ([`HubDescriptor::status_changes`]). A USB 3 hub starts a plan with
+/// [`PortConnection::new_super_speed`] or [`PortConnection::after_status_change_super_speed`]; its
+/// plan warms a link that needs it before the hot reset. Only one device may answer at address 0
+/// at a time, so a host brings up one port and enumerates its device to the end of `SET_ADDRESS`
+/// before it resets the next. [`PortConnection::action`] shows the host's loop.
 ///
 /// The plan sets no limit on how many times it resets a port. A connection change read during a
 /// reset starts the debounce again, so a hub that reports a new connection during every reset
@@ -1405,15 +1584,17 @@ pub(crate) enum Stage {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PortConnection {
     pub(crate) port: NonZeroU8,
+    pub(crate) kind: PortKind,
     pub(crate) stage: Stage,
 }
 
 impl PortConnection {
-    /// The plan for `port` of a hub just powered on: debounce whatever the port shows, then reset
-    /// it if a device holds still on it.
+    /// The plan for `port` of a USB 2.0 hub just powered on: debounce whatever the port shows,
+    /// then reset it if a device holds still on it.
     pub const fn new(port: NonZeroU8) -> PortConnection {
         PortConnection {
             port,
+            kind: PortKind::Usb2,
             stage: Stage::ReadStatus(Phase::Debounce {
                 elapsed: 0,
                 connected: None,
@@ -1421,12 +1602,37 @@ impl PortConnection {
         }
     }
 
-    /// The plan for `port` after the status change endpoint named it: read and clear its
-    /// changes, then bring it up if the connection changed, or report
+    /// The plan for `port` of a USB 3 hub just powered on: debounce whatever the port shows,
+    /// warm-reset a link state that needs one, then hot-reset it if a device holds still on it.
+    pub const fn new_super_speed(port: NonZeroU8) -> PortConnection {
+        PortConnection {
+            port,
+            kind: PortKind::SuperSpeed,
+            stage: Stage::ReadStatus(Phase::Debounce {
+                elapsed: 0,
+                connected: None,
+            }),
+        }
+    }
+
+    /// The plan for a USB 2.0 `port` after the status change endpoint named it: read and clear
+    /// its changes, then bring it up if the connection changed, or report
     /// [`PortProgress::OtherChange`] if not.
     pub const fn after_status_change(port: NonZeroU8) -> PortConnection {
         PortConnection {
             port,
+            kind: PortKind::Usb2,
+            stage: Stage::ReadStatus(Phase::Changed),
+        }
+    }
+
+    /// The plan for a USB 3 `port` after the status change endpoint named it: read and clear its
+    /// changes, then bring it up if the connection changed, or report
+    /// [`PortProgress::SuperSpeedOtherChange`] if not.
+    pub const fn after_status_change_super_speed(port: NonZeroU8) -> PortConnection {
+        PortConnection {
+            port,
+            kind: PortKind::SuperSpeed,
             stage: Stage::ReadStatus(Phase::Changed),
         }
     }
@@ -1434,6 +1640,11 @@ impl PortConnection {
     /// The port this plan drives.
     pub const fn port(&self) -> NonZeroU8 {
         self.port
+    }
+
+    /// Whether this plan reads a USB 3 port's status and changes.
+    pub const fn is_super_speed(&self) -> bool {
+        matches!(self.kind, PortKind::SuperSpeed)
     }
 
     /// **What the host does next.**
@@ -1477,10 +1688,14 @@ impl PortConnection {
     pub const fn action(&self) -> PortAction {
         match self.stage {
             Stage::ReadStatus(_) => PortAction::Request(get_port_status(self.port)),
-            Stage::Clear { pending, .. } => {
-                PortAction::Request(clear_port_change(self.port, lowest_change(pending)))
-            }
+            Stage::Clear { pending, .. } => PortAction::Request(match self.kind {
+                PortKind::Usb2 => clear_port_change(self.port, lowest_change(pending)),
+                PortKind::SuperSpeed => {
+                    clear_super_speed_port_change(self.port, lowest_super_speed_change(pending))
+                }
+            }),
             Stage::Wait { milliseconds, .. } => PortAction::Wait { milliseconds },
+            Stage::WarmReset => PortAction::Request(set_port_warm_reset(self.port)),
             Stage::Reset => PortAction::Request(set_port_reset(self.port)),
             Stage::Recover { .. } => PortAction::Wait {
                 milliseconds: RESET_RECOVERY_MILLISECONDS,
@@ -1498,12 +1713,12 @@ impl PortConnection {
     /// that does not end, or one that ends with the port disabled. [`PortConnectionError`] says
     /// what state each leaves the port in.
     pub fn advance(self, reply: &[u8]) -> Result<PortProgress, PortConnectionError> {
-        let port = self.port;
-        let next = |stage| Ok(PortProgress::Continue(PortConnection { port, stage }));
+        let (port, kind) = (self.port, self.kind);
+        let next = |stage| Ok(PortProgress::Continue(PortConnection { port, kind, stage }));
         match self.stage {
             Stage::ReadStatus(phase) => {
-                let status = PortStatus::parse(reply)?;
-                let pending = status.change;
+                let status = kind.parse(reply)?;
+                let pending = status.change_bits();
                 if pending != 0 {
                     next(Stage::Clear {
                         pending,
@@ -1511,7 +1726,7 @@ impl PortConnection {
                         phase,
                     })
                 } else {
-                    decide(port, status, phase)
+                    decide(port, kind, status, phase)
                 }
             }
             Stage::Clear {
@@ -1527,10 +1742,16 @@ impl PortConnection {
                         phase,
                     })
                 } else {
-                    decide(port, status, phase)
+                    decide(port, kind, status, phase)
                 }
             }
             Stage::Wait { phase, .. } => next(Stage::ReadStatus(phase)),
+            Stage::WarmReset => next(Stage::Wait {
+                milliseconds: RESET_POLL_MILLISECONDS,
+                phase: Phase::Warming {
+                    elapsed: RESET_POLL_MILLISECONDS,
+                },
+            }),
             Stage::Reset => next(Stage::Wait {
                 milliseconds: RESET_POLL_MILLISECONDS,
                 phase: Phase::Resetting {
@@ -1554,24 +1775,43 @@ const fn lowest_change(pending: u16) -> PortChange {
     }
 }
 
+/// The lowest change bit set in `pending`, which is a nonzero `wPortChange` with only the defined
+/// bits 0, 1, 3, 4, 5, 6 and 7 set.
+const fn lowest_super_speed_change(pending: u16) -> SuperSpeedPortChange {
+    match pending.trailing_zeros() {
+        0 => SuperSpeedPortChange::Connection,
+        1 => SuperSpeedPortChange::Enable,
+        3 => SuperSpeedPortChange::OverCurrent,
+        4 => SuperSpeedPortChange::Reset,
+        5 => SuperSpeedPortChange::WarmReset,
+        6 => SuperSpeedPortChange::LinkState,
+        _ => SuperSpeedPortChange::ConfigurationError,
+    }
+}
+
 /// What a status read means in `phase`, once its change bits are cleared.
 fn decide(
     port: NonZeroU8,
-    status: PortStatus,
+    kind: PortKind,
+    status: ObservedStatus,
     phase: Phase,
 ) -> Result<PortProgress, PortConnectionError> {
-    let next = |stage| Ok(PortProgress::Continue(PortConnection { port, stage }));
-    let connection_changed = status.has_changed(PortChange::Connection);
-    match phase {
-        Phase::Changed if !connection_changed => Ok(PortProgress::OtherChange(status)),
-        Phase::Changed => decide(
+    let next = |stage| Ok(PortProgress::Continue(PortConnection { port, kind, stage }));
+    let connection_changed = status.has_connection_change();
+    let debounce = || {
+        decide(
             port,
+            kind,
             status,
             Phase::Debounce {
                 elapsed: 0,
                 connected: None,
             },
-        ),
+        )
+    };
+    match phase {
+        Phase::Changed if !connection_changed => Ok(status.other_change()),
+        Phase::Changed => debounce(),
         Phase::Debounce { elapsed, connected } => {
             if !status.is_powered() {
                 return Err(PortConnectionError::NotPowered);
@@ -1581,7 +1821,11 @@ fn decide(
             // last one did and the hub saw no change between them.
             if connected == Some(now) && !connection_changed {
                 if now {
-                    next(Stage::Reset)
+                    if kind == PortKind::SuperSpeed && status.requires_warm_reset() {
+                        next(Stage::WarmReset)
+                    } else {
+                        next(Stage::Reset)
+                    }
                 } else {
                     Ok(PortProgress::Empty)
                 }
@@ -1597,21 +1841,37 @@ fn decide(
                 })
             }
         }
+        Phase::Warming { elapsed } => {
+            if !status.is_powered() {
+                return Err(PortConnectionError::NotPowered);
+            }
+            if !status.is_connected() {
+                Ok(PortProgress::Empty)
+            } else if connection_changed {
+                debounce()
+            } else if status.has_warm_reset_change() {
+                // FreeBSD's usbd_req_warm_reset_port clears C_BH_PORT_RESET and then performs the
+                // hot reset, so the plan goes on to it.
+                next(Stage::Reset)
+            } else if elapsed >= WARM_RESET_TIMEOUT_MILLISECONDS {
+                Err(PortConnectionError::WarmResetTimedOut)
+            } else {
+                next(Stage::Wait {
+                    milliseconds: RESET_POLL_MILLISECONDS,
+                    phase: Phase::Warming {
+                        elapsed: elapsed + RESET_POLL_MILLISECONDS,
+                    },
+                })
+            }
+        }
         Phase::Resetting { elapsed } => {
             if !status.is_connected() {
                 Ok(PortProgress::Empty)
             } else if connection_changed {
                 // A device was replugged during the reset: debounce the new connection, and reset
                 // the port again if it holds still.
-                decide(
-                    port,
-                    status,
-                    Phase::Debounce {
-                        elapsed: 0,
-                        connected: None,
-                    },
-                )
-            } else if status.has_changed(PortChange::Reset) {
+                debounce()
+            } else if status.has_reset_change() {
                 // The hub sets C_PORT_RESET when the port leaves the Resetting state for Enabled
                 // (USB 2.0 section 11.24.2.7.2.5), so the plan waits for that bit alone, as
                 // OpenBSD's usbd_reset_port does; the bit is cleared once read, so the plan
@@ -1638,6 +1898,13 @@ fn decide(
 mod descriptor;
 pub use descriptor::{
     HubDescriptor, OverCurrentProtection, PowerSwitching, StatusChange, StatusChanges,
+    SuperSpeedHubDescriptor,
+};
+
+mod super_speed;
+pub use super_speed::{
+    LinkState, SuperSpeedPortChange, SuperSpeedPortStatus, clear_super_speed_port_change,
+    get_super_speed_hub_descriptor, set_port_link_state, set_port_warm_reset,
 };
 
 #[cfg(test)]

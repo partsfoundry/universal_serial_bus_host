@@ -338,26 +338,262 @@ impl HubDescriptor {
         &self,
         bitmap: &'a [u8],
     ) -> Result<StatusChanges<'a>, StatusChangeBitmapError> {
-        let bytes = self.status_change_bitmap_size_bytes();
-        let Some(bitmap) = bitmap.get(..bytes) else {
-            return Err(StatusChangeBitmapError::Truncated {
-                received_length_bytes: bitmap.len(),
-                bitmap_size_bytes: bytes,
-            });
-        };
-        let last = bitmap[bytes - 1];
-        let past = last & !((2u16 << (self.ports % 8)) - 1) as u8;
-        if past != 0 {
-            return Err(StatusChangeBitmapError::PortPastCount {
-                port: ((bytes - 1) * 8) as u8 + past.trailing_zeros() as u8,
-                ports: self.ports,
-            });
+        status_changes(self.ports, bitmap)
+    }
+}
+
+/// Read the status change bitmap of a hub with `ports` ports, refusing a bit past the last port.
+fn status_changes<'a>(
+    ports: u8,
+    bitmap: &'a [u8],
+) -> Result<StatusChanges<'a>, StatusChangeBitmapError> {
+    let bytes = bitmap_size_bytes(ports);
+    let Some(bitmap) = bitmap.get(..bytes) else {
+        return Err(StatusChangeBitmapError::Truncated {
+            received_length_bytes: bitmap.len(),
+            bitmap_size_bytes: bytes,
+        });
+    };
+    let last = bitmap[bytes - 1];
+    let past = last & !((2u16 << (ports % 8)) - 1) as u8;
+    if past != 0 {
+        return Err(StatusChangeBitmapError::PortPastCount {
+            port: ((bytes - 1) * 8) as u8 + past.trailing_zeros() as u8,
+            ports,
+        });
+    }
+    Ok(StatusChanges {
+        rest: &bitmap[1..],
+        byte: 0,
+        pending: bitmap[0],
+    })
+}
+
+/// **The USB 3 hub descriptor** (USB 3.2 section 10.15.2.1, Table 10-8): how many ports the hub
+/// has, how it powers and guards them, and which hold a device that cannot be unplugged. It holds
+/// the USB 2.0 header, then `bHubHdrDecLat`, `wHubDelay` and a two-byte `DeviceRemovable` bitmap.
+/// Only [`SuperSpeedHubDescriptor::parse`] builds one, and its fields are private, each read
+/// through a method of the same name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct SuperSpeedHubDescriptor {
+    /// `bNbrPorts`: how many downstream ports the hub has, at least 1 and at most
+    /// [`MAXIMUM_SUPER_SPEED_PORTS`]. Ports are numbered from 1.
+    #[doc(alias = "bNbrPorts")]
+    ports: u8,
+    /// `wHubCharacteristics` as the hub sent it.
+    #[doc(alias = "wHubCharacteristics")]
+    characteristics: u16,
+    /// `bPwrOn2PwrGood`: how long a port takes from the start of power-on until its power is
+    /// good, in units of 2 milliseconds.
+    #[doc(alias = "bPwrOn2PwrGood")]
+    power_on_to_power_good_code: u8,
+    /// `bHubContrCurrent`: the most current the hub's controller draws, in units of 4
+    /// milliamperes. [`SuperSpeedHubDescriptor::controller_current_milliamperes`] converts it.
+    #[doc(alias = "bHubContrCurrent")]
+    controller_current_code: u8,
+    /// `bHubHdrDecLat`: the hub's header decode latency, in units of 0.1 microsecond.
+    #[doc(alias = "bHubHdrDecLat")]
+    header_decode_latency_code: u8,
+    /// `wHubDelay`: the hub's delay, in nanoseconds.
+    #[doc(alias = "wHubDelay")]
+    hub_delay_nanoseconds: u16,
+    /// `DeviceRemovable` as the hub sent it, one bit for each port, bit 0 reserved.
+    removable: u16,
+}
+
+impl SuperSpeedHubDescriptor {
+    /// Parse a USB 3 hub descriptor: its twelve bytes (USB 3.2 section 10.15.2.1). A buffer
+    /// longer than the descriptor is accepted and its tail ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`HubError::Descriptor`] holding [`DescriptorError::Truncated`] when `bytes` holds fewer
+    /// than [`SUPER_SPEED_HUB_DESCRIPTOR_BYTES`] bytes, or
+    /// [`DescriptorError::NotThatDescriptor`] when `bDescriptorType` is not
+    /// [`SUPER_SPEED_HUB_DESCRIPTOR_TYPE`] or `bDescLength` is shorter than that layout.
+    /// [`HubError::SuperSpeedPortsPastMaximum`] for a hub that declares more than
+    /// [`MAXIMUM_SUPER_SPEED_PORTS`] ports, and [`HubError::NoPorts`] for zero ports.
+    ///
+    /// # Examples
+    ///
+    /// The USB 3 hub descriptor of a four-port hub, as it sent it:
+    ///
+    /// ```
+    /// use universal_serial_bus_host::hub::{
+    ///     OverCurrentProtection, PowerSwitching, SuperSpeedHubDescriptor,
+    /// };
+    ///
+    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// let hub = SuperSpeedHubDescriptor::parse(&[
+    ///     12, 0x2a, 4, 0x09, 0, 50, 2, 2, 0xc8, 0, 0, 0,
+    /// ])?;
+    /// assert_eq!(hub.ports(), 4);
+    /// assert_eq!(hub.power_switching(), PowerSwitching::Individual);
+    /// assert_eq!(hub.over_current_protection(), OverCurrentProtection::Individual);
+    /// assert_eq!(hub.controller_current_milliamperes(), 8);
+    /// assert_eq!(hub.header_decode_latency_nanoseconds(), 200);
+    /// assert_eq!(hub.hub_delay_nanoseconds(), 200);
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn parse(bytes: &[u8]) -> Result<SuperSpeedHubDescriptor, HubError> {
+        if bytes.len() < SUPER_SPEED_HUB_DESCRIPTOR_BYTES {
+            return Err(DescriptorError::Truncated.into());
         }
-        Ok(StatusChanges {
-            rest: &bitmap[1..],
-            byte: 0,
-            pending: bitmap[0],
+        if bytes[1] != SUPER_SPEED_HUB_DESCRIPTOR_TYPE {
+            return Err(DescriptorError::NotThatDescriptor.into());
+        }
+        let ports = bytes[2];
+        if ports == 0 {
+            return Err(HubError::NoPorts);
+        }
+        if ports > MAXIMUM_SUPER_SPEED_PORTS {
+            return Err(HubError::SuperSpeedPortsPastMaximum { ports });
+        }
+        if usize::from(bytes[0]) < SUPER_SPEED_HUB_DESCRIPTOR_BYTES {
+            return Err(DescriptorError::NotThatDescriptor.into());
+        }
+        Ok(SuperSpeedHubDescriptor {
+            ports,
+            characteristics: u16::from_le_bytes([bytes[3], bytes[4]]),
+            power_on_to_power_good_code: bytes[5],
+            controller_current_code: bytes[6],
+            header_decode_latency_code: bytes[7],
+            hub_delay_nanoseconds: u16::from_le_bytes([bytes[8], bytes[9]]),
+            removable: u16::from_le_bytes([bytes[10], bytes[11]]),
         })
+    }
+
+    /// `bNbrPorts`: how many downstream ports the hub has, at least 1 and at most
+    /// [`MAXIMUM_SUPER_SPEED_PORTS`].
+    #[doc(alias = "bNbrPorts")]
+    #[must_use]
+    pub const fn ports(&self) -> u8 {
+        self.ports
+    }
+
+    /// `wHubCharacteristics` as the hub sent it.
+    #[doc(alias = "wHubCharacteristics")]
+    #[must_use]
+    pub const fn characteristics(&self) -> u16 {
+        self.characteristics
+    }
+
+    /// `bPwrOn2PwrGood`: how long a port takes from the start of power-on until its power is
+    /// good, in units of 2 milliseconds.
+    #[doc(alias = "bPwrOn2PwrGood")]
+    #[must_use]
+    pub const fn power_on_to_power_good_code(&self) -> u8 {
+        self.power_on_to_power_good_code
+    }
+
+    /// How long a port takes from the start of power-on until its power is good, in
+    /// milliseconds: twice `bPwrOn2PwrGood`.
+    pub const fn power_on_to_power_good_milliseconds(&self) -> u16 {
+        self.power_on_to_power_good_code as u16 * 2
+    }
+
+    /// `bHubContrCurrent`: the most current the hub's controller draws, in units of 4
+    /// milliamperes. [`SuperSpeedHubDescriptor::controller_current_milliamperes`] converts it.
+    #[doc(alias = "bHubContrCurrent")]
+    #[must_use]
+    pub const fn controller_current_code(&self) -> u8 {
+        self.controller_current_code
+    }
+
+    /// The most current the hub's controller draws, in milliamperes: four times
+    /// `bHubContrCurrent`, whose unit differs from the USB 2.0 descriptor's (USB 3.2 section
+    /// 10.15.2.1).
+    pub const fn controller_current_milliamperes(&self) -> u16 {
+        self.controller_current_code as u16 * 4
+    }
+
+    /// `bHubHdrDecLat`: the hub's header decode latency, in units of 0.1 microsecond.
+    #[doc(alias = "bHubHdrDecLat")]
+    #[must_use]
+    pub const fn header_decode_latency_code(&self) -> u8 {
+        self.header_decode_latency_code
+    }
+
+    /// The hub's header decode latency in nanoseconds: 100 times `bHubHdrDecLat`, whose unit is
+    /// 0.1 microsecond.
+    pub const fn header_decode_latency_nanoseconds(&self) -> u32 {
+        self.header_decode_latency_code as u32 * 100
+    }
+
+    /// `wHubDelay`: the hub's delay, in nanoseconds.
+    #[doc(alias = "wHubDelay")]
+    #[must_use]
+    pub const fn hub_delay_nanoseconds(&self) -> u16 {
+        self.hub_delay_nanoseconds
+    }
+
+    /// How the hub switches its ports' power (`wHubCharacteristics` bits 1:0).
+    pub const fn power_switching(&self) -> PowerSwitching {
+        match self.characteristics & 0x3 {
+            0 => PowerSwitching::Ganged,
+            1 => PowerSwitching::Individual,
+            _ => PowerSwitching::None,
+        }
+    }
+
+    /// Whether the hub is part of a compound device (`wHubCharacteristics` bit 2).
+    pub const fn is_compound_device(&self) -> bool {
+        self.characteristics & 0x4 != 0
+    }
+
+    /// How the hub reports an over-current condition (`wHubCharacteristics` bits 4:3).
+    pub const fn over_current_protection(&self) -> OverCurrentProtection {
+        match (self.characteristics >> 3) & 0x3 {
+            0 => OverCurrentProtection::Global,
+            1 => OverCurrentProtection::Individual,
+            _ => OverCurrentProtection::None,
+        }
+    }
+
+    /// Whether the ports carry indicator lights the host may set (`wHubCharacteristics` bit 7).
+    pub const fn has_port_indicators(&self) -> bool {
+        self.characteristics & 0x80 != 0
+    }
+
+    /// Whether the device on `port` can be unplugged (`DeviceRemovable`, where a set bit says it
+    /// cannot). `None` for a port past [`SuperSpeedHubDescriptor::ports`].
+    ///
+    /// # Errors
+    ///
+    /// `None` when `port` is above [`SuperSpeedHubDescriptor::ports`].
+    pub const fn is_device_removable(&self, port: NonZeroU8) -> Option<bool> {
+        let port = port.get();
+        if port > self.ports {
+            return None;
+        }
+        Some(self.removable & (1 << port) == 0)
+    }
+
+    /// How many bytes the hub's status change bitmap holds: one bit for the hub and one for each
+    /// port, padded to a whole byte (USB 3.2 section 10.15.2.2). The status change endpoint's
+    /// packet must hold at least this many.
+    pub const fn status_change_bitmap_size_bytes(&self) -> usize {
+        bitmap_size_bytes(self.ports)
+    }
+
+    /// **Read the status change endpoint's bitmap** (USB 3.2 section 10.15.2.2): bit 0 says the
+    /// hub's own status changed, and bit `n` that port `n`'s did. The iterator yields each change
+    /// in bit order, the hub first. A buffer longer than
+    /// [`SuperSpeedHubDescriptor::status_change_bitmap_size_bytes`] is accepted and its tail
+    /// ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`StatusChangeBitmapError::Truncated`] when `bitmap` holds fewer than
+    /// [`SuperSpeedHubDescriptor::status_change_bitmap_size_bytes`] bytes, and
+    /// [`StatusChangeBitmapError::PortPastCount`] when a bit past the last port is set.
+    pub fn status_changes<'a>(
+        &self,
+        bitmap: &'a [u8],
+    ) -> Result<StatusChanges<'a>, StatusChangeBitmapError> {
+        status_changes(self.ports, bitmap)
     }
 }
 

@@ -6,15 +6,15 @@ past the last port is read as a port the hub does not have.
 Expected to fail: the harness's `assert!(number <= ports, "never a port past the count")`.
 
 diff --git a/src/hub/descriptor.rs b/src/hub/descriptor.rs
-index b849434..cac57df 100644
+index 4327660..45d701e 100644
 --- a/src/hub/descriptor.rs
 +++ b/src/hub/descriptor.rs
-@@ -346,7 +346,7 @@
-             });
-         };
-         let last = bitmap[bytes - 1];
--        let past = last & !((2u16 << (self.ports % 8)) - 1) as u8;
-+        let past = last & !((4u16 << (self.ports % 8)) - 1) as u8;
-         if past != 0 {
-             return Err(StatusChangeBitmapError::PortPastCount {
-                 port: ((bytes - 1) * 8) as u8 + past.trailing_zeros() as u8,
+@@ -355,7 +355,7 @@
+         });
+     };
+     let last = bitmap[bytes - 1];
+-    let past = last & !((2u16 << (ports % 8)) - 1) as u8;
++    let past = last & !((4u16 << (ports % 8)) - 1) as u8;
+     if past != 0 {
+         return Err(StatusChangeBitmapError::PortPastCount {
+             port: ((bytes - 1) * 8) as u8 + past.trailing_zeros() as u8,

@@ -40,7 +40,7 @@ one (a serial number string descriptor on the bus) reads `<serial string descrip
 | `05dc-a838` | a SuperSpeed flash drive (on a root port when the probe ran, behind a SuperSpeed hub when Linux did) | `find_mass_storage`; `GET_MAX_LUN` and INQUIRY |
 | `0781-5530` | SanDisk Cruzer, a flash drive | `find_mass_storage`; `GET_MAX_LUN` and INQUIRY |
 | `0781-556c` | SanDisk Ultra, a flash drive | `find_mass_storage`; see the difference below |
-| `0bda-0411` | a SuperSpeed hub | `find_hub` accepts it; `HubDescriptor::parse` refuses its descriptor as `SuperSpeedHub` |
+| `0bda-0411` | a SuperSpeed hub | `find_hub` accepts it; `SuperSpeedHubDescriptor::parse` reads its descriptor |
 | `0bda-5411` | a USB 2.0 hub, five ports | `find_hub`; `HubDescriptor::parse`; the devices behind it enumerated through it |
 | `1a86-55d3` | a CH343 serial adapter | `find_abstract_control_model`; the line coding read, set and read back unchanged |
 | `30fa-0400` | a low speed boot mouse | `find_boot_mouse`; `find_human_interface_device`; a 64-byte report descriptor |
@@ -61,8 +61,9 @@ A difference stays here with its reason. None is erased.
   `main_items` to read them whole.
 - Hub descriptors: no difference in any field. The USB 2.0 hub's ports, characteristics, power good
   time, current and think time equal what `lsusb -v` prints. The SuperSpeed hub's descriptor is
-  refused by the crate, so the test reads its fields by position, where `bHubContrCurrent` counts
-  units of 4 milliamperes and `lsusb -v` prints milliamperes.
+  read by `SuperSpeedHubDescriptor`, and the test compares its fields with `lsusb -v`: its
+  `bHubContrCurrent` counts units of 4 milliamperes, its `bHubDecLat` tenths of a microsecond, and
+  its `wHubDelay` nanoseconds.
 - SanDisk Ultra (`0781-556c`): the probe sent `GET_MAX_LUN` straight after `SET_CONFIGURATION`, and
   the device never answered, in five boots. Linux sent the same eight setup bytes
   (`a1 fe 0000 0000 0001`) 1.027 seconds after `SET_CONFIGURATION`, and the device answered one

@@ -3,6 +3,13 @@
 Dates are UTC. One line per release, what changed and why, so a reader of the diff has the
 sentence beside it.
 
+## Unreleased
+
+- `hub` reads the Universal Serial Bus (USB) 3 hub descriptor as `SuperSpeedHubDescriptor` and a USB 3 port's status and
+  changes as `SuperSpeedPortStatus`, with its `LinkState`. It builds `SET_PORT_LINK_STATE` and the
+  warm reset, and `PortConnection` brings a USB 3 port up after the warm reset a broken link needs.
+  The captured USB 3 hub descriptor is now read by its parser. No live run has used the plan.
+
 ## 0.1.0 (2026-12-10)
 
 - First release. The host side of Universal Serial Bus (USB) chapter 9 as pure computation, with

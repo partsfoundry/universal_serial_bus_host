@@ -1,0 +1,22 @@
+Falsifies `universal_serial_bus_host::verification::the_super_speed_hub_parsers_are_total`.
+
+The defect: `SuperSpeedHubDescriptor::parse` reads its type and port count before it checks that
+the buffer holds the twelve-byte descriptor, so a short buffer is an out-of-bounds read.
+
+Expected to fail: the two bounds checks on `bytes[1]` and `bytes[2]` in
+`SuperSpeedHubDescriptor::parse`.
+
+diff --git a/src/hub/descriptor.rs b/src/hub/descriptor.rs
+index 4327660..17a322e 100644
+--- a/src/hub/descriptor.rs
++++ b/src/hub/descriptor.rs
+@@ -438,9 +438,6 @@ impl SuperSpeedHubDescriptor {
+     /// # }
+     /// ```
+     pub fn parse(bytes: &[u8]) -> Result<SuperSpeedHubDescriptor, HubError> {
+-        if bytes.len() < SUPER_SPEED_HUB_DESCRIPTOR_BYTES {
+-            return Err(DescriptorError::Truncated.into());
+-        }
+         if bytes[1] != SUPER_SPEED_HUB_DESCRIPTOR_TYPE {
+             return Err(DescriptorError::NotThatDescriptor.into());
+         }

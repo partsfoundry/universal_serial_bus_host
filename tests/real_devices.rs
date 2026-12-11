@@ -16,7 +16,7 @@ use universal_serial_bus_host::communications_device::{
     LineCoding, Parity, StopBits, find_abstract_control_model,
 };
 use universal_serial_bus_host::descriptor::{ConfigurationWalk, DeviceDescriptor};
-use universal_serial_bus_host::hub::{HubDescriptor, HubError, find_hub};
+use universal_serial_bus_host::hub::{HubDescriptor, HubError, SuperSpeedHubDescriptor, find_hub};
 use universal_serial_bus_host::human_interface_device::{
     find_human_interface_device, items, main_items,
 };
@@ -272,6 +272,22 @@ fn lsusb_number(description: &str, name: &str) -> u32 {
     }
 }
 
+/// The value after `name` on the line of `lsusb -v` that starts with it, in tenths, for a value
+/// that may carry one decimal place: `0.2` reads as 2.
+fn lsusb_tenths(description: &str, name: &str) -> u32 {
+    let line = description
+        .lines()
+        .find(|line| line.trim_start().starts_with(name))
+        .unwrap_or_else(|| panic!("no {name} line"));
+    let value = line.trim_start()[name.len()..]
+        .split_whitespace()
+        .next()
+        .expect("a value");
+    let (whole, fraction) = value.split_once('.').unwrap_or((value, "0"));
+    whole.parse::<u32>().expect("a whole part") * 10
+        + fraction.parse::<u32>().expect("a fractional part")
+}
+
 #[test]
 #[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn the_hub_descriptors_read_as_linux_reads_them() {
@@ -297,8 +313,7 @@ fn the_hub_descriptors_read_as_linux_reads_them() {
         lsusb_number(&linux, "TT think time")
     );
 
-    // The crate refuses a SuperSpeed hub descriptor (BUGS), so these fields are read from the bytes
-    // by position, as the USB 3.2 specification lays them out.
+    // The USB 3 hub descriptor has its own parser, and `HubDescriptor::parse` still refuses it.
     let super_speed = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/0bda-0411");
     let linux = text(&super_speed, "linux-hub.txt");
     let descriptor = bytes(&super_speed, "hub-descriptor.bin");
@@ -306,30 +321,37 @@ fn the_hub_descriptors_read_as_linux_reads_them() {
         HubDescriptor::parse(&descriptor),
         Err(HubError::SuperSpeedHub)
     );
-    assert_eq!(u32::from(descriptor[0]), lsusb_number(&linux, "bLength"));
+    let hub = SuperSpeedHubDescriptor::parse(&descriptor).expect("a USB 3 hub descriptor");
+    assert_eq!(u32::from(hub.ports()), lsusb_number(&linux, "nNbrPorts"));
     assert_eq!(
-        u32::from(descriptor[1]),
-        lsusb_number(&linux, "bDescriptorType")
-    );
-    assert_eq!(u32::from(descriptor[2]), lsusb_number(&linux, "nNbrPorts"));
-    assert_eq!(
-        u32::from(u16::from_le_bytes([descriptor[3], descriptor[4]])),
+        u32::from(hub.characteristics()),
         lsusb_number(&linux, "wHubCharacteristic")
     );
     assert_eq!(
-        u32::from(descriptor[5]),
-        lsusb_number(&linux, "bPwrOn2PwrGood")
+        u32::from(hub.power_on_to_power_good_milliseconds()),
+        2 * lsusb_number(&linux, "bPwrOn2PwrGood")
     );
     // `bHubContrCurrent` counts units of 4 milliamperes in a SuperSpeed hub's descriptor.
     assert_eq!(
-        4 * u32::from(descriptor[6]),
+        u32::from(hub.controller_current_milliamperes()),
         lsusb_number(&linux, "bHubContrCurrent")
+    );
+    // `bHubDecLat` counts tenths of a microsecond, and `lsusb -v` prints it in microseconds.
+    assert_eq!(
+        hub.header_decode_latency_nanoseconds() / 100,
+        lsusb_tenths(&linux, "bHubDecLat")
     );
     // `wHubDelay` is in nanoseconds.
     assert_eq!(
-        u32::from(u16::from_le_bytes([descriptor[8], descriptor[9]])),
+        u32::from(hub.hub_delay_nanoseconds()),
         lsusb_number(&linux, "wHubDelay")
     );
+    for number in 1..=hub.ports() {
+        assert_eq!(
+            hub.is_device_removable(core::num::NonZeroU8::new(number).unwrap()),
+            Some(true)
+        );
+    }
 }
 
 /// The vendor, product and revision of a storage device's `INQUIRY`, which the probe printed padded
