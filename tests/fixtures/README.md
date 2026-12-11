@@ -28,6 +28,8 @@ same ports, to read the same devices a second way. `tests/real_devices.rs` walks
 - `linux-scsi.txt`: the vendor, model and revision Linux read from a storage device.
 - `linux-usbmon.txt`: Linux's `usbmon` capture of the requests described under the SanDisk Ultra
   below.
+- `linux-stty.txt`: the speed, data bits, parity and stop bits Linux reported for a serial adapter
+  with `stty -a`.
 
 Serial numbers are withheld. The probe printed none, and the one place where a Linux capture held
 one (a serial number string descriptor on the bus) reads `<serial string descriptor withheld>`.
@@ -42,7 +44,7 @@ one (a serial number string descriptor on the bus) reads `<serial string descrip
 | `0781-556c` | SanDisk Ultra, a flash drive | `find_mass_storage`; see the difference below |
 | `0bda-0411` | a SuperSpeed hub | `find_hub` accepts it; `HubDescriptor::parse` refuses its descriptor as `SuperSpeedHub` |
 | `0bda-5411` | a USB 2.0 hub, five ports | `find_hub`; `HubDescriptor::parse`; the devices behind it enumerated through it |
-| `1a86-55d3` | a CH343 serial adapter | `find_abstract_control_model`; the line coding read, set and read back unchanged |
+| `1a86-55d3` | a CH343 serial adapter | `find_abstract_control_model`; the line coding read, set and read back unchanged; the Linux reading of both waits on the next session |
 | `30fa-0400` | a low speed boot mouse | `find_boot_mouse`; `find_human_interface_device`; a 64-byte report descriptor |
 | `8087-0a2b` | an Intel Bluetooth adapter | refused by every find function, which is itself a recorded answer |
 | `c0f4-08f5` | a low speed boot keyboard with a second interface | `find_boot_keyboard`; `find_human_interface_device`; a 65-byte report descriptor |
@@ -71,5 +73,8 @@ A difference stays here with its reason. None is erased.
   the device ignores a request that comes too soon after configuration or whether the host's control
   transfer path fails on this device. A run with a one-second wait would. The device passed no
   INQUIRY in any boot because the transport never started, so only Linux read its identity.
-- CH343 (`1a86-55d3`): it was not attached when Linux booted, so it has no `linux-` files and no
-  comparison. The probe's bytes are its only reading.
+- CH343 (`1a86-55d3`): it was not attached when Linux booted, so no Linux reading is recorded yet.
+  When the next session reads it, `linux-descriptors.bin` must equal `device.bin` followed by
+  `configuration.bin`, and `linux-stty.txt` must agree with `line-coding.bin` on the speed, data
+  bits, parity and stop bits. `the_serial_adapters_bytes_are_the_ones_linux_read` in
+  `tests/real_devices.rs` holds that comparison and stays ignored until both files are here.

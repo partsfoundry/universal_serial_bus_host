@@ -222,7 +222,8 @@ fn the_probe_and_linux_read_the_same_bytes() {
             directory.display()
         );
     }
-    // The CH343 serial adapter was not attached during the Linux boot, so it has no Linux bytes.
+    // The CH343 serial adapter was not attached during the Linux boot, so it has no Linux bytes
+    // yet. Its own test below compares them once the next session records them.
     assert_eq!(compared, DEVICES - 1);
 }
 
@@ -367,6 +368,85 @@ fn inquiry_answers_are_the_identity_linux_read() {
         assert_eq!(quoted, linux, "{}", directory.display());
     }
     assert_eq!(compared, 2);
+}
+
+/// The bits per second `stty -a` printed, the word after `speed`.
+fn stty_bits_per_second(description: &str) -> u32 {
+    let words: Vec<&str> = description.split_whitespace().collect();
+    let speed = words
+        .iter()
+        .position(|word| *word == "speed")
+        .unwrap_or_else(|| panic!("no speed in {description:?}"));
+    words[speed + 1].parse().expect("a decimal speed")
+}
+
+/// The data bits `stty -a` printed, one of `cs5`, `cs6`, `cs7` and `cs8`.
+fn stty_data_bits(description: &str) -> u8 {
+    for word in description.split_whitespace() {
+        if let Some(bits) = word.strip_prefix("cs") {
+            if let Ok(bits) = bits.parse() {
+                return bits;
+            }
+        }
+    }
+    panic!("no data bits in {description:?}");
+}
+
+/// The parity `stty -a` printed. `stty` has no spelling for mark or space parity, which no serial
+/// adapter here uses.
+fn stty_parity(description: &str) -> Parity {
+    let words: Vec<&str> = description.split_whitespace().collect();
+    if words.contains(&"-parenb") {
+        Parity::None
+    } else if !words.contains(&"parenb") {
+        panic!("no parity in {description:?}");
+    } else if words.contains(&"parodd") {
+        Parity::Odd
+    } else {
+        Parity::Even
+    }
+}
+
+/// The stop bits `stty -a` printed.
+fn stty_stop_bits(description: &str) -> StopBits {
+    let words: Vec<&str> = description.split_whitespace().collect();
+    if words.contains(&"-cstopb") {
+        StopBits::One
+    } else if words.contains(&"cstopb") {
+        StopBits::Two
+    } else {
+        panic!("no stop bits in {description:?}");
+    }
+}
+
+/// The reading Linux takes of the same adapter: sysfs `descriptors`, and what `stty -a` answered
+/// after the crate set the line coding. The 2026-12-09 session moved the adapter back to the bench
+/// host before Linux booted, so the fixture has neither file yet; this test waits on the next
+/// session that attaches it under Linux.
+#[test]
+#[cfg_attr(
+    not(miri),
+    ignore = "waits on a Linux boot with the CH343 attached, which records the fixture bytes"
+)]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
+fn the_serial_adapters_bytes_are_the_ones_linux_read() {
+    let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/1a86-55d3");
+
+    let mut probe = bytes(&directory, "device.bin");
+    probe.extend(bytes(&directory, "configuration.bin"));
+    assert_eq!(
+        probe,
+        bytes(&directory, "linux-descriptors.bin"),
+        "{}: device and configuration",
+        directory.display()
+    );
+
+    let coding = LineCoding::parse(&bytes(&directory, "line-coding.bin")).expect("a line coding");
+    let linux = text(&directory, "linux-stty.txt");
+    assert_eq!(stty_bits_per_second(&linux), coding.bits_per_second());
+    assert_eq!(stty_data_bits(&linux), coding.data_bits());
+    assert_eq!(stty_parity(&linux), coding.parity());
+    assert_eq!(stty_stop_bits(&linux), coding.stop_bits());
 }
 
 #[test]
