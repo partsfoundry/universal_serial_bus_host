@@ -9,10 +9,9 @@
 
 The host side of Universal Serial Bus (USB) chapter 9, as pure computation. It covers what a
 device says about itself, what a host asks it, and, one module per device class, what a class adds.
-Every byte
-it parses came from a stranger's device, so each parser bounds its walk, checks every length and
-refuses with the reason. The crate touches no hardware, allocates nothing and has no `unsafe` code. It is the USB half of a
-host driver, not the controller's.
+Every byte it parses came from a stranger's device, so each parser bounds its walk, checks every
+length and refuses with the reason. The crate touches no hardware, allocates nothing and has no
+`unsafe` code. It is the USB half of a host driver, not the controller's.
 
 ## What it does
 
@@ -95,10 +94,10 @@ Each device class is a module of its own:
   `AbstractControlModelError`. It builds the four class requests, reads and writes the line coding
   (`LineCoding`), and reads the `SERIAL_STATE` notification (`SerialState`), from smaller packets
   too (`SerialStateReassembler`).
-- `vendor_serial`, one module per family: `ftdi` for Future Technology Devices International (FTDI)
-  parts, `cp210x` and `ch34x`. Each finds
-  its class `0xff` interface by vendor and product id, builds the line requests and reads the
-  status bytes; `LineSettings` holds the line. `Family::of` names the family of an id pair.
+- `vendor_serial`, one module per family: `ftdi` for Future Technology Devices International
+  (FTDI) parts, `cp210x` and `ch34x`. Each finds its class `0xff` interface by vendor and product
+  id, builds the line requests and reads the status bytes; `LineSettings` holds the line.
+  `Family::of` names the family of an id pair.
 
 ## EXAMPLES
 
