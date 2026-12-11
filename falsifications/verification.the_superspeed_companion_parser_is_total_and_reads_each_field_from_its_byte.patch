@@ -1,0 +1,23 @@
+Falsifies `universal_serial_bus_host::verification::the_superspeed_companion_parser_is_total_and_reads_each_field_from_its_byte`.
+
+The defect: the `SuperSpeed` endpoint companion parser loses its length check and indexes
+`bytes[0]` of whatever it is handed, so an empty or short companion descriptor from the device is
+an out-of-bounds read.
+
+Expected to fail: the bounds check on `bytes[0]` in
+`SuperSpeedEndpointCompanionDescriptor::parse`.
+
+diff --git a/src/descriptor.rs b/src/descriptor.rs
+index effb393..5b580a1 100644
+--- a/src/descriptor.rs
++++ b/src/descriptor.rs
+@@ -1295,9 +1295,6 @@ impl SuperSpeedEndpointCompanionDescriptor {
+     /// }
+     /// ```
+     pub fn parse(bytes: &[u8]) -> Result<SuperSpeedEndpointCompanionDescriptor, DescriptorError> {
+-        if bytes.len() < SUPERSPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES {
+-            return Err(DescriptorError::Truncated);
+-        }
+         if (bytes[0] as usize) < SUPERSPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES
+             || bytes[1] != SUPERSPEED_ENDPOINT_COMPANION
+         {

@@ -1,0 +1,23 @@
+Falsifies `universal_serial_bus_host::verification::the_interface_association_parser_is_total_and_reads_each_field_from_its_byte`.
+
+The defect: the interface association parser loses its length check and indexes `bytes[0]` of
+whatever it is handed, so an empty or short association descriptor from the device is an
+out-of-bounds read.
+
+Expected to fail: the bounds check on `bytes[0]` in
+`InterfaceAssociationDescriptor::parse`.
+
+diff --git a/src/descriptor.rs b/src/descriptor.rs
+index effb393..f049059 100644
+--- a/src/descriptor.rs
++++ b/src/descriptor.rs
+@@ -1135,9 +1135,6 @@ impl InterfaceAssociationDescriptor {
+     /// }
+     /// ```
+     pub fn parse(bytes: &[u8]) -> Result<InterfaceAssociationDescriptor, DescriptorError> {
+-        if bytes.len() < INTERFACE_ASSOCIATION_DESCRIPTOR_BYTES {
+-            return Err(DescriptorError::Truncated);
+-        }
+         if (bytes[0] as usize) < INTERFACE_ASSOCIATION_DESCRIPTOR_BYTES
+             || bytes[1] != INTERFACE_ASSOCIATION
+         {
