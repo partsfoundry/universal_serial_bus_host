@@ -445,21 +445,12 @@ impl BaudDivisor {
 /// assert_eq!(divisor.bits_per_second(), 115_384);
 /// ```
 pub fn divisor(bits_per_second: u32) -> Result<BaudDivisor, Ch34xError> {
-    /// The prescalers, in the order the arithmetic tries them, with their register selectors.
-    const PRESCALERS: [(u16, u8); 8] = [
-        (1, 0b111),
-        (2, 0b011),
-        (8, 0b110),
-        (16, 0b010),
-        (64, 0b101),
-        (128, 0b001),
-        (512, 0b100),
-        (1024, 0b000),
-    ];
+    /// The prescalers, in the order the arithmetic tries them.
+    const PRESCALERS: [u16; 8] = [1, 2, 8, 16, 64, 128, 512, 1024];
     if !(46..=3_000_000).contains(&bits_per_second) {
         return Err(Ch34xError::NoBaudDivisor { bits_per_second });
     }
-    for (prescaler, _) in PRESCALERS {
+    for prescaler in PRESCALERS {
         let scaled = u64::from(prescaler) * u64::from(bits_per_second);
         let divisor = (2 * u64::from(OSCILLATOR_HERTZ) / scaled).div_ceil(2);
         if prescaler == 1 && divisor <= 8 {
@@ -769,6 +760,29 @@ mod tests {
                 "{bits_per_second}"
             );
         }
+    }
+
+    #[test]
+    fn the_prescaler_register_names_each_prescaler() {
+        for (prescaler, register) in [
+            (1u16, 0x87u8),
+            (2, 0x83),
+            (8, 0x86),
+            (16, 0x82),
+            (64, 0x85),
+            (128, 0x81),
+            (512, 0x84),
+            (1024, 0x80),
+        ] {
+            let divisor = BaudDivisor {
+                prescaler,
+                divisor: 2,
+            };
+            assert_eq!(divisor.prescaler_register(), register, "{prescaler}");
+            assert_eq!(divisor.divisor_register(), 254);
+        }
+        // The lowest rate reaches the 1024 prescaler.
+        assert_eq!(divisor(46).unwrap().prescaler(), 1024);
     }
 
     #[test]

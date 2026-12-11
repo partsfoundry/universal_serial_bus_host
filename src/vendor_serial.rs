@@ -252,23 +252,19 @@ pub(crate) fn find_serial_interface(
                 endpoint_descriptor: endpoint,
                 ..
             } => {
-                if interface.is_some() {
-                    if is_usable_bulk(&endpoint, Direction::DeviceToHost) {
-                        bulk_in.get_or_insert(endpoint);
-                    }
-                    if is_usable_bulk(&endpoint, Direction::HostToDevice) {
-                        bulk_out.get_or_insert(endpoint);
-                    }
-                    if let (Some(number), Some(input), Some(output)) =
-                        (interface, bulk_in, bulk_out)
-                    {
-                        return Ok(Some(serial_interface(
-                            configuration_value,
-                            number,
-                            input,
-                            output,
-                        )));
-                    }
+                if is_usable_bulk(&endpoint, Direction::DeviceToHost) {
+                    bulk_in.get_or_insert(endpoint);
+                }
+                if is_usable_bulk(&endpoint, Direction::HostToDevice) {
+                    bulk_out.get_or_insert(endpoint);
+                }
+                if let (Some(number), Some(input), Some(output)) = (interface, bulk_in, bulk_out) {
+                    return Ok(Some(serial_interface(
+                        configuration_value,
+                        number,
+                        input,
+                        output,
+                    )));
                 }
             }
             WalkedDescriptor::Other(_) => {}

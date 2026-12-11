@@ -5,14 +5,14 @@
 //! a bulk `IN` and a bulk `OUT` endpoint. Its control requests are addressed to the interface and
 //! carry their data in the setup packet or a data stage:
 //!
-//! - [`enable_uart`] (`IFC_ENABLE`) turns the part on and off.
-//! - [`set_baud_rate`] (`SET_BAUDRATE`) carries the rate itself in a four-byte data stage, and
+//! - [`Serial::enable_uart`] (`IFC_ENABLE`) turns the part on and off.
+//! - [`Serial::set_baud_rate`] (`SET_BAUDRATE`) carries the rate itself in a four-byte data stage, and
 //!   [`Serial::set_baud_divisor`] (`SET_BAUDDIV`) carries the 16-bit divisor
 //!   [`divisor`] computes, 3,686,400 divided by the rate.
-//! - [`set_line_control`] (`SET_LINE_CTL`) carries the data bits, parity and stop bits.
-//! - [`set_flow_control`] (`SET_FLOW`) carries the 16 bytes of [`FlowControl`], the handshake and
+//! - [`Serial::set_line_control`] (`SET_LINE_CTL`) carries the data bits, parity and stop bits.
+//! - [`Serial::set_flow_control`] (`SET_FLOW`) carries the 16 bytes of [`FlowControl`], the handshake and
 //!   the XON and XOFF limits.
-//! - [`get_modem_status`] (`GET_MDMSTS`) answers one byte, which [`ModemStatus::parse`] reads.
+//! - [`Serial::get_modem_status`] (`GET_MDMSTS`) answers one byte, which [`ModemStatus::parse`] reads.
 //!
 //! The 0x1E request takes the rate because the generator's divisor is the part's business. AN205's
 //! table maps a requested rate to the rate a CP2101, CP2102 or CP2103 reaches; [`an205_rate`] holds
@@ -221,6 +221,16 @@ impl Serial {
         self.bulk_out_maximum_packet_size_bytes
     }
 
+    /// **`CP210X_IFC_ENABLE`, on this adapter**: turns the part on or off.
+    pub fn enable_uart(&self, enabled: bool) -> SetupPacket {
+        self.request(
+            Direction::HostToDevice,
+            IFC_ENABLE,
+            if enabled { UART_ENABLE } else { UART_DISABLE },
+            0,
+        )
+    }
+
     /// **`CP210X_SET_BAUDDIV`, on this adapter**: the 16-bit divisor [`divisor`] computes for the
     /// rate.
     ///
@@ -238,8 +248,8 @@ impl Serial {
         self.request(Direction::HostToDevice, SET_BAUD_RATE, 0, 4)
     }
 
-    /// **`CP210X_SET_LINE_CTL`, on this adapter**: the data bits, parity and stop bits packed as
-    /// [`line_control_value`] packs them.
+    /// **`CP210X_SET_LINE_CTL`, on this adapter**: the data bits, parity and stop bits packed into
+    /// `wValue`.
     pub fn set_line_control(&self, settings: &LineSettings) -> SetupPacket {
         self.request(
             Direction::HostToDevice,
@@ -377,7 +387,7 @@ pub fn divisor(bits_per_second: u32) -> Result<u16, Cp210xError> {
 }
 
 /// **The rate AN205's Table 1 says a CP2101, CP2102 or CP2103 reaches for `bits_per_second`**,
-/// which is the rate the part's generator quantises the request to. A request above 576,000
+/// which is the rate the part's generator quantizes the request to. A request above 576,000
 /// reaches 921,600.
 ///
 /// # Examples
@@ -821,6 +831,22 @@ mod tests {
     }
 
     #[test]
+    fn every_published_product_id_is_a_cp210x_adapter() {
+        for product_id in PRODUCT_IDS {
+            assert!(
+                is_serial_adapter(VENDOR_ID, product_id),
+                "{product_id:#06x}"
+            );
+            assert_eq!(
+                crate::vendor_serial::Family::of(VENDOR_ID, product_id),
+                Some(crate::vendor_serial::Family::Cp210x)
+            );
+        }
+        assert!(!is_serial_adapter(VENDOR_ID, 0xea62));
+        assert!(!is_serial_adapter(0x0403, 0xea60));
+    }
+
+    #[test]
     fn the_divisor_matches_the_generator_s_exact_table() {
         for (bits_per_second, expected) in [
             (300u32, 12_288u16),
@@ -912,6 +938,14 @@ mod tests {
     #[test]
     fn the_requests_are_laid_out_as_the_vendor_requests_are() {
         let serial = find(0x10c4, 0xea60, &SERIAL).unwrap();
+        assert_eq!(
+            serial.enable_uart(true).to_le_bytes(),
+            [0x41, 0x00, 1, 0, 0, 0, 0, 0]
+        );
+        assert_eq!(
+            serial.enable_uart(false).to_le_bytes(),
+            [0x41, 0x00, 0, 0, 0, 0, 0, 0]
+        );
         assert_eq!(
             serial.set_baud_divisor(9600).unwrap().to_le_bytes(),
             [0x41, 0x01, 0x80, 0x01, 0, 0, 0, 0]

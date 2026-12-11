@@ -14,8 +14,8 @@
 //!
 //! - [`find`] matches the interface and the chip.
 //! - [`Serial::set_baud_rate`], [`Serial::set_line_settings`], [`Serial::set_flow_control`],
-//!   [`Serial::set_control_lines`], [`Serial::reset`] and [`Serial::set_break`] build the six
-//!   requests.
+//!   [`Serial::set_control_lines`] and [`Serial::reset`] build the five requests, and
+//!   [`Serial::set_line_settings`] carries a break.
 //! - [`Status::parse`] reads the two status bytes and reports the lines.
 //!
 //! The requests are OpenBSD's `uftdi` in shape and the divisor arithmetic is AN232B-05's, written
@@ -904,6 +904,53 @@ mod tests {
             divisor(Chip::Ft232H, 300).unwrap().value(),
             divisor(Chip::Ft232, 300).unwrap().value()
         );
+    }
+
+    #[test]
+    fn every_published_product_id_is_an_ftdi_adapter() {
+        for product_id in [
+            FT232_PRODUCT_ID,
+            FT2232_PRODUCT_ID,
+            FT4232_PRODUCT_ID,
+            FT232H_PRODUCT_ID,
+            FTX_PRODUCT_ID,
+        ] {
+            assert!(
+                is_serial_adapter(VENDOR_ID, product_id),
+                "{product_id:#06x}"
+            );
+            assert_eq!(
+                crate::vendor_serial::Family::of(VENDOR_ID, product_id),
+                Some(crate::vendor_serial::Family::Ftdi)
+            );
+        }
+        assert!(!is_serial_adapter(VENDOR_ID, 0x6000));
+        assert!(!is_serial_adapter(0x10c4, FT232_PRODUCT_ID));
+    }
+
+    #[test]
+    fn the_chip_names_each_release_it_drives() {
+        for (release, chip) in [
+            (0x0400u16, Chip::Ft232),
+            (0x0500, Chip::Ft232),
+            (0x0600, Chip::Ft232),
+            (0x1000, Chip::Ft232),
+            (0x0700, Chip::Ft232H),
+            (0x0800, Chip::Ft232H),
+            (0x0900, Chip::Ft232H),
+            (0x2800, Chip::Ft232H),
+            (0x2900, Chip::Ft232H),
+            (0x3000, Chip::Ft232H),
+            (0x3100, Chip::Ft232H),
+            (0x3200, Chip::Ft232H),
+            (0x3300, Chip::Ft232H),
+            (0x3600, Chip::Ft232H),
+        ] {
+            assert_eq!(Chip::of_release(release), Some(chip), "{release:#06x}");
+        }
+        for release in [0x0000, 0x0100, 0x0200, 0x0300, 0x0a00, 0xffff] {
+            assert_eq!(Chip::of_release(release), None, "{release:#06x}");
+        }
     }
 
     #[test]
