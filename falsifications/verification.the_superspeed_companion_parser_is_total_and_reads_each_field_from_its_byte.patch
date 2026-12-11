@@ -7,11 +7,11 @@ an out-of-bounds read.
 Expected to fail: the bounds check on `bytes[0]` in
 `SuperSpeedEndpointCompanionDescriptor::parse`.
 
-diff --git a/src/descriptor.rs b/src/descriptor.rs
-index effb393..5b580a1 100644
---- a/src/descriptor.rs
-+++ b/src/descriptor.rs
-@@ -1295,9 +1295,6 @@ impl SuperSpeedEndpointCompanionDescriptor {
+diff --git a/src/descriptor/association.rs b/src/descriptor/association.rs
+index c17a607..4eef6df 100644
+--- a/src/descriptor/association.rs
++++ b/src/descriptor/association.rs
+@@ -274,9 +274,6 @@ impl SuperSpeedEndpointCompanionDescriptor {
      /// }
      /// ```
      pub fn parse(bytes: &[u8]) -> Result<SuperSpeedEndpointCompanionDescriptor, DescriptorError> {

@@ -7,11 +7,11 @@ out-of-bounds read.
 Expected to fail: the bounds check on `bytes[0]` in
 `InterfaceAssociationDescriptor::parse`.
 
-diff --git a/src/descriptor.rs b/src/descriptor.rs
-index effb393..f049059 100644
---- a/src/descriptor.rs
-+++ b/src/descriptor.rs
-@@ -1135,9 +1135,6 @@ impl InterfaceAssociationDescriptor {
+diff --git a/src/descriptor/association.rs b/src/descriptor/association.rs
+index c17a607..19b018e 100644
+--- a/src/descriptor/association.rs
++++ b/src/descriptor/association.rs
+@@ -114,9 +114,6 @@ impl InterfaceAssociationDescriptor {
      /// }
      /// ```
      pub fn parse(bytes: &[u8]) -> Result<InterfaceAssociationDescriptor, DescriptorError> {
