@@ -25,6 +25,17 @@ const QEMU_USB_HUB_CONFIGURATION: [u8; 25] = [
 /// `PortPwrCtrlMask` that should follow `DeviceRemovable` is one byte short.
 const QEMU_USB_HUB_DESCRIPTOR: [u8; 10] = [0x0a, 0x29, 8, 0x0a, 0, 1, 0, 0, 0, 0xff];
 
+/// The configuration of the real USB 2.0 hub in `tests/fixtures/0bda-5411/configuration.bin`,
+/// captured on 2026-12-09 (UTC). Alternate setting 0 has protocol 1 (one translator) and alternate
+/// setting 1 protocol 2 (a translator per port).
+const CAPTURED_MULTI_TT_HUB_CONFIGURATION: [u8; 41] = [
+    9, 2, 41, 0, 1, 1, 0, 0xe0, 0, // configuration 1, 41 bytes
+    9, 4, 0, 0, 1, 9, 0, 1, 0, // interface 0, alternate 0: one translator
+    7, 5, 0x81, 3, 1, 0, 12, // endpoint 1 IN, interrupt, 1 byte
+    9, 4, 0, 1, 1, 9, 0, 2, 0, // interface 0, alternate 1: a translator per port
+    7, 5, 0x81, 3, 1, 0, 12, // endpoint 1 IN, interrupt, 1 byte
+];
+
 /// A usbmon setup line, `bmRequestType bRequest wValue wIndex wLength` in hexadecimal, as the
 /// eight bytes of the setup packet.
 fn usbmon_setup(line: &str) -> [u8; 8] {
@@ -647,6 +658,121 @@ fn find_hub_reads_a_high_speed_hub_with_one_translator() {
     assert_eq!(hub.protocol, PROTOCOL_SINGLE_TRANSACTION_TRANSLATOR);
     assert_eq!((hub.maximum_packet_size_bytes, hub.interval), (1, 12));
     assert_ne!(hub.protocol, PROTOCOL_MULTIPLE_TRANSACTION_TRANSLATORS);
+}
+
+#[test]
+fn the_captured_multi_translator_hub_offers_alternate_setting_one() {
+    let request = select_multiple_transaction_translators(&CAPTURED_MULTI_TT_HUB_CONFIGURATION)
+        .unwrap()
+        .map(|packet| packet.to_le_bytes());
+    assert_eq!(request, Some([1, 11, 1, 0, 0, 0, 0, 0]));
+    assert_eq!(
+        select_multiple_transaction_translators(&QEMU_USB_HUB_CONFIGURATION),
+        Ok(None)
+    );
+    let single_tt_at_alternate_one = [
+        9, 2, 41, 0, 1, 1, 0, 0xe0, 0, // configuration 1, 41 bytes
+        9, 4, 0, 0, 1, 9, 0, 1, 0, // interface 0, alternate 0: one translator
+        7, 5, 0x81, 3, 1, 0, 12, // endpoint 1 IN, interrupt, 1 byte
+        9, 4, 0, 1, 1, 9, 0, 1, 0, // interface 0, alternate 1: still one translator
+        7, 5, 0x81, 3, 1, 0, 12, // endpoint 1 IN, interrupt, 1 byte
+    ];
+    assert_eq!(
+        select_multiple_transaction_translators(&single_tt_at_alternate_one),
+        Ok(None)
+    );
+    let not_a_hub = [
+        9, 2, 18, 0, 1, 1, 0, 0, 0, // configuration 1, 18 bytes
+        9, 4, 0, 0, 0, 3, 0, 0, 0, // interface 0: human interface device
+    ];
+    assert_eq!(
+        select_multiple_transaction_translators(&not_a_hub),
+        Err(HubError::NoHub)
+    );
+}
+
+/// The four fields of `wValue` go where USB 2.0 Table 11-18 puts them, and the two other requests
+/// carry their port and, for `GET_TT_STATE`, the length the host asks for.
+#[test]
+fn the_tt_requests_carry_table_11_18s_fields() {
+    let three = port(3);
+    let cases: [(SetupPacket, &str); 6] = [
+        (
+            clear_tt_buffer(5, 0x82, TransferType::Bulk, three).unwrap(),
+            "23 08 9052 0003 0000",
+        ),
+        (
+            clear_tt_buffer(5, 0x02, TransferType::Bulk, three).unwrap(),
+            "23 08 1052 0003 0000",
+        ),
+        (
+            clear_tt_buffer(5, 0x00, TransferType::Control, three).unwrap(),
+            "23 08 0050 0003 0000",
+        ),
+        (
+            clear_tt_buffer(5, 0x80, TransferType::Control, three).unwrap(),
+            "23 08 8050 0003 0000",
+        ),
+        (reset_tt(three), "23 09 0000 0003 0000"),
+        (get_tt_state(three, 4), "a3 0a 0000 0003 0004"),
+    ];
+    for (packet, line) in cases {
+        assert_eq!(packet.to_le_bytes(), usbmon_setup(line), "{line}");
+    }
+}
+
+#[test]
+fn clear_tt_buffer_refuses_what_it_cannot_name() {
+    let three = port(3);
+    assert!(clear_tt_buffer(127, 0x0f, TransferType::Bulk, three).is_some());
+    assert_eq!(clear_tt_buffer(128, 0, TransferType::Control, three), None);
+    for endpoint in [0x10, 0x20, 0x40, 0x70] {
+        assert_eq!(
+            clear_tt_buffer(5, endpoint, TransferType::Control, three),
+            None,
+            "{endpoint:#04x}"
+        );
+    }
+    for transfer_type in [TransferType::Isochronous, TransferType::Interrupt] {
+        assert_eq!(
+            clear_tt_buffer(5, 0x81, transfer_type, three),
+            None,
+            "{transfer_type:?}"
+        );
+    }
+}
+
+/// A split control transfer to a full-speed device fails. The host clears both directions of
+/// endpoint 0, retries, and clears again; when the retry fails once more, it resets the translator.
+/// The setup bytes are the ones USB 2.0 sections 11.17.5, 11.24.2.3 and 11.24.2.9 give, as Linux's
+/// `hub_clear_tt_buffer` sends them.
+#[test]
+fn a_split_transaction_failure_is_replayed_and_recovered() {
+    let bus_address = 7;
+    let translator = port(3);
+    let recovery: Vec<_> = [0x00, 0x80]
+        .into_iter()
+        .map(|endpoint| {
+            clear_tt_buffer(bus_address, endpoint, TransferType::Control, translator).unwrap()
+        })
+        .collect();
+    assert_eq!(
+        recovery[0].to_le_bytes(),
+        usbmon_setup("23 08 0070 0003 0000")
+    );
+    assert_eq!(
+        recovery[1].to_le_bytes(),
+        usbmon_setup("23 08 8070 0003 0000")
+    );
+    assert_ne!(recovery[0], recovery[1], "one request for each direction");
+    assert_eq!(
+        reset_tt(translator).to_le_bytes(),
+        usbmon_setup("23 09 0000 0003 0000")
+    );
+    assert_eq!(
+        get_tt_state(translator, 4).to_le_bytes(),
+        usbmon_setup("a3 0a 0000 0003 0004")
+    );
 }
 
 #[test]

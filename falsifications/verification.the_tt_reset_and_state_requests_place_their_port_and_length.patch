@@ -1,0 +1,20 @@
+Falsifies `universal_serial_bus_host::verification::the_tt_reset_and_state_requests_place_their_port_and_length`.
+
+The defect: `reset_tt` writes the translator port plus one to `wIndex`, so the hub resets a
+different translator than the one the host named.
+
+Expected to fail: the translator port assertion in the harness.
+
+diff --git a/src/hub.rs b/src/hub.rs
+index 457df36..1e62f07 100644
+--- a/src/hub.rs
++++ b/src/hub.rs
+@@ -1185,7 +1185,7 @@ pub const fn reset_tt(translator_port: NonZeroU8) -> SetupPacket {
+         request_type: to_port(Direction::HostToDevice),
+         request: RESET_TRANSACTION_TRANSLATOR,
+         value: 0,
+-        index: translator_port.get() as u16,
++        index: (translator_port.get() as u16) + 1,
+         length: 0,
+     }
+ }

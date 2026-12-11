@@ -1,3 +1,5 @@
+use core::num::NonZeroU8;
+
 use super::DescriptorError;
 use super::boot_keyboard::{
     BootKeyboardError, BootReport, CLASS_HUMAN_INTERFACE_DEVICE, KeyAction, Lights,
@@ -5,7 +7,7 @@ use super::boot_keyboard::{
 };
 use super::descriptor::{
     CONFIGURATION, ConfigurationHeader, ConfigurationWalk, Descriptors, DeviceDescriptor, ENDPOINT,
-    EndpointDescriptor, INTERFACE, InterfaceDescriptor, Speed, WalkedDescriptor,
+    EndpointDescriptor, INTERFACE, InterfaceDescriptor, Speed, TransferType, WalkedDescriptor,
     control_packet_size_code,
 };
 use super::device_state::verification::any_bus_address;
@@ -13,9 +15,11 @@ use super::device_state::{BusAddress, MAXIMUM_BUS_ADDRESS};
 use super::enumeration::verification::{any_enumeration, any_speed};
 use super::enumeration::{DEFAULT_BUS_ADDRESS, Enumeration, EnumerationProgress};
 use super::hub::{
-    CONNECTION_DEBOUNCE_MILLISECONDS, CONNECTION_DEBOUNCE_TIMEOUT_MILLISECONDS, HubDescriptor,
+    CLEAR_TRANSACTION_TRANSLATOR_BUFFER, CONNECTION_DEBOUNCE_MILLISECONDS,
+    CONNECTION_DEBOUNCE_TIMEOUT_MILLISECONDS, GET_TRANSACTION_TRANSLATOR_STATE, HubDescriptor,
     HubStatus, Phase, PortAction, PortChange, PortConnection, PortProgress, PortStatus,
-    RESET_POLL_MILLISECONDS, RESET_TIMEOUT_MILLISECONDS, Stage, StatusChange, find_hub,
+    RESET_POLL_MILLISECONDS, RESET_TIMEOUT_MILLISECONDS, RESET_TRANSACTION_TRANSLATOR, Stage,
+    StatusChange, clear_tt_buffer, find_hub, get_tt_state, reset_tt,
 };
 use super::request::{DeviceStatus, EndpointStatus, SET_BUS_ADDRESS, SetupPacket};
 
@@ -950,4 +954,105 @@ fn a_hub_port_step_is_total_and_stays_in_bounds() {
         result,
         Err(super::hub::PortConnectionError::ResetTimedOut)
     ));
+}
+
+/// Falsification: replayable `falsifications/verification.the_tt_buffer_request_places_each_field_at_its_bits.patch`
+/// **The `CLEAR_TT_BUFFER` builder places the endpoint number, device address, endpoint type and
+/// direction where USB 2.0 Table 11-18 puts them, and leaves the two reserved bits zero**, for
+/// every device address of up to 127, every endpoint number from 0 to 15 in either direction, both
+/// transfer types the request defines, and every nonzero translator port the solver can choose.
+#[kani::proof]
+fn the_tt_buffer_request_places_each_field_at_its_bits() {
+    let bus_address: u8 = kani::any();
+    let endpoint: u8 = kani::any();
+    let bulk: bool = kani::any();
+    let port_number: u8 = kani::any();
+    kani::assume(bus_address <= 127);
+    kani::assume(endpoint & 0x70 == 0);
+    kani::assume(port_number != 0);
+    let translator_port = NonZeroU8::new(port_number).unwrap();
+    let transfer_type = if bulk {
+        TransferType::Bulk
+    } else {
+        TransferType::Control
+    };
+    let Some(packet) = clear_tt_buffer(bus_address, endpoint, transfer_type, translator_port)
+    else {
+        kani::assert(false, "a control or bulk endpoint is accepted");
+        return;
+    };
+    assert_eq!(
+        packet.request_type.get(),
+        0x23,
+        "host to device, class, other"
+    );
+    assert_eq!(packet.request, CLEAR_TRANSACTION_TRANSLATOR_BUFFER);
+    assert_eq!(
+        packet.value & 0x000f,
+        u16::from(endpoint & 0x0f),
+        "endpoint"
+    );
+    assert_eq!(
+        (packet.value >> 4) & 0x007f,
+        u16::from(bus_address),
+        "address"
+    );
+    assert_eq!(
+        (packet.value >> 11) & 0x0003,
+        if bulk { 2 } else { 0 },
+        "endpoint type"
+    );
+    assert_eq!(packet.value & 0x6000, 0, "reserved bits 14:13");
+    assert_eq!(
+        packet.value & 0x8000 != 0,
+        endpoint & 0x80 != 0,
+        "direction"
+    );
+    assert_eq!(packet.index, u16::from(port_number), "translator port");
+    assert_eq!(packet.length, 0, "no data stage");
+    // Not vacuous: both directions, both types and both ends of the address field are built.
+    kani::cover!(packet.value & 0x8000 != 0);
+    kani::cover!(packet.value & 0x8000 == 0);
+    kani::cover!((packet.value >> 11) & 0x0003 == 2);
+    kani::cover!((packet.value >> 11) & 0x0003 == 0);
+    kani::cover!((packet.value >> 4) & 0x007f == 0);
+    kani::cover!((packet.value >> 4) & 0x007f == 127);
+}
+
+/// Falsification: replayable `falsifications/verification.the_tt_reset_and_state_requests_place_their_port_and_length.patch`
+/// **The `RESET_TT` and `GET_TT_STATE` builders carry their translator port in `wIndex`**, and each
+/// carries the rest of its request as section 11.24.2 gives it: `RESET_TT` has `wValue` and
+/// `wLength` zero, and `GET_TT_STATE` has `TT_Flags` zero and the length the caller asked for.
+/// The proof is for every nonzero port and every length the solver can choose.
+#[kani::proof]
+fn the_tt_reset_and_state_requests_place_their_port_and_length() {
+    let port_number: u8 = kani::any();
+    let length: u16 = kani::any();
+    kani::assume(port_number != 0);
+    let translator_port = NonZeroU8::new(port_number).unwrap();
+    let reset = reset_tt(translator_port);
+    assert_eq!(
+        reset.request_type.get(),
+        0x23,
+        "host to device, class, other"
+    );
+    assert_eq!(reset.request, RESET_TRANSACTION_TRANSLATOR);
+    assert_eq!(reset.value, 0, "wValue is zero");
+    assert_eq!(reset.index, u16::from(port_number), "translator port");
+    assert_eq!(reset.length, 0, "no data stage");
+    let state = get_tt_state(translator_port, length);
+    assert_eq!(
+        state.request_type.get(),
+        0xa3,
+        "device to host, class, other"
+    );
+    assert_eq!(state.request, GET_TRANSACTION_TRANSLATOR_STATE);
+    assert_eq!(state.value, 0, "TT_Flags bits 7:0 are reserved and zero");
+    assert_eq!(state.index, u16::from(port_number), "translator port");
+    assert_eq!(state.length, length, "the length the caller asked for");
+    // Not vacuous: a port number of one and of 255, and a state request with and without data.
+    kani::cover!(port_number == 1);
+    kani::cover!(port_number == 255);
+    kani::cover!(length == 0);
+    kani::cover!(length > 0);
 }
