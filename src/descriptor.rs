@@ -2588,6 +2588,10 @@ mod tests {
                 .next()
                 .is_some_and(|interface| interface.is_err())
         );
+        // A walk that has ended stays ended.
+        let mut grouped = interfaces_in_association(&configuration, &association).unwrap();
+        while grouped.next().is_some() {}
+        assert_eq!(grouped.next(), None);
     }
 
     /// A companion is read only after an endpoint, and only the first companion after that
@@ -2668,6 +2672,10 @@ mod tests {
 
         assert_eq!(BosDescriptor::parse(&[5, 0x0f]), Err(BosError::Truncated));
         assert_eq!(
+            BosDescriptor::parse(&[5, 0x10, 5, 0, 0]),
+            Err(BosError::NotThatDescriptor)
+        );
+        assert_eq!(
             BosDescriptor::parse(&[5, 0x0f, 4, 0, 0]),
             Err(BosError::Malformed { offset: 0 })
         );
@@ -2723,6 +2731,21 @@ mod tests {
         assert!(!superspeed.supports_latency_tolerance());
         assert_eq!(superspeed.minimum_speed(), None);
         assert!(!superspeed.supports_speed(Speed::Super));
+        for (code, speed) in [
+            (1, Speed::Low),
+            (2, Speed::Full),
+            (3, Speed::High),
+            (4, Speed::Super),
+        ] {
+            let mut capability = zero;
+            capability[11] = code;
+            let bos = BosDescriptor::parse(&capability).unwrap();
+            let Some(Ok(DeviceCapability::SuperSpeed(superspeed))) = bos.capabilities().next()
+            else {
+                panic!("a SuperSpeed capability");
+            };
+            assert_eq!(superspeed.minimum_speed(), Some(speed));
+        }
     }
 
     /// Each `BosError` prints one lower-case line, and is a `core::error::Error`.
