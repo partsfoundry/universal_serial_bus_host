@@ -1,0 +1,66 @@
+# The audio class
+
+`universal_serial_bus_host::audio` reads the host side of the Universal Serial Bus (USB) Audio Device Class, versions 1.0
+and 2.0. A headset, microphone or speaker offers an audio control interface of class 1 and
+subclass 1, and one or more audio streaming interfaces of class 1 and subclass 2. The control
+interface holds the function's topology as class-specific descriptors; each streaming interface
+offers alternate settings, and every setting above 0 carries one format and the isochronous
+endpoints that move it.
+
+## Finding a function
+
+`find_audio_function` walks a configuration and answers an `AudioFunction`:
+
+- It matches the function by the first interface association descriptor (IAD) of class 1, or, for
+  a device that sends none, by its audio control interface, of class 1, subclass 1 and protocol 0
+  or 0x20 at alternate setting 0, and the streaming interfaces its version 1.0 header collects.
+- It reads every terminal and unit of the control interface in the order the device sent them, and
+  every streaming interface of the function at alternate setting 1 and above with an isochronous
+  endpoint. The data endpoint and the feedback endpoint are both kept.
+- `AudioFunction::terminals` yields the terminals, `units` every other control descriptor,
+  `feature_units` the units whose mute and volume requests the module builds, `clock_sources` and
+  `clock_selectors` the version 2.0 clock topology, and `streams` the alternate settings. A stream
+  yields its formats and endpoints, and names its data and feedback endpoints.
+
+A parser reads each class-specific descriptor: `AudioControlHeader`, `InputTerminal`,
+`OutputTerminal`, `FeatureUnit`, `MixerUnit`, `SelectorUnit`, `ClockSource`, `ClockSelector`,
+`StreamingGeneral`, `AudioFormat` and `StreamingEndpointDescriptor`. Each reads the fields its
+specification lays out, and each refuses another descriptor type or subtype and a length that does
+not hold the descriptor.
+
+## Requests
+
+The module builds the setup packet for each control and carries the data bytes separately, as the
+line coding of the serial port does:
+
+- `set_sampling_frequency` and `get_sampling_frequency` address endpoint `target` in version 1.0
+  with three bytes, and clock source `target` in version 2.0 with four bytes.
+  `SamplingFrequency::uac1_bytes` and `SamplingFrequency::uac2_bytes` give the data stage.
+- `set_mute`, `get_mute`, `set_volume` and `get_volume` address feature unit `unit` and channel
+  `channel`, where 0 is the master. `mute_value` and `Volume::to_le_bytes` give the data stage.
+
+## Bounds
+
+The crate allocates nothing, so `AudioFunction` holds a fixed number of each descriptor: 24
+control descriptors, 8 streaming alternate settings, 4 formats and 2 endpoints per alternate
+setting. The module refuses a larger function as `AudioFunctionError::TooManyDescriptors` rather than
+truncated. The other refusals are `Descriptor` for a malformed configuration or class descriptor,
+`NoAudioFunction` for no control interface, and `NoControlHeader` for a control interface with no
+header.
+
+## What the module does not do
+
+The module reads descriptors, and it does not select an alternate setting, open a stream or read a
+sample. The module reads a version 1.0 format tag and rate list for a Type I format; version 2.0
+takes its rates from the clock source. The function's clock topology comes back to the caller, and
+the caller chooses a clock. A feature unit's other controls, such as bass and treble, are the
+caller's. A version 1.0 function whose header collects no streaming interface, and that sends no
+interface association, treats every later streaming interface of the same version as its own.
+
+## Fixtures
+
+`tests/audio.rs` reads two real functions. A Logitech microphone of the 2026-12-09 bench session
+is the version 1.0 fixture, at `tests/fixtures/046d-0ab7`. A Thesycon M500 digital-to-analog
+converter is the version 2.0 fixture, at `tests/fixtures/audio/152a-85dd`; the fixture's README
+records the published enumeration the bytes come from. The `universal_serial_bus_host_audio` fuzz
+target covers both versions and the function match.

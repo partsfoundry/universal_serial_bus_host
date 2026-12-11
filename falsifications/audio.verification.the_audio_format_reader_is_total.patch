@@ -1,0 +1,18 @@
+Falsifies `universal_serial_bus_host::audio::verification::the_audio_format_reader_is_total`.
+
+The defect: the version 1.0 format reads its channel count from its subframe size byte.
+
+Expected to fail: the harness's "its channels" assertion. Kani 0.68.0 describes it with its placeholder for a message it cannot format, at the line of that assertion.
+
+diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
+--- a/src/audio/descriptor.rs
++++ b/src/audio/descriptor.rs
+@@ -1106,7 +1106,7 @@
+                 };
+                 Ok(Self {
+                     format_type: descriptor[3],
+-                    channels: Some(descriptor[4]),
++                    channels: Some(descriptor[5]),
+                     subslot_size_bytes: descriptor[5],
+                     bit_resolution: descriptor[6],
+                     sample_rates,

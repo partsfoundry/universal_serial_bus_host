@@ -1,0 +1,18 @@
+Falsifies `universal_serial_bus_host::audio::verification::the_streaming_general_reader_is_total`.
+
+The defect: the version 1.0 stream general descriptor reads its terminal link from its controls byte.
+
+Expected to fail: the harness's "its terminal link" assertion. Kani 0.68.0 describes it with its placeholder for a message it cannot format, at the line of that assertion.
+
+diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
+--- a/src/audio/descriptor.rs
++++ b/src/audio/descriptor.rs
+@@ -947,7 +947,7 @@
+                     7,
+                 )?;
+                 Ok(Self {
+-                    terminal_link: descriptor[3],
++                    terminal_link: descriptor[4],
+                     format_tag: Some(u16_at(descriptor, 5)),
+                     controls: None,
+                     format_type: None,

@@ -1,0 +1,462 @@
+extern crate std;
+use std::vec::Vec;
+
+use super::*;
+
+/// The 373-byte configuration a Logitech microphone sent, a version 1.0 function with two input
+/// terminals and two streaming interfaces.
+const UAC1_MICROPHONE: [u8; 373] = [
+    0x09, 0x02, 0x75, 0x01, 0x04, 0x01, 0x04, 0xa0, 0x32, //
+    0x09, 0x04, 0x00, 0x00, 0x01, 0x01, 0x01, 0x00, 0x05, //
+    0x0a, 0x24, 0x01, 0x00, 0x01, 0x83, 0x00, 0x02, 0x01, 0x02, //
+    0x0c, 0x24, 0x02, 0x07, 0x01, 0x02, 0x00, 0x02, 0x03, 0x00, 0x00, 0x00, //
+    0x09, 0x24, 0x03, 0x0d, 0x01, 0x01, 0x07, 0x19, 0x00, //
+    0x0d, 0x24, 0x06, 0x13, 0x07, 0x02, 0x01, 0x00, 0x02, 0x00, 0x02, 0x00, 0x00, //
+    0x0c, 0x24, 0x02, 0x22, 0x01, 0x02, 0x00, 0x02, 0x03, 0x00, 0x00, 0x0f, //
+    0x0d, 0x24, 0x06, 0x23, 0x07, 0x02, 0x01, 0x00, 0x02, 0x00, 0x02, 0x00, 0x00, //
+    0x0d, 0x24, 0x04, 0x24, 0x02, 0x0a, 0x23, 0x02, 0x03, 0x00, 0x00, 0x00, 0x00, //
+    0x0f, 0x24, 0x08, 0x19, 0xda, 0x0b, 0x01, 0x13, 0x02, 0x03, 0x00, 0x00, 0x01, 0x01,
+    0x00, //
+    0x0c, 0x24, 0x02, 0x0a, 0x01, 0x01, 0x00, 0x02, 0x03, 0x00, 0x00, 0x0a, //
+    0x09, 0x24, 0x03, 0x10, 0x01, 0x03, 0x0a, 0x16, 0x00, //
+    0x0d, 0x24, 0x06, 0x16, 0x24, 0x02, 0x01, 0x00, 0x02, 0x00, 0x02, 0x00, 0x00, //
+    0x09, 0x05, 0x87, 0x03, 0x10, 0x00, 0x08, 0x00, 0x00, //
+    0x09, 0x04, 0x01, 0x00, 0x00, 0x01, 0x02, 0x00, 0x05, //
+    0x09, 0x04, 0x01, 0x01, 0x01, 0x01, 0x02, 0x00, 0x05, //
+    0x07, 0x24, 0x01, 0x0d, 0x01, 0x01, 0x00, //
+    0x0b, 0x24, 0x02, 0x01, 0x02, 0x02, 0x10, 0x01, 0x44, 0xac, 0x00, //
+    0x09, 0x05, 0x81, 0x05, 0xe4, 0x00, 0x04, 0x00, 0x00, //
+    0x07, 0x25, 0x01, 0x01, 0x00, 0x00, 0x00, //
+    0x09, 0x04, 0x01, 0x02, 0x01, 0x01, 0x02, 0x00, 0x05, //
+    0x07, 0x24, 0x01, 0x0d, 0x01, 0x01, 0x00, //
+    0x0b, 0x24, 0x02, 0x01, 0x02, 0x02, 0x10, 0x01, 0x80, 0xbb, 0x00, //
+    0x09, 0x05, 0x81, 0x05, 0xf8, 0x00, 0x04, 0x00, 0x00, //
+    0x07, 0x25, 0x01, 0x01, 0x00, 0x00, 0x00, //
+    0x09, 0x04, 0x02, 0x00, 0x00, 0x01, 0x02, 0x00, 0x05, //
+    0x09, 0x04, 0x02, 0x01, 0x01, 0x01, 0x02, 0x00, 0x05, //
+    0x07, 0x24, 0x01, 0x0a, 0x01, 0x01, 0x00, //
+    0x0b, 0x24, 0x02, 0x01, 0x02, 0x02, 0x10, 0x01, 0x44, 0xac, 0x00, //
+    0x09, 0x05, 0x04, 0x09, 0xe4, 0x00, 0x04, 0x00, 0x00, //
+    0x07, 0x25, 0x01, 0x01, 0x00, 0x00, 0x00, //
+    0x09, 0x04, 0x02, 0x02, 0x01, 0x01, 0x02, 0x00, 0x05, //
+    0x07, 0x24, 0x01, 0x0a, 0x01, 0x01, 0x00, //
+    0x0b, 0x24, 0x02, 0x01, 0x02, 0x02, 0x10, 0x01, 0x80, 0xbb, 0x00, //
+    0x09, 0x05, 0x04, 0x09, 0xf8, 0x00, 0x04, 0x00, 0x00, //
+    0x07, 0x25, 0x01, 0x01, 0x00, 0x00, 0x00, //
+    0x09, 0x04, 0x03, 0x00, 0x01, 0x03, 0x00, 0x00, 0x00, //
+    0x09, 0x21, 0x11, 0x01, 0x00, 0x01, 0x22, 0x32, 0x00, //
+    0x07, 0x05, 0x88, 0x03, 0x10, 0x00, 0x04,
+];
+
+#[test]
+fn the_uac1_microphone_is_an_audio_function() {
+    let function = find_audio_function(&UAC1_MICROPHONE).unwrap();
+    assert_eq!(function.version(), AudioVersion::One);
+    assert_eq!(function.control_interface(), 0);
+    let terminals: Vec<Terminal> = function.terminals().copied().collect();
+    assert_eq!(terminals.len(), 5);
+    assert_eq!(
+        (
+            terminals[0].id(),
+            terminals[0].kind(),
+            terminals[0].terminal_type()
+        ),
+        (7, TerminalKind::Input, 0x0201)
+    );
+    assert_eq!(
+        (
+            terminals[1].id(),
+            terminals[1].kind(),
+            terminals[1].source()
+        ),
+        (0x0d, TerminalKind::Output, Some(0x19))
+    );
+    for feature in function.feature_units() {
+        assert!(feature.supports_mute(0), "the master supports mute");
+        assert!(feature.supports_volume(1), "each channel supports volume");
+    }
+    assert_eq!(function.feature_units().count(), 3);
+    assert_eq!(function.units().count(), 5);
+    let streams: Vec<StreamingAlternate<'_>> = function.streams().copied().collect();
+    assert_eq!(streams.len(), 4);
+    assert_eq!(
+        streams
+            .iter()
+            .map(|stream| (stream.interface(), stream.alternate_setting()))
+            .collect::<Vec<_>>(),
+        [(1, 1), (1, 2), (2, 1), (2, 2)]
+    );
+    assert_eq!(streams[0].channels(), Some(2));
+    assert_eq!(
+        streams[0].formats().next().map(AudioFormat::sample_rates),
+        Some(SampleRates::Discrete(&[0x44, 0xac, 0x00]))
+    );
+    let endpoint = streams[0].data_endpoint().unwrap();
+    assert_eq!(
+        (
+            endpoint.number_and_direction(),
+            endpoint.direction(),
+            endpoint.synchronization_type()
+        ),
+        (0x81, Direction::DeviceToHost, 1)
+    );
+    assert!(
+        endpoint
+            .descriptor()
+            .is_some_and(|descriptor| descriptor.attributes() & 1 != 0)
+    );
+}
+
+#[test]
+fn the_requests_are_laid_out_as_each_version_says() {
+    let frequency = SamplingFrequency::new(48_000);
+    assert_eq!(
+        set_sampling_frequency(AudioVersion::One, 1).to_le_bytes(),
+        [0x22, 0x01, 0, 1, 1, 0, 3, 0]
+    );
+    assert_eq!(
+        get_sampling_frequency(AudioVersion::One, 1).to_le_bytes(),
+        [0xa2, 0x81, 0, 1, 1, 0, 3, 0]
+    );
+    assert_eq!(
+        set_sampling_frequency(AudioVersion::Two, 0x29).to_le_bytes(),
+        [0x21, 0x01, 0, 1, 0x29, 0, 4, 0]
+    );
+    assert_eq!(
+        get_sampling_frequency(AudioVersion::Two, 0x29).to_le_bytes(),
+        [0xa1, 0x81, 0, 1, 0x29, 0, 4, 0]
+    );
+    assert_eq!(frequency.uac1_bytes(), Some([0x80, 0xbb, 0x00]));
+    assert_eq!(frequency.uac2_bytes(), [0x80, 0xbb, 0x00, 0x00]);
+
+    assert_eq!(set_mute(7, 0).to_le_bytes(), [0x21, 1, 0, 1, 7, 0, 1, 0]);
+    assert_eq!(get_mute(7, 1).to_le_bytes(), [0xa1, 0x81, 1, 1, 7, 0, 1, 0]);
+    assert_eq!(
+        set_volume(7, 0).to_le_bytes(),
+        [0x21, 0x01, 0, 2, 7, 0, 2, 0]
+    );
+    assert_eq!(
+        get_volume(7, 2).to_le_bytes(),
+        [0xa1, 0x81, 2, 2, 7, 0, 2, 0]
+    );
+    assert_eq!(Volume::new(-256).to_le_bytes(), [0, 0xff]);
+    assert_eq!(mute_value(true), 1);
+    assert_eq!(mute_value(false), 0);
+}
+
+#[test]
+fn the_control_and_terminal_descriptors_read_their_own_fields() {
+    let header =
+        AudioControlHeader::parse(&[10, 0x24, 1, 0, 1, 0x83, 0, 2, 1, 2], AudioVersion::One)
+            .unwrap();
+    assert_eq!(
+        (header.total_length(), header.collections()),
+        (0x83, &[1, 2][..])
+    );
+    let header =
+        AudioControlHeader::parse(&[9, 0x24, 1, 0, 2, 8, 0x36, 0, 0], AudioVersion::Two).unwrap();
+    assert_eq!(
+        (header.category(), header.controls(), header.total_length()),
+        (Some(8), Some(0), 0x36)
+    );
+
+    let input = InputTerminal::parse(
+        &[17, 0x24, 2, 2, 1, 1, 0, 0x28, 2, 3, 0, 0, 0, 0x0b, 5, 0, 6],
+        AudioVersion::Two,
+    )
+    .unwrap();
+    assert_eq!(
+        (
+            input.id(),
+            input.terminal_type(),
+            input.clock_source(),
+            input.channels(),
+            input.controls()
+        ),
+        (2, 0x0101, Some(0x28), 2, Some(5))
+    );
+    let output = OutputTerminal::parse(
+        &[12, 0x24, 3, 0x14, 1, 3, 0, 2, 0x28, 0, 0, 0],
+        AudioVersion::Two,
+    )
+    .unwrap();
+    assert_eq!((output.source(), output.clock_source()), (2, Some(0x28)));
+}
+
+#[test]
+fn the_unit_descriptors_read_their_own_fields() {
+    let feature = FeatureUnit::parse(
+        &[13, 0x24, 6, 7, 5, 2, 3, 0, 2, 0, 2, 0, 0],
+        AudioVersion::One,
+    )
+    .unwrap();
+    assert_eq!(
+        (feature.unit(), feature.source(), feature.channels()),
+        (7, 5, 2)
+    );
+    assert_eq!(feature.channel_control(0), Some(&[3, 0][..]));
+    assert!(feature.supports_mute(0));
+    assert!(feature.supports_volume(0));
+    assert!(!feature.supports_mute(3));
+
+    let mixer = MixerUnit::parse(
+        &[13, 0x24, 4, 0x24, 2, 0x0a, 0x23, 2, 3, 0, 0, 0, 0],
+        AudioVersion::One,
+    )
+    .unwrap();
+    assert_eq!(
+        (mixer.unit(), mixer.sources(), mixer.channels()),
+        (0x24, &[0x0a, 0x23][..], 2)
+    );
+    let selector = SelectorUnit::parse(&[8, 0x24, 5, 9, 1, 7, 3, 0], AudioVersion::Two).unwrap();
+    assert_eq!(
+        (selector.unit(), selector.sources(), selector.controls()),
+        (9, &[7][..], Some(3))
+    );
+    let clock = ClockSource::parse(&[8, 0x24, 0x0a, 0x29, 3, 7, 0, 9]).unwrap();
+    assert_eq!(
+        (clock.clock(), clock.attributes(), clock.controls()),
+        (0x29, 3, 7)
+    );
+    let selector = ClockSelector::parse(&[8, 0x24, 0x0b, 0x28, 1, 0x29, 3, 8]).unwrap();
+    assert_eq!(
+        (selector.clock(), selector.sources(), selector.controls()),
+        (0x28, &[0x29][..], 3)
+    );
+}
+
+#[test]
+fn the_streaming_descriptors_read_their_own_fields() {
+    let general = StreamingGeneral::parse(&[7, 0x24, 1, 0x0d, 1, 1, 0], AudioVersion::One).unwrap();
+    assert_eq!(
+        (general.terminal_link(), general.format_tag()),
+        (0x0d, Some(1))
+    );
+    let general = StreamingGeneral::parse(
+        &[16, 0x24, 1, 2, 0, 1, 1, 0, 0, 0, 2, 3, 0, 0, 0, 0x0b],
+        AudioVersion::Two,
+    )
+    .unwrap();
+    assert_eq!(
+        (
+            general.terminal_link(),
+            general.formats(),
+            general.channels()
+        ),
+        (2, Some(1), Some(2))
+    );
+
+    let format = AudioFormat::parse(
+        &[11, 0x24, 2, 1, 2, 2, 16, 1, 0x44, 0xac, 0],
+        AudioVersion::One,
+    )
+    .unwrap();
+    assert_eq!(
+        (
+            format.channels(),
+            format.subslot_size(),
+            format.bit_resolution()
+        ),
+        (Some(2), 2, 16)
+    );
+    assert_eq!(
+        format.sample_rates().discrete().collect::<Vec<_>>(),
+        [44_100]
+    );
+    let continuous = AudioFormat::parse(
+        &[14, 0x24, 2, 1, 2, 2, 16, 0, 0x44, 0xac, 0, 0x80, 0xbb, 0],
+        AudioVersion::One,
+    )
+    .unwrap();
+    assert_eq!(
+        continuous.sample_rates(),
+        SampleRates::Continuous {
+            minimum: 44_100,
+            maximum: 48_000
+        }
+    );
+
+    let endpoint =
+        StreamingEndpointDescriptor::parse(&[7, 0x25, 1, 1, 0, 0, 0], AudioVersion::One).unwrap();
+    assert_eq!((endpoint.attributes(), endpoint.lock_delay()), (1, 0));
+    let endpoint =
+        StreamingEndpointDescriptor::parse(&[8, 0x25, 1, 0, 0, 0, 2, 8], AudioVersion::Two)
+            .unwrap();
+    assert_eq!(
+        (endpoint.controls(), endpoint.lock_delay()),
+        (Some(0), 0x0802)
+    );
+}
+
+#[test]
+fn the_descriptors_refuse_what_is_not_theirs() {
+    assert_eq!(
+        AudioControlHeader::parse(&[9, 0x24, 2], AudioVersion::One),
+        Err(DescriptorError::Truncated)
+    );
+    assert_eq!(
+        AudioControlHeader::parse(&[9, 0x25, 1, 0, 2, 8, 0x36, 0, 0], AudioVersion::Two),
+        Err(DescriptorError::NotThatDescriptor)
+    );
+    assert_eq!(
+        AudioControlHeader::parse(&[8, 0x24, 1, 0, 1, 0, 0, 2], AudioVersion::One),
+        Err(DescriptorError::NotThatDescriptor)
+    );
+    assert_eq!(
+        InputTerminal::parse(&[12, 0x24, 2, 7, 1, 2, 0, 2, 3, 0, 0], AudioVersion::One),
+        Err(DescriptorError::Truncated)
+    );
+    assert_eq!(
+        OutputTerminal::parse(&[9, 0x24, 2, 7, 1, 2, 0, 7, 0], AudioVersion::One),
+        Err(DescriptorError::NotThatDescriptor)
+    );
+    assert_eq!(
+        FeatureUnit::parse(&[8, 0x24, 6, 7, 5, 0, 1, 0], AudioVersion::One),
+        Err(DescriptorError::NotThatDescriptor)
+    );
+    assert_eq!(
+        FeatureUnit::parse(&[7, 0x24, 6, 7, 5, 2, 1, 0], AudioVersion::One),
+        Err(DescriptorError::NotThatDescriptor)
+    );
+    assert_eq!(
+        MixerUnit::parse(&[10, 0x24, 4, 7, 2, 1, 2, 2, 0, 0], AudioVersion::One),
+        Err(DescriptorError::NotThatDescriptor)
+    );
+    assert_eq!(
+        SelectorUnit::parse(&[7, 0x24, 5, 7, 2, 1, 3], AudioVersion::One),
+        Err(DescriptorError::NotThatDescriptor)
+    );
+    assert_eq!(
+        ClockSource::parse(&[7, 0x24, 0x0a, 7, 3, 0, 0]),
+        Err(DescriptorError::Truncated)
+    );
+    assert_eq!(
+        ClockSelector::parse(&[8, 0x24, 0x0b, 7, 2, 1, 3, 0]),
+        Err(DescriptorError::NotThatDescriptor)
+    );
+    assert_eq!(
+        AudioFormat::parse(&[8, 0x24, 2, 1, 2, 2, 16, 1], AudioVersion::One),
+        Err(DescriptorError::NotThatDescriptor)
+    );
+    assert_eq!(
+        AudioFormat::parse(
+            &[11, 0x24, 2, 2, 2, 2, 16, 1, 0x44, 0xac, 0],
+            AudioVersion::One
+        ),
+        Err(DescriptorError::NotThatDescriptor)
+    );
+    assert_eq!(
+        AudioFormat::parse(
+            &[14, 0x24, 2, 1, 2, 2, 16, 0, 0x80, 0xbb, 0, 0x44, 0xac, 0],
+            AudioVersion::One
+        ),
+        Err(DescriptorError::NotThatDescriptor)
+    );
+    assert_eq!(
+        StreamingEndpointDescriptor::parse(&[7, 0x24, 1, 1, 0, 0, 0], AudioVersion::One),
+        Err(DescriptorError::NotThatDescriptor)
+    );
+}
+
+#[test]
+fn a_configuration_that_is_not_an_audio_function_is_refused() {
+    assert_eq!(
+        find_audio_function(&[9, 2, 9, 0, 0, 1, 0, 0x80, 50]),
+        Err(AudioFunctionError::NoAudioFunction)
+    );
+    assert_eq!(
+        find_audio_function(&[
+            9, 2, 18, 0, 1, 1, 0, 0x80, 50, //
+            9, 4, 0, 0, 0, 1, 1, 0, 0,
+        ]),
+        Err(AudioFunctionError::NoControlHeader { interface: 0 })
+    );
+}
+
+#[test]
+fn a_malformed_class_descriptor_is_refused() {
+    let mut configuration = UAC1_MICROPHONE;
+    configuration[18] = 7; // the header claims seven bytes, below its layout
+    assert!(matches!(
+        find_audio_function(&configuration),
+        Err(AudioFunctionError::Descriptor(_))
+    ));
+}
+
+#[test]
+fn the_refusals_print_one_line_each() {
+    extern crate std;
+    use std::string::ToString;
+    assert_eq!(
+        AudioFunctionError::NoAudioFunction.to_string(),
+        "no audio function in the configuration"
+    );
+    assert_eq!(
+        AudioFunctionError::NoControlHeader { interface: 2 }.to_string(),
+        "audio control interface 2 has no header descriptor"
+    );
+    assert_eq!(
+        AudioFunctionError::TooManyDescriptors.to_string(),
+        "more audio descriptors than the module holds"
+    );
+}
+
+/// **Each accessor of `Terminal` answers the field it is named for**, each held at a value of
+/// its own.
+#[test]
+fn the_terminal_accessors_answer_their_fields() {
+    let terminal = Terminal {
+        id: 10,
+        kind: TerminalKind::Output,
+        terminal_type: 0x0301,
+        associated_terminal: 17,
+        channels: Some(24),
+        channel_configuration: Some(31),
+        source: Some(38),
+        clock_source: Some(45),
+        controls: Some(52),
+    };
+    assert_eq!(terminal.id(), 10);
+    assert_eq!(terminal.kind(), TerminalKind::Output);
+    assert_eq!(terminal.terminal_type(), 0x0301);
+    assert_eq!(terminal.associated_terminal(), 17);
+    assert_eq!(terminal.channels(), Some(24));
+    assert_eq!(terminal.channel_configuration(), Some(31));
+    assert_eq!(terminal.source(), Some(38));
+    assert_eq!(terminal.clock_source(), Some(45));
+    assert_eq!(terminal.controls(), Some(52));
+}
+
+/// **Each accessor of `AudioControlHeader` answers the field it is named for.**
+#[test]
+fn the_header_accessors_answer_their_fields() {
+    let header = AudioControlHeader {
+        version: AudioVersion::Two,
+        total_length_bytes: 300,
+        collections: &[1, 2],
+        category: Some(8),
+        controls: Some(0),
+    };
+    assert_eq!(header.version(), AudioVersion::Two);
+    assert_eq!(header.total_length(), 300);
+    assert_eq!(header.collections(), &[1, 2]);
+    assert_eq!(header.category(), Some(8));
+    assert_eq!(header.controls(), Some(0));
+}
+
+/// **Each accessor of `FeatureUnit` answers the field it is named for.**
+#[test]
+fn the_feature_unit_accessors_answer_their_fields() {
+    let unit = FeatureUnit {
+        unit: 10,
+        source: 17,
+        control_size_bytes: 2,
+        controls: &[1, 0, 2, 0, 3, 0],
+    };
+    assert_eq!(unit.unit(), 10);
+    assert_eq!(unit.source(), 17);
+    assert_eq!(unit.control_size(), 2);
+    assert_eq!(unit.controls(), &[1, 0, 2, 0, 3, 0]);
+    assert_eq!(unit.channels(), 2);
+    assert_eq!(unit.channel_control(2), Some(&[3, 0][..]));
+}

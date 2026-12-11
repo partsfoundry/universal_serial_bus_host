@@ -1,0 +1,18 @@
+Falsifies `universal_serial_bus_host::audio::verification::the_clock_source_reader_is_total`.
+
+The defect: the clock source reads its attributes from its controls byte.
+
+Expected to fail: the harness's "its attributes" assertion. Kani 0.68.0 describes it with its placeholder for a message it cannot format, at the line of that assertion.
+
+diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
+--- a/src/audio/descriptor.rs
++++ b/src/audio/descriptor.rs
+@@ -766,7 +766,7 @@
+         )?;
+         Ok(Self {
+             clock: descriptor[3],
+-            attributes: descriptor[4],
++            attributes: descriptor[5],
+             controls: descriptor[5],
+             associated_terminal: descriptor[6],
+         })

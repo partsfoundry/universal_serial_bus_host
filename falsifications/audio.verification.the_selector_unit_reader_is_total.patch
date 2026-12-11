@@ -1,0 +1,18 @@
+Falsifies `universal_serial_bus_host::audio::verification::the_selector_unit_reader_is_total`.
+
+The defect: the selector unit reads its ID from its subtype byte.
+
+Expected to fail: the harness's "its unit ID" assertion. Kani 0.68.0 describes it with its placeholder for a message it cannot format, at the line of that assertion.
+
+diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
+--- a/src/audio/descriptor.rs
++++ b/src/audio/descriptor.rs
+@@ -705,7 +705,7 @@
+             return Err(DescriptorError::NotThatDescriptor);
+         }
+         Ok(Self {
+-            unit: descriptor[3],
++            unit: descriptor[2],
+             sources: &descriptor[5..5 + pins],
+             controls: match version {
+                 AudioVersion::One => None,

@@ -1,0 +1,18 @@
+Falsifies `universal_serial_bus_host::audio::verification::the_audio_control_header_reader_is_total`.
+
+The defect: the version 1.0 header reads its total length from the byte before its field.
+
+Expected to fail: the harness's "the total from its field" assertion. Kani 0.68.0 describes it with its placeholder for a message it cannot format, at the line of that assertion.
+
+diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
+--- a/src/audio/descriptor.rs
++++ b/src/audio/descriptor.rs
+@@ -182,7 +182,7 @@
+                 }
+                 Ok(Self {
+                     version,
+-                    total_length_bytes: u16_at(descriptor, 5),
++                    total_length_bytes: u16_at(descriptor, 4),
+                     collections: &descriptor[8..8 + collections],
+                     category: None,
+                     controls: None,

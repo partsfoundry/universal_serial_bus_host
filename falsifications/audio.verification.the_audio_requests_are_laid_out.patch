@@ -1,0 +1,18 @@
+Falsifies `universal_serial_bus_host::audio::verification::the_audio_requests_are_laid_out`.
+
+The defect: the version 1.0 sampling frequency request is addressed to the interface instead of the endpoint.
+
+Expected to fail: the harness's "UAC 1 sets to an endpoint" assertion. Kani 0.68.0 describes it with its placeholder for a message it cannot format, at the line of that assertion.
+
+diff --git a/src/audio.rs b/src/audio.rs
+--- a/src/audio.rs
++++ b/src/audio.rs
+@@ -1100,7 +1100,7 @@
+ #[must_use]
+ pub const fn set_sampling_frequency(version: AudioVersion, target: u8) -> SetupPacket {
+     let (recipient, length) = match version {
+-        AudioVersion::One => (Recipient::Endpoint, SAMPLING_FREQUENCY_BYTES_UAC1 as u16),
++        AudioVersion::One => (Recipient::Interface, SAMPLING_FREQUENCY_BYTES_UAC1 as u16),
+         AudioVersion::Two => (Recipient::Interface, SAMPLING_FREQUENCY_BYTES_UAC2 as u16),
+     };
+     class_request(

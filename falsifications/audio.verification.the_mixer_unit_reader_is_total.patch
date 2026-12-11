@@ -1,0 +1,18 @@
+Falsifies `universal_serial_bus_host::audio::verification::the_mixer_unit_reader_is_total`.
+
+The defect: the version 1.0 mixer unit reads its channel count from a source byte.
+
+Expected to fail: the harness's "its channel count" assertion. Kani 0.68.0 describes it with its placeholder for a message it cannot format, at the line of that assertion.
+
+diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
+--- a/src/audio/descriptor.rs
++++ b/src/audio/descriptor.rs
+@@ -627,7 +627,7 @@
+                 Ok(Self {
+                     unit: descriptor[3],
+                     sources: &descriptor[5..5 + pins],
+-                    channels: descriptor[5 + pins],
++                    channels: descriptor[4 + pins],
+                     channel_configuration: u32::from(u16_at(descriptor, 6 + pins)),
+                     controls: None,
+                 })
