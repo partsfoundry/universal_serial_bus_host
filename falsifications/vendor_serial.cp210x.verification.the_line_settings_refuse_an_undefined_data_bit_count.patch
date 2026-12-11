@@ -7,7 +7,7 @@ Expected to fail: the harness's `(5..=8).contains(&data_bits)` assertion. Kani 0
 it at the line of that assertion.
 
 diff --git a/src/vendor_serial.rs b/src/vendor_serial.rs
-index 8e10221..04095f7 100644
+index 5ecb571..86f58f9 100644
 --- a/src/vendor_serial.rs
 +++ b/src/vendor_serial.rs
 @@ -145,7 +145,7 @@

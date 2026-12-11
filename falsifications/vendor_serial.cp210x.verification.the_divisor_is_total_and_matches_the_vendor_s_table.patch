@@ -7,7 +7,7 @@ Expected to fail: the harness's `"the rounded quotient"` assertion. Kani 0.68.0 
 the line of that assertion.
 
 diff --git a/src/vendor_serial/cp210x.rs b/src/vendor_serial/cp210x.rs
-index eace345..dee9c6b 100644
+index 3821db3..93c9e3d 100644
 --- a/src/vendor_serial/cp210x.rs
 +++ b/src/vendor_serial/cp210x.rs
 @@ -381,8 +381,7 @@

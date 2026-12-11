@@ -7,7 +7,7 @@ Expected to fail: the harness's interface assertion. Kani 0.68.0 describes it at
 that assertion.
 
 diff --git a/src/vendor_serial/cp210x.rs b/src/vendor_serial/cp210x.rs
-index eace345..10e4762 100644
+index 3821db3..24d6168 100644
 --- a/src/vendor_serial/cp210x.rs
 +++ b/src/vendor_serial/cp210x.rs
 @@ -779,7 +779,7 @@

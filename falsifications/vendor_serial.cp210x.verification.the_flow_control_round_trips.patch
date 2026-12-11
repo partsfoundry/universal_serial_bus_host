@@ -7,7 +7,7 @@ Expected to fail: the harness's XON limit assertion after the parse. Kani 0.68.0
 the line of that assertion.
 
 diff --git a/src/vendor_serial/cp210x.rs b/src/vendor_serial/cp210x.rs
-index eace345..e6828ab 100644
+index 3821db3..03b22d0 100644
 --- a/src/vendor_serial/cp210x.rs
 +++ b/src/vendor_serial/cp210x.rs
 @@ -592,7 +592,7 @@
