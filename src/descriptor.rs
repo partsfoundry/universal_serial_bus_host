@@ -2270,6 +2270,19 @@ mod tests {
             walk.next(),
             Some(Err(DescriptorError::Malformed { offset: 9 }))
         );
+
+        // An interface association and a companion are refused short by their own layouts too.
+        for descriptor_type in [INTERFACE_ASSOCIATION, SUPERSPEED_ENDPOINT_COMPANION] {
+            let mut configuration = [0u8; 11];
+            configuration[..9].copy_from_slice(&header);
+            configuration[9..].copy_from_slice(&[2, descriptor_type]);
+            let mut walk = Descriptors::new(&configuration).unwrap();
+            assert_eq!(
+                walk.next(),
+                Some(Err(DescriptorError::Malformed { offset: 9 })),
+                "type {descriptor_type:#04x}"
+            );
+        }
     }
 
     /// Each speed allows only its own sizes: a low-speed keyboard that declares 64, or a
@@ -2496,11 +2509,11 @@ mod tests {
     #[test]
     fn an_interface_association_reads_its_fields_and_interfaces() {
         let association =
-            InterfaceAssociationDescriptor::parse(&[8, 0x0b, 2, 3, 0x0e, 3, 1, 9]).unwrap();
+            InterfaceAssociationDescriptor::parse(&[8, 0x0b, 2, 3, 0x0e, 3, 2, 9]).unwrap();
         assert_eq!(association.first_interface(), 2);
         assert_eq!(association.interface_count(), 3);
         assert_eq!((association.class(), association.subclass()), (0x0e, 3));
-        assert_eq!((association.protocol(), association.string_index()), (1, 9));
+        assert_eq!((association.protocol(), association.string_index()), (2, 9));
         assert!(association.interfaces().eq([2, 3, 4]));
         let empty = InterfaceAssociationDescriptor::parse(&[8, 0x0b, 0, 0, 0, 0, 0, 0]).unwrap();
         assert_eq!(empty.interfaces().next(), None);
@@ -2656,6 +2669,7 @@ mod tests {
         let DeviceCapability::SuperSpeed(superspeed) = capabilities[1] else {
             panic!("a SuperSpeed capability");
         };
+        assert_eq!(superspeed.attributes(), 3);
         assert!(superspeed.supports_link_power_management());
         assert!(superspeed.supports_latency_tolerance());
         assert_eq!(superspeed.speeds_supported(), 0x0e);
@@ -2696,10 +2710,13 @@ mod tests {
         );
         let other = [5, 0x0f, 7, 0, 1, 2, 0xff];
         let bos = BosDescriptor::parse(&other).unwrap();
-        match bos.capabilities().next() {
+        let mut capabilities = bos.capabilities();
+        match capabilities.next() {
             Some(Ok(DeviceCapability::Other(bytes))) => assert_eq!(bytes, [2, 0xff]),
             _ => panic!("a descriptor of another type is yielded whole"),
         }
+        // The next capability starts after the whole of the one before it.
+        assert_eq!(capabilities.next(), None);
         // A capability that runs past the total, and a device capability too short for its type.
         let overrun = [5, 0x0f, 8, 0, 1, 6, 0x10, 2];
         let bos = BosDescriptor::parse(&overrun).unwrap();
@@ -2713,13 +2730,32 @@ mod tests {
             bos.capabilities().next(),
             Some(Err(BosError::Malformed { offset: 5 }))
         );
-        // A device capability this release does not read is yielded whole.
-        let unknown = [5, 0x0f, 9, 0, 1, 4, 0x10, 9, 0];
-        let bos = BosDescriptor::parse(&unknown).unwrap();
-        match bos.capabilities().next() {
-            Some(Ok(DeviceCapability::Other(bytes))) => assert_eq!(bytes, [4, 0x10, 9, 0]),
-            _ => panic!("an unread capability is yielded whole"),
+        // A device capability this release does not read is yielded whole, at its minimum
+        // three-byte length too.
+        for unknown in [
+            &[5, 0x0f, 9, 0, 1, 4, 0x10, 9, 0][..],
+            &[5, 0x0f, 8, 0, 1, 3, 0x10, 9][..],
+        ] {
+            let bos = BosDescriptor::parse(unknown).unwrap();
+            match bos.capabilities().next() {
+                Some(Ok(DeviceCapability::Other(bytes))) => assert_eq!(bytes[1], 0x10),
+                _ => panic!("an unread capability is yielded whole"),
+            }
         }
+        // A typed capability shorter than its layout is yielded whole rather than read.
+        for subtype in [2, 3] {
+            let short = [5, 0x0f, 9, 0, 1, 4, 0x10, subtype, 0];
+            let bos = BosDescriptor::parse(&short).unwrap();
+            match bos.capabilities().next() {
+                Some(Ok(DeviceCapability::Other(bytes))) => assert_eq!(bytes[2], subtype),
+                _ => panic!("a short typed capability is yielded whole"),
+            }
+        }
+        // A BOS header whose length is shorter than the header is refused.
+        assert_eq!(
+            BosDescriptor::parse(&[4, 0x0f, 5, 0, 0]),
+            Err(BosError::NotThatDescriptor)
+        );
         // A SuperSpeed capability whose attributes and least speed are zero.
         let zero = [5, 0x0f, 15, 0, 1, 10, 0x10, 3, 0, 0, 0, 0, 0, 0, 0];
         let bos = BosDescriptor::parse(&zero).unwrap();

@@ -25,8 +25,8 @@ USB 2.0 specification, which every device speaks:
   association and `SuperSpeed` endpoint companion descriptors. `Descriptors` walks a configuration
   one descriptor at a time; `ConfigurationWalk` walks typed ones, pairs each endpoint with its
   interface and each companion with its endpoint, and `interfaces_in_association` groups an
-  association's interfaces. `BosDescriptor` and `DeviceCapabilities` read a binary object store and
-  its capabilities, with typed USB 2.0 extension and `SuperSpeed` readers.
+  association's interfaces. `BosDescriptor` and `DeviceCapabilities` read a binary object store,
+  with typed USB 2.0 and `SuperSpeed` readers.
   `control_packet_size_code` reads `bMaxPacketSize0` from the first eight bytes;
   `StringDescriptor` reads a string descriptor as UTF-16 code units.
 - `request` builds most of chapter 9's setup packets and reads `GET_STATUS` replies
@@ -209,7 +209,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Choose a configuration, then read a device's capabilities:
+Choose a configuration and read a BOS:
 
 ```rust
 use universal_serial_bus_host::descriptor::{BosDescriptor, DeviceCapability};
@@ -297,8 +297,8 @@ of a passing run.
 
 Three cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
 bound. `universal_serial_bus_host_configuration` feeds arbitrary bytes to the descriptor parsers,
-the configuration walk, the BOS parser and its capability walk, and every class match. It also
-feeds the hub descriptor and status parsers and the status change bitmap reader.
+the configuration walk, the BOS parser and its capability walk, and every class match. It feeds
+the hub descriptor and status parsers and the status change bitmap reader.
 `universal_serial_bus_host_boot_report_changes` feeds two arbitrary reports to the report parser
 and `changes`, and `universal_serial_bus_host_report_descriptor` feeds an arbitrary report
 descriptor to the item reader and the main item parser. They need cargo-fuzz and a nightly
