@@ -8,7 +8,7 @@ Expected to fail: the harness's `"a defined wValue"` assertion.
 diff --git a/src/ethernet_device.rs b/src/ethernet_device.rs
 --- a/src/ethernet_device.rs
 +++ b/src/ethernet_device.rs
-@@ -857,11 +857,7 @@
+@@ -844,11 +844,7 @@
          if request_type != NOTIFICATION_REQUEST_TYPE || notification != NETWORK_CONNECTION {
              return Err(NotificationError::NotThisNotification);
          }

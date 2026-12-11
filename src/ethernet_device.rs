@@ -542,19 +542,6 @@ fn interface_state(
     // is the function's. A later alternate setting starts the search for the pair again, rather
     // than ending the interface.
     match state {
-        State::Waiting(ready)
-            if interface.class() == CLASS_DATA && interface.number() == ready.data_interface =>
-        {
-            (
-                State::Data {
-                    ready,
-                    alternate_setting: interface.alternate_setting(),
-                    bulk_in: None,
-                    bulk_out: None,
-                },
-                None,
-            )
-        }
         State::Data { ready, .. }
             if interface.class() == CLASS_DATA && interface.number() == ready.data_interface =>
         {

@@ -106,6 +106,41 @@ fn the_datagrams_come_in_order_across_two_pointers() {
 }
 
 #[test]
+fn the_reader_refuses_a_chain_that_does_not_move_on() {
+    // The first pointer names a next pointer past the block.
+    let mut block = [0u8; 52];
+    block[..12].copy_from_slice(&Ntb16Header::new(1, 52, 12).to_le_bytes());
+    block[12..16].copy_from_slice(&NDP16_NO_CRC_SIGNATURE.to_le_bytes());
+    block[16..18].copy_from_slice(&16u16.to_le_bytes());
+    block[18..20].copy_from_slice(&60u16.to_le_bytes());
+    block[20..24].copy_from_slice(&[32, 0, 3, 0]);
+    block[24..28].fill(0);
+    block[32..35].copy_from_slice(&[1, 2, 3]);
+    assert_eq!(
+        Ntb16::parse(&block),
+        Err(Ntb16Error::DataPointerChain { from: 12, to: 60 })
+    );
+    // The first pointer names a next pointer whose eight bytes end exactly at the block's length.
+    let mut block = [0u8; 52];
+    block[..12].copy_from_slice(&Ntb16Header::new(1, 52, 12).to_le_bytes());
+    block[12..16].copy_from_slice(&NDP16_NO_CRC_SIGNATURE.to_le_bytes());
+    block[16..18].copy_from_slice(&16u16.to_le_bytes());
+    block[18..20].copy_from_slice(&44u16.to_le_bytes());
+    block[20..24].copy_from_slice(&[32, 0, 3, 0]);
+    block[24..28].fill(0);
+    block[32..35].copy_from_slice(&[1, 2, 3]);
+    block[44..48].copy_from_slice(&NDP16_NO_CRC_SIGNATURE.to_le_bytes());
+    block[48..50].copy_from_slice(&16u16.to_le_bytes());
+    assert_eq!(
+        Ntb16::parse(&block),
+        Err(Ntb16Error::DatagramPointerLength {
+            offset: 44,
+            length: 16
+        })
+    );
+}
+
+#[test]
 fn the_reader_refuses_each_broken_field() {
     let mut block = ONE_FRAME;
     block[8] = 40;
@@ -236,6 +271,38 @@ fn the_builder_pads_the_last_frame_and_answers_the_padded_length() {
             .header()
             .block_length(),
         32
+    );
+}
+
+#[test]
+fn the_builder_accepts_a_buffer_of_exactly_the_block() {
+    let mut block = [0u8; 32];
+    assert_eq!(build_ntb16(&mut block, 0, &[&[1]]), Ok(32));
+}
+
+#[test]
+fn the_builder_aligns_every_frame_but_the_last() {
+    let mut block = [0u8; 64];
+    let written = build_ntb16(&mut block, 0, &[&[1, 2, 3, 4, 5], &[6, 7, 8]]).unwrap();
+    assert_eq!(written, 44);
+    let transfer = Ntb16::parse(&block[..written]).unwrap();
+    let offsets: Vec<_> = transfer
+        .datagrams()
+        .map(|datagram| datagram.offset())
+        .collect();
+    assert_eq!(offsets, [32, 40]);
+}
+
+#[test]
+fn the_builder_refuses_a_frame_longer_than_an_offset_can_name() {
+    extern crate std;
+    let frame = std::vec![0u8; 65_536];
+    let mut block = std::vec![0u8; 70_000];
+    assert_eq!(
+        build_ntb16(&mut block, 0, &[&frame]),
+        Err(Ntb16BuildError::DatagramTooLong {
+            length_bytes: 65_536
+        })
     );
 }
 

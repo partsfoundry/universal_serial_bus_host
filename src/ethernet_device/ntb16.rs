@@ -684,9 +684,6 @@ pub fn build_ntb16(
         )
         .and_then(|length| length.checked_add(NDP16_ENTRY_BYTES))
         .ok_or(Ntb16BuildError::TooManyDatagrams { count })?;
-    if pointer_length > usize::from(u16::MAX) {
-        return Err(Ntb16BuildError::TooManyDatagrams { count });
-    }
     let data_start = NTB16_HEADER_BYTES + pointer_length;
     if data_start > usize::from(u16::MAX) {
         return Err(Ntb16BuildError::TooManyDatagrams { count });

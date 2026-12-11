@@ -8,7 +8,7 @@ Expected to fail: the harness's `"the frame"` assertion, or the parse it expects
 diff --git a/src/ethernet_device/ntb16.rs b/src/ethernet_device/ntb16.rs
 --- a/src/ethernet_device/ntb16.rs
 +++ b/src/ethernet_device/ntb16.rs
-@@ -726,7 +726,7 @@
+@@ -723,7 +723,7 @@
      let mut data = data_start;
      for datagram in datagrams {
          buffer[entry..entry + 2].copy_from_slice(&(data as u16).to_le_bytes());

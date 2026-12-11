@@ -129,6 +129,27 @@ fn each_functional_descriptor_is_required() {
 }
 
 #[test]
+fn an_ethernet_descriptor_before_the_header_is_not_read() {
+    // The Ethernet descriptor opens the functional descriptors, and the header follows it. CDC 1.2
+    // section 5.2.3 puts the header first, so the descriptor is not read and the interface is
+    // incomplete.
+    let configuration: [u8; 71] = [
+        9, 2, 71, 0, 2, 1, 0, 0x80, 50, //
+        9, 4, 0, 0, 1, 2, 6, 0, 0, //
+        13, 0x24, 0x0f, 0, 0, 0, 0, 0, 0xea, 0x05, 0, 0, 0, //
+        5, 0x24, 0, 0x10, 1, //
+        5, 0x24, 6, 0, 1, //
+        7, 5, 0x83, 3, 16, 0, 5, //
+        9, 4, 1, 0, 2, 10, 0, 0, 0, //
+        7, 5, 0x82, 2, 0, 2, 0, 7, 5, 0x02, 2, 0, 2, 0,
+    ];
+    assert_eq!(
+        find_ethernet_device(&configuration),
+        Err(NoFunctionalDescriptor { interface: 0 })
+    );
+}
+
+#[test]
 fn the_union_must_name_its_own_interface() {
     let mut configuration = *HUAWEI_E3372_ECM;
     configuration[26] = 2;
