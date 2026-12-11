@@ -1,0 +1,1370 @@
+//! **A serial adapter on an FTDI chip** (Future Technology Devices International (FTDI)'s FT232R
+//! datasheet and application note AN232B-05, called AN232B-05 below).
+//!
+//! An FTDI serial part is a vendor-specific interface of class `0xff` at alternate setting 0 with a
+//! bulk `IN` and a bulk `OUT` endpoint. The host sets the line with six vendor requests: reset,
+//! modem control, flow control, baud rate, data characteristics and the modem status read. The
+//! baud rate request carries a divisor rather than a rate, and the divisor's arithmetic depends on
+//! the chip's clock: the FT232B, FT2232D, FT232R and FT-X series divide 48 MHz, and the FT232H,
+//! FT2232H and FT4232H divide 120 MHz with ten-bit sampling.
+//!
+//! Every bulk `IN` transfer starts with two status bytes, which the chip sends even when it has no
+//! data: byte 0 is the modem status and byte 1 the line status (AN232B-05, "Data Format"). A
+//! caller strips them with [`Status::parse`] and passes the rest on.
+//!
+//! - [`find`] matches the interface and the chip.
+//! - [`Serial::set_baud_rate`], [`Serial::set_line_settings`], [`Serial::set_flow_control`],
+//!   [`Serial::set_control_lines`], [`Serial::reset`] and [`Serial::set_break`] build the six
+//!   requests.
+//! - [`Status::parse`] reads the two status bytes and reports the lines.
+//!
+//! The requests are OpenBSD's `uftdi` in shape and the divisor arithmetic is AN232B-05's, written
+//! from the arithmetic and the published table and copying no driver text. The FT8U232AM of
+//! release 0x0200 and older takes a different divisor encoding and is refused.
+
+use crate::descriptor::DescriptorError;
+use crate::request::{Direction, Recipient, RequestKind, RequestType, SetupPacket};
+use crate::vendor_serial::{
+    ControlLines, LineSettings, LineSettingsError, Parity, StopBits, find_serial_interface,
+};
+
+/// FTDI's vendor id.
+pub const VENDOR_ID: u16 = 0x0403;
+/// The product id of the FT232AM, FT232BM and FT232R, which are one id across three releases.
+pub const FT232_PRODUCT_ID: u16 = 0x6001;
+/// The product id of the FT2232C, FT2232D and FT2232H, which are one id across the two clocks.
+pub const FT2232_PRODUCT_ID: u16 = 0x6010;
+/// The product id of the FT4232H and FT4232HA.
+pub const FT4232_PRODUCT_ID: u16 = 0x6011;
+/// The product id of the FT232H.
+pub const FT232H_PRODUCT_ID: u16 = 0x6014;
+/// The product id of the FT230X and FT231X, the FT-X series.
+pub const FTX_PRODUCT_ID: u16 = 0x6015;
+
+/// The vendor request `FTDI_SIO_RESET` (`0x00`), which resets the channel.
+#[doc(alias = "FTDI_SIO_RESET")]
+pub const RESET: u8 = 0x00;
+/// The vendor request `FTDI_SIO_MODEM_CTRL` (`0x01`), which sets the data terminal ready (DTR) and
+/// request to send (RTS) lines.
+#[doc(alias = "FTDI_SIO_MODEM_CTRL")]
+pub const MODEM_CONTROL: u8 = 0x01;
+/// The vendor request `FTDI_SIO_SET_FLOW_CTRL` (`0x02`).
+#[doc(alias = "FTDI_SIO_SET_FLOW_CTRL")]
+pub const SET_FLOW_CONTROL: u8 = 0x02;
+/// The vendor request `FTDI_SIO_SET_BAUD_RATE` (`0x03`), which carries the divisor in `wValue` and
+/// the divisor's upper bits and the channel in `wIndex`.
+#[doc(alias = "FTDI_SIO_SET_BAUD_RATE")]
+pub const SET_BAUD_RATE: u8 = 0x03;
+/// The vendor request `FTDI_SIO_SET_DATA` (`0x04`), which carries the data bits, parity and stop
+/// bits in `wValue`.
+#[doc(alias = "FTDI_SIO_SET_DATA")]
+pub const SET_DATA: u8 = 0x04;
+/// The vendor request `FTDI_SIO_GET_STATUS` (`0x05`), which answers the modem and line status.
+#[doc(alias = "FTDI_SIO_GET_STATUS")]
+pub const GET_MODEM_STATUS: u8 = 0x05;
+
+/// The `wValue` bit `FTDI_SIO_SET_DATA_BREAK` (`0x4000`): the channel sends a break.
+#[doc(alias = "FTDI_SIO_SET_DATA_BREAK")]
+pub const BREAK_MASK: u16 = 0x4000;
+/// The `wValue` mask of the modem control register's DTR bit.
+pub const DATA_TERMINAL_READY_MASK: u16 = 0x0001;
+/// The `wValue` mask of the modem control register's RTS bit.
+pub const REQUEST_TO_SEND_MASK: u16 = 0x0002;
+/// The `wValue` mask that tells the chip the DTR bit is meaningful, bit 8 of the modem control
+/// register.
+pub const DATA_TERMINAL_READY_CONTROL_MASK: u16 = 0x0100;
+/// The `wValue` mask that tells the chip the RTS bit is meaningful, bit 9 of the modem control
+/// register.
+pub const REQUEST_TO_SEND_CONTROL_MASK: u16 = 0x0200;
+
+/// How many bytes every bulk `IN` transfer starts with: the modem status and the line status.
+pub const STATUS_BYTES: usize = 2;
+
+/// The modem status bit `FTDI_RS0_CTS`: clear to send.
+#[doc(alias = "FTDI_RS0_CTS")]
+pub const CLEAR_TO_SEND_MASK: u8 = 0x10;
+/// The modem status bit `FTDI_RS0_DSR`: data set ready.
+#[doc(alias = "FTDI_RS0_DSR")]
+pub const DATA_SET_READY_MASK: u8 = 0x20;
+/// The modem status bit `FTDI_RS0_RI`: ring indicator.
+#[doc(alias = "FTDI_RS0_RI")]
+pub const RING_INDICATOR_MASK: u8 = 0x40;
+/// The modem status bit `FTDI_RS0_RLSD`: receive line signal detect, also called carrier detect.
+#[doc(alias = "FTDI_RS0_RLSD")]
+pub const CARRIER_DETECT_MASK: u8 = 0x80;
+/// The line status bit `FTDI_RS_DR`: data ready.
+#[doc(alias = "FTDI_RS_DR")]
+pub const DATA_READY_MASK: u8 = 0x01;
+/// The line status bit `FTDI_RS_OE`: overrun error.
+#[doc(alias = "FTDI_RS_OE")]
+pub const OVERRUN_ERROR_MASK: u8 = 0x02;
+/// The line status bit `FTDI_RS_PE`: parity error.
+#[doc(alias = "FTDI_RS_PE")]
+pub const PARITY_ERROR_MASK: u8 = 0x04;
+/// The line status bit `FTDI_RS_FE`: framing error.
+#[doc(alias = "FTDI_RS_FE")]
+pub const FRAMING_ERROR_MASK: u8 = 0x08;
+/// The line status bit `FTDI_RS_BI`: break interrupt.
+#[doc(alias = "FTDI_RS_BI")]
+pub const BREAK_INTERRUPT_MASK: u8 = 0x10;
+/// The line status bits an error sets: overrun, parity, framing and the receiver queue's error.
+pub const LINE_ERROR_MASK: u8 = 0x8e;
+
+/// The `wIndex` byte that selects the RTS and clear to send (CTS) handshake in a flow control
+/// request, `FTDI_SIO_RTS_CTS_HS`.
+#[doc(alias = "FTDI_SIO_RTS_CTS_HS")]
+pub const RTS_CTS_HANDSHAKE: u16 = 0x0100;
+/// The `wIndex` byte that selects the DTR and data set ready (DSR) handshake.
+#[doc(alias = "FTDI_SIO_DTR_DSR_HS")]
+pub const DTR_DSR_HANDSHAKE: u16 = 0x0200;
+/// The `wIndex` byte that selects the XON and XOFF handshake.
+#[doc(alias = "FTDI_SIO_XON_XOFF_HS")]
+pub const XON_XOFF_HANDSHAKE: u16 = 0x0400;
+
+/// **Which of FTDI's two baud generators a chip has**, from its device release.
+///
+/// The product id does not name the clock: the FT2232C and the FT2232H share `0x6010`, and so do
+/// the FT2232D and FT2232H. The release in `bcdDevice` does, and [`Chip::of_release`] reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Chip {
+    /// The 48 MHz parts: FT232B, FT2232C, FT2232D, FT232R and the FT-X series. The divisor base is
+    /// 3,000,000, which is 48 MHz divided by 16.
+    Ft232,
+    /// The 120 MHz parts: FT232H, FT2232H, FT4232H and the H variants. The divisor base is
+    /// 12,000,000, which is 120 MHz divided by 10.
+    Ft232H,
+}
+
+impl Chip {
+    /// The chip a `bcdDevice` value names, or `None` for a release whose arithmetic this module
+    /// does not know: the FT8U232AM and older, which encode the divisor's fraction differently, and
+    /// any value FTDI has not published.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use universal_serial_bus_host::vendor_serial::ftdi::Chip;
+    ///
+    /// assert_eq!(Chip::of_release(0x0600), Some(Chip::Ft232));
+    /// assert_eq!(Chip::of_release(0x0900), Some(Chip::Ft232H));
+    /// assert_eq!(Chip::of_release(0x0200), None);
+    /// ```
+    #[must_use]
+    pub const fn of_release(device_release_binary_coded_decimal: u16) -> Option<Chip> {
+        match device_release_binary_coded_decimal {
+            0x0400 | 0x0500 | 0x0600 | 0x1000 => Some(Chip::Ft232),
+            0x0700 | 0x0800 | 0x0900 | 0x2800 | 0x2900 | 0x3000 | 0x3100 | 0x3200 | 0x3300
+            | 0x3600 => Some(Chip::Ft232H),
+            _ => None,
+        }
+    }
+
+    /// The highest rate this generator reaches, in bits per second.
+    #[must_use]
+    pub const fn maximum_bits_per_second(self) -> u32 {
+        match self {
+            Chip::Ft232 => 3_000_000,
+            Chip::Ft232H => 12_000_000,
+        }
+    }
+}
+
+/// Whether `vendor_id` and `product_id` name an FTDI serial part this module drives.
+#[must_use]
+pub const fn is_serial_adapter(vendor_id: u16, product_id: u16) -> bool {
+    vendor_id == VENDOR_ID
+        && matches!(
+            product_id,
+            FT232_PRODUCT_ID
+                | FT2232_PRODUCT_ID
+                | FT4232_PRODUCT_ID
+                | FT232H_PRODUCT_ID
+                | FTX_PRODUCT_ID
+        )
+}
+
+/// **Why an FTDI serial adapter was not found, or a request was not built.** Each names the fact a
+/// person at the bench needs.
+///
+/// A later release may add a refusal, or a field to one, so a `match` on it ends in a wildcard
+/// arm and a pattern on a variant's fields ends in `..`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum FtdiError {
+    /// The configuration itself was refused, before the interface was found.
+    Descriptor(DescriptorError),
+    /// The vendor and product id are not one of the serial parts in this module.
+    NotFtdi,
+    /// The device release names no baud generator this module knows.
+    #[non_exhaustive]
+    UnsupportedDeviceRelease {
+        /// The release as `bcdDevice` carried it.
+        device_release_binary_coded_decimal: u16,
+    },
+    /// The configuration has no vendor-specific interface with a bulk `IN` and a bulk `OUT`
+    /// endpoint.
+    NoSerialInterface,
+    /// The rate is 0 or above the chip's generator, so no divisor exists.
+    #[non_exhaustive]
+    NoBaudRate {
+        /// The rate asked for.
+        bits_per_second: u32,
+    },
+    /// The line settings are not ones the vendor families define.
+    LineSettings(LineSettingsError),
+}
+
+impl From<DescriptorError> for FtdiError {
+    /// The configuration's own refusal, as [`FtdiError::Descriptor`].
+    fn from(refusal: DescriptorError) -> FtdiError {
+        FtdiError::Descriptor(refusal)
+    }
+}
+
+impl From<LineSettingsError> for FtdiError {
+    /// The line setting's own refusal, as [`FtdiError::LineSettings`].
+    fn from(refusal: LineSettingsError) -> FtdiError {
+        FtdiError::LineSettings(refusal)
+    }
+}
+
+/// One line in lower case with no closing period, naming the field a variant carries. A refused
+/// configuration prints as its [`DescriptorError`] does.
+impl core::fmt::Display for FtdiError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Descriptor(refusal) => refusal.fmt(f),
+            Self::NotFtdi => f.write_str("not an FTDI serial adapter"),
+            Self::UnsupportedDeviceRelease {
+                device_release_binary_coded_decimal,
+            } => write!(
+                f,
+                "unsupported FTDI device release 0x{device_release_binary_coded_decimal:04x}"
+            ),
+            Self::NoSerialInterface => {
+                f.write_str("no vendor interface with a bulk in and a bulk out endpoint")
+            }
+            Self::NoBaudRate { bits_per_second } => {
+                write!(f, "no divisor for {bits_per_second} bits per second")
+            }
+            Self::LineSettings(refusal) => refusal.fmt(f),
+        }
+    }
+}
+
+impl core::error::Error for FtdiError {}
+
+/// **An FTDI serial adapter: its interface, its bulk endpoints and its baud generator.** Only
+/// [`find`] builds one, so every value describes an interface a device sent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Serial {
+    configuration: u8,
+    interface: u8,
+    bulk_in_endpoint: u8,
+    bulk_in_maximum_packet_size_bytes: u16,
+    bulk_out_endpoint: u8,
+    bulk_out_maximum_packet_size_bytes: u16,
+    chip: Chip,
+}
+
+impl Serial {
+    /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
+    #[must_use]
+    pub const fn configuration(&self) -> u8 {
+        self.configuration
+    }
+
+    /// The interface number, which the vendor requests carry as their channel.
+    #[must_use]
+    pub const fn interface(&self) -> u8 {
+        self.interface
+    }
+
+    /// The bulk `IN` endpoint's number and direction, with the reserved bits cleared.
+    #[must_use]
+    pub const fn bulk_in_endpoint(&self) -> u8 {
+        self.bulk_in_endpoint
+    }
+
+    /// The bulk `IN` endpoint's packet size in bytes.
+    #[must_use]
+    pub const fn bulk_in_maximum_packet_size_bytes(&self) -> u16 {
+        self.bulk_in_maximum_packet_size_bytes
+    }
+
+    /// The bulk `OUT` endpoint's number and direction, with the reserved bits cleared.
+    #[must_use]
+    pub const fn bulk_out_endpoint(&self) -> u8 {
+        self.bulk_out_endpoint
+    }
+
+    /// The bulk `OUT` endpoint's packet size in bytes.
+    #[must_use]
+    pub const fn bulk_out_maximum_packet_size_bytes(&self) -> u16 {
+        self.bulk_out_maximum_packet_size_bytes
+    }
+
+    /// The chip's baud generator.
+    #[must_use]
+    pub const fn chip(&self) -> Chip {
+        self.chip
+    }
+
+    /// The divisor for `bits_per_second`, packed as the chip takes it, or the refusal of a rate
+    /// this generator does not reach.
+    ///
+    /// # Errors
+    ///
+    /// [`FtdiError::NoBaudRate`] for 0 or a rate above [`Chip::maximum_bits_per_second`].
+    ///
+    /// # Examples
+    ///
+    /// The table of AN232B-05, whose 9600 is `0x4138`:
+    /// ```
+    /// use universal_serial_bus_host::vendor_serial::ftdi::{Chip, divisor};
+    ///
+    /// assert_eq!(divisor(Chip::Ft232, 9600).unwrap().value(), 0x4138);
+    /// assert_eq!(divisor(Chip::Ft232H, 12_000_000).unwrap().value(), 0x2_0000);
+    /// assert!(divisor(Chip::Ft232, 0).is_err());
+    /// ```
+    pub fn baud_divisor(&self, bits_per_second: u32) -> Result<BaudDivisor, FtdiError> {
+        divisor(self.chip, bits_per_second)
+    }
+
+    /// **`FTDI_SIO_SET_BAUD_RATE`, on this adapter**: `wValue` holds the divisor's low word and
+    /// `wIndex` its upper bits and the channel (AN232B-05).
+    ///
+    /// # Errors
+    ///
+    /// [`FtdiError::NoBaudRate`] for a rate the generator does not reach.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use universal_serial_bus_host::vendor_serial::ftdi::find;
+    ///
+    /// let configuration = [
+    ///     9, 2, 32, 0, 1, 1, 0, 0x80, 50, // configuration 1, 32 bytes
+    ///     9, 4, 0, 0, 2, 0xff, 0xff, 0xff, 0, // interface 0: vendor specific, two endpoints
+    ///     7, 5, 0x81, 2, 64, 0, 0, // endpoint 1 `IN`, bulk
+    ///     7, 5, 0x02, 2, 64, 0, 0, // endpoint 2 `OUT`, bulk
+    /// ];
+    /// let serial = find(0x0403, 0x6001, 0x0600, &configuration).unwrap();
+    /// assert_eq!(serial.set_baud_rate(9600).unwrap().to_le_bytes(), [0x40, 0x03, 0x38, 0x41, 0, 0, 0, 0]);
+    /// ```
+    pub fn set_baud_rate(&self, bits_per_second: u32) -> Result<SetupPacket, FtdiError> {
+        let divisor = self.baud_divisor(bits_per_second)?;
+        Ok(SetupPacket {
+            request_type: vendor_request(),
+            request: SET_BAUD_RATE,
+            value: divisor.low_word(),
+            index: divisor.upper_byte() | u16::from(self.interface),
+            length: 0,
+        })
+    }
+
+    /// **`FTDI_SIO_SET_DATA`, on this adapter**: the data bits, parity and stop bits in `wValue`,
+    /// and a break when `break_on` is set (AN232B-05).
+    pub fn set_line_settings(&self, settings: &LineSettings, break_on: bool) -> SetupPacket {
+        let mut value = data_value(settings);
+        if break_on {
+            value |= BREAK_MASK;
+        }
+        SetupPacket {
+            request_type: vendor_request(),
+            request: SET_DATA,
+            value,
+            index: u16::from(self.interface),
+            length: 0,
+        }
+    }
+
+    /// **`FTDI_SIO_SET_FLOW_CTRL`, on this adapter**: `wIndex` names the handshake in its high
+    /// byte and the channel in its low byte, and `wValue` carries the XON and XOFF characters for
+    /// an XON/XOFF handshake.
+    pub fn set_flow_control(&self, flow_control: FlowControl) -> SetupPacket {
+        let (value, handshake) = match flow_control {
+            FlowControl::None => (0, 0),
+            FlowControl::RtsCts => (0, RTS_CTS_HANDSHAKE),
+            FlowControl::DtrDsr => (0, DTR_DSR_HANDSHAKE),
+            FlowControl::XonXoff { xon, xoff } => {
+                (u16::from(xon) | (u16::from(xoff) << 8), XON_XOFF_HANDSHAKE)
+            }
+        };
+        SetupPacket {
+            request_type: vendor_request(),
+            request: SET_FLOW_CONTROL,
+            value,
+            index: handshake | u16::from(self.interface),
+            length: 0,
+        }
+    }
+
+    /// **`FTDI_SIO_MODEM_CTRL`, on this adapter**: raises or lowers the data terminal ready (DTR)
+    /// and request to send (RTS) lines. Both line bits and both control bits are set, so the chip
+    /// takes the request as a complete statement of the two lines.
+    pub fn set_control_lines(&self, lines: ControlLines) -> SetupPacket {
+        let value = DATA_TERMINAL_READY_CONTROL_MASK
+            | REQUEST_TO_SEND_CONTROL_MASK
+            | if lines.data_terminal_ready {
+                DATA_TERMINAL_READY_MASK
+            } else {
+                0
+            }
+            | if lines.request_to_send {
+                REQUEST_TO_SEND_MASK
+            } else {
+                0
+            };
+        SetupPacket {
+            request_type: vendor_request(),
+            request: MODEM_CONTROL,
+            value,
+            index: u16::from(self.interface),
+            length: 0,
+        }
+    }
+
+    /// **`FTDI_SIO_RESET`, on this adapter**: the value 0 resets the channel's input and output,
+    /// flow control and the two control lines.
+    pub fn reset(&self) -> SetupPacket {
+        SetupPacket {
+            request_type: vendor_request(),
+            request: RESET,
+            value: 0,
+            index: u16::from(self.interface),
+            length: 0,
+        }
+    }
+
+    /// **`FTDI_SIO_GET_STATUS`, on this adapter**: the chip answers two bytes, which
+    /// [`Status::parse`] reads.
+    pub fn get_modem_status(&self) -> SetupPacket {
+        SetupPacket {
+            request_type: RequestType::new(
+                Direction::DeviceToHost,
+                RequestKind::Vendor,
+                Recipient::Device,
+            ),
+            request: GET_MODEM_STATUS,
+            value: 0,
+            index: u16::from(self.interface),
+            length: STATUS_BYTES as u16,
+        }
+    }
+}
+
+/// A vendor request to the chip itself, which every FTDI request is.
+const fn vendor_request() -> RequestType {
+    RequestType::new(
+        Direction::HostToDevice,
+        RequestKind::Vendor,
+        Recipient::Device,
+    )
+}
+
+/// **The divisor a chip's baud generator takes**, in the packed form its request carries.
+///
+/// The value holds the integer part and the fractional part in the chip's own encoding: AN232B-05
+/// calls the fractional part a sub-integer prescaler. The request puts bits 15:0 in `wValue` and
+/// whatever stands above bit 15 in `wIndex` bit 8, so a packed value may need 17 bits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BaudDivisor(u32);
+
+impl BaudDivisor {
+    /// The packed value, as the two request words carry it.
+    #[must_use]
+    pub const fn value(self) -> u32 {
+        self.0
+    }
+
+    /// The low 16 bits, which `wValue` carries.
+    #[must_use]
+    pub const fn low_word(self) -> u16 {
+        self.0 as u16
+    }
+
+    /// The bits above 16, moved to `wIndex` bit 8, which is where the request puts them.
+    #[must_use]
+    pub const fn upper_byte(self) -> u16 {
+        ((self.0 >> 8) & 0xff00) as u16
+    }
+}
+
+/// **The divisor for `bits_per_second` on `chip`**, or [`FtdiError::NoBaudRate`] for a rate the
+/// generator does not reach.
+///
+/// The 48 MHz generator divides 3,000,000 by the rate, in eighths, and packs the three bits into
+/// the chip's sub-integer prescaler. The 120 MHz generator divides 12,000,000 and adds bit 17 to
+/// turn off the divide by 2.5 that would otherwise halve the rate (AN232B-05). A rate below 1200 on
+/// the 120 MHz parts uses the 48 MHz arithmetic, as the driver these were written against does.
+///
+/// # Errors
+///
+/// [`FtdiError::NoBaudRate`] for 0 or a rate above [`Chip::maximum_bits_per_second`].
+///
+/// # Examples
+///
+/// ```
+/// use universal_serial_bus_host::vendor_serial::ftdi::{Chip, divisor};
+///
+/// let low_speed = divisor(Chip::Ft232, 115_200).unwrap();
+/// assert_eq!((low_speed.low_word(), low_speed.upper_byte()), (0x001a, 0));
+/// let high_speed = divisor(Chip::Ft232H, 115_200).unwrap();
+/// assert_eq!(high_speed.value(), 0x2_c068);
+/// ```
+pub fn divisor(chip: Chip, bits_per_second: u32) -> Result<BaudDivisor, FtdiError> {
+    if bits_per_second == 0 || bits_per_second > chip.maximum_bits_per_second() {
+        return Err(FtdiError::NoBaudRate { bits_per_second });
+    }
+    let speed = u64::from(bits_per_second);
+    match chip {
+        Chip::Ft232 => Ok(BaudDivisor(pack((48_000_000 + speed) / (2 * speed), false))),
+        Chip::Ft232H if bits_per_second < 1200 => {
+            Ok(BaudDivisor(pack((48_000_000 + speed) / (2 * speed), false)))
+        }
+        Chip::Ft232H => Ok(BaudDivisor(pack(
+            (960_000_000 + 5 * speed) / (10 * speed),
+            true,
+        ))),
+    }
+}
+
+/// Pack the divisor's eighths, `divisor_eighths`, into the chip's encoding, with bit 17 set for
+/// the 120 MHz generator.
+fn pack(divisor_eighths: u64, high_speed: bool) -> u32 {
+    // AN232B-05's sub-integer prescaler: the code for each of the eight fractions, whose three
+    // bits are not in order because the chip's own register is not the arithmetic.
+    const FRACTIONS: [u32; 8] = [0, 3, 2, 4, 1, 5, 6, 7];
+    let mut divisor =
+        ((divisor_eighths >> 3) as u32) | (FRACTIONS[(divisor_eighths & 7) as usize] << 14);
+    if divisor == 1 {
+        divisor = 0;
+    } else if divisor == 0x4001 {
+        divisor = 1;
+    }
+    if high_speed {
+        divisor |= 0x0002_0000;
+    }
+    divisor
+}
+
+/// The `wValue` of `SET_DATA` for `settings`, without a break: the data bits in bits 3:0, the
+/// parity in bits 10:8 and the stop bits in bits 13:11 (AN232B-05).
+fn data_value(settings: &LineSettings) -> u16 {
+    let parity = match settings.parity() {
+        Parity::None => 0,
+        Parity::Odd => 1,
+        Parity::Even => 2,
+        Parity::Mark => 3,
+        Parity::Space => 4,
+    };
+    let stop_bits = match settings.stop_bits() {
+        StopBits::One => 0,
+        StopBits::OneAndAHalf => 1,
+        StopBits::Two => 2,
+    };
+    u16::from(settings.data_bits()) | (parity << 8) | (stop_bits << 11)
+}
+
+/// **The handshake a channel runs**, the `wIndex` high byte of `FTDI_SIO_SET_FLOW_CTRL`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FlowControl {
+    /// No handshake.
+    None,
+    /// Request to send and clear to send, the `RTS/CTS` handshake.
+    RtsCts,
+    /// Data terminal ready and data set ready, the `DTR/DSR` handshake.
+    DtrDsr,
+    /// The XON and XOFF characters, which the request carries.
+    XonXoff {
+        /// The character that resumes transmission.
+        xon: u8,
+        /// The character that pauses it.
+        xoff: u8,
+    },
+}
+
+/// **Why a bulk `IN` transfer is not an FTDI transfer**: it holds fewer than the two status bytes
+/// every transfer starts with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum StatusError {
+    /// Fewer than [`STATUS_BYTES`] bytes.
+    #[non_exhaustive]
+    TooShort {
+        /// How many bytes there were.
+        received_length_bytes: usize,
+    },
+}
+
+/// One line in lower case with no closing period, naming the length that broke the rule.
+impl core::fmt::Display for StatusError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::TooShort {
+                received_length_bytes,
+            } => write!(
+                f,
+                "an FTDI transfer of {received_length_bytes} bytes, not the two status bytes at least"
+            ),
+        }
+    }
+}
+
+impl core::error::Error for StatusError {}
+
+/// **The two status bytes that open an FTDI bulk `IN` transfer**, and the data after them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Status {
+    modem_status: u8,
+    line_status: u8,
+}
+
+impl Status {
+    /// Read the status bytes at the front of `transfer`, and answer them with the data after them.
+    ///
+    /// # Errors
+    ///
+    /// [`StatusError::TooShort`] for a transfer of fewer than [`STATUS_BYTES`] bytes. A transfer of
+    /// exactly two bytes is the chip's status-only packet and answers an empty slice.
+    ///
+    /// # Examples
+    ///
+    /// A packet that carries a byte after the status:
+    /// ```
+    /// use universal_serial_bus_host::vendor_serial::ftdi::Status;
+    ///
+    /// let (status, data) = Status::parse(&[0x30, 0x00, b'h', b'i']).unwrap();
+    /// assert_eq!(data, b"hi");
+    /// assert!(status.has_clear_to_send() && status.has_data_set_ready());
+    /// ```
+    pub fn parse(transfer: &[u8]) -> Result<(Status, &[u8]), StatusError> {
+        match *transfer {
+            [modem_status, line_status, ref data @ ..] => Ok((
+                Status {
+                    modem_status,
+                    line_status,
+                },
+                data,
+            )),
+            _ => Err(StatusError::TooShort {
+                received_length_bytes: transfer.len(),
+            }),
+        }
+    }
+
+    /// The modem status byte, as the chip sent it.
+    #[must_use]
+    pub const fn modem_status(&self) -> u8 {
+        self.modem_status
+    }
+
+    /// The line status byte, as the chip sent it.
+    #[must_use]
+    pub const fn line_status(&self) -> u8 {
+        self.line_status
+    }
+
+    /// Whether clear to send was asserted.
+    #[must_use]
+    pub const fn has_clear_to_send(&self) -> bool {
+        self.modem_status & CLEAR_TO_SEND_MASK != 0
+    }
+
+    /// Whether data set ready was asserted.
+    #[must_use]
+    pub const fn has_data_set_ready(&self) -> bool {
+        self.modem_status & DATA_SET_READY_MASK != 0
+    }
+
+    /// Whether the ring indicator was asserted.
+    #[must_use]
+    pub const fn has_ring_indicator(&self) -> bool {
+        self.modem_status & RING_INDICATOR_MASK != 0
+    }
+
+    /// Whether the carrier was detected.
+    #[must_use]
+    pub const fn has_carrier_detect(&self) -> bool {
+        self.modem_status & CARRIER_DETECT_MASK != 0
+    }
+
+    /// Whether the receiver holds a byte.
+    #[must_use]
+    pub const fn has_data_ready(&self) -> bool {
+        self.line_status & DATA_READY_MASK != 0
+    }
+
+    /// Whether the receiver overran.
+    #[must_use]
+    pub const fn has_overrun_error(&self) -> bool {
+        self.line_status & OVERRUN_ERROR_MASK != 0
+    }
+
+    /// Whether the receiver saw a parity error.
+    #[must_use]
+    pub const fn has_parity_error(&self) -> bool {
+        self.line_status & PARITY_ERROR_MASK != 0
+    }
+
+    /// Whether the receiver saw a framing error.
+    #[must_use]
+    pub const fn has_framing_error(&self) -> bool {
+        self.line_status & FRAMING_ERROR_MASK != 0
+    }
+
+    /// Whether the receiver saw a break.
+    #[must_use]
+    pub const fn has_break(&self) -> bool {
+        self.line_status & BREAK_INTERRUPT_MASK != 0
+    }
+
+    /// Whether any line error was set: an overrun, a parity error, a framing error or the
+    /// receiver queue's error.
+    #[must_use]
+    pub const fn has_line_error(&self) -> bool {
+        self.line_status & LINE_ERROR_MASK != 0
+    }
+}
+
+/// **Find an FTDI serial interface in a configuration**, and the chip's baud generator.
+///
+/// # Errors
+///
+/// [`FtdiError::NotFtdi`] for a vendor and product id this module does not drive,
+/// [`FtdiError::UnsupportedDeviceRelease`] for a release whose divisor encoding it does not know,
+/// [`FtdiError::Descriptor`] for what the walk refuses, and [`FtdiError::NoSerialInterface`] when
+/// no vendor interface holds a bulk pair.
+///
+/// # Examples
+///
+/// ```
+/// use universal_serial_bus_host::vendor_serial::ftdi::{Chip, find};
+///
+/// let configuration = [
+///     9, 2, 32, 0, 1, 1, 0, 0x80, 50, // configuration 1, 32 bytes
+///     9, 4, 0, 0, 2, 0xff, 0xff, 0xff, 0, // interface 0: vendor specific, two endpoints
+///     7, 5, 0x81, 2, 64, 0, 0, // endpoint 1 `IN`, bulk
+///     7, 5, 0x02, 2, 64, 0, 0, // endpoint 2 `OUT`, bulk
+/// ];
+/// let serial = find(0x0403, 0x6001, 0x0600, &configuration).unwrap();
+/// assert_eq!((serial.interface(), serial.chip()), (0, Chip::Ft232));
+/// assert_eq!((serial.bulk_in_endpoint(), serial.bulk_out_endpoint()), (0x81, 0x02));
+/// ```
+pub fn find(
+    vendor_id: u16,
+    product_id: u16,
+    device_release_binary_coded_decimal: u16,
+    configuration: &[u8],
+) -> Result<Serial, FtdiError> {
+    if !is_serial_adapter(vendor_id, product_id) {
+        return Err(FtdiError::NotFtdi);
+    }
+    let Some(chip) = Chip::of_release(device_release_binary_coded_decimal) else {
+        return Err(FtdiError::UnsupportedDeviceRelease {
+            device_release_binary_coded_decimal,
+        });
+    };
+    let Some(found) = find_serial_interface(configuration)? else {
+        return Err(FtdiError::NoSerialInterface);
+    };
+    Ok(Serial {
+        configuration: found.configuration(),
+        interface: found.interface(),
+        bulk_in_endpoint: found.bulk_in_endpoint(),
+        bulk_in_maximum_packet_size_bytes: found.bulk_in_maximum_packet_size_bytes(),
+        bulk_out_endpoint: found.bulk_out_endpoint(),
+        bulk_out_maximum_packet_size_bytes: found.bulk_out_maximum_packet_size_bytes(),
+        chip,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    extern crate std;
+    use std::string::ToString;
+
+    use super::*;
+
+    /// An FTDI interface as the FT232R reports it: vendor class, one bulk pair.
+    const SERIAL: [u8; 32] = [
+        9, 2, 32, 0, 1, 1, 0, 0x80, 50, //
+        9, 4, 0, 0, 2, 0xff, 0xff, 0xff, 0, //
+        7, 5, 0x81, 2, 64, 0, 0, //
+        7, 5, 0x02, 2, 64, 0, 0,
+    ];
+
+    /// AN232B-05's table for the 48 MHz generator.
+    const PUBLISHED: [(u32, u32); 13] = [
+        (300, 0x2710),
+        (600, 0x1388),
+        (1200, 0x09c4),
+        (2400, 0x04e2),
+        (4800, 0x0271),
+        (9600, 0x4138),
+        (19_200, 0x809c),
+        (38_400, 0xc04e),
+        (57_600, 0xc034),
+        (115_200, 0x001a),
+        (230_400, 0x000d),
+        (460_800, 0x4006),
+        (921_600, 0x8003),
+    ];
+
+    #[test]
+    fn the_finder_answers_the_interface_and_the_chip() {
+        let serial = find(0x0403, 0x6001, 0x0600, &SERIAL).unwrap();
+        assert_eq!(serial.configuration(), 1);
+        assert_eq!(serial.interface(), 0);
+        assert_eq!(serial.bulk_in_endpoint(), 0x81);
+        assert_eq!(serial.bulk_in_maximum_packet_size_bytes(), 64);
+        assert_eq!(serial.bulk_out_endpoint(), 0x02);
+        assert_eq!(serial.bulk_out_maximum_packet_size_bytes(), 64);
+        assert_eq!(serial.chip(), Chip::Ft232);
+        let high_speed = find(0x0403, 0x6014, 0x0900, &SERIAL).unwrap();
+        assert_eq!(high_speed.chip(), Chip::Ft232H);
+    }
+
+    #[test]
+    fn the_finder_refuses_another_vendor_a_release_it_does_not_know_and_no_pair() {
+        assert_eq!(
+            find(0x10c4, 0xea60, 0x0600, &SERIAL),
+            Err(FtdiError::NotFtdi)
+        );
+        assert_eq!(
+            find(0x0403, 0x6001, 0x0200, &SERIAL),
+            Err(FtdiError::UnsupportedDeviceRelease {
+                device_release_binary_coded_decimal: 0x0200
+            })
+        );
+        let mut configuration = SERIAL;
+        configuration[14] = 0x03;
+        assert_eq!(
+            find(0x0403, 0x6001, 0x0600, &configuration),
+            Err(FtdiError::NoSerialInterface)
+        );
+        // A vendor interface with an interrupt endpoint and no bulk pair is not one.
+        let mut configuration = SERIAL;
+        configuration[19] = 3;
+        configuration[26] = 3;
+        assert_eq!(
+            find(0x0403, 0x6001, 0x0600, &configuration),
+            Err(FtdiError::NoSerialInterface)
+        );
+    }
+
+    #[test]
+    fn the_second_channel_completes_a_pair_the_first_lacks() {
+        // Interface 0 with a bulk `IN` only, then interface 1 with both.
+        let configuration = [
+            9, 2, 48, 0, 2, 1, 0, 0x80, 50, //
+            9, 4, 0, 0, 1, 0xff, 0xff, 0xff, 0, //
+            7, 5, 0x81, 2, 64, 0, 0, //
+            9, 4, 1, 0, 2, 0xff, 0xff, 0xff, 0, //
+            7, 5, 0x82, 2, 64, 0, 0, //
+            7, 5, 0x03, 2, 64, 0, 0, //
+        ];
+        let serial = find(0x0403, 0x6010, 0x0700, &configuration).unwrap();
+        assert_eq!((serial.interface(), serial.chip()), (1, Chip::Ft232H));
+        assert_eq!(
+            (serial.bulk_in_endpoint(), serial.bulk_out_endpoint()),
+            (0x82, 0x03)
+        );
+    }
+
+    #[test]
+    fn the_divisor_matches_an232b_zero_five_s_table() {
+        for (bits_per_second, expected) in PUBLISHED {
+            assert_eq!(
+                divisor(Chip::Ft232, bits_per_second).unwrap().value(),
+                expected,
+                "{bits_per_second}"
+            );
+        }
+        // The 120 MHz table, whose entries carry bit 17.
+        for (bits_per_second, expected) in [
+            (9600, 0x2_04e2),
+            (115_200, 0x2_c068),
+            (460_800, 0x2_001a),
+            (921_600, 0x2_000d),
+            (3_000_000, 0x2_0004),
+            (12_000_000, 0x2_0000),
+        ] {
+            assert_eq!(
+                divisor(Chip::Ft232H, bits_per_second).unwrap().value(),
+                expected,
+                "{bits_per_second}"
+            );
+        }
+        // Below 1200 the high-speed parts take the 48 MHz divisor.
+        assert_eq!(
+            divisor(Chip::Ft232H, 300).unwrap().value(),
+            divisor(Chip::Ft232, 300).unwrap().value()
+        );
+    }
+
+    #[test]
+    fn the_divisor_refuses_a_rate_the_generator_does_not_reach() {
+        for chip in [Chip::Ft232, Chip::Ft232H] {
+            assert_eq!(
+                divisor(chip, 0),
+                Err(FtdiError::NoBaudRate { bits_per_second: 0 })
+            );
+            let above = chip.maximum_bits_per_second() + 1;
+            assert_eq!(
+                divisor(chip, above),
+                Err(FtdiError::NoBaudRate {
+                    bits_per_second: above
+                })
+            );
+        }
+        assert!(divisor(Chip::Ft232, 3_000_000).is_ok());
+        assert!(divisor(Chip::Ft232H, 12_000_000).is_ok());
+    }
+
+    #[test]
+    fn the_divisor_is_split_where_the_baud_request_puts_it() {
+        let divisor = divisor(Chip::Ft232H, 115_200).unwrap();
+        assert_eq!(divisor.low_word(), 0xc068);
+        assert_eq!(divisor.upper_byte(), 0x0200);
+        let serial = find(0x0403, 0x6014, 0x0900, &SERIAL).unwrap();
+        assert_eq!(
+            serial.set_baud_rate(115_200).unwrap().to_le_bytes(),
+            [0x40, 0x03, 0x68, 0xc0, 0x00, 0x02, 0, 0]
+        );
+    }
+
+    #[test]
+    fn the_line_settings_are_laid_out_as_an232b_zero_five_says() {
+        let settings = LineSettings::new(8, Parity::None, StopBits::One).unwrap();
+        assert_eq!(data_value(&settings), 0x0008);
+        let settings = LineSettings::new(7, Parity::Even, StopBits::Two).unwrap();
+        assert_eq!(data_value(&settings), 0x1207);
+        let settings = LineSettings::new(5, Parity::Mark, StopBits::OneAndAHalf).unwrap();
+        assert_eq!(data_value(&settings), 0x0b05);
+        let settings = LineSettings::new(6, Parity::Odd, StopBits::One).unwrap();
+        assert_eq!(data_value(&settings), 0x0106);
+        let settings = LineSettings::new(8, Parity::Space, StopBits::One).unwrap();
+        assert_eq!(data_value(&settings), 0x0408);
+    }
+
+    #[test]
+    fn the_requests_are_laid_out_as_the_vendor_requests_are() {
+        let serial = find(0x0403, 0x6001, 0x0600, &SERIAL).unwrap();
+        let settings = LineSettings::new(8, Parity::None, StopBits::One).unwrap();
+        assert_eq!(
+            serial.set_line_settings(&settings, false).to_le_bytes(),
+            [0x40, 0x04, 0x08, 0x00, 0, 0, 0, 0]
+        );
+        assert_eq!(
+            serial.set_line_settings(&settings, true).to_le_bytes(),
+            [0x40, 0x04, 0x08, 0x40, 0, 0, 0, 0]
+        );
+        assert_eq!(
+            serial.set_flow_control(FlowControl::None).to_le_bytes(),
+            [0x40, 0x02, 0, 0, 0, 0, 0, 0]
+        );
+        assert_eq!(
+            serial.set_flow_control(FlowControl::RtsCts).to_le_bytes(),
+            [0x40, 0x02, 0, 0, 0, 1, 0, 0]
+        );
+        assert_eq!(
+            serial.set_flow_control(FlowControl::DtrDsr).to_le_bytes(),
+            [0x40, 0x02, 0, 0, 0, 2, 0, 0]
+        );
+        assert_eq!(
+            serial
+                .set_flow_control(FlowControl::XonXoff {
+                    xon: 0x11,
+                    xoff: 0x13
+                })
+                .to_le_bytes(),
+            [0x40, 0x02, 0x11, 0x13, 0, 4, 0, 0]
+        );
+        assert_eq!(
+            serial
+                .set_control_lines(ControlLines {
+                    data_terminal_ready: true,
+                    request_to_send: false,
+                })
+                .to_le_bytes(),
+            [0x40, 0x01, 0x01, 0x03, 0, 0, 0, 0]
+        );
+        assert_eq!(
+            serial
+                .set_control_lines(ControlLines {
+                    data_terminal_ready: false,
+                    request_to_send: true,
+                })
+                .to_le_bytes(),
+            [0x40, 0x01, 0x02, 0x03, 0, 0, 0, 0]
+        );
+        assert_eq!(serial.reset().to_le_bytes(), [0x40, 0x00, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(
+            serial.get_modem_status().to_le_bytes(),
+            [0xc0, 0x05, 0, 0, 0, 0, 2, 0]
+        );
+        let serial = find(0x0403, 0x6010, 0x0700, &SERIAL).unwrap();
+        assert_eq!(
+            serial.set_flow_control(FlowControl::RtsCts).to_le_bytes(),
+            [0x40, 0x02, 0, 0, 0, 1, 0, 0]
+        );
+    }
+
+    #[test]
+    fn the_status_reads_each_bit_and_strips_the_two_bytes() {
+        let modem_readers: [fn(&Status) -> bool; 4] = [
+            Status::has_clear_to_send,
+            Status::has_data_set_ready,
+            Status::has_ring_indicator,
+            Status::has_carrier_detect,
+        ];
+        for (index, bit) in [0x10u8, 0x20, 0x40, 0x80].into_iter().enumerate() {
+            let bytes = [bit, 0, 0xaa, 0xbb];
+            let (status, data) = Status::parse(&bytes).unwrap();
+            assert_eq!(data, [0xaa, 0xbb]);
+            assert_eq!(status.modem_status(), bit);
+            assert_eq!(status.line_status(), 0);
+            for (other, read) in modem_readers.iter().enumerate() {
+                assert_eq!(read(&status), other == index, "bit {bit}, reader {other}");
+            }
+        }
+        let line_readers: [fn(&Status) -> bool; 5] = [
+            Status::has_data_ready,
+            Status::has_overrun_error,
+            Status::has_parity_error,
+            Status::has_framing_error,
+            Status::has_break,
+        ];
+        for (index, bit) in [0x01u8, 0x02, 0x04, 0x08, 0x10].into_iter().enumerate() {
+            let (status, _) = Status::parse(&[0, bit]).unwrap();
+            assert_eq!(status.modem_status(), 0);
+            assert_eq!(status.line_status(), bit);
+            for (other, read) in line_readers.iter().enumerate() {
+                assert_eq!(read(&status), other == index, "bit {bit}, reader {other}");
+            }
+        }
+        // The line error is the overrun, parity and framing bits and the receiver queue's error,
+        // not the break.
+        for (bit, expected) in [
+            (0x01, false),
+            (0x02, true),
+            (0x04, true),
+            (0x08, true),
+            (0x10, false),
+            (0x80, true),
+        ] {
+            assert_eq!(
+                Status::parse(&[0, bit]).unwrap().0.has_line_error(),
+                expected,
+                "bit {bit}"
+            );
+        }
+        let (status, data) = Status::parse(&[0x30, 0x00]).unwrap();
+        assert_eq!(data, []);
+        assert!(status.has_clear_to_send() && status.has_data_set_ready());
+        assert_eq!(
+            Status::parse(&[0x30]),
+            Err(StatusError::TooShort {
+                received_length_bytes: 1
+            })
+        );
+        assert_eq!(
+            Status::parse(&[]),
+            Err(StatusError::TooShort {
+                received_length_bytes: 0
+            })
+        );
+    }
+
+    #[test]
+    fn the_divisor_packs_the_eighth_it_rounds_to() {
+        // 14400 keeps the eighth in bit 16: 208 and 3/8, where three eighths become the code 4.
+        assert_eq!(divisor(Chip::Ft232, 14_400).unwrap().value(), 0x1_00d0);
+        // 28800 is 208 and 2/8, whose code is 2.
+        assert_eq!(divisor(Chip::Ft232, 28_800).unwrap().value(), 0xc068);
+        // The special cases AN232B-05 names: 1.0 is 0 and 1.5 is 1.
+        assert_eq!(divisor(Chip::Ft232, 3_000_000).unwrap().value(), 0);
+        assert_eq!(divisor(Chip::Ft232, 2_000_000).unwrap().value(), 1);
+    }
+
+    #[test]
+    fn the_refusals_print_one_line_each() {
+        assert_eq!(FtdiError::NotFtdi.to_string(), "not an FTDI serial adapter");
+        assert_eq!(
+            FtdiError::UnsupportedDeviceRelease {
+                device_release_binary_coded_decimal: 0x0200
+            }
+            .to_string(),
+            "unsupported FTDI device release 0x0200"
+        );
+        assert_eq!(
+            FtdiError::NoSerialInterface.to_string(),
+            "no vendor interface with a bulk in and a bulk out endpoint"
+        );
+        assert_eq!(
+            FtdiError::NoBaudRate { bits_per_second: 0 }.to_string(),
+            "no divisor for 0 bits per second"
+        );
+        assert_eq!(
+            StatusError::TooShort {
+                received_length_bytes: 1
+            }
+            .to_string(),
+            "an FTDI transfer of 1 bytes, not the two status bytes at least"
+        );
+        assert_eq!(
+            LineSettingsError::UndefinedDataBits { data_bits: 9 }.to_string(),
+            "undefined data bits 9"
+        );
+    }
+}
+
+#[cfg(kani)]
+mod verification {
+    use super::{
+        Chip, LINE_ERROR_MASK, LineSettings, Parity, Serial, Status, StopBits, data_value, divisor,
+        find,
+    };
+
+    /// Falsification: replayable `falsifications/vendor_serial.ftdi.verification.the_baud_divisor_is_total_and_matches_an232b_zero_five.patch`
+    /// **The divisor is total and matches AN232B-05's table**: for every rate and either chip, the
+    /// arithmetic never panics, refuses 0 and above the generator, and answers the published
+    /// divisor for each rate in the table. Every packed divisor keeps its fractional code in bits
+    /// 16:14 and, on the 120 MHz parts, bit 17.
+    #[kani::proof]
+    fn the_baud_divisor_is_total_and_matches_an232b_zero_five() {
+        let chip = if kani::any() {
+            Chip::Ft232
+        } else {
+            Chip::Ft232H
+        };
+        let bits_per_second: u32 = kani::any();
+        if let Ok(divisor) = divisor(chip, bits_per_second) {
+            assert!(bits_per_second != 0);
+            assert!(bits_per_second <= chip.maximum_bits_per_second());
+            assert!(
+                divisor.value() & 0x8000_0000 == 0,
+                "no bit above the request's two words"
+            );
+        } else {
+            assert!(bits_per_second == 0 || bits_per_second > chip.maximum_bits_per_second());
+        }
+        for (rate, expected) in [
+            (300u32, 0x2710u32),
+            (600, 0x1388),
+            (1200, 0x09c4),
+            (2400, 0x04e2),
+            (4800, 0x0271),
+            (9600, 0x4138),
+            (19_200, 0x809c),
+            (38_400, 0xc04e),
+            (57_600, 0xc034),
+            (115_200, 0x001a),
+            (230_400, 0x000d),
+            (460_800, 0x4006),
+            (921_600, 0x8003),
+        ] {
+            assert!(
+                divisor(Chip::Ft232, rate).unwrap().value() == expected,
+                "the 48 MHz table"
+            );
+        }
+        for (rate, expected) in [
+            (9600u32, 0x2_04e2u32),
+            (115_200, 0x2_c068),
+            (460_800, 0x2_001a),
+            (921_600, 0x2_000d),
+            (3_000_000, 0x2_0004),
+            (12_000_000, 0x2_0000),
+        ] {
+            assert!(
+                divisor(Chip::Ft232H, rate).unwrap().value() == expected,
+                "the 120 MHz table"
+            );
+        }
+        // Not vacuous: the arithmetic answers a divisor for the common rate.
+        kani::cover!(divisor(Chip::Ft232, 9600).is_ok());
+    }
+
+    /// Falsification: replayable `falsifications/vendor_serial.ftdi.verification.the_line_settings_and_requests_are_laid_out_as_an232b_zero_five.patch`
+    /// **The line settings and every request are laid out as AN232B-05 says**: for every settings
+    /// value and both control lines, the data value keeps the data bits in bits 3:0, the parity in
+    /// bits 10:8 and the stop bits in bits 13:11, and the break is bit 14. The baud request puts
+    /// the divisor's low word in `wValue` and its upper bits in `wIndex` bit 8 with the channel in
+    /// the low byte, and every request goes to the chip as a vendor request.
+    #[kani::proof]
+    fn the_line_settings_and_requests_are_laid_out_as_an232b_zero_five() {
+        let data_bits: u8 = kani::any();
+        kani::assume((5..=8).contains(&data_bits));
+        let parity = match kani::any::<u8>() % 5 {
+            0 => Parity::None,
+            1 => Parity::Odd,
+            2 => Parity::Even,
+            3 => Parity::Mark,
+            _ => Parity::Space,
+        };
+        let stop_bits = match kani::any::<u8>() % 3 {
+            0 => StopBits::One,
+            1 => StopBits::OneAndAHalf,
+            _ => StopBits::Two,
+        };
+        let settings = LineSettings::new(data_bits, parity, stop_bits).unwrap();
+        let value = data_value(&settings);
+        let expected_parity = match parity {
+            Parity::None => 0u16,
+            Parity::Odd => 1,
+            Parity::Even => 2,
+            Parity::Mark => 3,
+            Parity::Space => 4,
+        };
+        let expected_stop_bits = match stop_bits {
+            StopBits::One => 0u16,
+            StopBits::OneAndAHalf => 1,
+            StopBits::Two => 2,
+        };
+        assert!(value & 0x000f == u16::from(data_bits), "the data bits");
+        assert!(value >> 8 & 7 == expected_parity, "the parity");
+        assert!(value >> 11 & 7 == expected_stop_bits, "the stop bits");
+        assert!(value & 0x4000 == 0, "no break in the data value");
+        assert!(value & 0x8000 == 0, "no reserved bit");
+        let serial = Serial {
+            configuration: 1,
+            interface: 3,
+            bulk_in_endpoint: 0x81,
+            bulk_in_maximum_packet_size_bytes: 64,
+            bulk_out_endpoint: 0x02,
+            bulk_out_maximum_packet_size_bytes: 64,
+            chip: Chip::Ft232H,
+        };
+        let packet = serial.set_line_settings(&settings, true);
+        assert!(packet.value == value | 0x4000, "the break is bit 14");
+        assert!(packet.index == 3 && packet.length == 0);
+        let baud = serial.set_baud_rate(115_200).unwrap();
+        let divisor = divisor(Chip::Ft232H, 115_200).unwrap();
+        assert!(baud.value == divisor.low_word());
+        assert!(baud.index == divisor.upper_byte() | 3);
+        let lines = serial.set_control_lines(crate::vendor_serial::ControlLines {
+            data_terminal_ready: kani::any(),
+            request_to_send: kani::any(),
+        });
+        assert!(lines.value & 0x0300 == 0x0300, "both lines are controlled");
+        assert!(lines.value & !0x0303 == 0, "only the line and control bits");
+        assert!(serial.reset().value == 0);
+        assert!(serial.get_modem_status().length == 2);
+        kani::cover!(data_value(&settings) == u16::from(data_bits));
+    }
+
+    /// Falsification: replayable `falsifications/vendor_serial.ftdi.verification.the_status_reader_is_total_and_reads_the_two_leading_bytes.patch`
+    /// **The status reader is total and reads the two leading bytes**: for every transfer of up to
+    /// eight bytes, `Status::parse` refuses only fewer than two bytes, answers the rest as data,
+    /// and each line reads its own bit and no other. The line error covers overrun, parity,
+    /// framing and the receiver queue's error.
+    #[kani::proof]
+    #[kani::unwind(10)]
+    fn the_status_reader_is_total_and_reads_the_two_leading_bytes() {
+        let bytes: [u8; 8] = kani::any();
+        let len: usize = kani::any();
+        kani::assume(len <= bytes.len());
+        if let Ok((status, data)) = Status::parse(&bytes[..len]) {
+            assert!(len >= 2, "the two status bytes");
+            assert!(data.len() == len - 2, "the data after them");
+            for (index, byte) in data.iter().enumerate() {
+                assert!(*byte == bytes[index + 2], "the same bytes");
+            }
+            assert!(status.modem_status() == bytes[0]);
+            assert!(status.line_status() == bytes[1]);
+            assert!(status.has_clear_to_send() == (bytes[0] & 0x10 != 0));
+            assert!(status.has_data_set_ready() == (bytes[0] & 0x20 != 0));
+            assert!(status.has_ring_indicator() == (bytes[0] & 0x40 != 0));
+            assert!(status.has_carrier_detect() == (bytes[0] & 0x80 != 0));
+            assert!(status.has_data_ready() == (bytes[1] & 0x01 != 0));
+            assert!(status.has_overrun_error() == (bytes[1] & 0x02 != 0));
+            assert!(status.has_parity_error() == (bytes[1] & 0x04 != 0));
+            assert!(status.has_framing_error() == (bytes[1] & 0x08 != 0));
+            assert!(status.has_break() == (bytes[1] & 0x10 != 0));
+            assert!(
+                status.has_line_error() == (bytes[1] & LINE_ERROR_MASK != 0),
+                "the line error"
+            );
+        } else {
+            assert!(len < 2, "only a short transfer is refused");
+        }
+        kani::cover!(len >= 2);
+    }
+
+    /// Falsification: replayable `falsifications/vendor_serial.ftdi.verification.the_match_is_total_and_accepts_only_a_bulk_pair.patch`
+    /// **The match is total and accepts only a bulk pair**: for every 32-byte configuration in one
+    /// interface's shape with the vendor class fixed, and every prefix of it, `find` never panics.
+    /// What it accepts is an interface at alternate setting 0 with a bulk `IN` and a bulk `OUT`
+    /// endpoint, each numbered above 0 with packets of at least a byte. A refused configuration is
+    /// refused as one of the walk's own refusals or as no interface.
+    #[kani::proof]
+    #[kani::unwind(8)]
+    fn the_match_is_total_and_accepts_only_a_bulk_pair() {
+        let mut bytes: [u8; 32] = kani::any();
+        let shape: [(usize, u8, u8); 4] = [(0, 9, 2), (9, 9, 4), (18, 7, 5), (25, 7, 5)];
+        for (offset, length, kind) in shape {
+            bytes[offset] = length;
+            bytes[offset + 1] = kind;
+        }
+        bytes[14] = 0xff;
+        let len: usize = kani::any();
+        kani::assume(len <= bytes.len());
+        let found = find(0x0403, 0x6001, 0x0600, &bytes[..len]);
+        match &found {
+            Ok(serial) => {
+                assert!(serial.interface() == bytes[11], "the interface number");
+                assert!(serial.bulk_in_endpoint() & 0x80 != 0, "bulk IN");
+                assert!(serial.bulk_in_endpoint() & 0x0f != 0, "not endpoint zero");
+                assert!(serial.bulk_out_endpoint() & 0x80 == 0, "bulk OUT");
+                assert!(serial.bulk_out_endpoint() & 0x0f != 0, "not endpoint zero");
+                assert!(
+                    serial.bulk_in_maximum_packet_size_bytes() != 0
+                        && serial.bulk_out_maximum_packet_size_bytes() != 0,
+                    "packets of a byte or more"
+                );
+            }
+            Err(refusal) => {
+                assert!(
+                    matches!(
+                        refusal,
+                        super::FtdiError::Descriptor(_) | super::FtdiError::NoSerialInterface
+                    ),
+                    "a refusal the walk or the match names"
+                );
+            }
+        }
+        kani::cover!(found.is_ok());
+    }
+}
+
+#[cfg(test)]
+mod accessor_tests {
+    use super::*;
+
+    /// **Each accessor of `Serial` answers the field it is named for**, each held at a value of its
+    /// own.
+    #[test]
+    fn the_serial_accessors_answer_their_fields() {
+        let value = Serial {
+            configuration: 3,
+            interface: 4,
+            bulk_in_endpoint: 0x85,
+            bulk_in_maximum_packet_size_bytes: 512,
+            bulk_out_endpoint: 0x05,
+            bulk_out_maximum_packet_size_bytes: 513,
+            chip: Chip::Ft232H,
+        };
+        assert_eq!(value.configuration(), 3);
+        assert_eq!(value.interface(), 4);
+        assert_eq!(value.bulk_in_endpoint(), 0x85);
+        assert_eq!(value.bulk_in_maximum_packet_size_bytes(), 512);
+        assert_eq!(value.bulk_out_endpoint(), 0x05);
+        assert_eq!(value.bulk_out_maximum_packet_size_bytes(), 513);
+        assert_eq!(value.chip(), Chip::Ft232H);
+    }
+}
