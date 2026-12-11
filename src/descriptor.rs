@@ -1873,10 +1873,7 @@ impl<'a> Iterator for DeviceCapabilities<'a> {
             self.done = true;
             return None;
         }
-        if at > total {
-            // Only the header's own `bLength` can start the walk past the total.
-            return self.malformed(0);
-        }
+        // `parse` refused a header whose `bLength` runs past the total, so `at` is inside it.
         let len = usize::from(bytes[at]);
         if len < 2 || at + len > total {
             return self.malformed(at);
@@ -2505,6 +2502,8 @@ mod tests {
         assert_eq!((association.class(), association.subclass()), (0x0e, 3));
         assert_eq!((association.protocol(), association.string_index()), (1, 9));
         assert!(association.interfaces().eq([2, 3, 4]));
+        let empty = InterfaceAssociationDescriptor::parse(&[8, 0x0b, 0, 0, 0, 0, 0, 0]).unwrap();
+        assert_eq!(empty.interfaces().next(), None);
         assert_eq!(
             InterfaceAssociationDescriptor::parse(&[8, 0x0b, 0, 1, 0, 0, 0]),
             Err(DescriptorError::Truncated)
@@ -2572,6 +2571,65 @@ mod tests {
                 .map(|interface| interface.unwrap().number())
                 .eq([0, 1])
         );
+        // An association that covers no interface groups nothing.
+        let none = InterfaceAssociationDescriptor::parse(&[8, 0x0b, 0, 0, 0, 0, 0, 0]).unwrap();
+        assert_eq!(
+            interfaces_in_association(&configuration, &none)
+                .unwrap()
+                .count(),
+            0
+        );
+        // A malformed interface beneath the header ends the grouping with its refusal.
+        let mut malformed = configuration;
+        malformed[17] = 8;
+        assert!(
+            interfaces_in_association(&malformed, &association)
+                .unwrap()
+                .next()
+                .is_some_and(|interface| interface.is_err())
+        );
+    }
+
+    /// A companion is read only after an endpoint, and only the first companion after that
+    /// endpoint describes it; a companion before any endpoint and a second companion come to the
+    /// caller whole.
+    #[test]
+    fn a_companion_is_paired_only_with_the_endpoint_just_before_it() {
+        let configuration = [
+            9, 2, 37, 0, 1, 1, 0, 0x80, 50, // configuration
+            9, 4, 0, 0, 1, 0xff, 0, 0, 0, // interface 0
+            7, 5, 0x81, 2, 0, 2, 0, // endpoint 1 IN
+            6, 0x30, 8, 0, 0, 0, // its companion
+            6, 0x30, 9, 0, 0, 0, // a second companion, with no endpoint between
+        ];
+        assert_eq!(configuration.len(), 37);
+        let mut paired = 0;
+        let mut other = 0;
+        for descriptor in ConfigurationWalk::new(&configuration).unwrap() {
+            match descriptor.unwrap() {
+                WalkedDescriptor::EndpointCompanion {
+                    companion_descriptor,
+                    ..
+                } => {
+                    assert_eq!(companion_descriptor.maximum_burst(), 8);
+                    paired += 1;
+                }
+                WalkedDescriptor::Other(bytes) if bytes[1] == 0x30 => other += 1,
+                _ => {}
+            }
+        }
+        assert_eq!((paired, other), (1, 1));
+
+        let configuration = [
+            9, 2, 21, 0, 1, 1, 0, 0x80, 50, // configuration
+            6, 0x30, 8, 0, 0, 0, // a companion before any endpoint
+            6, 0x30, 9, 0, 0, 0, // and another
+        ];
+        assert!(
+            ConfigurationWalk::new(&configuration)
+                .unwrap()
+                .all(|descriptor| matches!(descriptor.unwrap(), WalkedDescriptor::Other(_)))
+        );
     }
 
     /// The BOS parser reads its length and count, its capability walk reads both typed
@@ -2634,6 +2692,37 @@ mod tests {
             Some(Ok(DeviceCapability::Other(bytes))) => assert_eq!(bytes, [2, 0xff]),
             _ => panic!("a descriptor of another type is yielded whole"),
         }
+        // A capability that runs past the total, and a device capability too short for its type.
+        let overrun = [5, 0x0f, 8, 0, 1, 6, 0x10, 2];
+        let bos = BosDescriptor::parse(&overrun).unwrap();
+        assert_eq!(
+            bos.capabilities().next(),
+            Some(Err(BosError::Malformed { offset: 5 }))
+        );
+        let short = [5, 0x0f, 7, 0, 1, 2, 0x10];
+        let bos = BosDescriptor::parse(&short).unwrap();
+        assert_eq!(
+            bos.capabilities().next(),
+            Some(Err(BosError::Malformed { offset: 5 }))
+        );
+        // A device capability this release does not read is yielded whole.
+        let unknown = [5, 0x0f, 9, 0, 1, 4, 0x10, 9, 0];
+        let bos = BosDescriptor::parse(&unknown).unwrap();
+        match bos.capabilities().next() {
+            Some(Ok(DeviceCapability::Other(bytes))) => assert_eq!(bytes, [4, 0x10, 9, 0]),
+            _ => panic!("an unread capability is yielded whole"),
+        }
+        // A SuperSpeed capability whose attributes and least speed are zero.
+        let zero = [5, 0x0f, 15, 0, 1, 10, 0x10, 3, 0, 0, 0, 0, 0, 0, 0];
+        let bos = BosDescriptor::parse(&zero).unwrap();
+        let Some(Ok(DeviceCapability::SuperSpeed(superspeed))) = bos.capabilities().next() else {
+            panic!("a SuperSpeed capability");
+        };
+        assert_eq!(superspeed.attributes(), 0);
+        assert!(!superspeed.supports_link_power_management());
+        assert!(!superspeed.supports_latency_tolerance());
+        assert_eq!(superspeed.minimum_speed(), None);
+        assert!(!superspeed.supports_speed(Speed::Super));
     }
 
     /// Each `BosError` prints one lower-case line, and is a `core::error::Error`.

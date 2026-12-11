@@ -1273,6 +1273,47 @@ mod tests {
         );
     }
 
+    /// **The plan reads the configuration index it is given**, and refuses an index the device
+    /// does not count.
+    #[test]
+    fn the_plan_reads_the_configuration_it_is_given() {
+        let mut two = QEMU_KEYBOARD_DEVICE;
+        two[17] = 2;
+        let Ok(EnumerationProgress::Continue(addressing)) =
+            plan(Speed::Full).with_configuration(1).advance(&two[..8])
+        else {
+            panic!("eight bytes of a device descriptor");
+        };
+        let Ok(EnumerationProgress::Continue(reading)) = addressing.advance(&[]) else {
+            panic!("SET_ADDRESS");
+        };
+        let Ok(EnumerationProgress::Continue(header)) = reading.advance(&two) else {
+            panic!("the whole device descriptor");
+        };
+        assert_eq!(header.step(), EnumerationStep::ReadConfigurationHeader);
+        assert_eq!(header.transfer().setup_packet.value & 0xff, 1);
+        assert_eq!(header.transfer().setup_packet.length, 9);
+
+        let Ok(EnumerationProgress::Continue(addressing)) =
+            plan(Speed::Full).with_configuration(2).advance(&two[..8])
+        else {
+            panic!("eight bytes of a device descriptor");
+        };
+        let Ok(EnumerationProgress::Continue(reading)) = addressing.advance(&[]) else {
+            panic!("SET_ADDRESS");
+        };
+        assert_eq!(
+            reading.advance(&two),
+            Err(EnumerationError {
+                step: EnumerationStep::ReadDeviceDescriptor,
+                kind: EnumerationErrorKind::NoSuchConfiguration {
+                    configuration_index: 2,
+                    configurations: 2,
+                },
+            })
+        );
+    }
+
     /// A header whose `wTotalLength` is shorter than its own length is malformed at offset 0; one
     /// exactly as long as its header is a configuration with nothing beneath it.
     #[test]
@@ -1481,6 +1522,15 @@ mod tests {
                 },
                 "while reading the device descriptor: control packet size code changed from 8 \
                  to 64",
+            ),
+            (
+                EnumerationStep::ReadDeviceDescriptor,
+                EnumerationErrorKind::NoSuchConfiguration {
+                    configuration_index: 2,
+                    configurations: 1,
+                },
+                "while reading the device descriptor: configuration index 2 is not one of the 1 \
+                 the device offers",
             ),
             (
                 EnumerationStep::ReadConfigurationHeader,
