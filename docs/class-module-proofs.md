@@ -1,7 +1,7 @@
 # The class modules' proofs
 
 [The chapter 9 page](chapter-9-proofs.md) lists the eleven proofs about chapter 9. These are the
-other twenty-five, about the class modules. Each holds for every input up to the bound it names. The boot keyboard's and the hub's
+other twenty-seven, about the class modules. Each holds for every input up to the bound it names. The boot keyboard's and the hub's
 are in `src/verification.rs`, the bulk-only transaction's in
 `src/mass_storage/transaction/verification.rs`, and each other later module's in a `verification`
 module at the end of its own file.
@@ -14,7 +14,7 @@ Two are about the boot keyboard's interface match:
 - `two_boot_keyboard_interfaces_are_matched_as_two`: the same fixed 41-byte shape, with every
   `wTotalLength` up to 41 and the buffer cut at every length. The match answers only an endpoint of
   a boot keyboard interface at alternate setting 0, and a refusal names a boot interface the
-  configuration holds. A buffer shorter than its `wTotalLength` is refused as
+  configuration holds. The match refuses a buffer shorter than its `wTotalLength` as
   `DescriptorError::Incomplete`.
 
 Two are about the boot report:
@@ -33,10 +33,13 @@ One is about the boot keyboard's lights:
   number, `set_lights` builds the eight bytes Human Interface Device (HID) 1.11 section 7.2.2
   gives.
 
-Four are about the hub:
+Six are about the hub:
 
 - `the_hub_parsers_are_total`: for every byte string of up to 39 bytes, the hub descriptor, port
   status and hub status parsers never panic. 39 bytes holds the descriptor of a hub of 255 ports.
+- `the_super_speed_hub_parsers_are_total`: for every byte string of up to 39 bytes, the Universal Serial Bus (USB)
+  3 hub descriptor and port status parsers never panic. 39 bytes holds the twelve-byte descriptor and a
+  tail the parser ignores, and it reads a hub of 15 ports whole.
 - `the_status_change_bitmap_names_no_port_past_the_count`: for every hub of up to 15 ports and
   every bitmap of up to 3 bytes, the bitmap reader names no port past the hub's port count. It
   names the hub and the ports in ascending order, each once, and names every bit set in the bitmap.
@@ -50,6 +53,10 @@ Four are about the hub:
   only after a status read showed a device connected to a powered port. By induction every run of
   the plan stays in bounds. The harness does not prove that a run ends, since a hub may report a
   new connection during each reset.
+- `a_super_speed_port_step_is_total_and_stays_in_bounds`: the same for a USB 3 port, from every
+  stage its plan can stand in and for every reply of up to four bytes. Its warm-reset and reset
+  times stay in bounds, it clears a change bit only when the port reported it, and a warm reset
+  follows only a connected, powered port. By induction every run stays in bounds.
 
 Two are about the boot mouse, in `src/boot_mouse.rs`:
 

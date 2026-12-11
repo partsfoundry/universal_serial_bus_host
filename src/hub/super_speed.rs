@@ -1,0 +1,389 @@
+//! The USB 3 hub descriptor's port statuses, link states and requests.
+
+use super::*;
+
+/// **The link state of a USB 3 port**, `wPortStatus` bits 8:5 (USB 3.2 Table 10-10). The states
+/// replace the USB 2.0 suspend bit: a suspended port is in [`LinkState::U3`], and a port resumes
+/// when it returns to [`LinkState::U0`].
+///
+/// A later release may add a state, so a `match` on it ends in a wildcard arm.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum LinkState {
+    /// U0: the link is enabled and carries traffic.
+    U0,
+    /// U1: a low-power state the link enters on its own.
+    U1,
+    /// U2: a deeper low-power state the link enters on its own.
+    U2,
+    /// U3: the link is suspended.
+    U3,
+    /// The port is disabled.
+    Disabled,
+    /// Rx.Detect: the port looks for a receiver on the link.
+    ReceiveDetect,
+    /// The link failed to train and needs a warm reset.
+    Inactive,
+    /// Polling: the link is training.
+    Polling,
+    /// Recovery: the link is recovering.
+    Recovery,
+    /// Hot Reset: the port is in a hot reset.
+    HotReset,
+    /// Compliance Mode: the port is in the compliance test mode.
+    ComplianceMode,
+    /// Loopback: the port is in the loopback test mode.
+    Loopback,
+    /// Resume: the port is driving a resume.
+    Resume,
+}
+
+impl LinkState {
+    /// The state's four bits, `wPortStatus` bits 8:5 (USB 3.2 Table 10-10).
+    pub(crate) const fn code(self) -> u8 {
+        match self {
+            LinkState::U0 => 0,
+            LinkState::U1 => 1,
+            LinkState::U2 => 2,
+            LinkState::U3 => 3,
+            LinkState::Disabled => 4,
+            LinkState::ReceiveDetect => 5,
+            LinkState::Inactive => 6,
+            LinkState::Polling => 7,
+            LinkState::Recovery => 8,
+            LinkState::HotReset => 9,
+            LinkState::ComplianceMode => 10,
+            LinkState::Loopback => 11,
+            LinkState::Resume => 15,
+        }
+    }
+
+    /// The state a four-bit field names, or `None` for the reserved states 12, 13 and 14.
+    pub(crate) const fn from_code(code: u8) -> Option<LinkState> {
+        Some(match code {
+            0 => LinkState::U0,
+            1 => LinkState::U1,
+            2 => LinkState::U2,
+            3 => LinkState::U3,
+            4 => LinkState::Disabled,
+            5 => LinkState::ReceiveDetect,
+            6 => LinkState::Inactive,
+            7 => LinkState::Polling,
+            8 => LinkState::Recovery,
+            9 => LinkState::HotReset,
+            10 => LinkState::ComplianceMode,
+            11 => LinkState::Loopback,
+            15 => LinkState::Resume,
+            _ => return None,
+        })
+    }
+
+    /// Whether the link is suspended (U3).
+    #[must_use]
+    pub const fn is_suspended(self) -> bool {
+        matches!(self, LinkState::U3)
+    }
+
+    /// Whether a port in this state needs a warm reset before a hot reset: U3, the inactive state,
+    /// Compliance Mode or Loopback, as FreeBSD's `usbd_req_warm_reset_port` reads the state
+    /// (`sys/dev/usb/usb_request.c`).
+    pub(crate) const fn requires_warm_reset(self) -> bool {
+        matches!(
+            self,
+            LinkState::U3 | LinkState::Inactive | LinkState::ComplianceMode | LinkState::Loopback
+        )
+    }
+}
+
+/// **A change bit of a USB 3 port** (USB 3.2 Table 10-11): each stays set until the host clears
+/// it with [`clear_super_speed_port_change`]. A later release may add a change, so a `match` on it
+/// ends in a wildcard arm.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum SuperSpeedPortChange {
+    /// `C_PORT_CONNECTION`, bit 0: a device was plugged in or unplugged.
+    Connection,
+    /// `C_PORT_ENABLE`, bit 1: the hub disabled the port because of an error on it.
+    Enable,
+    /// `C_PORT_OVER_CURRENT`, bit 3: the port's over-current state changed.
+    OverCurrent,
+    /// `C_PORT_RESET`, bit 4: the port finished its reset.
+    Reset,
+    /// `C_BH_PORT_RESET`, bit 5: the port finished a warm reset.
+    WarmReset,
+    /// `C_PORT_LINK_STATE`, bit 6: the link entered another state, such as U3, resume or
+    /// the inactive state.
+    LinkState,
+    /// `C_PORT_CONFIG_ERROR`, bit 7: the port met a configuration error.
+    ConfigurationError,
+}
+
+impl SuperSpeedPortChange {
+    /// Every change this release reads, in bit order, for
+    /// [`SuperSpeedPortStatus::changes`].
+    pub(crate) const DEFINED: [SuperSpeedPortChange; 7] = [
+        SuperSpeedPortChange::Connection,
+        SuperSpeedPortChange::Enable,
+        SuperSpeedPortChange::OverCurrent,
+        SuperSpeedPortChange::Reset,
+        SuperSpeedPortChange::WarmReset,
+        SuperSpeedPortChange::LinkState,
+        SuperSpeedPortChange::ConfigurationError,
+    ];
+
+    /// The change's bit in `wPortChange` (USB 3.2 Table 10-11).
+    pub(crate) const fn bit(self) -> u16 {
+        match self {
+            SuperSpeedPortChange::Connection => 0x0001,
+            SuperSpeedPortChange::Enable => 0x0002,
+            SuperSpeedPortChange::OverCurrent => 0x0008,
+            SuperSpeedPortChange::Reset => 0x0010,
+            SuperSpeedPortChange::WarmReset => 0x0020,
+            SuperSpeedPortChange::LinkState => 0x0040,
+            SuperSpeedPortChange::ConfigurationError => 0x0080,
+        }
+    }
+
+    /// The feature selector that clears it (USB 3.2 Table 10-7).
+    const fn selector(self) -> u16 {
+        match self {
+            SuperSpeedPortChange::Connection => 16,
+            SuperSpeedPortChange::Enable => 17,
+            SuperSpeedPortChange::OverCurrent => 19,
+            SuperSpeedPortChange::Reset => 20,
+            SuperSpeedPortChange::WarmReset => 29,
+            SuperSpeedPortChange::LinkState => 25,
+            SuperSpeedPortChange::ConfigurationError => 26,
+        }
+    }
+}
+
+/// **A USB 3 port's status and changes**, the reply to [`get_port_status`] (USB 3.2 section
+/// 10.16.2.6, Tables 10-10 and 10-11). Only [`SuperSpeedPortStatus::parse`] builds one, so no
+/// reserved bit is set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SuperSpeedPortStatus {
+    /// `wPortStatus`.
+    status: u16,
+    /// `wPortChange`.
+    change: u16,
+}
+
+impl SuperSpeedPortStatus {
+    /// Parse the four bytes of a `GET_STATUS` reply for a USB 3 port. A longer buffer is accepted
+    /// and its tail ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`StatusReplyError::Truncated`] when `bytes` holds fewer than [`STATUS_REPLY_BYTES`] bytes,
+    /// [`StatusReplyError::ReservedBits`] when `wPortStatus` sets bit 13, 14 or 15 or `wPortChange`
+    /// sets bit 2 or a bit above 7, and [`StatusReplyError::ReservedLinkState`] when bits 8:5 hold
+    /// 12, 13 or 14.
+    ///
+    /// # Examples
+    ///
+    /// Port 4 of a four-port hub, with a device connected and enabled in U0 (USB 3.2 Table 10-10):
+    ///
+    /// ```
+    /// use universal_serial_bus_host::hub::{LinkState, SuperSpeedPortStatus};
+    ///
+    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// let port = SuperSpeedPortStatus::parse(&[0x03, 0x02, 0, 0])?;
+    /// assert!(port.is_connected() && port.is_enabled() && port.is_powered());
+    /// assert_eq!(port.link_state(), LinkState::U0);
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn parse(bytes: &[u8]) -> Result<SuperSpeedPortStatus, StatusReplyError> {
+        let (status, change) = status_words(
+            bytes,
+            SUPER_SPEED_PORT_STATUS_DEFINED,
+            SUPER_SPEED_PORT_CHANGE_DEFINED,
+        )?;
+        let code = ((status & SUPER_SPEED_PORT_LINK_STATE) >> 5) as u8;
+        if LinkState::from_code(code).is_none() {
+            return Err(StatusReplyError::ReservedLinkState { link_state: code });
+        }
+        Ok(SuperSpeedPortStatus { status, change })
+    }
+
+    /// Whether a device is plugged into the port (Current Connect Status, bit 0).
+    pub const fn is_connected(&self) -> bool {
+        self.status & PORT_CONNECTION != 0
+    }
+
+    /// Whether the port is enabled and carries traffic (bit 1).
+    pub const fn is_enabled(&self) -> bool {
+        self.status & PORT_ENABLE != 0
+    }
+
+    /// Whether the port is over its current limit (bit 3).
+    pub const fn is_over_current(&self) -> bool {
+        self.status & PORT_OVER_CURRENT != 0
+    }
+
+    /// Whether the port is being reset (bit 4). The bit clears, and
+    /// [`SuperSpeedPortChange::Reset`] is set, when the reset finishes.
+    pub const fn is_resetting(&self) -> bool {
+        self.status & PORT_RESET != 0
+    }
+
+    /// Whether the port is powered (Port Power, bit 9).
+    pub const fn is_powered(&self) -> bool {
+        self.status & SUPER_SPEED_PORT_POWER != 0
+    }
+
+    /// The link state, `wPortStatus` bits 8:5 (USB 3.2 Table 10-10).
+    pub const fn link_state(&self) -> LinkState {
+        match LinkState::from_code(((self.status & SUPER_SPEED_PORT_LINK_STATE) >> 5) as u8) {
+            Some(state) => state,
+            // `parse` refuses the reserved states, so a constructed value never holds one.
+            None => LinkState::U0,
+        }
+    }
+
+    /// Whether the link is suspended, which for a USB 3 port is [`LinkState::U3`].
+    pub const fn is_suspended(&self) -> bool {
+        self.link_state().is_suspended()
+    }
+
+    /// The speed of the device on the port: `Super` when the port is enabled, since every USB 3
+    /// speed enumerates as [`Speed::Super`]. `None` when no enabled device is connected.
+    pub const fn speed(&self) -> Option<Speed> {
+        if self.is_connected() && self.is_enabled() {
+            Some(Speed::Super)
+        } else {
+            None
+        }
+    }
+
+    /// Whether `change` is set in `wPortChange`.
+    pub const fn has_changed(&self, change: SuperSpeedPortChange) -> bool {
+        self.change & change.bit() != 0
+    }
+
+    /// Every change set in `wPortChange`, in bit order. A host clears each with
+    /// [`clear_super_speed_port_change`] once it has acted on it.
+    pub fn changes(&self) -> impl Iterator<Item = SuperSpeedPortChange> + use<> {
+        let port = *self;
+        SuperSpeedPortChange::DEFINED
+            .into_iter()
+            .filter(move |change| port.has_changed(*change))
+    }
+
+    /// The whole status word, `wPortStatus`, as the hub sent it. No reserved bit is set.
+    #[doc(alias = "wPortStatus")]
+    pub const fn status_word(&self) -> u16 {
+        self.status
+    }
+
+    /// The whole change word, `wPortChange`, as the hub sent it. No reserved bit is set.
+    #[doc(alias = "wPortChange")]
+    pub const fn change_word(&self) -> u16 {
+        self.change
+    }
+}
+
+/// **`GetHubDescriptor` of a USB 3 hub, at most `length` bytes** (USB 3.2 section 10.16.2.5): the
+/// same class request as [`get_hub_descriptor`], with the USB 3 hub descriptor's type in
+/// `wValue`. [`SUPER_SPEED_HUB_DESCRIPTOR_BYTES`] holds the descriptor of any USB 3 hub.
+///
+/// # Examples
+///
+/// ```
+/// use universal_serial_bus_host::hub::{SUPER_SPEED_HUB_DESCRIPTOR_BYTES, get_super_speed_hub_descriptor};
+///
+/// assert_eq!(
+///     get_super_speed_hub_descriptor(SUPER_SPEED_HUB_DESCRIPTOR_BYTES as u16).to_le_bytes(),
+///     [0xa0, 6, 0, 0x2a, 0, 0, 12, 0]
+/// );
+/// ```
+#[doc(alias = "GetHubDescriptor")]
+pub const fn get_super_speed_hub_descriptor(length: u16) -> SetupPacket {
+    SetupPacket {
+        request_type: to_hub(Direction::DeviceToHost),
+        request: GET_DESCRIPTOR,
+        value: (SUPER_SPEED_HUB_DESCRIPTOR_TYPE as u16) << 8,
+        index: 0,
+        length,
+    }
+}
+
+/// **`SetPortFeature(PORT_LINK_STATE)` on a USB 3 `port`** (USB 3.2 section 10.16.2.10): asks
+/// the hub to drive the link into `state`. The state goes in the high byte of `wIndex`: U3
+/// suspends the port, and U0 starts a resume from U3.
+///
+/// # Examples
+///
+/// A host suspending port 2, then resuming it:
+///
+/// ```
+/// use core::num::NonZeroU8;
+/// use universal_serial_bus_host::hub::{LinkState, set_port_link_state};
+///
+/// let port = NonZeroU8::new(2).unwrap();
+/// assert_eq!(
+///     set_port_link_state(port, LinkState::U3).to_le_bytes(),
+///     [0x23, 3, 5, 0, 2, 3, 0, 0]
+/// );
+/// assert_eq!(
+///     set_port_link_state(port, LinkState::U0).to_le_bytes(),
+///     [0x23, 3, 5, 0, 2, 0, 0, 0]
+/// );
+/// ```
+#[doc(alias = "SetPortFeature")]
+#[doc(alias = "PORT_LINK_STATE")]
+pub const fn set_port_link_state(port: NonZeroU8, state: LinkState) -> SetupPacket {
+    SetupPacket {
+        request_type: to_port(Direction::HostToDevice),
+        request: SET_FEATURE,
+        value: PORT_LINK_STATE_SELECTOR,
+        index: (port.get() as u16) | ((state.code() as u16) << 8),
+        length: 0,
+    }
+}
+
+/// **`SetPortFeature(BH_PORT_RESET)` on a USB 3 `port`** (USB 3.2 section 10.16.2.12): starts a
+/// warm reset. The hub ends it, sets [`SuperSpeedPortChange::WarmReset`] and retrains the link.
+/// U3, the inactive state, Compliance Mode and Loopback need one before a hot reset
+/// ([`set_port_reset`]).
+///
+/// # Examples
+///
+/// ```
+/// use core::num::NonZeroU8;
+/// use universal_serial_bus_host::hub::set_port_warm_reset;
+///
+/// let port = NonZeroU8::new(2).unwrap();
+/// assert_eq!(set_port_warm_reset(port).to_le_bytes(), [0x23, 3, 28, 0, 2, 0, 0, 0]);
+/// ```
+#[doc(alias = "SetPortFeature")]
+#[doc(alias = "BH_PORT_RESET")]
+pub const fn set_port_warm_reset(port: NonZeroU8) -> SetupPacket {
+    set_port_feature(port, WARM_PORT_RESET_SELECTOR)
+}
+
+/// **`ClearPortFeature` of a USB 3 change bit on `port`** (USB 3.2 section 10.16.2.7):
+/// acknowledges `change`, so the hub stops reporting it.
+///
+/// # Examples
+///
+/// Acknowledge port 3's link-state change:
+///
+/// ```
+/// use core::num::NonZeroU8;
+/// use universal_serial_bus_host::hub::{SuperSpeedPortChange, clear_super_speed_port_change};
+///
+/// let port = NonZeroU8::new(3).unwrap();
+/// assert_eq!(
+///     clear_super_speed_port_change(port, SuperSpeedPortChange::LinkState).to_le_bytes(),
+///     [0x23, 1, 25, 0, 3, 0, 0, 0]
+/// );
+/// ```
+#[doc(alias = "ClearPortFeature")]
+pub const fn clear_super_speed_port_change(
+    port: NonZeroU8,
+    change: SuperSpeedPortChange,
+) -> SetupPacket {
+    clear_port_feature(port, change.selector())
+}
