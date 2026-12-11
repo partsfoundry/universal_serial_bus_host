@@ -7,10 +7,10 @@ Expected to fail: the harness's clear to send assertion. Kani 0.68.0 describes i
 of that assertion.
 
 diff --git a/src/vendor_serial/ftdi.rs b/src/vendor_serial/ftdi.rs
-index da9fb3e..16b3229 100644
+index 8c1ec02..f79023d 100644
 --- a/src/vendor_serial/ftdi.rs
 +++ b/src/vendor_serial/ftdi.rs
-@@ -671,7 +671,7 @@ impl Status {
+@@ -671,7 +671,7 @@
      /// Whether clear to send was asserted.
      #[must_use]
      pub const fn has_clear_to_send(&self) -> bool {

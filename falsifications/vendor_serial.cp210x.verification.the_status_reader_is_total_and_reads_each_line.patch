@@ -7,10 +7,10 @@ Expected to fail: the harness's `"no reserved bit"` assertion. Kani 0.68.0 descr
 line of that assertion.
 
 diff --git a/src/vendor_serial/cp210x.rs b/src/vendor_serial/cp210x.rs
-index 9805df5..8d88bd0 100644
+index eace345..88764d6 100644
 --- a/src/vendor_serial/cp210x.rs
 +++ b/src/vendor_serial/cp210x.rs
-@@ -688,7 +688,7 @@ impl ModemStatus {
+@@ -698,7 +698,7 @@
                  received_length_bytes: bytes.len(),
              });
          };

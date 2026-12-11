@@ -7,10 +7,10 @@ Expected to fail: the harness's `"the 48 MHz table"` assertion. Kani 0.68.0 desc
 its placeholder for a message it cannot format, at the line of that assertion.
 
 diff --git a/src/vendor_serial/ftdi.rs b/src/vendor_serial/ftdi.rs
-index da9fb3e..7a4f7dc 100644
+index 8c1ec02..b525410 100644
 --- a/src/vendor_serial/ftdi.rs
 +++ b/src/vendor_serial/ftdi.rs
-@@ -521,7 +521,7 @@ pub fn divisor(chip: Chip, bits_per_second: u32) -> Result<BaudDivisor, FtdiErro
+@@ -521,7 +521,7 @@
      }
      let speed = u64::from(bits_per_second);
      match chip {

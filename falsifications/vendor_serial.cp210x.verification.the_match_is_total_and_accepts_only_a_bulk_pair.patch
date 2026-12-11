@@ -7,10 +7,10 @@ Expected to fail: the harness's interface assertion. Kani 0.68.0 describes it at
 that assertion.
 
 diff --git a/src/vendor_serial/cp210x.rs b/src/vendor_serial/cp210x.rs
-index 9805df5..7d8970d 100644
+index eace345..10e4762 100644
 --- a/src/vendor_serial/cp210x.rs
 +++ b/src/vendor_serial/cp210x.rs
-@@ -769,7 +769,7 @@ pub fn find(vendor_id: u16, product_id: u16, configuration: &[u8]) -> Result<Ser
+@@ -779,7 +779,7 @@
      };
      Ok(Serial {
          configuration: found.configuration(),

@@ -7,10 +7,10 @@ Expected to fail: the harness's `RECEIVE_ENABLE_MASK` assertion. Kani 0.68.0 des
 line of that assertion.
 
 diff --git a/src/vendor_serial/ch34x.rs b/src/vendor_serial/ch34x.rs
-index 6efe945..d169d1b 100644
+index cc9741e..3302090 100644
 --- a/src/vendor_serial/ch34x.rs
 +++ b/src/vendor_serial/ch34x.rs
-@@ -501,8 +501,7 @@ fn line_control_value(settings: &LineSettings) -> Result<u8, Ch34xError> {
+@@ -492,8 +492,7 @@
          }
      };
      Ok(
