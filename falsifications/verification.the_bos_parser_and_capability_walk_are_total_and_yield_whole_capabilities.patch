@@ -7,12 +7,12 @@ walk past the BOS, and the slice it hands the caller reads out of bounds.
 Expected to fail: the harness's "inside the total" assertion, or the slice it makes.
 
 diff --git a/src/descriptor.rs b/src/descriptor.rs
-index effb393..a880070 100644
+index fb2b937..b3d1995 100644
 --- a/src/descriptor.rs
 +++ b/src/descriptor.rs
-@@ -1878,7 +1878,7 @@ impl<'a> Iterator for DeviceCapabilities<'a> {
-             return self.malformed(0);
+@@ -1875,7 +1875,7 @@ impl<'a> Iterator for DeviceCapabilities<'a> {
          }
+         // `parse` refused a header whose `bLength` runs past the total, so `at` is inside it.
          let len = usize::from(bytes[at]);
 -        if len < 2 || at + len > total {
 +        if len < 2 {
