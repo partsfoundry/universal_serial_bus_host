@@ -1,0 +1,21 @@
+Falsifies `universal_serial_bus_host::vendor_serial::ftdi::verification::the_line_settings_and_requests_are_laid_out_as_an232b_zero_five`.
+
+The defect: `SET_DATA` moves the parity from bits 10:8 to bits 9:7, where the chip reads them as
+part of the data bits.
+
+Expected to fail: the harness's `"the parity"` assertion. Kani 0.68.0 describes it with its
+placeholder for a message it cannot format, at the line of that assertion.
+
+diff --git a/src/vendor_serial/ftdi.rs b/src/vendor_serial/ftdi.rs
+index da9fb3e..30f8b1e 100644
+--- a/src/vendor_serial/ftdi.rs
++++ b/src/vendor_serial/ftdi.rs
+@@ -566,7 +566,7 @@ fn data_value(settings: &LineSettings) -> u16 {
+         StopBits::OneAndAHalf => 1,
+         StopBits::Two => 2,
+     };
+-    u16::from(settings.data_bits()) | (parity << 8) | (stop_bits << 11)
++    u16::from(settings.data_bits()) | (parity << 7) | (stop_bits << 11)
+ }
+ 
+ /// **The handshake a channel runs**, the `wIndex` high byte of `FTDI_SIO_SET_FLOW_CTRL`.

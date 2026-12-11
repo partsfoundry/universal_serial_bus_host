@@ -1,0 +1,21 @@
+Falsifies `universal_serial_bus_host::vendor_serial::cp210x::verification::the_line_control_and_requests_are_laid_out_as_the_part_takes_them`.
+
+The defect: `SET_LINE_CTL` moves the data bits from bits 11:8 to bits 10:7, where the part reads
+them as parity and stop bits.
+
+Expected to fail: the harness's data bits assertion. Kani 0.68.0 describes it at the line of
+that assertion.
+
+diff --git a/src/vendor_serial/cp210x.rs b/src/vendor_serial/cp210x.rs
+index 9805df5..bbb46b2 100644
+--- a/src/vendor_serial/cp210x.rs
++++ b/src/vendor_serial/cp210x.rs
+@@ -446,7 +446,7 @@ fn line_control_value(settings: &LineSettings) -> u16 {
+         StopBits::OneAndAHalf => 0x0001,
+         StopBits::Two => 0x0002,
+     };
+-    (u16::from(settings.data_bits()) << 8) | parity | stop_bits
++    (u16::from(settings.data_bits()) << 7) | parity | stop_bits
+ }
+ 
+ /// **The 16 bytes of `GET_FLOW` and `SET_FLOW`**, which state the handshake, the control lines,

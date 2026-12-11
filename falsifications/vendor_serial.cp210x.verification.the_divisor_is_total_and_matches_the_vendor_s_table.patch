@@ -1,0 +1,22 @@
+Falsifies `universal_serial_bus_host::vendor_serial::cp210x::verification::the_divisor_is_total_and_matches_the_vendor_s_table`.
+
+The defect: the divisor truncates instead of rounding to the nearest integer, so a rate between
+two exact divisors takes the lower one even when the higher is nearer.
+
+Expected to fail: the harness's `"the rounded quotient"` assertion. Kani 0.68.0 describes it at
+the line of that assertion.
+
+diff --git a/src/vendor_serial/cp210x.rs b/src/vendor_serial/cp210x.rs
+index 9805df5..9b9b2f7 100644
+--- a/src/vendor_serial/cp210x.rs
++++ b/src/vendor_serial/cp210x.rs
+@@ -371,8 +371,7 @@ pub fn divisor(bits_per_second: u32) -> Result<u16, Cp210xError> {
+     if bits_per_second == 0 || bits_per_second > BAUD_RATE_GENERATOR_HERTZ {
+         return Err(Cp210xError::NoBaudDivisor { bits_per_second });
+     }
+-    let divisor = (u64::from(BAUD_RATE_GENERATOR_HERTZ) + u64::from(bits_per_second) / 2)
+-        / u64::from(bits_per_second);
++    let divisor = u64::from(BAUD_RATE_GENERATOR_HERTZ) / u64::from(bits_per_second);
+     u16::try_from(divisor).map_err(|_| Cp210xError::NoBaudDivisor { bits_per_second })
+ }
+ 

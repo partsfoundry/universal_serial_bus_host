@@ -1,0 +1,21 @@
+Falsifies `universal_serial_bus_host::vendor_serial::cp210x::verification::the_line_settings_refuse_an_undefined_data_bit_count`.
+
+The defect: the shared line settings accept nine data bits, which none of the three vendor
+families defines.
+
+Expected to fail: the harness's `(5..=8).contains(&data_bits)` assertion. Kani 0.68.0 describes
+it at the line of that assertion.
+
+diff --git a/src/vendor_serial.rs b/src/vendor_serial.rs
+index 0deefbf..5fd29fd 100644
+--- a/src/vendor_serial.rs
++++ b/src/vendor_serial.rs
+@@ -145,7 +145,7 @@ impl LineSettings {
+         stop_bits: StopBits,
+     ) -> Result<LineSettings, LineSettingsError> {
+         match data_bits {
+-            5..=8 => Ok(LineSettings {
++            5..=9 => Ok(LineSettings {
+                 data_bits,
+                 parity,
+                 stop_bits,

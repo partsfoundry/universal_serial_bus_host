@@ -1,0 +1,21 @@
+Falsifies `universal_serial_bus_host::vendor_serial::cp210x::verification::the_status_reader_is_total_and_reads_each_line`.
+
+The defect: the modem status parser accepts bit 2, which the part leaves reserved, so a byte
+that sets it reads as a status.
+
+Expected to fail: the harness's `"no reserved bit"` assertion. Kani 0.68.0 describes it at the
+line of that assertion.
+
+diff --git a/src/vendor_serial/cp210x.rs b/src/vendor_serial/cp210x.rs
+index 9805df5..8d88bd0 100644
+--- a/src/vendor_serial/cp210x.rs
++++ b/src/vendor_serial/cp210x.rs
+@@ -688,7 +688,7 @@ impl ModemStatus {
+                 received_length_bytes: bytes.len(),
+             });
+         };
+-        if status & 0x0c != 0 {
++        if status & 0x08 != 0 {
+             return Err(ModemStatusError::ReservedBits { status });
+         }
+         Ok(ModemStatus { status })

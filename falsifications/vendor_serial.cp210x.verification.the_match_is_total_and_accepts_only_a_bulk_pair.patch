@@ -1,0 +1,21 @@
+Falsifies `universal_serial_bus_host::vendor_serial::cp210x::verification::the_match_is_total_and_accepts_only_a_bulk_pair`.
+
+The defect: the found interface's number is one higher than the interface descriptor's, so every
+request carries the wrong `wIndex`.
+
+Expected to fail: the harness's interface assertion. Kani 0.68.0 describes it at the line of
+that assertion.
+
+diff --git a/src/vendor_serial/cp210x.rs b/src/vendor_serial/cp210x.rs
+index 9805df5..7d8970d 100644
+--- a/src/vendor_serial/cp210x.rs
++++ b/src/vendor_serial/cp210x.rs
+@@ -769,7 +769,7 @@ pub fn find(vendor_id: u16, product_id: u16, configuration: &[u8]) -> Result<Ser
+     };
+     Ok(Serial {
+         configuration: found.configuration(),
+-        interface: found.interface(),
++        interface: found.interface() + 1,
+         bulk_in_endpoint: found.bulk_in_endpoint(),
+         bulk_in_maximum_packet_size_bytes: found.bulk_in_maximum_packet_size_bytes(),
+         bulk_out_endpoint: found.bulk_out_endpoint(),

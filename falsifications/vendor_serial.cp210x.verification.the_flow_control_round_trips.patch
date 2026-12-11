@@ -1,0 +1,21 @@
+Falsifies `universal_serial_bus_host::vendor_serial::cp210x::verification::the_flow_control_round_trips`.
+
+The defect: the XON limit is written one byte early in the 16-byte block, so it lands in the
+flow replace word and the block no longer round trips.
+
+Expected to fail: the harness's XON limit assertion after the parse. Kani 0.68.0 describes it at
+the line of that assertion.
+
+diff --git a/src/vendor_serial/cp210x.rs b/src/vendor_serial/cp210x.rs
+index 9805df5..93f0e80 100644
+--- a/src/vendor_serial/cp210x.rs
++++ b/src/vendor_serial/cp210x.rs
+@@ -582,7 +582,7 @@ impl FlowControl {
+         let mut bytes = [0u8; FLOW_CONTROL_BYTES];
+         bytes[0..4].copy_from_slice(&self.control_handshake.to_le_bytes());
+         bytes[4..8].copy_from_slice(&self.flow_replace.to_le_bytes());
+-        bytes[8..12].copy_from_slice(&self.xon_limit.to_le_bytes());
++        bytes[7..11].copy_from_slice(&self.xon_limit.to_le_bytes());
+         bytes[12..16].copy_from_slice(&self.xoff_limit.to_le_bytes());
+         bytes
+     }

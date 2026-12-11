@@ -1,0 +1,21 @@
+Falsifies `universal_serial_bus_host::vendor_serial::ftdi::verification::the_status_reader_is_total_and_reads_the_two_leading_bytes`.
+
+The defect: `has_clear_to_send` reads the data set ready bit, `0x20`, where AN232B-05 puts clear
+to send in `0x10`.
+
+Expected to fail: the harness's clear to send assertion. Kani 0.68.0 describes it at the line
+of that assertion.
+
+diff --git a/src/vendor_serial/ftdi.rs b/src/vendor_serial/ftdi.rs
+index da9fb3e..16b3229 100644
+--- a/src/vendor_serial/ftdi.rs
++++ b/src/vendor_serial/ftdi.rs
+@@ -671,7 +671,7 @@ impl Status {
+     /// Whether clear to send was asserted.
+     #[must_use]
+     pub const fn has_clear_to_send(&self) -> bool {
+-        self.modem_status & CLEAR_TO_SEND_MASK != 0
++        self.modem_status & DATA_SET_READY_MASK != 0
+     }
+ 
+     /// Whether data set ready was asserted.
