@@ -1,0 +1,20 @@
+Falsifies `universal_serial_bus_host::verification::a_super_speed_port_step_is_total_and_stays_in_bounds`.
+
+The defect: the plan gives up on a warm reset only after its time passes the timeout rather than
+when it reaches it, so it waits one more poll, past the 1000 milliseconds it promises.
+
+Expected to fail: the harness's `assert!(stage_in_bounds(next.kind, next.stage), ...)`.
+
+diff --git a/src/hub.rs b/src/hub.rs
+index 1329f90..86454d0 100644
+--- a/src/hub.rs
++++ b/src/hub.rs
+@@ -1853,7 +1853,7 @@ fn decide(
+                 // FreeBSD's usbd_req_warm_reset_port clears C_BH_PORT_RESET and then performs the
+                 // hot reset, so the plan goes on to it.
+                 next(Stage::Reset)
+-            } else if elapsed >= WARM_RESET_TIMEOUT_MILLISECONDS {
++            } else if elapsed > WARM_RESET_TIMEOUT_MILLISECONDS {
+                 Err(PortConnectionError::WarmResetTimedOut)
+             } else {
+                 next(Stage::Wait {
