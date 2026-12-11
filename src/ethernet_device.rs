@@ -1313,7 +1313,6 @@ mod verification {
             Ok(Notification::ConnectionSpeedChange(change)) => {
                 assert!(ConnectionSpeedChange::parse(&bytes[..len]) == Ok(change));
             }
-            Ok(_) => {}
             Err(_) => {
                 assert!(
                     connection.is_err() && change.is_err(),

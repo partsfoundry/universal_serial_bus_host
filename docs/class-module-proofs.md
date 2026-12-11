@@ -149,12 +149,13 @@ Three are about an Ethernet function, in `src/ethernet_device.rs`:
 Three are about a 16-bit transfer block, in `src/ethernet_device/ntb16.rs`:
 
 - `the_ntb16_header_round_trips`: for every sequence number, block length and pointer offset, the
-  twelve bytes `Ntb16Header::to_le_bytes` writes parse back to the same header, and a shorter
-  string is refused.
+  twelve bytes `Ntb16Header::to_le_bytes` writes parse back to the same header, and it refuses a
+  shorter string.
 - `the_ntb16_reader_is_total_and_accepts_only_inside_the_block`: for every 32-byte block, whose
-  signatures and one pointer are fixed, and every prefix of one, `Ntb16::parse` never panics. Every
+  signatures and one pointer the harness fixes, and every prefix of one, `Ntb16::parse` never
+  panics. Every
   datagram it answers starts after its pointer, on a four-byte boundary, and ends inside the
   block's own length.
 - `the_ntb16_builder_lays_out_a_block_the_reader_accepts`: for every sequence number, `build_ntb16`
   never panics on a four-byte frame in a 48-byte buffer, and the block it builds parses back with
-  the same sequence number and the frame it was given.
+  the same sequence number and the frame the harness gave it.
