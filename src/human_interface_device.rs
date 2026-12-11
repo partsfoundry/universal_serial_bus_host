@@ -1506,8 +1506,8 @@ mod verification {
     use super::{
         FieldKind, ItemType, MAXIMUM_COLLECTION_DEPTH, MAXIMUM_SAVED_GLOBAL_STATES,
         MAXIMUM_VALUE_BITS, MainItem, PendingUsage, ReportDescriptorError, ReportField,
-        ReportFieldPosition, ReportFields, ReportValueError, Usage, Usages,
-        find_human_interface_device, items, main_items,
+        ReportFieldPosition, ReportFields, Usage, Usages, find_human_interface_device, items,
+        main_items,
     };
 
     /// Falsification: replayable `falsifications/human_interface_device.verification.the_human_interface_device_match_is_total_and_accepts_only_an_interrupt_in.patch`
