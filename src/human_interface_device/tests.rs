@@ -783,9 +783,12 @@ fn refusals_print_one_line_naming_their_place() {
     }
 }
 
-/// A positioned field's values, read to the end.
+/// A positioned field's values, read to the end. The length bounds the read, so a broken
+/// iterator that never ends fails on a value rather than running forever.
 fn values(position: &super::ReportFieldPosition<'_>, report: &[u8]) -> Vec<i64> {
-    position.values(report).unwrap().collect()
+    let mut read = position.values(report).unwrap();
+    let count = read.len();
+    (0..count).map(|_| read.next().unwrap()).collect()
 }
 
 /// The first input field of a descriptor that must parse.
@@ -812,6 +815,10 @@ fn the_mouse_report_layout_packs_buttons_padding_and_motion() {
     assert_eq!(values(&positions[2], &[0x00, 0x05, 0xfd, 0x00]), [5, -3, 0]);
     // The five buttons are 1-bit unsigned values, bit 0 first.
     assert_eq!(values(&positions[0], &[0x15, 0, 0, 0]), [1, 0, 1, 0, 1]);
+    let mut buttons = positions[0].values(&[0x15, 0, 0, 0]).unwrap();
+    assert_eq!(buttons.len(), 5);
+    assert_eq!(buttons.next(), Some(1));
+    assert_eq!(buttons.len(), 4);
 }
 
 #[test]
@@ -834,6 +841,13 @@ fn each_report_id_has_a_layout_of_its_own_and_goes_on_from_where_it_stopped() {
         .unwrap()
         .unwrap();
     assert_eq!(values(&first, &[1, 0x11, 0x22, 0x33]), [0x11, 0x22]);
+    assert_eq!(
+        first.values(&[1, 0x11]).unwrap_err(),
+        ReportValueError::ReportTooShort {
+            received_bytes: 2,
+            needed_bytes: 3,
+        }
+    );
     assert_eq!(
         first.values(&[2, 0x11, 0x22, 0x33]).unwrap_err(),
         ReportValueError::WrongReportId {

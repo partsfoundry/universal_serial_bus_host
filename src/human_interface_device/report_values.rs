@@ -71,7 +71,9 @@ impl<'a> ReportFieldPosition<'a> {
     ///     .nth(2)
     ///     .expect("the third input field");
     /// assert_eq!(motion.bit_offset(), 8);
-    /// let values: Vec<i64> = motion.values(&[0x00, 0x05, 0xfd, 0x00])?.collect();
+    /// let motion_values = motion.values(&[0x00, 0x05, 0xfd, 0x00])?;
+    /// assert_eq!(motion_values.len(), 3);
+    /// let values: Vec<i64> = motion_values.take(3).collect();
     /// assert_eq!(values, [5, -3, 0]);
     /// # Ok(())
     /// # }

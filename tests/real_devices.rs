@@ -438,14 +438,15 @@ fn every_fixture_report_layout_packs_and_reads_a_report_of_its_shape() {
             }
             report.extend((0..payload_bytes).map(|index| (index as u8).wrapping_mul(37) ^ 0xa5));
             for position in positions {
-                let values = position
+                let mut values = position
                     .values(&report)
                     .expect("the report is exactly the layout's size");
-                assert_eq!(
-                    values.len(),
-                    usize::try_from(position.field().report_count()).expect("a count")
-                );
-                for _ in values {}
+                let count = usize::try_from(position.field().report_count()).expect("a count");
+                assert_eq!(values.len(), count);
+                for _ in 0..count {
+                    assert!(values.next().is_some());
+                }
+                assert!(values.next().is_none());
             }
         }
     }
