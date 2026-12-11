@@ -320,7 +320,7 @@ impl Serial {
         self.request_with_direction(
             Direction::DeviceToHost,
             READ_REGISTERS,
-            u16::from(STATUS_1_REGISTER) | (u16::from(STATUS_2_REGISTER) << 8),
+            u16::from(STATUS_1_REGISTER) + (u16::from(STATUS_2_REGISTER) << 8),
             0,
             REGISTER_STATUS_BYTES as u16,
         )
@@ -337,8 +337,8 @@ impl Serial {
     ) -> SetupPacket {
         self.request(
             WRITE_REGISTERS,
-            u16::from(register_1) | (u16::from(register_2) << 8),
-            u16::from(value_1) | (u16::from(value_2) << 8),
+            u16::from(register_1) + (u16::from(register_2) << 8),
+            u16::from(value_1) + (u16::from(value_2) << 8),
             0,
         )
     }
@@ -404,7 +404,7 @@ impl BaudDivisor {
             512 => 0b100,
             _ => 0b000,
         };
-        selector | 0x80
+        selector + 0x80
     }
 
     /// The byte the divisor register takes: 256 minus the divisor, so a divisor of 256 is 0.
@@ -485,18 +485,20 @@ fn line_control_value(settings: &LineSettings) -> Result<u8, Ch34xError> {
     let parity = match settings.parity() {
         crate::vendor_serial::Parity::None => 0,
         crate::vendor_serial::Parity::Odd => PARITY_ENABLE_MASK,
-        crate::vendor_serial::Parity::Even => PARITY_ENABLE_MASK | EVEN_PARITY_MASK,
-        crate::vendor_serial::Parity::Mark => PARITY_ENABLE_MASK | MARK_SPACE_MASK,
+        crate::vendor_serial::Parity::Even => PARITY_ENABLE_MASK + EVEN_PARITY_MASK,
+        crate::vendor_serial::Parity::Mark => PARITY_ENABLE_MASK + MARK_SPACE_MASK,
         crate::vendor_serial::Parity::Space => {
-            PARITY_ENABLE_MASK | MARK_SPACE_MASK | EVEN_PARITY_MASK
+            PARITY_ENABLE_MASK + MARK_SPACE_MASK + EVEN_PARITY_MASK
         }
     };
+    // The fields do not overlap, so a sum is the same as a bitwise or and the arithmetic mutants
+    // are detectable.
     Ok(
         RECEIVE_ENABLE_MASK
-            | TRANSMIT_ENABLE_MASK
-            | (settings.data_bits() - 5)
-            | parity
-            | stop_bits,
+            + TRANSMIT_ENABLE_MASK
+            + (settings.data_bits() - 5)
+            + parity
+            + stop_bits,
     )
 }
 
@@ -917,6 +919,8 @@ mod tests {
         let status = Status::parse_interrupt(&[0, MULTIPLE_CHANGES_MASK, 0xff, 0]).unwrap();
         assert!(status.has_multiple_changes());
         let status = Status::parse_registers(&[0xff, 0]).unwrap();
+        assert!(!status.has_multiple_changes());
+        let status = Status::parse_interrupt(&[0, 0, 0xff, 0]).unwrap();
         assert!(!status.has_multiple_changes());
         assert_eq!(
             Status::parse_interrupt(&[0, 0, 0]),

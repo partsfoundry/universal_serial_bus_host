@@ -362,7 +362,7 @@ impl Serial {
             request_type: vendor_request(),
             request: SET_BAUD_RATE,
             value: divisor.low_word(),
-            index: divisor.upper_byte() | u16::from(self.interface),
+            index: divisor.upper_byte() + u16::from(self.interface),
             length: 0,
         })
     }
@@ -392,14 +392,14 @@ impl Serial {
             FlowControl::RtsCts => (0, RTS_CTS_HANDSHAKE),
             FlowControl::DtrDsr => (0, DTR_DSR_HANDSHAKE),
             FlowControl::XonXoff { xon, xoff } => {
-                (u16::from(xon) | (u16::from(xoff) << 8), XON_XOFF_HANDSHAKE)
+                (u16::from(xon) + (u16::from(xoff) << 8), XON_XOFF_HANDSHAKE)
             }
         };
         SetupPacket {
             request_type: vendor_request(),
             request: SET_FLOW_CONTROL,
             value,
-            index: handshake | u16::from(self.interface),
+            index: handshake + u16::from(self.interface),
             length: 0,
         }
     }
@@ -408,14 +408,16 @@ impl Serial {
     /// and request to send (RTS) lines. Both line bits and both control bits are set, so the chip
     /// takes the request as a complete statement of the two lines.
     pub fn set_control_lines(&self, lines: ControlLines) -> SetupPacket {
+        // The fields do not overlap, so sums are the same as bitwise ors and the arithmetic
+        // mutants are detectable.
         let value = DATA_TERMINAL_READY_CONTROL_MASK
-            | REQUEST_TO_SEND_CONTROL_MASK
-            | if lines.data_terminal_ready {
+            + REQUEST_TO_SEND_CONTROL_MASK
+            + if lines.data_terminal_ready {
                 DATA_TERMINAL_READY_MASK
             } else {
                 0
             }
-            | if lines.request_to_send {
+            + if lines.request_to_send {
                 REQUEST_TO_SEND_MASK
             } else {
                 0
@@ -540,8 +542,10 @@ fn pack(divisor_eighths: u64, high_speed: bool) -> u32 {
     // AN232B-05's sub-integer prescaler: the code for each of the eight fractions, whose three
     // bits are not in order because the chip's own register is not the arithmetic.
     const FRACTIONS: [u32; 8] = [0, 3, 2, 4, 1, 5, 6, 7];
+    // The integer and the fraction do not overlap, so a sum is the same as a bitwise or and the
+    // arithmetic mutants are detectable.
     let mut divisor =
-        ((divisor_eighths >> 3) as u32) | (FRACTIONS[(divisor_eighths & 7) as usize] << 14);
+        ((divisor_eighths >> 3) as u32) + (FRACTIONS[(divisor_eighths & 7) as usize] << 14);
     if divisor == 1 {
         divisor = 0;
     } else if divisor == 0x4001 {
@@ -568,7 +572,7 @@ fn data_value(settings: &LineSettings) -> u16 {
         StopBits::OneAndAHalf => 1,
         StopBits::Two => 2,
     };
-    u16::from(settings.data_bits()) | (parity << 8) | (stop_bits << 11)
+    u16::from(settings.data_bits()) + (parity << 8) + (stop_bits << 11)
 }
 
 /// **The handshake a channel runs**, the `wIndex` high byte of `FTDI_SIO_SET_FLOW_CTRL`.
@@ -828,6 +832,10 @@ mod tests {
         assert_eq!(serial.chip(), Chip::Ft232);
         let high_speed = find(0x0403, 0x6014, 0x0900, &SERIAL).unwrap();
         assert_eq!(high_speed.chip(), Chip::Ft232H);
+        let mut configuration = SERIAL;
+        configuration[5] = 2;
+        let second = find(0x0403, 0x6001, 0x0600, &configuration).unwrap();
+        assert_eq!(second.configuration(), 2);
     }
 
     #[test]
@@ -901,11 +909,9 @@ mod tests {
                 "{bits_per_second}"
             );
         }
-        // Below 1200 the high-speed parts take the 48 MHz divisor.
-        assert_eq!(
-            divisor(Chip::Ft232H, 300).unwrap().value(),
-            divisor(Chip::Ft232, 300).unwrap().value()
-        );
+        // Below 1200 the high-speed parts take the 48 MHz divisor, and 1200 itself does not.
+        assert_eq!(divisor(Chip::Ft232H, 300).unwrap().value(), 0x2710);
+        assert_eq!(divisor(Chip::Ft232H, 1200).unwrap().value(), 0x2_2710);
     }
 
     #[test]
@@ -1060,6 +1066,24 @@ mod tests {
         assert_eq!(
             serial.set_flow_control(FlowControl::RtsCts).to_le_bytes(),
             [0x40, 0x02, 0, 0, 0, 1, 0, 0]
+        );
+        // An interface in the same request word as the divisor's upper byte and the handshake.
+        let at_three = Serial {
+            configuration: 1,
+            interface: 3,
+            bulk_in_endpoint: 0x81,
+            bulk_in_maximum_packet_size_bytes: 64,
+            bulk_out_endpoint: 0x02,
+            bulk_out_maximum_packet_size_bytes: 64,
+            chip: Chip::Ft232,
+        };
+        assert_eq!(
+            at_three.set_baud_rate(14_400).unwrap().to_le_bytes(),
+            [0x40, 0x03, 0xd0, 0x00, 0x03, 0x01, 0, 0]
+        );
+        assert_eq!(
+            at_three.set_flow_control(FlowControl::RtsCts).to_le_bytes(),
+            [0x40, 0x02, 0, 0, 0x03, 0x01, 0, 0]
         );
     }
 

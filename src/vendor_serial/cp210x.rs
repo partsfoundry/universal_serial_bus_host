@@ -267,14 +267,16 @@ impl Serial {
     /// **`CP210X_SET_MHS`, on this adapter**: raises or lowers the data terminal ready (DTR) and
     /// request to send (RTS) lines. Both control masks are set, so the request states both lines.
     pub fn set_control_lines(&self, lines: ControlLines) -> SetupPacket {
+        // The fields do not overlap, so sums are the same as bitwise ors and the arithmetic
+        // mutants are detectable.
         let value = DATA_TERMINAL_READY_CONTROL_MASK
-            | REQUEST_TO_SEND_CONTROL_MASK
-            | if lines.data_terminal_ready {
+            + REQUEST_TO_SEND_CONTROL_MASK
+            + if lines.data_terminal_ready {
                 u16::from(DATA_TERMINAL_READY_MASK)
             } else {
                 0
             }
-            | if lines.request_to_send {
+            + if lines.request_to_send {
                 u16::from(REQUEST_TO_SEND_MASK)
             } else {
                 0
@@ -456,7 +458,7 @@ fn line_control_value(settings: &LineSettings) -> u16 {
         StopBits::OneAndAHalf => 0x0001,
         StopBits::Two => 0x0002,
     };
-    (u16::from(settings.data_bits()) << 8) | parity | stop_bits
+    (u16::from(settings.data_bits()) << 8) + parity + stop_bits
 }
 
 /// **The 16 bytes of `GET_FLOW` and `SET_FLOW`**, which state the handshake, the control lines,
@@ -867,6 +869,10 @@ mod tests {
         }
         // A rate with no exact divisor rounds to the nearest one.
         assert_eq!(divisor(7_200).unwrap(), 512);
+        // The rounding term matters for an odd rate.
+        assert_eq!(divisor(9601).unwrap(), 384);
+        // The generator's own rate takes divisor 1, the top of the range.
+        assert_eq!(divisor(BAUD_RATE_GENERATOR_HERTZ).unwrap(), 1);
     }
 
     #[test]
@@ -1027,6 +1033,13 @@ mod tests {
         assert_eq!((block.xon_limit(), block.xoff_limit()), (128, 128));
         assert!(block.has_software_flow_control());
         assert!(!block.has_hardware_flow_control());
+        let one_direction = FlowControl {
+            control_handshake: 0,
+            flow_replace: 1,
+            xon_limit: 0,
+            xoff_limit: 0,
+        };
+        assert!(!one_direction.has_software_flow_control());
         let block = FlowControl::new(
             ControlLines {
                 data_terminal_ready: false,
