@@ -9,10 +9,10 @@ sentence beside it.
   (`InterfaceAssociationDescriptor`, `interfaces_in_association`), and reads a `SuperSpeed`
   endpoint companion (`SuperSpeedEndpointCompanionDescriptor`). `ConfigurationWalk` yields both,
   pairing each companion with the endpoint before it.
-- `descriptor` reads a binary object store and its device capability descriptors
-  (`BosDescriptor`, `DeviceCapabilities`), with typed readers for the USB 2.0 extension's link
-  power management and the `SuperSpeed` capability's speeds and exit latencies. A BOS refusal is a
-  `BosError`.
+- `descriptor` reads a binary object store (BOS) and its device capability descriptors
+  (`BosDescriptor`, `DeviceCapabilities`), with typed readers for the Universal Serial Bus (USB)
+  2.0 extension's link power management and the `SuperSpeed` capability's speeds and exit
+  latencies. A BOS refusal is a `BosError`.
 - `enumeration` reads the configuration the caller chooses (`Enumeration::with_configuration`),
   so a device's every configuration can be read one plan at a time, and refuses an index the
   device descriptor does not count.

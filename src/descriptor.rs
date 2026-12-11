@@ -34,10 +34,9 @@ pub const INTERFACE_DESCRIPTOR_BYTES: usize = 9;
 /// than lengthening this one, so 7 holds at every speed.
 pub const ENDPOINT_DESCRIPTOR_BYTES: usize = 7;
 /// `bDescriptorType` of an interface association descriptor, which groups interfaces into one
-/// function (Interface Association Descriptor ECN to USB 2.0).
+/// function (Interface Association Descriptor Engineering Change Notification (ECN) to USB 2.0).
 pub const INTERFACE_ASSOCIATION: u8 = 0x0b;
-/// How many bytes an interface association descriptor holds (Interface Association Descriptor
-/// ECN to USB 2.0).
+/// How many bytes an interface association descriptor holds (the ECN's layout).
 pub const INTERFACE_ASSOCIATION_DESCRIPTOR_BYTES: usize = 8;
 /// `bDescriptorType` of a `SuperSpeed` endpoint companion descriptor (USB 3.2 section 9.6.7).
 pub const SUPERSPEED_ENDPOINT_COMPANION: u8 = 0x30;
@@ -52,7 +51,7 @@ pub const DEVICE_CAPABILITY: u8 = 0x10;
 /// How many bytes a device capability descriptor holds before its capability-specific fields.
 pub const DEVICE_CAPABILITY_DESCRIPTOR_BYTES: usize = 3;
 /// `bDevCapabilityType` of a USB 2.0 extension capability, whose attributes say whether the
-/// device supports link power management (USB 2.0 LPM ECN).
+/// device supports Link Power Management (LPM), per the ECN.
 pub const USB_2_0_EXTENSION: u8 = 2;
 /// How many bytes a USB 2.0 extension capability holds.
 pub const USB_2_0_EXTENSION_CAPABILITY_BYTES: usize = 7;
@@ -1673,7 +1672,8 @@ impl<'a> Iterator for AssociationInterfaces<'a> {
 impl core::iter::FusedIterator for AssociationInterfaces<'_> {}
 
 /// **The interfaces one interface association describes**, read from `configuration`: a function
-/// that groups the interfaces of a composite device's function by its IAD. It walks the
+/// that groups the interfaces of a composite device's function by its interface association
+/// descriptor (IAD). It walks the
 /// configuration and yields each interface descriptor whose number the association covers, in
 /// the order the device sent them, every alternate setting included. A configuration the walk
 /// refuses is refused here with the same [`DescriptorError`], and a refusal reached during the

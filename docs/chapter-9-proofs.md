@@ -5,7 +5,7 @@ specification. Twelve are in `src/verification.rs`, with the nine class harnesse
 [class module page](class-module-proofs.md) lists: five for the boot keyboard and four for the hub.
 The other two are in `src/device_state.rs`. Each holds for every input up to the bound it names.
 
-Nine are about chapter 9's descriptors, BOS and status replies:
+Nine are about chapter 9's descriptors, binary object store (BOS) and status replies:
 
 - `the_header_parsers_are_total`: for every byte string of up to 20 bytes, the device descriptor,
   configuration header, interface descriptor and endpoint descriptor parsers and

@@ -209,8 +209,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Choose a configuration and read a BOS:
-
 ```rust
 use universal_serial_bus_host::descriptor::{BosDescriptor, DeviceCapability};
 use universal_serial_bus_host::enumeration::Enumeration;
@@ -297,7 +295,8 @@ of a passing run.
 
 Three cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
 bound. `universal_serial_bus_host_configuration` feeds arbitrary bytes to the descriptor parsers,
-the configuration walk, the BOS parser and its capability walk, and every class match. It feeds
+the configuration walk, the binary object store (BOS) parser and its capability walk, and every
+class match. It feeds
 the hub descriptor and status parsers and the status change bitmap reader.
 `universal_serial_bus_host_boot_report_changes` feeds two arbitrary reports to the report parser
 and `changes`, and `universal_serial_bus_host_report_descriptor` feeds an arbitrary report
@@ -336,10 +335,10 @@ devices, and `tests/real_devices.rs` runs them. Not shown: a device behind a USB
   the rest with `ConfigurationWalk`. Strings are read in the first language and not decoded;
   `StringDescriptor::decode_utf16` does. The BOS is never requested; `BosDescriptor::parse` reads
   one the caller fetched.
-- Descriptors without a class module: no class module chooses a function by an IAD or programs a
-  burst from a companion yet. The BOS reads the USB 2.0 extension and `SuperSpeed` capability;
-  other capabilities arrive whole as `DeviceCapability::Other`, and `SuperSpeedPlus` has no typed
-  reader.
+- Descriptors without a class module: no class module chooses a function by an interface
+  association descriptor (IAD) or programs a burst from a companion yet. The BOS reads the USB
+  2.0 extension and `SuperSpeed` capability; other capabilities arrive whole as
+  `DeviceCapability::Other`, and `SuperSpeedPlus` has no typed reader.
 - Device states without timing: `device_state` takes a request as an event only once the device
   has acknowledged it, and does not check a `SET_CONFIGURATION` value against the device's
   configuration descriptors. It does not wait out reset recovery or the settle time after
