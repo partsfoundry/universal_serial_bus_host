@@ -1,0 +1,6 @@
+configuration 0 find_boot_keyboard refused NoBootKeyboard
+configuration 0 find_boot_mouse refused NoBootMouse
+configuration 0 find_mass_storage refused NoBulkOnlyInterface
+configuration 0 find_human_interface_device ok HumanInterfaceDevice { configuration: 1, interface: 2, subclass: 0, protocol: 0, report_descriptor_length_bytes: 62, endpoint: 130, maximum_packet_size_bytes: 512, interval: 1 }
+configuration 0 find_abstract_control_model refused NoAbstractControlModel
+configuration 0 find_hub refused NoHub

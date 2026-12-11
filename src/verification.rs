@@ -4,14 +4,17 @@ use super::boot_keyboard::{
     PROTOCOL_KEYBOARD, SUBCLASS_BOOT, changes, find_boot_keyboard, set_lights,
 };
 use super::descriptor::{
-    CONFIGURATION, ConfigurationHeader, ConfigurationWalk, Descriptors, DeviceDescriptor, ENDPOINT,
-    EndpointDescriptor, INTERFACE, InterfaceDescriptor, Speed, WalkedDescriptor,
-    control_packet_size_code,
+    BosDescriptor, CONFIGURATION, ConfigurationHeader, ConfigurationWalk, DEVICE_CAPABILITY,
+    DEVICE_CAPABILITY_DESCRIPTOR_BYTES, Descriptors, DeviceCapability, DeviceDescriptor, ENDPOINT,
+    EndpointDescriptor, INTERFACE, INTERFACE_ASSOCIATION, InterfaceAssociationDescriptor,
+    InterfaceDescriptor, SUPERSPEED_ENDPOINT_COMPANION, Speed,
+    SuperSpeedEndpointCompanionDescriptor, WalkedDescriptor, control_packet_size_code,
+    interfaces_in_association,
 };
 use super::device_state::verification::any_bus_address;
 use super::device_state::{BusAddress, MAXIMUM_BUS_ADDRESS};
 use super::enumeration::verification::{any_enumeration, any_speed};
-use super::enumeration::{DEFAULT_BUS_ADDRESS, Enumeration, EnumerationProgress};
+use super::enumeration::{DEFAULT_BUS_ADDRESS, Enumeration, EnumerationProgress, EnumerationStep};
 use super::hub::{
     CONNECTION_DEBOUNCE_MILLISECONDS, CONNECTION_DEBOUNCE_TIMEOUT_MILLISECONDS, HubDescriptor,
     HubStatus, Phase, PortAction, PortChange, PortConnection, PortProgress, PortStatus,
@@ -23,10 +26,12 @@ use super::request::{DeviceStatus, EndpointStatus, SET_BUS_ADDRESS, SetupPacket}
 /// **The typed configuration walk never panics, and pairs each endpoint with the last interface
 /// before it**, for every configuration of up to 25 bytes the solver can choose. An endpoint
 /// descriptor is yielded as an endpoint exactly when an interface came before it, and then
-/// carries the interface the walk last yielded; an interface descriptor is never yielded as
-/// another kind. Every endpoint has its reserved address bits cleared and a packet size inside
-/// eleven bits. The bound of 25 bytes and the unwind bound of 11 are the next harness's, for the
-/// same reasons: 25 bytes is the shortest configuration that holds an endpoint after an interface.
+/// carries the interface the walk last yielded; an interface association and an endpoint
+/// companion are yielded as themselves exactly when they hold their layout and, for a companion,
+/// an endpoint came before it; an interface descriptor is never yielded as another kind. Every
+/// endpoint has its reserved address bits cleared and a packet size inside eleven bits. The
+/// bound of 25 bytes and the unwind bound of 11 are the next harness's, for the same reasons: 25
+/// bytes is the shortest configuration that holds an endpoint after an interface.
 #[kani::proof]
 #[kani::unwind(11)]
 fn the_configuration_walk_is_total_and_pairs_each_endpoint_with_its_interface() {
@@ -37,10 +42,14 @@ fn the_configuration_walk_is_total_and_pairs_each_endpoint_with_its_interface() 
         return;
     };
     let mut last: Option<InterfaceDescriptor> = None;
+    let mut last_endpoint: Option<EndpointDescriptor> = None;
     let mut paired = false;
     for descriptor in walk {
         match descriptor {
-            Ok(WalkedDescriptor::Interface(interface)) => last = Some(interface),
+            Ok(WalkedDescriptor::Interface(interface)) => {
+                last = Some(interface);
+                last_endpoint = None;
+            }
             Ok(WalkedDescriptor::Endpoint {
                 interface_descriptor: interface,
                 endpoint_descriptor: endpoint,
@@ -54,7 +63,31 @@ fn the_configuration_walk_is_total_and_pairs_each_endpoint_with_its_interface() 
                     endpoint.maximum_packet_size_bytes() <= 0x07ff,
                     "eleven bits"
                 );
+                last_endpoint = Some(endpoint);
                 paired = true;
+            }
+            Ok(WalkedDescriptor::InterfaceAssociation(association)) => {
+                assert!(
+                    association.interface_count() == 0 || association.interfaces().next().is_some(),
+                    "its interfaces are read from its own bytes"
+                );
+                last_endpoint = None;
+            }
+            Ok(WalkedDescriptor::EndpointCompanion {
+                endpoint_descriptor,
+                companion_descriptor,
+            }) => {
+                assert!(
+                    last_endpoint == Some(endpoint_descriptor),
+                    "the endpoint just before it"
+                );
+                // Read the rest of the companion, so its fields are in the proof too.
+                assert!(
+                    companion_descriptor.maximum_streams_code()
+                        == companion_descriptor.attributes() & 0x1f,
+                    "its streams are its attribute bits"
+                );
+                last_endpoint = None;
             }
             Ok(WalkedDescriptor::Other(other)) => {
                 assert!(other[1] != INTERFACE, "an interface is read as one");
@@ -62,12 +95,174 @@ fn the_configuration_walk_is_total_and_pairs_each_endpoint_with_its_interface() 
                     other[1] != ENDPOINT || last.is_none(),
                     "an endpoint after an interface is read as one"
                 );
+                assert!(
+                    other[1] != INTERFACE_ASSOCIATION || other.len() < 8,
+                    "an interface association of its layout is read as one"
+                );
+                assert!(
+                    other[1] != SUPERSPEED_ENDPOINT_COMPANION
+                        || other.len() < 6
+                        || last_endpoint.is_none(),
+                    "a companion after an endpoint is read as one"
+                );
             }
             Err(_) => {}
         }
     }
     // Not vacuous: some 25-byte configuration yields an endpoint paired with its interface.
     kani::cover!(paired);
+}
+
+/// Falsification: replayable `falsifications/verification.the_interface_association_parser_is_total_and_reads_each_field_from_its_byte.patch`
+/// **The interface association parser is total, accepts only a whole association, and reads each
+/// field from the byte the descriptor lays it in**, for every byte string of up to eight bytes
+/// the solver can choose.
+#[kani::proof]
+fn the_interface_association_parser_is_total_and_reads_each_field_from_its_byte() {
+    let bytes: [u8; 8] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= bytes.len());
+    let parsed = InterfaceAssociationDescriptor::parse(&bytes[..len]);
+    let whole = len == bytes.len() && bytes[0] as usize >= bytes.len();
+    assert!(
+        parsed.is_ok() == (whole && bytes[1] == INTERFACE_ASSOCIATION),
+        "a whole interface association, and only one"
+    );
+    if let Ok(association) = parsed {
+        assert!(association.first_interface() == bytes[2], "bFirstInterface");
+        assert!(association.interface_count() == bytes[3], "bInterfaceCount");
+        assert!(association.class() == bytes[4], "bFunctionClass");
+        assert!(association.subclass() == bytes[5], "bFunctionSubClass");
+        assert!(association.protocol() == bytes[6], "bFunctionProtocol");
+        assert!(association.string_index() == bytes[7], "iFunction");
+        let mut numbers = association.interfaces();
+        if association.interface_count() == 0 {
+            assert_eq!(numbers.next(), None, "a count of zero covers no interface");
+        } else {
+            assert_eq!(
+                numbers.next(),
+                Some(association.first_interface()),
+                "the first number is bFirstInterface"
+            );
+        }
+    }
+    kani::cover!(parsed.is_ok(), "a whole association is read");
+}
+
+/// Falsification: replayable `falsifications/verification.the_superspeed_companion_parser_is_total_and_reads_each_field_from_its_byte.patch`
+/// **The `SuperSpeed` endpoint companion parser is total, accepts only a whole companion, and
+/// reads each field from the byte the descriptor lays it in**, for every byte string of up to six
+/// bytes the solver can choose.
+#[kani::proof]
+fn the_superspeed_companion_parser_is_total_and_reads_each_field_from_its_byte() {
+    let bytes: [u8; 6] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= bytes.len());
+    let parsed = SuperSpeedEndpointCompanionDescriptor::parse(&bytes[..len]);
+    let whole = len == bytes.len() && bytes[0] as usize >= bytes.len();
+    assert!(
+        parsed.is_ok() == (whole && bytes[1] == SUPERSPEED_ENDPOINT_COMPANION),
+        "a whole companion, and only one"
+    );
+    if let Ok(companion) = parsed {
+        assert!(companion.maximum_burst() == bytes[2], "bMaxBurst");
+        assert!(companion.attributes() == bytes[3], "bmAttributes");
+        assert!(
+            companion.bytes_per_interval() == u16::from_le_bytes([bytes[4], bytes[5]]),
+            "wBytesPerInterval"
+        );
+        assert!(
+            companion.maximum_streams_code() == bytes[3] & 0x1f,
+            "the stream count is in its attribute bits"
+        );
+    }
+    kani::cover!(parsed.is_ok(), "a whole companion is read");
+}
+
+/// Falsification: replayable `falsifications/verification.the_bos_parser_and_capability_walk_are_total_and_yield_whole_capabilities.patch`
+/// **The BOS parser and its capability walk are total, and every capability the walk yields is
+/// whole and inside `wTotalLength`**, for every byte string of up to 25 bytes the solver can
+/// choose. A walk begins only over a buffer that holds all of `wTotalLength`, and one that ends
+/// without a refusal ends exactly there. A USB 2.0 extension and a `SuperSpeed` capability are
+/// read as themselves exactly when they hold their layout, and each field is read from its byte.
+/// The bound of 25 bytes and the unwind bound of 11 are the descriptor walk's, for the same
+/// reasons.
+#[kani::proof]
+#[kani::unwind(11)]
+fn the_bos_parser_and_capability_walk_are_total_and_yield_whole_capabilities() {
+    let bytes: [u8; 25] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= bytes.len());
+    let _ = BosDescriptor::parse(&bytes[..len]);
+    let Ok(bos) = BosDescriptor::parse(&bytes[..len]) else {
+        return;
+    };
+    let total = usize::from(bos.total_length());
+    assert!(len >= total, "a walk begins only over the whole BOS");
+    let mut end = usize::from(bytes[0]);
+    let mut refused = false;
+    let mut saw_extension = false;
+    let mut saw_superspeed = false;
+    for capability in bos.capabilities() {
+        let capability = match capability {
+            Ok(capability) => capability,
+            Err(_) => {
+                refused = true;
+                break;
+            }
+        };
+        let at = end;
+        // Every capability's first byte is its own length, whichever kind the walk read.
+        let length = usize::from(bytes[at]);
+        end = at + length;
+        assert!(end <= total, "inside the total");
+        match capability {
+            DeviceCapability::Usb20Extension(extension) => {
+                assert!(
+                    length >= 7 && bytes[at + 2] == 2,
+                    "a whole USB 2.0 extension"
+                );
+                assert!(
+                    extension.attributes()
+                        == u32::from_le_bytes([
+                            bytes[at + 3],
+                            bytes[at + 4],
+                            bytes[at + 5],
+                            bytes[at + 6],
+                        ]),
+                    "its attributes are its own bytes"
+                );
+                saw_extension = true;
+            }
+            DeviceCapability::SuperSpeed(superspeed) => {
+                assert!(
+                    length >= 10 && bytes[at + 2] == 3,
+                    "a whole SuperSpeed capability"
+                );
+                assert!(
+                    superspeed.speeds_supported()
+                        == u16::from_le_bytes([bytes[at + 4], bytes[at + 5]]),
+                    "its speeds are its own bytes"
+                );
+                saw_superspeed = true;
+            }
+            DeviceCapability::Other(bytes) => {
+                assert!(
+                    !(bytes[1] == DEVICE_CAPABILITY
+                        && bytes.len() >= DEVICE_CAPABILITY_DESCRIPTOR_BYTES
+                        && ((bytes[2] == 2 && bytes.len() >= 7)
+                            || (bytes[2] == 3 && bytes.len() >= 10))),
+                    "a capability of a layout this crate reads is read as one"
+                );
+            }
+        }
+    }
+    if !refused {
+        assert!(end == total, "a quiet end is at wTotalLength");
+    }
+    kani::cover!(BosDescriptor::parse(&bytes[..len]).is_ok(), "a BOS is read");
+    kani::cover!(saw_extension, "a USB 2.0 extension is read");
+    kani::cover!(saw_superspeed, "a SuperSpeed capability is read");
 }
 
 /// Falsification: replayable `falsifications/verification.the_boot_keyboard_match_is_total_and_accepts_only_an_interrupt_in.patch`
@@ -502,11 +697,13 @@ fn the_device_descriptor_parser_is_total_and_reads_each_field_from_its_byte() {
 /// **Every step of the plan is total, and the plan ends.** From any plan at all (every stage,
 /// every value in every field, reached by a run or not) and any reply of up to 20 bytes, the
 /// step, its transfer and the taking of the reply never panic. A refusal names the step that was
-/// pending. A plan that continues keeps its address, speed and string choice, and stands
-/// strictly further on (its rank, 0 to 8, rises), so no run from [`Enumeration::new`] takes more
-/// than nine steps. Twenty bytes hold the longest fixed reply, the device descriptor, and a
-/// configuration of up to twenty bytes, so every step can succeed; the covers check that a step
-/// continues and that one ends in a device.
+/// pending. A plan that continues keeps its address, speed, chosen configuration index and
+/// string choice, and stands strictly further on (its rank, 0 to 8, rises), so no run from
+/// [`Enumeration::new`] takes more than nine steps. The configuration header and configuration
+/// steps carry the chosen index in the low byte of `wValue`, and the device the plan ends in
+/// carries the same index. Twenty bytes hold the longest fixed reply, the device descriptor, and
+/// a configuration of up to twenty bytes, so every step can succeed; the covers check that a
+/// step continues and that one ends in a device.
 ///
 /// **The unwind bound of 5** covers the plan's one loop, over the three strings, and its exit.
 #[kani::proof]
@@ -514,8 +711,16 @@ fn the_device_descriptor_parser_is_total_and_reads_each_field_from_its_byte() {
 fn the_enumeration_step_is_total() {
     let enumeration = any_enumeration();
     let step = enumeration.step();
-    // Built for its totality; the next harness checks where it goes.
-    let _ = enumeration.transfer();
+    let transfer = enumeration.transfer();
+    if matches!(
+        step,
+        EnumerationStep::ReadConfigurationHeader | EnumerationStep::ReadConfiguration
+    ) {
+        assert!(
+            u16::from(enumeration.configuration_index()) == transfer.setup_packet.value & 0xff,
+            "the chosen configuration index is the one read"
+        );
+    }
     let reply: [u8; 20] = kani::any();
     let len: usize = kani::any();
     kani::assume(len <= reply.len());
@@ -534,12 +739,20 @@ fn the_enumeration_step_is_total() {
                 next.reads_strings() == enumeration.reads_strings(),
                 "the plan keeps its choice of strings"
             );
+            assert!(
+                next.configuration_index() == enumeration.configuration_index(),
+                "the plan keeps its chosen configuration index"
+            );
             kani::cover!(true, "a step continues");
         }
         Ok(EnumerationProgress::Enumerated(device)) => {
             assert!(
                 device.bus_address() == enumeration.bus_address(),
                 "the device has the plan's address"
+            );
+            assert!(
+                device.configuration_index() == enumeration.configuration_index(),
+                "the device has the configuration the plan chose"
             );
             assert!(
                 enumeration.rank() >= 4,

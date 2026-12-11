@@ -3,6 +3,20 @@
 Dates are UTC. One line per release, what changed and why, so a reader of the diff has the
 sentence beside it.
 
+## Unreleased
+
+- `descriptor` reads an interface association and groups the interfaces it covers
+  (`InterfaceAssociationDescriptor`, `interfaces_in_association`), and reads a `SuperSpeed`
+  endpoint companion (`SuperSpeedEndpointCompanionDescriptor`). `ConfigurationWalk` yields both,
+  pairing each companion with the endpoint before it.
+- `descriptor` reads a binary object store and its device capability descriptors
+  (`BosDescriptor`, `DeviceCapabilities`), with typed readers for the USB 2.0 extension's link
+  power management and the `SuperSpeed` capability's speeds and exit latencies. A BOS refusal is a
+  `BosError`.
+- `enumeration` reads the configuration the caller chooses (`Enumeration::with_configuration`),
+  so a device's every configuration can be read one plan at a time, and refuses an index the
+  device descriptor does not count.
+
 ## 0.1.0 (2026-12-10)
 
 - First release. The host side of Universal Serial Bus (USB) chapter 9 as pure computation, with

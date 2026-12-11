@@ -1,0 +1,6 @@
+configuration 0 find_boot_keyboard refused NoBootKeyboard
+configuration 0 find_boot_mouse refused NoBootMouse
+configuration 0 find_mass_storage ok MassStorage { configuration: 1, interface: 0, subclass: 6, bulk_in_endpoint: 129, bulk_in_maximum_packet_size_bytes: 1024, bulk_out_endpoint: 2, bulk_out_maximum_packet_size_bytes: 1024 }
+configuration 0 find_human_interface_device refused NoHumanInterfaceDevice
+configuration 0 find_abstract_control_model refused NoAbstractControlModel
+configuration 0 find_hub refused NoHub
