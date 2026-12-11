@@ -1,15 +1,16 @@
 //! Fuzz the report descriptor parser with whatever a device chose to send.
 //!
-//! The input is one report descriptor, handed to the item reader and to the main item parser. The
-//! crate's Kani harnesses prove both total, and the parser balanced, up to 8 bytes; a real
-//! descriptor runs from about 50 bytes to a few kilobytes, with nested collections, pushed global
-//! state and long lists of usages, which is what this target reaches (fuzz/README.md).
+//! The input is one report descriptor, handed to the item reader, to the main item parser, to the
+//! report layout and, as if it were a report, to the value reader. The crate's Kani harnesses
+//! prove the readers total up to 8 bytes; a real descriptor runs from about 50 bytes to a few
+//! kilobytes, with nested collections, pushed global state and long lists of usages, which is what
+//! this target reaches (fuzz/README.md).
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use universal_serial_bus_host::human_interface_device::{
-    ItemType, MAXIMUM_COLLECTION_DEPTH, MainItem, items, main_items,
+    FieldKind, ItemType, MAXIMUM_COLLECTION_DEPTH, MainItem, items, main_items, report_fields,
 };
 
 fuzz_target!(|data: &[u8]| {
@@ -36,6 +37,7 @@ fuzz_target!(|data: &[u8]| {
     // The parse closes every collection it opens and keeps within its bounds.
     let mut open = 0_usize;
     let mut refused = false;
+    let mut reports: Vec<(FieldKind, Option<u8>)> = Vec::new();
     for parsed in main_items(data) {
         assert!(!refused);
         match parsed {
@@ -60,10 +62,40 @@ fuzz_target!(|data: &[u8]| {
                     assert_eq!(field.usages().nth(low), None);
                 }
                 assert_ne!(field.report_id(), Some(0));
+                let report = (field.kind(), field.report_id());
+                if !reports.contains(&report) {
+                    reports.push(report);
+                }
             }
             Ok(_) => {}
             Err(_) => refused = true,
         }
     }
     assert!(refused || open == 0);
+
+    // Each report's layout packs its fields from bit 0, and a field's values are read from the
+    // descriptor's own bytes as if they were a report: either the report is refused, or it yields
+    // exactly the field's count of values without reading past it.
+    if !refused {
+        for (kind, report_id) in reports {
+            let mut next = 0_u64;
+            let mut found = false;
+            for position in report_fields(data, kind, report_id) {
+                let position = position.expect("the descriptor parses");
+                found = true;
+                assert_eq!(position.field().kind(), kind);
+                assert_eq!(position.field().report_id(), report_id);
+                assert_eq!(position.bit_offset(), next);
+                next = next.saturating_add(
+                    u64::from(position.field().report_size_bits())
+                        * u64::from(position.field().report_count()),
+                );
+                if let Ok(values) = position.values(data) {
+                    assert_eq!(values.len(), position.field().report_count() as usize);
+                    for _ in values.take(4096) {}
+                }
+            }
+            assert!(found, "a report main_items named yields a field");
+        }
+    }
 });
