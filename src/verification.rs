@@ -9,7 +9,6 @@ use super::descriptor::{
     EndpointDescriptor, INTERFACE, INTERFACE_ASSOCIATION, InterfaceAssociationDescriptor,
     InterfaceDescriptor, SUPERSPEED_ENDPOINT_COMPANION, Speed,
     SuperSpeedEndpointCompanionDescriptor, WalkedDescriptor, control_packet_size_code,
-    interfaces_in_association,
 };
 use super::device_state::verification::any_bus_address;
 use super::device_state::{BusAddress, MAXIMUM_BUS_ADDRESS};
@@ -204,12 +203,9 @@ fn the_bos_parser_and_capability_walk_are_total_and_yield_whole_capabilities() {
     let mut saw_extension = false;
     let mut saw_superspeed = false;
     for capability in bos.capabilities() {
-        let capability = match capability {
-            Ok(capability) => capability,
-            Err(_) => {
-                refused = true;
-                break;
-            }
+        let Ok(capability) = capability else {
+            refused = true;
+            break;
         };
         let at = end;
         // Every capability's first byte is its own length, whichever kind the walk read.

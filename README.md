@@ -21,16 +21,14 @@ controller.
 The crate root, `descriptor`, `request`, `device_state` and `enumeration` hold chapter 9 of the
 USB 2.0 specification, which every device speaks:
 
-- `descriptor` parses the device descriptor, the configuration header, and the interface and
-  endpoint descriptors. It walks a configuration one descriptor at a time (`Descriptors`), and one
-  typed descriptor at a time (`ConfigurationWalk`), which reads each interface, endpoint, interface
-  association and `SuperSpeed` endpoint companion into its fields, pairs each endpoint with the
-  interface it belongs to and each companion with the endpoint before it, and leaves
-  `interfaces_in_association` to group an association's interfaces. It parses a binary object
-  store and its device capability descriptors (`BosDescriptor`, `DeviceCapabilities`), reading the
-  USB 2.0 extension's link power management and the `SuperSpeed` capability's speeds and exit
-  latencies. `control_packet_size_code` reads `bMaxPacketSize0` from the first eight bytes of a
-  device descriptor. `StringDescriptor` reads a string descriptor as UTF-16 code units.
+- `descriptor` parses the device descriptor, configuration header, interface, endpoint, interface
+  association and `SuperSpeed` endpoint companion descriptors. `Descriptors` walks a configuration
+  one descriptor at a time; `ConfigurationWalk` walks typed ones, pairs each endpoint with its
+  interface and each companion with its endpoint, and `interfaces_in_association` groups an
+  association's interfaces. `BosDescriptor` and `DeviceCapabilities` read a binary object store and
+  its capabilities, with typed USB 2.0 extension and `SuperSpeed` readers.
+  `control_packet_size_code` reads `bMaxPacketSize0` from the first eight bytes;
+  `StringDescriptor` reads a string descriptor as UTF-16 code units.
 - `request` builds most of chapter 9's setup packets and reads `GET_STATUS` replies
   (`DeviceStatus`, `EndpointStatus`). A class builds its own from a typed `bmRequestType`, and each
   packet turns into its eight wire bytes and back.
@@ -299,9 +297,8 @@ of a passing run.
 
 Three cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
 bound. `universal_serial_bus_host_configuration` feeds arbitrary bytes to the descriptor parsers,
-the configuration walk, the BOS parser and its capability walk, the boot keyboard, boot mouse, hub,
-mass storage, human interface device and serial port matches, the hub descriptor and status parsers
-and the status change bitmap reader.
+the configuration walk, the BOS parser and its capability walk, and every class match. It also
+feeds the hub descriptor and status parsers and the status change bitmap reader.
 `universal_serial_bus_host_boot_report_changes` feeds two arbitrary reports to the report parser
 and `changes`, and `universal_serial_bus_host_report_descriptor` feeds an arbitrary report
 descriptor to the item reader and the main item parser. They need cargo-fuzz and a nightly
@@ -334,20 +331,15 @@ devices, and `tests/real_devices.rs` runs them. Not shown: a device behind a USB
 - Six device classes: the crate has the boot keyboard, boot mouse, hub, mass storage, human
   interface device and serial port modules and no other.
 - Enumeration reads one configuration per run, index 0 unless the caller chooses another with
-  `with_configuration`. Reading every configuration the device counts is a plan per index, each
-  of which reads the device descriptor and assigns the address again. It checks the
-  configuration's length and header but does not walk the descriptors beneath it, so a defect
-  there reaches the class module that walks it. A `find_` function stops at its match, so its
-  success does not mean the rest of the configuration is well formed: walk it once with
-  `ConfigurationWalk`. Enumeration reads strings in the first language the device lists and does
-  not decode them; `StringDescriptor::decode_utf16` does. It sends no request for the BOS;
-  `BosDescriptor::parse` reads one the caller fetched.
-- Descriptors without a class module: interface associations are read and group interfaces, but
-  no class module chooses a function by its IAD yet, so a composite device's own matching still
-  decides. A `SuperSpeed` endpoint companion is read and paired, but no module programs a burst or
-  a stream from it. The BOS reads the USB 2.0 extension and `SuperSpeed` capability; every other
-  capability is delivered whole as `DeviceCapability::Other`, and the `SuperSpeedPlus` capability
-  has no typed reader.
+  `with_configuration`; every configuration is one plan per index. It checks the configuration's
+  length and header but does not walk beneath it. A `find_` function stops at its match, so walk
+  the rest with `ConfigurationWalk`. Strings are read in the first language and not decoded;
+  `StringDescriptor::decode_utf16` does. The BOS is never requested; `BosDescriptor::parse` reads
+  one the caller fetched.
+- Descriptors without a class module: no class module chooses a function by an IAD or programs a
+  burst from a companion yet. The BOS reads the USB 2.0 extension and `SuperSpeed` capability;
+  other capabilities arrive whole as `DeviceCapability::Other`, and `SuperSpeedPlus` has no typed
+  reader.
 - Device states without timing: `device_state` takes a request as an event only once the device
   has acknowledged it, and does not check a `SET_CONFIGURATION` value against the device's
   configuration descriptors. It does not wait out reset recovery or the settle time after
@@ -428,10 +420,9 @@ common USB 2.0 core, and it needs `alloc`. It can also drive a device from user 
 This crate is for someone who writes their own controller driver and wants only the chapter 9
 layer: `no_std`, no allocation, no `unsafe`, no input or output of its own, and proofs. It does
 less than either. Its limits are USB 2.0 hubs only, so a USB 3 device enumerates but a USB 3
-hub is refused. It reads one configuration per enumeration run, and decodes no strings during
-enumeration. It extracts no values from a report, and reads the Binary Object Store (BOS) but
-sends no request for it. Interface association descriptors are read and group interfaces, but no
-class module yet uses them to choose a function. BUGS has the rest, and
+hub is refused. It reads one configuration per run and decodes no strings during enumeration.
+It extracts no values from a report, and no class module uses an interface association, a
+companion or the Binary Object Store (BOS) yet. BUGS has the rest, and
 [docs/compared-crates.toml](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/compared-crates.toml) dates each version read.
 
 ## Minimum Rust version
