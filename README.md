@@ -1,5 +1,7 @@
 # universal_serial_bus_host
 
+[![crates.io](https://img.shields.io/crates/v/universal_serial_bus_host.svg)](https://crates.io/crates/universal_serial_bus_host)
+[![docs.rs](https://img.shields.io/docsrs/universal_serial_bus_host)](https://docs.rs/universal_serial_bus_host)
 [![check](https://github.com/partsfoundry/universal_serial_bus_host/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/partsfoundry/universal_serial_bus_host/actions/workflows/ci.yml?query=branch%3Amain)
 [![proofs](https://github.com/partsfoundry/universal_serial_bus_host/actions/workflows/proofs.yml/badge.svg?branch=main)](https://github.com/partsfoundry/universal_serial_bus_host/actions/workflows/proofs.yml?query=branch%3Amain)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](https://github.com/partsfoundry/universal_serial_bus_host#license)
