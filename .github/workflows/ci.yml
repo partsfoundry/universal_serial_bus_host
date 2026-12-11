@@ -24,3 +24,27 @@ jobs:
       # Features that cannot be combined, space-separated, left out of the all-features clippy pass.
       # Empty lints with every feature, the strict default; list a feature only with the reason beside it.
       exclude-features: ''
+  # The reference integration drives QEMU's xHCI controller from a Linux guest whose first process
+  # is the example. The check job builds the example; this job runs it, because the issue that asked
+  # for it asked for a run when QEMU is the controller.
+  reference:
+    name: reference integration (QEMU xHCI)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: rustup toolchain install stable --profile minimal --target x86_64-unknown-linux-gnu
+      - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86
+      - run: cargo fmt --manifest-path reference/xhci_qemu/Cargo.toml -- --check
+      - run: cargo clippy --manifest-path reference/xhci_qemu/Cargo.toml --all-targets -- -D warnings
+      - name: find a readable kernel image
+        run: |
+          set -e
+          kernel="$(ls -1 /boot/vmlinuz-* 2>/dev/null | tail -1 || true)"
+          if [ -z "$kernel" ]; then
+            sudo apt-get install -y linux-image-virtual
+            kernel="$(ls -1 /boot/vmlinuz-* | tail -1)"
+          fi
+          sudo chmod +r "$kernel"
+          echo "XHCI_QEMU_KERNEL=$kernel" >> "$GITHUB_ENV"
+      - run: scripts/reference-integration

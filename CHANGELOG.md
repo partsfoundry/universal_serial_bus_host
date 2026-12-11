@@ -3,6 +3,13 @@
 Dates are UTC. One line per release, what changed and why, so a reader of the diff has the
 sentence beside it.
 
+## Unreleased
+
+- `reference/xhci_qemu/`: a runnable reference integration with a real host controller. It drives
+  QEMU's Extensible Host Controller Interface (xHCI) controller through the enumeration plan, the
+  hub port plan and the boot keyboard module, and `scripts/reference-integration` runs it in
+  continuous integration. The adapter crate keeps the controller dependency; the published package keeps none.
+
 ## 0.1.0 (2026-12-10)
 
 - First release. The host side of Universal Serial Bus (USB) chapter 9 as pure computation, with

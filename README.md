@@ -294,6 +294,18 @@ one under BUGS. `tests/fixtures` holds the descriptors with the Linux kernel's r
 devices, and `tests/real_devices.rs` runs them. Not shown: a device behind a USB 3 hub, and
 `set_hub_depth` to a real hub.
 
+## The reference integration
+
+`reference/xhci_qemu/` drives QEMU's Extensible Host Controller Interface (xHCI) controller through
+`Enumeration`, `find_hub`, `PortConnection` and `find_boot_keyboard`, with
+[docs/reference-integration.md](docs/reference-integration.md) for the run and the named hardware:
+
+```sh
+scripts/reference-integration
+```
+
+The adapter crate keeps the controller dependency; the published package keeps none.
+
 ## BUGS
 
 - Six device classes: the crate has the boot keyboard, boot mouse, hub, mass storage, human
