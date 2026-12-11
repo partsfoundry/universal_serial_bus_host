@@ -21,6 +21,7 @@ use universal_serial_bus_host::human_interface_device::{
     find_human_interface_device, items, main_items,
 };
 use universal_serial_bus_host::mass_storage::find_mass_storage;
+use universal_serial_bus_host::vendor_serial::{ch34x, cp210x, ftdi};
 
 /// The number of devices the 2026-12-09 bench session met. A directory removed from the fixtures
 /// fails the test instead of passing it with one device fewer.
@@ -385,4 +386,36 @@ fn the_serial_adapters_line_coding_reads_back_as_set() {
         (9600, StopBits::One, Parity::None, 8)
     );
     assert_eq!(coding.to_le_bytes().as_slice(), line_coding.as_slice());
+}
+
+/// No fixture is a vendor serial adapter. The bench session met a CH343, which is a CDC abstract
+/// control model device, and nine devices of other classes; each of the three vendor matches
+/// refuses every one by its vendor and product id, so none is mistaken for an FTDI, `CP210x` or `CH34x`
+/// part. The families have no fixture of their own yet: none has been on the bench.
+#[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
+fn the_vendor_serial_matches_refuse_every_fixture() {
+    for directory in directories() {
+        let device = DeviceDescriptor::parse(&bytes(&directory, "device.bin")).expect("a device");
+        let configuration = bytes(&directory, "configuration.bin");
+        let release = device.device_release_binary_coded_decimal();
+        assert_eq!(
+            ftdi::find(device.vendor(), device.product(), release, &configuration),
+            Err(ftdi::FtdiError::NotFtdi),
+            "{}",
+            directory.display()
+        );
+        assert_eq!(
+            cp210x::find(device.vendor(), device.product(), &configuration),
+            Err(cp210x::Cp210xError::NotCp210x),
+            "{}",
+            directory.display()
+        );
+        assert_eq!(
+            ch34x::find(device.vendor(), device.product(), &configuration),
+            Err(ch34x::Ch34xError::NotCh34x),
+            "{}",
+            directory.display()
+        );
+    }
 }

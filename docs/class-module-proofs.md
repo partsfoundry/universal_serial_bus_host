@@ -1,7 +1,7 @@
 # The class modules' proofs
 
 [The chapter 9 page](chapter-9-proofs.md) lists the eleven proofs about chapter 9. These are the
-other twenty-five, about the class modules. Each holds for every input up to the bound it names. The boot keyboard's and the hub's
+other thirty-nine, about the class modules. Each holds for every input up to the bound it names. The boot keyboard's and the hub's
 are in `src/verification.rs`, the bulk-only transaction's in
 `src/mass_storage/transaction/verification.rs`, and each other later module's in a `verification`
 module at the end of its own file.
@@ -131,3 +131,58 @@ Three are about a serial port, in `src/communications_device.rs`:
   bytes with defined codes and writes them back unchanged.
 - `the_serial_state_reader_is_total_and_accepts_only_a_serial_state`: for up to 12 bytes, it
   accepts only a `SERIAL_STATE` notification with no reserved bit set.
+
+Fourteen are about the vendor serial adapters, under `src/vendor_serial`. Four are about Future Technology Devices International (FTDI):
+
+- `the_baud_divisor_is_total_and_matches_an232b_zero_five`: for every rate and either of FTDI's
+  two clocks, the divisor arithmetic never panics, refuses only 0 and the rates above the
+  generator, keeps the packed value within the two request words, and answers AN232B-05's table
+  for its common rates.
+- `the_line_settings_and_requests_are_laid_out_as_an232b_zero_five`: for every line setting, the
+  data bits are in bits 3:0, the parity in bits 10:8, the stop bits in bits 13:11 and the break in
+  bit 14. The baud request puts the divisor's low word in `wValue` and its upper bits in `wIndex`
+  bit 8 with the interface in the low byte, and the control lines request sets both control
+  masks.
+- `the_status_reader_is_total_and_reads_the_two_leading_bytes`: for every transfer of up to eight
+  bytes, `Status::parse` refuses only fewer than two bytes, answers the rest as data, and each
+  modem or line bit reads its own bit. The line error covers the overrun, parity and framing bits
+  and the receiver queue's error.
+- `the_match_is_total_and_accepts_only_a_bulk_pair`: for every 32-byte configuration in one
+  interface's shape with the vendor class fixed, and every prefix of it, `find` never panics, and
+  what it accepts is a bulk `IN` and a bulk `OUT` endpoint, each numbered above 0 with packets of
+  at least a byte.
+
+Six are about CP210x:
+
+- `the_divisor_is_total_and_matches_the_vendor_s_table`: for every rate, the divisor arithmetic
+  never panics, refuses 0 and the rates above the generator, and answers 3,686,400 divided by the
+  rate for the table's exact rates. AN205's mapping answers the published rate for each entry and
+  the next entry's rate between them.
+- `the_line_control_and_requests_are_laid_out_as_the_part_takes_them`: for every line setting,
+  the data bits sit in bits 11:8, the parity in bits 6:4 and the stop bits in bits 3:0, and the
+  value sets no other bit. Every request is a vendor request to the interface, with the interface
+  in `wIndex`.
+- `the_status_reader_is_total_and_reads_each_line`: for up to two bytes, `ModemStatus::parse`
+  accepts only one byte with bits 3 and 2 clear, and each line reads its own bit.
+- `the_flow_control_round_trips`: for every pair of control lines and both handshakes, the 16
+  bytes parse back to the same four words, the handshake bits say what the block holds, and the
+  XON and XOFF limits are 128 when the software handshake is on.
+- `the_match_is_total_and_accepts_only_a_bulk_pair`: the same shape as FTDI's, on `find`.
+- `the_line_settings_refuse_an_undefined_data_bit_count`: for every count, the shared
+  `LineSettings` accepts exactly 5, 6, 7 and 8 and refuses every other count.
+
+Four are about CH34x:
+
+- `the_baud_divisor_is_total_and_reaches_the_published_rates`: for every rate, the arithmetic
+  never panics, refuses only the rates outside the chip's range, and answers a prescaler from the
+  datasheet's eight and a divisor from 2 to 256. The prescaler register carries the complement of
+  the selector with bit 7 set, the divisor register 256 minus the divisor, and the arithmetic
+  reaches each published rate within the vendor's 0.2 percent.
+- `the_line_control_and_requests_are_laid_out_as_the_part_takes_them`: for every setting with one
+  or two stop bits, the byte enables the receiver and transmitter, the data bits sit in bits 1:0,
+  and the parity and stop bits occupy their own bits. The builder refuses 1.5 stop bits, and every
+  request writes its register numbers in `wValue` and its values in `wIndex`.
+- `the_status_reader_is_total_and_inverts_the_lines`: for every packet of up to eight bytes, the
+  interrupt reader accepts four bytes or more and inverts byte 2's low nibble into the four lines,
+  and the register reader accepts two bytes or more and inverts the first.
+- `the_match_is_total_and_accepts_only_a_bulk_pair`: the same shape as FTDI's, on `find`.

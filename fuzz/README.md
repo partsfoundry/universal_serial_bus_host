@@ -25,7 +25,9 @@ regression test in the crate, beside the code it broke.
 A USB device is whatever a stranger plugged in, and every descriptor and report it sends is a byte
 string it chose. The configuration target hands one string to the device descriptor parser, the
 control packet size reader, the configuration header, interface and endpoint parsers, the typed
-configuration walk and the match to a boot keyboard, and hands both walks the same string once
+configuration walk and the matches to a boot keyboard, a boot mouse, a hub, a mass storage
+interface, any human interface device, a serial port and the three vendor serial families, and
+hands both walks the same string once
 more with its `wTotalLength` set to the string's length, so that they are reached by every input
 and not only by those whose total fits. It holds the properties the walks exist for: each endpoint
 is paired with the last interface before it, and an endpoint the keyboard match names is an
