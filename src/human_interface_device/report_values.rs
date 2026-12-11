@@ -39,22 +39,19 @@ impl<'a> ReportFieldPosition<'a> {
     /// its report ID byte first when [`ReportField::report_id`] is `Some`. Each value is read
     /// signed when [`ReportField::logical_minimum`] is negative and unsigned otherwise (HID 1.11
     /// sections 5.8 and 6.2.2.7), least significant bit first, across byte boundaries. A field
-    /// whose `report_size_bits` is zero reads as zero.
-    ///
-    /// The iterator counts exactly [`ReportField::report_count`] values and reads each one only
-    /// when it is asked for, so a field of a million values costs nothing until they are read.
+    /// whose `report_size_bits` is zero reads as zero. The iterator counts exactly
+    /// [`ReportField::report_count`] values and reads each one only when it is asked for, so a
+    /// field of a million values costs nothing until they are read.
     ///
     /// # Errors
     ///
-    /// [`ReportValueError::WrongReportId`] when the field belongs to a report and `report` starts
-    /// with another ID or is empty; [`ReportValueError::ReportTooShort`] when the bytes after the
-    /// ID do not hold every bit of every value; [`ReportValueError::ValueTooWide`] when a value
-    /// takes more than 32 bits, the width this crate reads.
+    /// [`ReportValueError::WrongReportId`] when the field's report starts another ID or is empty;
+    /// [`ReportValueError::ReportTooShort`] when the bytes after the ID are too few for every
+    /// value's bits; [`ReportValueError::ValueTooWide`] when a value takes over 32 bits.
     ///
     /// # Examples
     ///
-    /// The motion field of QEMU's `usb-mouse` report descriptor, read from a report the device
-    /// sent: five to the right, three up, and no wheel turn.
+    /// QEMU's `usb-mouse` motion field in a report the device sent: five right, three up.
     /// ```
     /// use universal_serial_bus_host::human_interface_device::{FieldKind, report_fields};
     ///
