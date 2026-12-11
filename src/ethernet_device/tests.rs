@@ -150,6 +150,47 @@ fn an_ethernet_descriptor_before_the_header_is_not_read() {
 }
 
 #[test]
+fn a_header_descriptor_shorter_than_five_bytes_is_not_read() {
+    // The header is five bytes (CDC 1.2 section 5.2.3). A shorter one cannot carry its version, so
+    // the match leaves it unread, and the union and Ethernet descriptors behind it are not read
+    // either: the interface is incomplete.
+    let configuration: [u8; 69] = [
+        9, 2, 69, 0, 2, 1, 0, 0x80, 50, //
+        9, 4, 0, 0, 1, 2, 6, 0, 0, //
+        3, 0x24, 0, // a header descriptor of three bytes
+        5, 0x24, 6, 0, 1, //
+        13, 0x24, 0x0f, 0, 0, 0, 0, 0, 0xea, 0x05, 0, 0, 0, //
+        7, 5, 0x83, 3, 16, 0, 5, //
+        9, 4, 1, 0, 2, 10, 0, 0, 0, //
+        7, 5, 0x82, 2, 0, 2, 0, 7, 5, 0x02, 2, 0, 2, 0,
+    ];
+    assert_eq!(
+        find_ethernet_device(&configuration),
+        Err(NoFunctionalDescriptor { interface: 0 })
+    );
+}
+
+#[test]
+fn an_ncm_descriptor_before_the_header_is_not_read() {
+    // The header opens the functional descriptors, so the NCM descriptor before it stays unread
+    // even on a function that ECM serves: the answer names no NCM version and no capabilities.
+    let configuration: [u8; 77] = [
+        9, 2, 77, 0, 2, 1, 0, 0x80, 50, //
+        9, 4, 0, 0, 1, 2, 6, 0, 0, //
+        6, 0x24, 0x1a, 0, 1, 0, // the NCM descriptor, before the header
+        5, 0x24, 0, 0x10, 1, //
+        5, 0x24, 6, 0, 1, //
+        13, 0x24, 0x0f, 0, 0, 0, 0, 0, 0xea, 0x05, 0, 0, 0, //
+        7, 5, 0x83, 3, 16, 0, 5, //
+        9, 4, 1, 0, 2, 10, 0, 0, 0, //
+        7, 5, 0x82, 2, 0, 2, 0, 7, 5, 0x02, 2, 0, 2, 0,
+    ];
+    let ethernet = find_ethernet_device(&configuration).unwrap();
+    assert_eq!(ethernet.ncm_version_binary_coded_decimal(), None);
+    assert_eq!(ethernet.ncm_network_capabilities(), None);
+}
+
+#[test]
 fn the_union_must_name_its_own_interface() {
     let mut configuration = *HUAWEI_E3372_ECM;
     configuration[26] = 2;
@@ -208,6 +249,29 @@ fn the_data_interface_needs_both_bulk_endpoints_in_one_alternate_setting() {
     ];
     assert_eq!(
         find_ethernet_device(&split),
+        Err(NoBulkEndpoint { interface: 1 })
+    );
+}
+
+#[test]
+fn a_data_interface_of_another_number_is_not_the_one_taken() {
+    // The union names interface 1, whose only endpoint is a bulk `IN`. Interface 2, which the
+    // union does not name, holds the pair: the match passes it over rather than pairing it with
+    // interface 1's number.
+    let configuration: [u8; 87] = [
+        9, 2, 87, 0, 3, 1, 0, 0x80, 50, //
+        9, 4, 0, 0, 1, 2, 6, 0, 0, //
+        5, 0x24, 0, 0x10, 1, //
+        5, 0x24, 6, 0, 1, //
+        13, 0x24, 0x0f, 0, 0, 0, 0, 0, 0xea, 0x05, 0, 0, 0, //
+        7, 5, 0x83, 3, 16, 0, 5, //
+        9, 4, 1, 0, 1, 10, 0, 0, 0, //
+        7, 5, 0x81, 2, 0, 2, 0, //
+        9, 4, 2, 0, 2, 10, 0, 0, 0, //
+        7, 5, 0x82, 2, 0, 2, 0, 7, 5, 0x02, 2, 0, 2, 0,
+    ];
+    assert_eq!(
+        find_ethernet_device(&configuration),
         Err(NoBulkEndpoint { interface: 1 })
     );
 }

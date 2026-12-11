@@ -518,19 +518,6 @@ impl State {
             other => (other, None),
         }
     }
-
-    /// The refusal for an incomplete interface of `self`, when a later interface closes it.
-    fn closed(self) -> Option<EthernetDeviceError> {
-        match self {
-            State::Waiting(ready) => Some(EthernetDeviceError::NoDataInterface {
-                interface: ready.data_interface,
-            }),
-            State::Data { ready, .. } => Some(EthernetDeviceError::NoBulkEndpoint {
-                interface: ready.data_interface,
-            }),
-            _ => None,
-        }
-    }
 }
 
 /// The state after an interface descriptor, and any refusal the interface closed.
@@ -557,10 +544,8 @@ fn interface_state(
         }
         _ => {
             let (left, incomplete) = state.leave();
-            let mut closed = incomplete;
             let next = match left {
                 _ if is_ethernet_control(interface) => {
-                    closed = left.closed().or(closed);
                     let model = if interface.subclass() == SUBCLASS_NETWORK_CONTROL_MODEL {
                         EthernetModel::NetworkControlModel
                     } else {
@@ -581,7 +566,7 @@ fn interface_state(
                 }
                 other => other,
             };
-            (next, closed)
+            (next, incomplete)
         }
     }
 }
@@ -634,9 +619,9 @@ pub fn find_ethernet_device(configuration: &[u8]) -> Result<EthernetDevice, Ethe
     for descriptor in walk {
         match descriptor? {
             WalkedDescriptor::Interface(interface) => {
-                let (next, closed) = interface_state(state, &interface);
+                let (next, incomplete) = interface_state(state, &interface);
                 state = next;
-                refusal = closed.or(refusal);
+                refusal = incomplete.or(refusal);
             }
             WalkedDescriptor::Other(bytes) => {
                 if let State::Control(control) = &mut state {

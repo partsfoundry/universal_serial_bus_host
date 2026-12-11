@@ -245,6 +245,179 @@ fn a_terminator_before_the_end_of_its_pointer_is_refused() {
 }
 
 #[test]
+fn a_block_length_below_the_header_is_refused() {
+    let mut block = ONE_FRAME;
+    block[8] = 8;
+    block[9] = 0;
+    assert_eq!(
+        Ntb16::parse(&block),
+        Err(Ntb16Error::LengthOutsideBlock {
+            length: 8,
+            block_bytes: 32
+        })
+    );
+    // A header alone is twelve bytes, and no datagram pointer fits after it.
+    let mut header_only = [0u8; 12];
+    header_only.copy_from_slice(&Ntb16Header::new(1, 12, 12).to_le_bytes());
+    assert_eq!(
+        Ntb16::parse(&header_only),
+        Err(Ntb16Error::DataPointerOutsideBlock {
+            offset: 12,
+            block_bytes: 12
+        })
+    );
+}
+
+#[test]
+fn a_datagram_pointer_the_header_or_the_end_leaves_no_room_for_is_refused() {
+    // A pointer at 8 sits inside the transfer header.
+    let mut block = ONE_FRAME;
+    block[10] = 8;
+    assert_eq!(
+        Ntb16::parse(&block),
+        Err(Ntb16Error::DataPointerOutsideBlock {
+            offset: 8,
+            block_bytes: 32
+        })
+    );
+    // A pointer at 28 has only four bytes before the block ends.
+    let mut block = ONE_FRAME;
+    block[10] = 28;
+    assert_eq!(
+        Ntb16::parse(&block),
+        Err(Ntb16Error::DataPointerOutsideBlock {
+            offset: 28,
+            block_bytes: 32
+        })
+    );
+    // A pointer at 28 with exactly its eight-byte header to a 36-byte block's end: the pointer
+    // itself runs past the block, which is no fault of its offset.
+    let mut block = [0u8; 36];
+    block[..12].copy_from_slice(&Ntb16Header::new(1, 36, 28).to_le_bytes());
+    block[28..32].copy_from_slice(&NDP16_NO_CRC_SIGNATURE.to_le_bytes());
+    block[32..34].copy_from_slice(&16u16.to_le_bytes());
+    assert_eq!(
+        Ntb16::parse(&block),
+        Err(Ntb16Error::DatagramPointerLength {
+            offset: 28,
+            length: 16
+        })
+    );
+}
+
+#[test]
+fn a_datagram_that_ends_at_the_block_length_is_inside() {
+    let mut block = ONE_FRAME;
+    block[22] = 4;
+    block[28..32].copy_from_slice(&[0xaa, 0xbb, 0xcc, 0xdd]);
+    let datagrams: Vec<_> = Ntb16::parse(&block).unwrap().datagrams().collect();
+    assert_eq!(datagrams.len(), 1);
+    assert_eq!(datagrams[0].bytes(), [0xaa, 0xbb, 0xcc, 0xdd]);
+}
+
+#[test]
+fn a_datagram_pointer_that_ends_at_the_block_length_lacks_its_terminator() {
+    // A pointer of sixteen bytes at 12 ends at 28, the block's own length, and its first entry is
+    // the zero entry: four bytes short of the end the pointer names.
+    let mut block = [0u8; 28];
+    block[..12].copy_from_slice(&Ntb16Header::new(1, 28, 12).to_le_bytes());
+    block[12..16].copy_from_slice(&NDP16_NO_CRC_SIGNATURE.to_le_bytes());
+    block[16..18].copy_from_slice(&16u16.to_le_bytes());
+    assert_eq!(
+        Ntb16::parse(&block),
+        Err(Ntb16Error::DataPointerNotTerminated { offset: 12 })
+    );
+}
+
+#[test]
+fn a_block_past_255_bytes_reads_its_long_frame_and_its_second_pointer() {
+    // Two pointers: the first at 12 names the second at 292, and its frame is 259 bytes at 28.
+    // The second pointer at 292 names a frame at 308. Every offset and length is past 255.
+    let mut block = [0u8; 311];
+    block[..12].copy_from_slice(&Ntb16Header::new(7, 311, 12).to_le_bytes());
+    block[12..16].copy_from_slice(&NDP16_NO_CRC_SIGNATURE.to_le_bytes());
+    block[16..18].copy_from_slice(&16u16.to_le_bytes());
+    block[18..20].copy_from_slice(&292u16.to_le_bytes());
+    block[20..24].copy_from_slice(&[28, 0, 0x03, 0x01]);
+    block[24..28].fill(0);
+    block[28..287].copy_from_slice(&[0x5a; 259]);
+    block[292..296].copy_from_slice(&NDP16_NO_CRC_SIGNATURE.to_le_bytes());
+    block[296..298].copy_from_slice(&16u16.to_le_bytes());
+    block[300..304].copy_from_slice(&[0x34, 0x01, 3, 0]);
+    block[304..308].fill(0);
+    block[308..311].copy_from_slice(&[0xa1, 0xb2, 0xc3]);
+    let datagrams: Vec<_> = Ntb16::parse(&block).unwrap().datagrams().collect();
+    assert_eq!(datagrams.len(), 2);
+    assert_eq!((datagrams[0].offset(), datagrams[0].length()), (28, 259));
+    assert_eq!(datagrams[0].bytes().len(), 259);
+    assert_eq!((datagrams[1].offset(), datagrams[1].length()), (308, 3));
+    assert_eq!(datagrams[1].bytes(), [0xa1, 0xb2, 0xc3]);
+}
+
+#[test]
+fn a_datagram_pointer_longer_than_255_bytes_is_read_to_its_zero_entry() {
+    // The first pointer at 12 is 260 bytes long, with 62 entries that each name the frame at 288,
+    // and the zero entry that ends it at its own end. A second pointer of 16 bytes at 272, which
+    // the first names, adds one more entry.
+    const ENTRIES: usize = 62;
+    const SECOND_AT: usize = 272;
+    const FRAME_AT: usize = 288;
+    let mut block = [0u8; FRAME_AT + 3];
+    block[..12].copy_from_slice(&Ntb16Header::new(0, (FRAME_AT + 3) as u16, 12).to_le_bytes());
+    block[12..16].copy_from_slice(&NDP16_NO_CRC_SIGNATURE.to_le_bytes());
+    block[16..18].copy_from_slice(&260u16.to_le_bytes());
+    block[18..20].copy_from_slice(&(SECOND_AT as u16).to_le_bytes());
+    for entry in 0..ENTRIES {
+        let at = 20 + entry * 4;
+        block[at..at + 2].copy_from_slice(&(FRAME_AT as u16).to_le_bytes());
+        block[at + 2..at + 4].copy_from_slice(&3u16.to_le_bytes());
+    }
+    block[20 + ENTRIES * 4..24 + ENTRIES * 4].fill(0);
+    block[SECOND_AT..SECOND_AT + 4].copy_from_slice(&NDP16_NO_CRC_SIGNATURE.to_le_bytes());
+    block[SECOND_AT + 4..SECOND_AT + 6].copy_from_slice(&16u16.to_le_bytes());
+    block[SECOND_AT + 8..SECOND_AT + 12].copy_from_slice(&[0x20, 0x01, 3, 0]);
+    block[SECOND_AT + 12..SECOND_AT + 16].fill(0);
+    block[FRAME_AT..].copy_from_slice(&[0x11, 0x22, 0x33]);
+    let datagrams: Vec<_> = Ntb16::parse(&block).unwrap().datagrams().collect();
+    assert_eq!(datagrams.len(), ENTRIES + 1);
+    assert!(datagrams.iter().all(|datagram| {
+        datagram.offset() as usize == FRAME_AT
+            && datagram.length() == 3
+            && datagram.bytes() == [0x11, 0x22, 0x33]
+    }));
+}
+
+#[test]
+fn a_chain_to_a_datagram_pointer_past_255_bytes_reads_it() {
+    // The first pointer at 12 names the second at 260, whose 260 bytes carry 62 more entries.
+    const ENTRIES: usize = 62;
+    const SECOND_AT: usize = 260;
+    const FRAME_AT: usize = 520;
+    let mut block = [0u8; FRAME_AT + 3];
+    block[..12].copy_from_slice(&Ntb16Header::new(0, (FRAME_AT + 3) as u16, 12).to_le_bytes());
+    block[12..16].copy_from_slice(&NDP16_NO_CRC_SIGNATURE.to_le_bytes());
+    block[16..18].copy_from_slice(&16u16.to_le_bytes());
+    block[18..20].copy_from_slice(&(SECOND_AT as u16).to_le_bytes());
+    block[20..24].copy_from_slice(&[28, 0, 3, 0]);
+    block[24..28].fill(0);
+    block[28..31].copy_from_slice(&[0x44, 0x55, 0x66]);
+    block[SECOND_AT..SECOND_AT + 4].copy_from_slice(&NDP16_NO_CRC_SIGNATURE.to_le_bytes());
+    block[SECOND_AT + 4..SECOND_AT + 6].copy_from_slice(&260u16.to_le_bytes());
+    for entry in 0..ENTRIES {
+        let at = SECOND_AT + 8 + entry * 4;
+        block[at..at + 2].copy_from_slice(&(FRAME_AT as u16).to_le_bytes());
+        block[at + 2..at + 4].copy_from_slice(&3u16.to_le_bytes());
+    }
+    block[SECOND_AT + 8 + ENTRIES * 4..SECOND_AT + 12 + ENTRIES * 4].fill(0);
+    block[FRAME_AT..].copy_from_slice(&[0x77, 0x88, 0x99]);
+    let datagrams: Vec<_> = Ntb16::parse(&block).unwrap().datagrams().collect();
+    assert_eq!(datagrams.len(), 1 + ENTRIES);
+    assert_eq!(datagrams[0].bytes(), [0x44, 0x55, 0x66]);
+    assert_eq!(datagrams[1].bytes(), [0x77, 0x88, 0x99]);
+    assert_eq!(datagrams[ENTRIES].bytes(), [0x77, 0x88, 0x99]);
+}
+
+#[test]
 fn a_built_block_reads_back_with_its_frames() {
     let mut block = [0u8; 64];
     let written = build_ntb16(&mut block, 9, &[&[1, 2, 3], &[4, 5, 6, 7, 8]]).unwrap();
@@ -303,6 +476,45 @@ fn the_builder_refuses_a_frame_longer_than_an_offset_can_name() {
         Err(Ntb16BuildError::DatagramTooLong {
             length_bytes: 65_536
         })
+    );
+}
+
+#[test]
+fn the_builder_zeroes_the_padding_over_a_dirty_buffer() {
+    let mut block = [0xffu8; 64];
+    let written = build_ntb16(&mut block, 0, &[&[1, 2, 3]]).unwrap();
+    assert_eq!(written, 32);
+    // The frame sits at 28, and the builder pads it to the four-byte boundary at 31.
+    assert_eq!(block[28..32], [1, 2, 3, 0]);
+}
+
+#[test]
+fn the_builder_refuses_a_block_past_a_16_bit_length() {
+    // Two frames of 40000 bytes each: neither is too long, and together they overrun the block.
+    let frame = std::vec![0u8; 40_000];
+    let mut block = [0u8; 1];
+    assert_eq!(
+        build_ntb16(&mut block, 0, &[&frame, &frame]),
+        Err(Ntb16BuildError::BlockTooLong)
+    );
+    // A frame of exactly 65535 bytes fits an offset, and the block that holds it does not fit.
+    let frame = std::vec![0u8; 65_535];
+    let mut block = std::vec![0u8; 70_000];
+    assert_eq!(
+        build_ntb16(&mut block, 0, &[&frame]),
+        Err(Ntb16BuildError::BlockTooLong)
+    );
+}
+
+#[test]
+fn the_builder_refuses_more_datagrams_than_a_pointer_can_name() {
+    // 16379 entries need a pointer of 65528 bytes, so the data would start past 65535.
+    let frame = [0u8; 1];
+    let datagrams = std::vec![&frame[..]; 16_379];
+    let mut block = [0u8; 1];
+    assert_eq!(
+        build_ntb16(&mut block, 0, &datagrams),
+        Err(Ntb16BuildError::TooManyDatagrams { count: 16_379 })
     );
 }
 
