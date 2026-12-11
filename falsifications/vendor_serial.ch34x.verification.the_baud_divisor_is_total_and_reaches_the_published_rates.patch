@@ -10,7 +10,7 @@ diff --git a/src/vendor_serial/ch34x.rs b/src/vendor_serial/ch34x.rs
 index c446882..6f631a6 100644
 --- a/src/vendor_serial/ch34x.rs
 +++ b/src/vendor_serial/ch34x.rs
-@@ -456,7 +456,7 @@ pub fn divisor(bits_per_second: u32) -> Result<BaudDivisor, Ch34xError> {
+@@ -456,7 +456,7 @@
          if prescaler == 1 && divisor <= 8 {
              continue;
          }

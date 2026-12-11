@@ -7,10 +7,10 @@ Expected to fail: the harness's `status.lines()` assertion. Kani 0.68.0 describe
 of that assertion.
 
 diff --git a/src/vendor_serial/ch34x.rs b/src/vendor_serial/ch34x.rs
-index cc9741e..22b271c 100644
+index c446882..1897d4d 100644
 --- a/src/vendor_serial/ch34x.rs
 +++ b/src/vendor_serial/ch34x.rs
-@@ -573,7 +573,7 @@
+@@ -575,7 +575,7 @@
              });
          };
          Ok(Status {

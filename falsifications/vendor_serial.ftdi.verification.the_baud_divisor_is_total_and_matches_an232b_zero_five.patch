@@ -10,7 +10,7 @@ diff --git a/src/vendor_serial/ftdi.rs b/src/vendor_serial/ftdi.rs
 index cc492e9..5dc384a 100644
 --- a/src/vendor_serial/ftdi.rs
 +++ b/src/vendor_serial/ftdi.rs
-@@ -525,7 +525,7 @@ pub fn divisor(chip: Chip, bits_per_second: u32) -> Result<BaudDivisor, FtdiErro
+@@ -525,7 +525,7 @@
      }
      let speed = u64::from(bits_per_second);
      match chip {

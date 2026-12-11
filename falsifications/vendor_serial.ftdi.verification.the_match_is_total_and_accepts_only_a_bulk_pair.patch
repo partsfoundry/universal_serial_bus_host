@@ -10,7 +10,7 @@ diff --git a/src/vendor_serial/ftdi.rs b/src/vendor_serial/ftdi.rs
 index cc492e9..1998e9d 100644
 --- a/src/vendor_serial/ftdi.rs
 +++ b/src/vendor_serial/ftdi.rs
-@@ -779,7 +779,7 @@ pub fn find(
+@@ -779,7 +779,7 @@
      };
      Ok(Serial {
          configuration: found.configuration(),

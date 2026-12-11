@@ -7,16 +7,16 @@ Expected to fail: the harness's `RECEIVE_ENABLE_MASK` assertion. Kani 0.68.0 des
 line of that assertion.
 
 diff --git a/src/vendor_serial/ch34x.rs b/src/vendor_serial/ch34x.rs
-index cc9741e..3302090 100644
+index c446882..4734102 100644
 --- a/src/vendor_serial/ch34x.rs
 +++ b/src/vendor_serial/ch34x.rs
-@@ -492,8 +492,7 @@
-         }
-     };
+@@ -494,8 +494,7 @@
+     // The fields do not overlap, so a sum is the same as a bitwise or and the arithmetic mutants
+     // are detectable.
      Ok(
 -        RECEIVE_ENABLE_MASK
--            | TRANSMIT_ENABLE_MASK
+-            + TRANSMIT_ENABLE_MASK
 +        TRANSMIT_ENABLE_MASK
-             | (settings.data_bits() - 5)
-             | parity
-             | stop_bits,
+             + (settings.data_bits() - 5)
+             + parity
+             + stop_bits,

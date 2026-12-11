@@ -10,7 +10,7 @@ diff --git a/src/vendor_serial/ftdi.rs b/src/vendor_serial/ftdi.rs
 index cc492e9..1f95e38 100644
 --- a/src/vendor_serial/ftdi.rs
 +++ b/src/vendor_serial/ftdi.rs
-@@ -572,7 +572,7 @@ fn data_value(settings: &LineSettings) -> u16 {
+@@ -572,7 +572,7 @@
          StopBits::OneAndAHalf => 1,
          StopBits::Two => 2,
      };

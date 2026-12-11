@@ -10,7 +10,7 @@ diff --git a/src/vendor_serial/cp210x.rs b/src/vendor_serial/cp210x.rs
 index 2ec3628..7ebc057 100644
 --- a/src/vendor_serial/cp210x.rs
 +++ b/src/vendor_serial/cp210x.rs
-@@ -781,7 +781,7 @@ pub fn find(vendor_id: u16, product_id: u16, configuration: &[u8]) -> Result<Ser
+@@ -781,7 +781,7 @@
      };
      Ok(Serial {
          configuration: found.configuration(),

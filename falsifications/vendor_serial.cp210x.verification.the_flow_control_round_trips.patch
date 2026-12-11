@@ -10,7 +10,7 @@ diff --git a/src/vendor_serial/cp210x.rs b/src/vendor_serial/cp210x.rs
 index 2ec3628..62020d5 100644
 --- a/src/vendor_serial/cp210x.rs
 +++ b/src/vendor_serial/cp210x.rs
-@@ -594,7 +594,7 @@ impl FlowControl {
+@@ -594,7 +594,7 @@
          let mut bytes = [0u8; FLOW_CONTROL_BYTES];
          bytes[0..4].copy_from_slice(&self.control_handshake.to_le_bytes());
          bytes[4..8].copy_from_slice(&self.flow_replace.to_le_bytes());
