@@ -386,3 +386,70 @@ fn the_serial_adapters_line_coding_reads_back_as_set() {
     );
     assert_eq!(coding.to_le_bytes().as_slice(), line_coding.as_slice());
 }
+
+/// Every report a fixture's report descriptor lays out packs from bit 0, and a report of that
+/// layout's own size reads every field's values. The fixtures hold the report descriptors the
+/// devices sent, not the reports themselves, so the bytes here are a pattern of the size the
+/// layout needs. Which fields a device sends, and where, is the real part.
+#[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
+fn every_fixture_report_layout_packs_and_reads_a_report_of_its_shape() {
+    use universal_serial_bus_host::human_interface_device::{FieldKind, MainItem, report_fields};
+
+    let mut reports = 0;
+    for directory in directories() {
+        let configuration = bytes(&directory, "configuration.bin");
+        let Ok(device) = find_human_interface_device(&configuration) else {
+            continue;
+        };
+        let descriptor = bytes(
+            &directory,
+            &format!("report-descriptor-interface-{}.bin", device.interface()),
+        );
+        let mut seen: Vec<(FieldKind, Option<u8>)> = Vec::new();
+        for item in main_items(&descriptor) {
+            if let Ok(MainItem::Field(field)) = item {
+                let report = (field.kind(), field.report_id());
+                if !seen.contains(&report) {
+                    seen.push(report);
+                }
+            }
+        }
+        for (kind, report_id) in seen {
+            reports += 1;
+            let mut next = 0_u64;
+            let mut positions = Vec::new();
+            for position in report_fields(&descriptor, kind, report_id) {
+                let position = position.expect("the descriptor parses");
+                assert_eq!(position.bit_offset(), next, "{}", directory.display());
+                assert_eq!(position.field().kind(), kind);
+                assert_eq!(position.field().report_id(), report_id);
+                next += u64::from(position.field().report_size_bits())
+                    * u64::from(position.field().report_count());
+                positions.push(position);
+            }
+            assert!(!positions.is_empty(), "{}", directory.display());
+
+            // A report of the size the layout needs, its ID byte first when it has one.
+            let payload_bytes = usize::try_from(next.div_ceil(8)).expect("a report size");
+            let mut report = Vec::new();
+            if let Some(id) = report_id {
+                report.push(id);
+            }
+            report.extend((0..payload_bytes).map(|index| (index as u8).wrapping_mul(37) ^ 0xa5));
+            for position in positions {
+                let values = position
+                    .values(&report)
+                    .expect("the report is exactly the layout's size");
+                assert_eq!(
+                    values.len(),
+                    usize::try_from(position.field().report_count()).expect("a count")
+                );
+                for _ in values {}
+            }
+        }
+    }
+    // Two input reports of the microphone, the boot mouse's input report, and the boot
+    // keyboard's input and output reports.
+    assert_eq!(reports, 5);
+}

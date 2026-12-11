@@ -1491,14 +1491,23 @@ impl<'a> Iterator for MainItems<'a> {
 
 impl core::iter::FusedIterator for MainItems<'_> {}
 
+mod report_values;
+
+pub use report_values::{
+    MAXIMUM_VALUE_BITS, ReportFieldPosition, ReportFields, ReportValueError, ReportValues,
+    report_fields,
+};
+
 #[cfg(test)]
 mod tests;
 
 #[cfg(kani)]
 mod verification {
     use super::{
-        ItemType, MAXIMUM_COLLECTION_DEPTH, MAXIMUM_SAVED_GLOBAL_STATES, MainItem, PendingUsage,
-        ReportDescriptorError, Usage, Usages, find_human_interface_device, items, main_items,
+        FieldKind, ItemType, MAXIMUM_COLLECTION_DEPTH, MAXIMUM_SAVED_GLOBAL_STATES,
+        MAXIMUM_VALUE_BITS, MainItem, PendingUsage, ReportDescriptorError, ReportField,
+        ReportFieldPosition, ReportFields, ReportValueError, Usage, Usages,
+        find_human_interface_device, items, main_items,
     };
 
     /// Falsification: replayable `falsifications/human_interface_device.verification.the_human_interface_device_match_is_total_and_accepts_only_an_interrupt_in.patch`
@@ -1781,6 +1790,118 @@ mod verification {
         assert!(usages.next() == at(jump + 1), "the next usage after it");
         // Not vacuous: a range after a single usage.
         kani::cover!(count == 4 && expected[0] != expected[1]);
+    }
+
+    /// Falsification: replayable `falsifications/human_interface_device.verification.the_report_layout_is_total_and_packs_each_report.patch`
+    /// **Each step of the report layout never panics and packs the chosen report**: from any
+    /// bit offset, kind, report ID, size and count, one `Input` field either starts at the step's
+    /// offset and moves it by its bits, or moves it by nothing. The first step starts at bit 0,
+    /// so by induction a report's fields pack from its first bit; another report's take no room.
+    #[kani::proof]
+    #[kani::unwind(4)]
+    fn the_report_layout_is_total_and_packs_each_report() {
+        let descriptor = [0x81, 0x02]; // Input (Data, Variable)
+        let kind_index: u8 = kani::any();
+        kani::assume(kind_index < 3);
+        let kind = match kind_index {
+            0 => FieldKind::Input,
+            1 => FieldKind::Output,
+            _ => FieldKind::Feature,
+        };
+        let report_number: u8 = kani::any();
+        kani::assume(report_number <= 2);
+        let report_id = (report_number != 0).then_some(report_number);
+        let mut fields = ReportFields {
+            items: main_items(&descriptor),
+            kind,
+            report_id,
+            bit_offset: u64::from(kani::any::<u8>()),
+            finished: false,
+        };
+        fields.items.globals.report_id = report_id;
+        fields.items.globals.report_size_bits = u32::from(kani::any::<u8>());
+        fields.items.globals.report_count = u32::from(kani::any::<u8>());
+        let before = fields.bit_offset;
+        let read = fields.next();
+        let after = fields.bit_offset;
+        match read {
+            Some(Ok(position)) => {
+                assert!(
+                    position.field().kind() == kind,
+                    "a field of the chosen kind"
+                );
+                assert!(
+                    position.field().report_id() == report_id,
+                    "a field of the chosen report"
+                );
+                assert!(
+                    position.bit_offset() == before,
+                    "the field starts at the step's offset"
+                );
+                assert!(
+                    after
+                        == before.saturating_add(
+                            u64::from(position.field().report_size_bits())
+                                * u64::from(position.field().report_count())
+                        ),
+                    "the next field starts after this one"
+                );
+            }
+            _ => assert!(after == before, "nothing of this report took room"),
+        }
+    }
+
+    /// Falsification: replayable `falsifications/human_interface_device.verification.reading_a_field_never_leaves_the_report.patch`
+    /// **Reading a field's values never panics and never reads past the report**: for any report
+    /// of up to 12 bytes and any field of up to two 32-bit values within 32 bits of the start,
+    /// the read refuses or yields exactly the field's count, after checking that its last bit is
+    /// inside the report. Every value is read, so each byte read is a bounds check.
+    #[kani::proof]
+    #[kani::unwind(20)]
+    fn reading_a_field_never_leaves_the_report() {
+        let bytes: [u8; 12] = kani::any();
+        let len: usize = kani::any();
+        kani::assume(len <= bytes.len());
+        let report_size_bits: u32 = kani::any();
+        kani::assume(report_size_bits <= MAXIMUM_VALUE_BITS);
+        let report_count: u32 = kani::any();
+        kani::assume(report_count <= 2);
+        let bit_offset: u64 = kani::any();
+        kani::assume(bit_offset <= 32);
+        let signed: bool = kani::any();
+        let field = ReportField {
+            kind: FieldKind::Input,
+            flags: 0,
+            report_id: None,
+            report_size_bits,
+            report_count,
+            logical_minimum: if signed { -1 } else { 0 },
+            logical_maximum: if signed { 1 } else { 2 },
+            physical_minimum: 0,
+            physical_maximum: 0,
+            unit_exponent: 0,
+            unit: 0,
+            local_items: &[],
+            usage_page: 0,
+            usage_count: 0,
+        };
+        let position = ReportFieldPosition { field, bit_offset };
+        if let Ok(values) = position.values(&bytes[..len]) {
+            let payload_bits = (len as u64) * 8;
+            let needed = bit_offset
+                .checked_add(u64::from(report_size_bits) * u64::from(report_count))
+                .expect("the read checked the addition");
+            assert!(needed <= payload_bits, "every bit is in the report");
+            assert!(
+                values.len() == usize::try_from(report_count).unwrap(),
+                "exactly the field's count"
+            );
+            let mut read_count = 0_usize;
+            for _ in values {
+                read_count += 1;
+            }
+            assert!(read_count == usize::try_from(report_count).unwrap());
+        }
     }
 }
 
