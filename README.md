@@ -7,8 +7,9 @@
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](https://github.com/partsfoundry/universal_serial_bus_host#license)
 [![minimum Rust version](https://img.shields.io/badge/rust-1.85%2B-blue.svg)](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/Cargo.toml)
 
-The host side of Universal Serial Bus (USB) chapter 9, as pure computation: what a device says
-about itself, what a host asks it, and, one module per device class, what a class adds. Every byte
+The host side of Universal Serial Bus (USB) chapter 9, as pure computation. It covers what a
+device says about itself, what a host asks it, and, one module per device class, what a class adds.
+Every byte
 this crate parses came from a device a stranger plugged in, so each parser bounds its walk, checks
 every length before it reads through it, and answers a refusal that names what was wrong. The crate
 touches no hardware, allocates nothing and contains no `unsafe` code. It is the half of a host
