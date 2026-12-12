@@ -8,10 +8,10 @@ Expected to fail: the harness's `"accepted exactly when clear"` assertion.
 diff --git a/src/ethernet_device/ntb16.rs b/src/ethernet_device/ntb16.rs
 --- a/src/ethernet_device/ntb16.rs
 +++ b/src/ethernet_device/ntb16.rs
-@@ -619,7 +619,7 @@
+@@ -605,7 +605,7 @@
      let mut pointer = Some(first);
      while let Some(at) = pointer {
-         let pointer_end = at + usize::from(u16::from_le_bytes([block[at + 4], block[at + 5]]));
+         let pointer_end = datagram_pointer_end(block, length, at)?;
 -        if start < pointer_end && at < end {
 +        if start < at && at < end {
              return Err(Ntb16Error::DatagramOverlapsPointer {

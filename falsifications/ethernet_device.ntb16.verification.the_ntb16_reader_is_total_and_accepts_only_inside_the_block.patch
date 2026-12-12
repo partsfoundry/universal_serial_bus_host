@@ -8,7 +8,7 @@ Expected to fail: the harness's `"after the header"` assertion.
 diff --git a/src/ethernet_device/ntb16.rs b/src/ethernet_device/ntb16.rs
 --- a/src/ethernet_device/ntb16.rs
 +++ b/src/ethernet_device/ntb16.rs
-@@ -589,7 +589,7 @@
+@@ -574,7 +574,7 @@
          return Err(Ntb16Error::EmptyDatagram { index });
      }
      let start = usize::from(index);
