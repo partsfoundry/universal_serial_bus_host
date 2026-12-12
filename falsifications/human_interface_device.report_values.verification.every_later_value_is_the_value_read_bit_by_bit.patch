@@ -1,0 +1,24 @@
+Falsifies `universal_serial_bus_host::human_interface_device::report_values::verification::every_later_value_is_the_value_read_bit_by_bit`.
+
+The defect: the reader steps from one value to the next by whole bytes, `report_size_bits`
+rounded up to a multiple of 8, so every value after the first of a field whose size is not a
+multiple of 8 is read from the wrong place.
+
+Expected to fail: the harness's `"the value read bit by bit at its own place"` assertion, at an
+index of 1 or more and a size that is not a multiple of 8, such as the second of two 5-bit values,
+as the one failed check. Kani 0.68.0 describes it with its placeholder for a message it cannot
+format, at the line of that assertion.
+
+diff --git a/src/human_interface_device/report_values.rs b/src/human_interface_device/report_values.rs
+index c676d59..4719835 100644
+--- a/src/human_interface_device/report_values.rs
++++ b/src/human_interface_device/report_values.rs
+@@ -154,7 +154,7 @@ impl Iterator for ReportValues<'_> {
+             return None;
+         }
+         let offset_bits =
+-            self.offset_bits + u64::from(self.next) * u64::from(self.report_size_bits);
++            self.offset_bits + u64::from(self.next) * u64::from(self.report_size_bits.div_ceil(8) * 8);
+         self.next += 1;
+         Some(read_value(
+             self.payload,
