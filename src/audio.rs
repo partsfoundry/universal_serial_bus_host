@@ -330,12 +330,6 @@ impl IsochronousEndpoint {
         (self.attributes >> 4) & 0x3
     }
 
-    /// Whether the endpoint carries feedback rather than audio.
-    #[must_use]
-    pub const fn is_feedback(&self) -> bool {
-        self.usage_type() != 0
-    }
-
     /// The class-specific endpoint descriptor, when the device sent one.
     #[must_use]
     pub const fn descriptor(&self) -> Option<StreamingEndpointDescriptor> {
@@ -422,22 +416,37 @@ impl<'a> StreamingAlternate<'a> {
         self.endpoints.iter().flatten()
     }
 
-    /// The endpoint that carries audio, rather than feedback: the first with usage type 0.
+    /// The endpoint that carries audio: the first whose synchronization type is not none, or the
+    /// only endpoint when there is one.
+    ///
+    /// The usage type cannot tell them apart: version 1.0 leaves bits 5:4 of `bmAttributes`
+    /// reserved, so its synch endpoint reads as usage 0, and an implicit feedback data endpoint
+    /// reads as usage 2. A data endpoint always has a synchronization type and a synch or feedback
+    /// endpoint never does, which is the rule OpenBSD's `uaudio_process_as_ep` applies to both
+    /// versions; it also takes a lone endpoint as data, since many devices leave the type at none.
     #[must_use]
     pub fn data_endpoint(&self) -> Option<&IsochronousEndpoint> {
-        self.endpoints
-            .iter()
-            .flatten()
-            .find(|endpoint| endpoint.usage_type() == 0)
+        let mut endpoints = self.endpoints.iter().flatten();
+        match (endpoints.next(), endpoints.next()) {
+            (Some(only), None) => Some(only),
+            _ => self
+                .endpoints
+                .iter()
+                .flatten()
+                .find(|endpoint| endpoint.synchronization_type() != 0),
+        }
     }
 
-    /// The feedback endpoint, if the device sent one.
+    /// The synch endpoint of version 1.0 or the feedback endpoint of version 2.0, if the device
+    /// sent one: an endpoint other than [`Self::data_endpoint`] whose synchronization type is none.
     #[must_use]
     pub fn feedback_endpoint(&self) -> Option<&IsochronousEndpoint> {
-        self.endpoints
-            .iter()
-            .flatten()
-            .find(|endpoint| endpoint.is_feedback())
+        let data = self
+            .data_endpoint()
+            .map(IsochronousEndpoint::number_and_direction);
+        self.endpoints.iter().flatten().find(|endpoint| {
+            endpoint.synchronization_type() == 0 && Some(endpoint.number_and_direction()) != data
+        })
     }
 }
 

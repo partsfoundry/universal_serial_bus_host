@@ -20,7 +20,10 @@ endpoints that move it.
 - `AudioFunction::terminals` yields the terminals, `units` every other control descriptor,
   `feature_units` the units whose mute and volume requests the module builds, `clock_sources` and
   `clock_selectors` the version 2.0 clock topology, and `streams` the alternate settings. A stream
-  yields its formats and endpoints, and names its data and feedback endpoints.
+  yields its formats and endpoints, and names its data and feedback endpoints. The data endpoint
+  is the one with a synchronization type, or the only endpoint; the synch endpoint of version 1.0
+  or the feedback endpoint of version 2.0 is another endpoint with none, as OpenBSD's
+  `uaudio_process_as_ep` tells them apart. The usage type cannot: version 1.0 reserves its bits.
 
 A parser reads each class-specific descriptor: `AudioControlHeader`, `InputTerminal`,
 `OutputTerminal`, `FeatureUnit`, `MixerUnit`, `SelectorUnit`, `ClockSource`, `ClockSelector`,

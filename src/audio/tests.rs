@@ -538,3 +538,78 @@ fn a_version_two_mixer_reads_its_controls_from_its_length() {
         "shorter than 13 + p"
     );
 }
+
+/// An isochronous endpoint with `bmAttributes` `attributes`.
+fn isochronous(number_and_direction: u8, attributes: u8) -> IsochronousEndpoint {
+    IsochronousEndpoint {
+        number_and_direction,
+        attributes,
+        maximum_packet_size_bytes: 192,
+        interval: 1,
+        descriptor: None,
+    }
+}
+
+/// A streaming alternate setting holding `endpoints`.
+fn alternate_with(
+    endpoints: [Option<IsochronousEndpoint>; MAXIMUM_ENDPOINTS],
+) -> StreamingAlternate<'static> {
+    StreamingAlternate {
+        interface: 1,
+        alternate_setting: 1,
+        general: None,
+        formats: [None; MAXIMUM_FORMATS],
+        endpoints,
+    }
+}
+
+/// **The data endpoint has a synchronization type and the synch or feedback endpoint has none**,
+/// whatever bits 5:4 say. A version 1.0 synch endpoint leaves them 0, which a usage type reading
+/// took for a second data endpoint, and a lone implicit feedback data endpoint reads as usage 2.
+#[test]
+fn the_synchronization_type_tells_data_from_feedback() {
+    // Version 1.0: asynchronous data out, then its synch endpoint in, bits 5:4 reserved.
+    let synch = alternate_with([Some(isochronous(0x01, 0x05)), Some(isochronous(0x81, 0x01))]);
+    assert_eq!(
+        synch
+            .data_endpoint()
+            .map(IsochronousEndpoint::number_and_direction),
+        Some(0x01)
+    );
+    assert_eq!(
+        synch
+            .feedback_endpoint()
+            .map(IsochronousEndpoint::number_and_direction),
+        Some(0x81)
+    );
+    // The same, synch endpoint first.
+    let reversed = alternate_with([Some(isochronous(0x81, 0x01)), Some(isochronous(0x01, 0x05))]);
+    assert_eq!(
+        reversed
+            .data_endpoint()
+            .map(IsochronousEndpoint::number_and_direction),
+        Some(0x01)
+    );
+    assert_eq!(
+        reversed
+            .feedback_endpoint()
+            .map(IsochronousEndpoint::number_and_direction),
+        Some(0x81)
+    );
+    // An implicit feedback data endpoint alone, and a lone endpoint whose type was left at none.
+    let implicit = alternate_with([Some(isochronous(0x82, 0x25)), None]);
+    assert_eq!(
+        implicit
+            .data_endpoint()
+            .map(IsochronousEndpoint::number_and_direction),
+        Some(0x82)
+    );
+    assert_eq!(implicit.feedback_endpoint(), None);
+    let lone = alternate_with([Some(isochronous(0x02, 0x01)), None]);
+    assert_eq!(
+        lone.data_endpoint()
+            .map(IsochronousEndpoint::number_and_direction),
+        Some(0x02)
+    );
+    assert_eq!(lone.feedback_endpoint(), None);
+}
