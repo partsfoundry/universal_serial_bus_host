@@ -877,6 +877,34 @@ fn each_report_id_has_a_layout_of_its_own_and_goes_on_from_where_it_stopped() {
 }
 
 #[test]
+fn a_value_that_spans_one_byte_more_than_its_width_reads_whole() {
+    // A 4-bit pad, then one byte: the byte starts at bit 4 and ends in the next byte.
+    let descriptor = [
+        0x75, 0x04, 0x95, 0x01, 0x81, 0x01, 0x75, 0x08, 0x95, 0x01, 0x81, 0x02,
+    ];
+    let byte = report_fields(&descriptor, FieldKind::Input, None)
+        .nth(1)
+        .unwrap()
+        .unwrap();
+    assert_eq!(byte.bit_offset(), 4);
+    assert_eq!(values(&byte, &[0xa0, 0x0b]), [0xba]);
+
+    // A 32-bit value at a nonzero shift takes five bytes.
+    let descriptor = [
+        0x75, 0x04, 0x95, 0x01, 0x81, 0x01, 0x75, 0x20, 0x95, 0x01, 0x81, 0x02,
+    ];
+    let wide = report_fields(&descriptor, FieldKind::Input, None)
+        .nth(1)
+        .unwrap()
+        .unwrap();
+    assert_eq!(wide.bit_offset(), 4);
+    assert_eq!(
+        values(&wide, &[0x80, 0x67, 0x45, 0x23, 0x01]),
+        [0x1234_5678]
+    );
+}
+
+#[test]
 fn a_field_reads_signed_by_a_negative_minimum_and_unsigned_otherwise() {
     // Three signed bytes.
     let signed = [0x15, 0x81, 0x25, 0x7f, 0x75, 0x08, 0x95, 0x03, 0x81, 0x02];
