@@ -426,8 +426,8 @@ This crate is for someone who writes their own controller driver and wants only 
 layer: `no_std`, no allocation, no `unsafe`, no input or output of its own, and proofs. It does
 less than either. Its limits are USB 2.0 hubs only, so a USB 3 device enumerates but a USB 3
 hub is refused. It reads the first configuration only, and decodes no strings during enumeration.
-It extracts no values from a report, skips companion descriptors, and does not use the Binary
-Object Store (BOS). Interface Association Descriptors (IAD) are passed over, not used to group
+It reads a report's values (`report_field_locations`, up to 32 bits each) but not their meaning,
+skips companion descriptors, and does not use the Binary Object Store (BOS). Interface Association Descriptors (IAD) are passed over, not used to group
 interfaces. BUGS has the rest, and
 [docs/compared-crates.toml](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/compared-crates.toml) dates each version read.
 
