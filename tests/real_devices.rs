@@ -218,7 +218,12 @@ fn the_probe_and_linux_read_the_same_bytes() {
     let mut unread = Vec::new();
     for directory in directories() {
         let Some(linux) = optional_bytes(&directory, "linux-descriptors.bin") else {
-            unread.extend(directory.file_name().and_then(|name| name.to_str()).map(String::from));
+            unread.extend(
+                directory
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .map(String::from),
+            );
             continue;
         };
         let mut probe = bytes(&directory, "device.bin");
