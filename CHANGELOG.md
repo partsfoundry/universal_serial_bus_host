@@ -5,10 +5,9 @@ sentence beside it.
 
 ## Unreleased
 
-- `mass_storage` exposes `FIRST_CLASS_REQUEST_DELAY`, one second, and its documentation and the
-  README show where a host waits it out after `SET_CONFIGURATION` before the first class request.
-  One Ultra flash drive never answered a request sent straight after configuration, and answered
-  Linux's a second later.
+- The `mass_storage` documentation and the README tell a host to wait one second after
+  `SET_CONFIGURATION` before the first class request, as Linux's `usb_storage` does, and note
+  that OpenBSD sends at once. Prose only: the crate exports no delay.
 
 ## 0.1.0 (2026-12-10)
 

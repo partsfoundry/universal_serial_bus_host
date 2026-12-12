@@ -209,25 +209,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### A flash drive's first class request
 
-Wait a second after `SET_CONFIGURATION` before the first class request:
+Wait one second after `SET_CONFIGURATION` before the first class request, as Linux's
+`usb_storage` does with its `delay_use`. OpenBSD's `umass_attach` sends at once and falls back to
+logical unit 0 if the request fails. The crate keeps no time and exports no delay, so the host
+waits:
 
 ```rust
-use core::time::Duration;
-use universal_serial_bus_host::mass_storage::{
-    FIRST_CLASS_REQUEST_DELAY, get_maximum_logical_unit,
-};
+use universal_serial_bus_host::mass_storage::get_maximum_logical_unit;
 
 fn main() {
-    // The status stage of `SET_CONFIGURATION` has completed.
-    std::thread::sleep(FIRST_CLASS_REQUEST_DELAY);
+    // The status stage of `SET_CONFIGURATION` has completed. Wait one second here, with the
+    // host's own timer, before the first class request.
     let request = get_maximum_logical_unit(0);
     assert_eq!(request.to_le_bytes(), [0xa1, 0xfe, 0, 0, 0, 0, 1, 0]);
-    assert_eq!(FIRST_CLASS_REQUEST_DELAY, Duration::from_secs(1));
 }
 ```
-
-Linux waits as long; one Ultra flash drive (`0781:556c`) answered only then. The crate keeps no
-time, so the host waits.
 
 ## What is proven
 
@@ -363,11 +359,13 @@ devices, and `tests/real_devices.rs` runs them. Not shown: a device behind a USB
   itself.
 - `GET_MAX_LUN` sent straight after `SET_CONFIGURATION` got no answer in 5 seconds from one
   device, the Ultra flash drive (`0781:556c`), in each of five boots. Linux sends it 1.027 seconds
-  after `SET_CONFIGURATION`, as its `usb_storage` driver waits one second, and the drive answers in
-  119 microseconds. The mass storage documentation tells a host to wait that second before its
-  first class request, and the crate keeps no time, so the wait is the caller's. No run has waited
-  yet, so whether the drive ignores an early request or the host's control transfer fails on it is
-  not established.
+  after `SET_CONFIGURATION`, as its `usb_storage` driver waits one second (`delay_use`), and the
+  drive answers in 119 microseconds. OpenBSD's `umass_attach` sends it at once and takes logical
+  unit 0 if it fails. The mass storage documentation tells a host to wait that second before its
+  first class request, and the crate keeps no time and exports no delay, so the wait is the
+  caller's. No run has waited yet, so whether the drive ignores an early request or the host's
+  control transfer fails on it is not established, and nothing has been tried between 0 and 1.027
+  seconds.
 - Bulk-only transport only: `find_mass_storage` finds an interface of class 8 and protocol 0x50
   at alternate setting 0. A device that offers only the USB Attached SCSI protocol, or the older
   control, bulk and interrupt transport, is refused as `MassStorageError::NoBulkOnlyInterface`.
