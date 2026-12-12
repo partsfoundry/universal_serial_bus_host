@@ -25,7 +25,7 @@ USB 2.0 specification, which every device speaks:
   association and `SuperSpeed` endpoint companion descriptors. `Descriptors` walks a configuration
   one descriptor at a time; `ConfigurationWalk` walks typed ones, pairing each endpoint with its
   interface and each companion with its endpoint. `interfaces_in_association` groups an
-  association's interfaces. `BinaryObjectStoreDescriptor` reads a binary object store.
+  association's interfaces. `BinaryObjectStoreDescriptor` reads a binary object store (BOS).
   `control_packet_size_code` reads `bMaxPacketSize0`; `StringDescriptor` reads a string descriptor
   as UTF-16 code units.
 - `request` builds most of chapter 9's setup packets and reads `GET_STATUS` replies
@@ -374,8 +374,8 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
   it. A `find_` function stops at its match, so walk the rest with `ConfigurationWalk`. Strings are
   read in the first language and not decoded; `StringDescriptor::decode_utf16` does. The BOS is
   never requested; `BinaryObjectStoreDescriptor::parse` reads one the caller fetched.
-- Descriptors without a class module: no class module chooses a function by an interface
-  association descriptor (IAD) or programs a burst from a companion yet. The BOS reads the USB
+- Descriptors without a class module: only the audio module chooses a function by its interface
+  association descriptor (IAD), and no module programs a burst from a companion yet. The BOS reads the USB
   2.0 extension and `SuperSpeed` capability; other capabilities arrive whole as
   `DeviceCapability::Other`, and `SuperSpeedPlus` has no typed reader.
 - Device states without timing: `device_state` takes a request as an event only once the device
@@ -463,10 +463,8 @@ common USB 2.0 core, and it needs `alloc`. It can also drive a device from user 
 
 This crate is for someone who writes their own controller driver and wants only the chapter 9
 layer: `no_std`, no allocation, no `unsafe`, no input or output of its own, and proofs. It does
-less than either. Its limits are USB 2.0 hubs only, so a USB 3 device enumerates but a USB 3
-hub is refused. It decodes no strings during enumeration. The audio module groups a function's
-interfaces by its interface association, and no class module uses a companion or the Binary
-Object Store (BOS) yet. BUGS has the rest, and
+less than either: it takes USB 2.0 hubs only and decodes no strings during enumeration. BUGS has
+the rest, and
 [docs/compared-crates.toml](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/compared-crates.toml) dates each version read.
 
 ## Minimum Rust version
