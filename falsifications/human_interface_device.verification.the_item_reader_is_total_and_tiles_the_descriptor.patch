@@ -7,10 +7,10 @@ Expected to fail: the harness's `"a short item's sizes"` assertion. Kani 0.68.0 
 its placeholder for a message it cannot format, at the line of that assertion.
 
 diff --git a/src/human_interface_device.rs b/src/human_interface_device.rs
-index c9e049c..d325429 100644
+index b09ec5d..5e5d4ff 100644
 --- a/src/human_interface_device.rs
 +++ b/src/human_interface_device.rs
-@@ -748,7 +748,7 @@
+@@ -749,7 +749,7 @@
                  _ => ItemType::Reserved,
              };
              let data_length_bytes = match prefix & 3 {

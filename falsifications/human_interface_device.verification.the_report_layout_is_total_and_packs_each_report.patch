@@ -1,0 +1,20 @@
+Falsifies `universal_serial_bus_host::human_interface_device::verification::the_report_layout_is_total_and_packs_each_report`.
+
+The defect: the layout counts the fields of every kind in the chosen report, so a caller asking
+for an `Input` report is handed an `Output` field that takes room it does not have.
+
+Expected to fail: the harness's `"a field of the chosen kind"` assertion.
+
+diff --git a/src/human_interface_device/report_values.rs b/src/human_interface_device/report_values.rs
+index d4ec9e7..602df21 100644
+--- a/src/human_interface_device/report_values.rs
++++ b/src/human_interface_device/report_values.rs
+@@ -283,7 +283,7 @@ impl<'a> Iterator for ReportFieldLocations<'a> {
+                     return Some(Err(refusal));
+                 }
+                 Some(Ok(MainItem::Field(field))) => {
+-                    if field.kind != self.kind || field.report_id != self.report_id {
++                    if field.report_id != self.report_id {
+                         continue;
+                     }
+                     let offset_bits = self.offset_bits;

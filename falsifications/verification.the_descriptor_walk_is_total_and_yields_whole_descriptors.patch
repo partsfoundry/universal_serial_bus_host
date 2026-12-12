@@ -8,10 +8,10 @@ past its end, into the next descriptor or out of the buffer.
 Expected to fail: the harness's "it holds its fixed layout" assertion.
 
 diff --git a/src/descriptor.rs b/src/descriptor.rs
-index b3aae1d..ffb4e12 100644
+index c32dc26..ed44870 100644
 --- a/src/descriptor.rs
 +++ b/src/descriptor.rs
-@@ -1080,9 +1080,6 @@
+@@ -1083,9 +1083,6 @@
              ENDPOINT => ENDPOINT_DESCRIPTOR_BYTES,
              _ => 2,
          };
