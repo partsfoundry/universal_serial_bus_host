@@ -76,6 +76,8 @@ pub enum Fail {
     Gone,
     /// The ring is full, or the length is more than one transfer request block carries.
     NoRoom,
+    /// The request sends a data stage to the device, which this adapter does not carry.
+    HostToDeviceData,
 }
 
 /// A device holding a slot, on device page `DEVICE_PAGES + index`.
@@ -366,6 +368,9 @@ impl Host {
     ) -> Result<usize, Fail> {
         let base = device_base(d) + CONTROL_RING_OFFSET_BYTES;
         let length = setup.length.min(PAGE_BYTES as u16);
+        if length > 0 && !setup.is_device_to_host() {
+            return Err(Fail::HostToDeviceData);
+        }
         let (transfer_type, data_direction, status_direction) = if length == 0 {
             (TransferType::NoDataStage, Direction::In, Direction::In)
         } else {
@@ -559,32 +564,30 @@ impl Host {
         Ok(())
     }
 
-    /// **Open one or two endpoints of device `d`**, in place of the ones it had open.
+    /// **Open one endpoint of device `d`**, in place of the one it had open. A ring fills a whole
+    /// page ([`RING_ENTRIES`] blocks of 16 bytes), and the region's pages are not physically
+    /// contiguous, so a second endpoint would need a page of its own.
     pub fn open<const N: usize>(
         &mut self,
         d: usize,
         endpoints: [Endpoint; N],
     ) -> Result<[Pipe; N], Fail> {
-        const { assert!(N <= 2) };
+        const { assert!(N <= 1) };
         let device = self.devices[d].ok_or(Fail::Gone)?;
         self.stop_pipes()?;
         self.direct_memory_access.zero_page(INTERRUPT_RING);
         self.direct_memory_access.zero_page(INPUT_CONTEXT);
         let mut add = 0;
         let mut slot_context = device.context;
-        let mut n = 0;
         let pipes = endpoints.map(|endpoint| {
-            let offset = n * u64::from(RING_ENTRIES) * 16;
-            n += 1;
             let pipe = Pipe {
                 dci: context::endpoint_index(endpoint.endpoint_number_and_direction),
                 ring: ProducerRing::new(
                     self.direct_memory_access
-                        .physical(INTERRUPT_RING * PAGE_BYTES)
-                        + offset,
+                        .physical(INTERRUPT_RING * PAGE_BYTES),
                     RING_ENTRIES,
                 ),
-                base: INTERRUPT_RING * PAGE_BYTES + offset,
+                base: INTERRUPT_RING * PAGE_BYTES,
             };
             add |= 1 << pipe.dci.get();
             if pipe.dci.get() > slot_context.entries.get() {
