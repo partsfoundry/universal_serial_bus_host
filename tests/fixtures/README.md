@@ -93,14 +93,16 @@ a `SuperSpeed` endpoint companion and a BOS.
   `bos_descriptors` sysfs files. It has two bulk endpoints and a companion after each, and its BOS
   holds a USB 2.0 extension and a `SuperSpeed` capability.
 - `0525-a4a2` is QEMU 10.2.1's `usb-net`, whose device descriptor counts two configurations. The
-  capture did not record how its bytes were read (issue #98). The test drives an enumeration plan for index 0
-  and reads index 1 from the device it ends in, and requires each header from its own bytes.
+  capture did not record how its bytes were read (issue #98). The test drives an enumeration plan
+  for index 0 and reads index 1 from the device it ends in, and requires each header from its own
+  bytes.
 - `1d6b-0102` is a Linux webcam gadget (`f_uvc`), a UVC and HID composite device. The bytes were
   copied from a published Windows descriptor dump, whose configuration `Data (HexDump)` is 1518
   bytes beginning with an interface association for interfaces 0 and 1. The capture did not record
-  where that dump is published, so its source cannot be checked here; issue #98 tracks recording it or replacing the capture. Windows read its HID interface's descriptors but its report descriptor
-  answered `ERROR_GEN_FAILURE`, so this directory has no report descriptor and `results.txt`
-  records that find answer without the report lines.
+  where that dump is published, so its source cannot be checked here; issue #98 tracks recording it
+  or replacing the capture. Windows read its HID interface's descriptors but its report descriptor
+  answered `ERROR_GEN_FAILURE`, so this directory has no report descriptor and `results.txt` records
+  that find answer without the report lines.
 
 QEMU's descriptors are what the emulated device sent, as the QEMU hub fixtures in `src/hub/tests.rs`
 are. None of the three has a `linux-descriptors.bin` comparison, so the probe-and-Linux test
