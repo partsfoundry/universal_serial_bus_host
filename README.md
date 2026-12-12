@@ -100,7 +100,7 @@ Each device class is a module of its own:
   (`LineCoding`), and reads the `SERIAL_STATE` notification (`SerialState`), from smaller packets
   too (`SerialStateReassembler`).
 - `ethernet_device`, an Ethernet control model (ECM) or network control model (NCM) adapter,
-  with NCM's 16-bit transfer blocks (`ntb16`).
+  with NCM's 16-bit transfer blocks (`transfer_block16`).
 
 ## EXAMPLES
 
@@ -301,7 +301,7 @@ Four cargo-fuzz targets in `fuzz/`, which the published package leaves out, reac
 bound. `universal_serial_bus_host_configuration` feeds arbitrary bytes to the descriptor parsers,
 the configuration walk, every class match and the hub parsers. `..._boot_report_changes` reaches
 the report parser and `changes`, `..._report_descriptor` the item reader and main item parser, and
-`..._ntb16` the block reader. From the repository root:
+`..._transfer_block16` the block reader. From the repository root:
 
 ```sh
 rustup toolchain install nightly --profile minimal

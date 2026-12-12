@@ -57,8 +57,11 @@ fn the_huawei_e3372_fixture_is_an_ecm_function() {
     assert_eq!(ethernet.control_interface(), 0);
     assert_eq!(ethernet.mac_address_string_index(), 7);
     assert_eq!(ethernet.maximum_segment_size_bytes(), 1514);
-    assert_eq!(ethernet.ncm_version_binary_coded_decimal(), None);
-    assert_eq!(ethernet.ncm_network_capabilities(), None);
+    assert_eq!(
+        ethernet.network_control_model_release_binary_coded_decimal(),
+        None
+    );
+    assert_eq!(ethernet.network_capabilities(), None);
     assert_eq!(ethernet.notification_endpoint(), 0x83);
     assert_eq!(ethernet.notification_maximum_packet_size_bytes(), 16);
     assert_eq!(ethernet.notification_interval(), 5);
@@ -78,8 +81,11 @@ fn the_google_pixel_fixture_is_an_ncm_function() {
     assert_eq!(ethernet.control_interface(), 0);
     assert_eq!(ethernet.mac_address_string_index(), 5);
     assert_eq!(ethernet.maximum_segment_size_bytes(), 1514);
-    assert_eq!(ethernet.ncm_version_binary_coded_decimal(), Some(0x0100));
-    assert_eq!(ethernet.ncm_network_capabilities(), Some(0x11));
+    assert_eq!(
+        ethernet.network_control_model_release_binary_coded_decimal(),
+        Some(0x0100)
+    );
+    assert_eq!(ethernet.network_capabilities(), Some(0x11));
     assert_eq!(ethernet.notification_endpoint(), 0x82);
     assert_eq!(ethernet.notification_maximum_packet_size_bytes(), 16);
     assert_eq!(ethernet.notification_interval(), 9);
@@ -186,8 +192,11 @@ fn an_ncm_descriptor_before_the_header_is_not_read() {
         7, 5, 0x82, 2, 0, 2, 0, 7, 5, 0x02, 2, 0, 2, 0,
     ];
     let ethernet = find_ethernet_device(&configuration).unwrap();
-    assert_eq!(ethernet.ncm_version_binary_coded_decimal(), None);
-    assert_eq!(ethernet.ncm_network_capabilities(), None);
+    assert_eq!(
+        ethernet.network_control_model_release_binary_coded_decimal(),
+        None
+    );
+    assert_eq!(ethernet.network_capabilities(), None);
 }
 
 #[test]
@@ -332,8 +341,8 @@ fn the_network_connection_refuses_other_notifications_and_values() {
     assert_eq!(
         NetworkConnection::parse(&good[..7]),
         Err(NotificationError::WrongLength {
-            received_bytes: 7,
-            expected_bytes: 8
+            received_length_bytes: 7,
+            needed_bytes: 8
         })
     );
     // Each header byte changed: request type, notification, value and length.
@@ -366,8 +375,8 @@ fn the_speed_change_refuses_other_notifications_and_lengths() {
     assert_eq!(
         ConnectionSpeedChange::parse(&good[..15]),
         Err(NotificationError::WrongLength {
-            received_bytes: 15,
-            expected_bytes: 16
+            received_length_bytes: 15,
+            needed_bytes: 16
         })
     );
     for (index, value) in [(0, 0xa0), (1, 0x00), (2, 1), (3, 1), (6, 4), (7, 1)] {
@@ -428,8 +437,8 @@ fn the_refusals_print_one_line_each() {
     );
     assert_eq!(
         NotificationError::WrongLength {
-            received_bytes: 7,
-            expected_bytes: 8
+            received_length_bytes: 7,
+            needed_bytes: 8
         }
         .to_string(),
         "a notification of 7 bytes, not 8"
@@ -448,8 +457,8 @@ fn the_accessors_answer_their_fields() {
         control_interface: 17,
         mac_address_string_index: 24,
         maximum_segment_size_bytes: 335,
-        ncm_version_binary_coded_decimal: Some(0x0110),
-        ncm_network_capabilities: Some(0x33),
+        network_control_model_release_binary_coded_decimal: Some(0x0110),
+        network_capabilities: Some(0x33),
         notification_endpoint: 38,
         notification_maximum_packet_size_bytes: 335,
         notification_interval: 52,
@@ -465,8 +474,11 @@ fn the_accessors_answer_their_fields() {
     assert_eq!(value.control_interface(), 17);
     assert_eq!(value.mac_address_string_index(), 24);
     assert_eq!(value.maximum_segment_size_bytes(), 335);
-    assert_eq!(value.ncm_version_binary_coded_decimal(), Some(0x0110));
-    assert_eq!(value.ncm_network_capabilities(), Some(0x33));
+    assert_eq!(
+        value.network_control_model_release_binary_coded_decimal(),
+        Some(0x0110)
+    );
+    assert_eq!(value.network_capabilities(), Some(0x33));
     assert_eq!(value.notification_endpoint(), 38);
     assert_eq!(value.notification_maximum_packet_size_bytes(), 335);
     assert_eq!(value.notification_interval(), 52);

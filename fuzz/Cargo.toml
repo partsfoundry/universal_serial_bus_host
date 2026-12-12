@@ -36,8 +36,8 @@ doc = false
 bench = false
 
 [[bin]]
-name = "universal_serial_bus_host_ntb16"
-path = "fuzz_targets/universal_serial_bus_host_ntb16.rs"
+name = "universal_serial_bus_host_transfer_block16"
+path = "fuzz_targets/universal_serial_bus_host_transfer_block16.rs"
 test = false
 doc = false
 bench = false

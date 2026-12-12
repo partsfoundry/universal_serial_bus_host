@@ -2,12 +2,15 @@
 //! Specification for Network Control Model Devices 1.0, called NCM 1.0 below, section 3).
 //!
 //! NCM packs Ethernet frames into a transfer block. The block opens with a transfer header
-//! ([`Ntb16Header`], NCM 1.0 section 3.2.1), which names the block's length and the offset of the
-//! first datagram pointer. Each datagram pointer ([`Ntb16`] reads the chain of them) lists the
-//! frames in the block: an offset and a length for each, then a zero pair (NCM 1.0 section 3.3.1).
+//! ([`TransferHeader16`], NCM 1.0 section 3.2.1), which names the block's length and the offset of
+//! the first datagram pointer. Each datagram pointer ([`TransferBlock16`] reads the chain of them)
+//! lists the frames in the block: an offset and a length for each, then a zero pair (NCM 1.0
+//! section 3.3.1).
 //!
-//! - [`Ntb16::parse`] reads a block a device sent and answers [`Datagram`]s over its frames.
-//! - [`build_ntb16`] lays a block out for the host to send, from the frames the caller holds.
+//! - [`TransferBlock16::parse`] reads a block a device sent and answers [`Datagram`]s over its
+//!   frames.
+//! - [`build_transfer_block16`] lays a block out for the host to send, from the frames the caller
+//!   holds.
 //!
 //! The blocks are the transport; the frames inside them, their Ethernet headers and the
 //! encapsulated commands of NCM 1.0 section 6 are the caller's. A datagram pointer may name a
@@ -15,25 +18,35 @@
 
 /// How many bytes a 16-bit transfer header holds: the signature, its length, the sequence
 /// number, the block length and the offset of the first datagram pointer (NCM 1.0 section 3.2.1).
-pub const NTB16_HEADER_BYTES: usize = 12;
+#[doc(alias = "NTH16")]
+pub const TRANSFER_HEADER16_BYTES: usize = 12;
 /// How many bytes a datagram pointer holds before its entries: a signature, its length and the
 /// offset of the next pointer (NCM 1.0 section 3.3.1).
-pub const NDP16_HEADER_BYTES: usize = 8;
+#[doc(alias = "NDP16")]
+pub const DATAGRAM_POINTER16_HEADER_BYTES: usize = 8;
 /// How many bytes one datagram pointer entry holds: an offset and a length (NCM 1.0 section
 /// 3.3.1).
-pub const NDP16_ENTRY_BYTES: usize = 4;
+#[doc(alias = "NDP16")]
+pub const DATAGRAM_POINTER16_ENTRY_BYTES: usize = 4;
 /// The shortest datagram pointer: its header, one entry and the zero entry that ends it (NCM 1.0
 /// section 3.3.1).
-pub const NDP16_MINIMUM_BYTES: usize = 16;
+#[doc(alias = "NDP16")]
+pub const DATAGRAM_POINTER16_MINIMUM_BYTES: usize = 16;
 /// The signature of a 16-bit transfer header, `NCMH` in little-endian order (NCM 1.0 section
 /// 3.2.1).
-pub const NTH16_SIGNATURE: u32 = 0x484d_434e;
+#[doc(alias = "NTH16_SIGNATURE")]
+#[doc(alias = "NCMH")]
+pub const TRANSFER_HEADER16_SIGNATURE: u32 = 0x484d_434e;
 /// The signature of a datagram pointer whose datagrams carry no CRC, `NCM0` (NCM 1.0 section
 /// 3.3.1).
-pub const NDP16_NO_CRC_SIGNATURE: u32 = 0x304d_434e;
+#[doc(alias = "NDP16_NOCRC_SIGNATURE")]
+#[doc(alias = "NCM0")]
+pub const DATAGRAM_POINTER16_NO_CYCLIC_REDUNDANCY_CHECK_SIGNATURE: u32 = 0x304d_434e;
 /// The signature of a datagram pointer whose datagrams end in a CRC, `NCM1` (NCM 1.0 section
 /// 3.3.1).
-pub const NDP16_CRC_SIGNATURE: u32 = 0x314d_434e;
+#[doc(alias = "NDP16_CRC_SIGNATURE")]
+#[doc(alias = "NCM1")]
+pub const DATAGRAM_POINTER16_CYCLIC_REDUNDANCY_CHECK_SIGNATURE: u32 = 0x314d_434e;
 
 /// **Why bytes are not a 16-bit transfer block.** Each names the field that broke the rule.
 ///
@@ -41,39 +54,40 @@ pub const NDP16_CRC_SIGNATURE: u32 = 0x314d_434e;
 /// arm and a pattern on a variant's fields ends in `..`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Ntb16Error {
+pub enum TransferBlock16Error {
     /// Fewer bytes than the structure holds.
     #[non_exhaustive]
     WrongLength {
         /// How many bytes there were.
-        received_bytes: usize,
+        received_length_bytes: usize,
         /// How many the structure holds.
-        required_bytes: usize,
+        needed_bytes: usize,
     },
     /// A signature or header length the specification does not define.
-    NotAnNtb16,
+    NotATransferBlock16,
     /// `wBlockLength` below the header's length or above the transfer.
     #[non_exhaustive]
     LengthOutsideBlock {
-        /// (`length`, `wBlockLength` in NCM 1.0 section 3.2.1): the block's length.
+        /// (`block_length_bytes`, `wBlockLength` in NCM 1.0 section 3.2.1): the block's length.
         #[doc(alias = "wBlockLength")]
-        length: u16,
-        /// How many bytes the block holds.
-        block_bytes: usize,
+        block_length_bytes: u16,
+        /// How many bytes the transfer holds.
+        received_length_bytes: usize,
     },
     /// `wNdpIndex` unaligned, before the end of the header, or past the block.
     #[non_exhaustive]
     DatagramPointerOutsideBlock {
-        /// `wNdpIndex`.
-        offset: u16,
+        /// (`offset_bytes`, `wNdpIndex` in NCM 1.0 section 3.2.1): the first pointer's offset.
+        #[doc(alias = "wNdpIndex")]
+        offset_bytes: u16,
         /// How many bytes the block holds.
-        block_bytes: usize,
+        block_length_bytes: usize,
     },
     /// A datagram pointer whose signature is neither `NCM0` nor `NCM1`.
     #[non_exhaustive]
     NotADatagramPointer {
         /// The pointer's offset in the block.
-        offset: u16,
+        offset_bytes: u16,
         /// The signature read there.
         signature: u32,
     },
@@ -81,130 +95,144 @@ pub enum Ntb16Error {
     #[non_exhaustive]
     DatagramPointerLength {
         /// The pointer's offset in the block.
-        offset: u16,
-        /// (`length`, `wLength` in NCM 1.0 section 3.3.1): the pointer's length.
+        offset_bytes: u16,
+        /// (`length_bytes`, `wLength` in NCM 1.0 section 3.3.1): the pointer's length.
         #[doc(alias = "wLength")]
-        length: u16,
+        length_bytes: u16,
     },
     /// A datagram pointer with no zero entry to end its list.
     #[non_exhaustive]
     DatagramPointerNotTerminated {
         /// The pointer's offset in the block.
-        offset: u16,
+        offset_bytes: u16,
     },
     /// A datagram that starts inside the transfer header.
     #[non_exhaustive]
     DatagramInHeader {
         /// The datagram's offset.
-        index: u16,
+        offset_bytes: u16,
     },
     /// A datagram that shares a byte with a datagram pointer of the block, its own or another in
     /// the chain.
     #[non_exhaustive]
     DatagramOverlapsPointer {
         /// The datagram's offset.
-        index: u16,
+        offset_bytes: u16,
         /// The offset of the pointer it overlaps.
-        pointer: u16,
+        pointer_offset_bytes: u16,
     },
     /// A datagram of no bytes, other than the zero entry that ends the list.
     #[non_exhaustive]
     EmptyDatagram {
         /// The datagram's offset.
-        index: u16,
+        offset_bytes: u16,
     },
     /// A datagram that ends past the block's `wBlockLength`.
     #[non_exhaustive]
     DatagramOutsideBlock {
         /// The datagram's offset.
-        index: u16,
-        /// (`length`, `wDatagramLength` in NCM 1.0 section 3.3.1): the datagram's length.
+        offset_bytes: u16,
+        /// (`length_bytes`, `wDatagramLength` in NCM 1.0 section 3.3.1): the datagram's length.
         #[doc(alias = "wDatagramLength")]
-        length: u16,
+        length_bytes: u16,
         /// How many bytes the block holds.
-        block_bytes: usize,
+        block_length_bytes: usize,
     },
     /// A next-pointer offset that does not lie past the end of the pointer naming it.
     #[non_exhaustive]
     DatagramPointerChain {
         /// The pointer the chain came from.
-        from: u16,
+        from_offset_bytes: u16,
         /// The next pointer it names.
-        to: u16,
+        to_offset_bytes: u16,
     },
 }
 
 /// One line in lower case with no closing period, naming the field that broke the rule.
-impl core::fmt::Display for Ntb16Error {
+impl core::fmt::Display for TransferBlock16Error {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::WrongLength {
-                received_bytes,
-                required_bytes,
+                received_length_bytes,
+                needed_bytes,
             } => write!(
                 f,
-                "a transfer block of {received_bytes} bytes, not {required_bytes}"
+                "a transfer block of {received_length_bytes} bytes, not {needed_bytes}"
             ),
-            Self::NotAnNtb16 => f.write_str("not a 16-bit NCM transfer block"),
+            Self::NotATransferBlock16 => f.write_str("not a 16-bit NCM transfer block"),
             Self::LengthOutsideBlock {
-                length,
-                block_bytes,
+                block_length_bytes,
+                received_length_bytes,
             } => write!(
                 f,
-                "a block length of {length} bytes in a block of {block_bytes}"
+                "a block length of {block_length_bytes} bytes in a transfer of \
+                 {received_length_bytes}"
             ),
             Self::DatagramPointerOutsideBlock {
-                offset,
-                block_bytes,
+                offset_bytes,
+                block_length_bytes,
             } => write!(
                 f,
-                "a datagram pointer at {offset} in a block of {block_bytes} bytes"
+                "a datagram pointer at {offset_bytes} in a block of {block_length_bytes} bytes"
             ),
-            Self::NotADatagramPointer { offset, signature } => {
-                write!(
-                    f,
-                    "signature {signature:#010x} at {offset} is no datagram pointer"
-                )
-            }
-            Self::DatagramPointerLength { offset, length } => {
-                write!(f, "a datagram pointer of {length} bytes at {offset}")
-            }
-            Self::DatagramPointerNotTerminated { offset } => {
-                write!(f, "the datagram pointer at {offset} does not end")
-            }
-            Self::DatagramInHeader { index } => {
-                write!(f, "a datagram at {index} inside the transfer header")
-            }
-            Self::DatagramOverlapsPointer { index, pointer } => write!(
+            Self::NotADatagramPointer {
+                offset_bytes,
+                signature,
+            } => write!(
                 f,
-                "a datagram at {index} over the datagram pointer at {pointer}"
+                "signature {signature:#010x} at {offset_bytes} is no datagram pointer"
             ),
-            Self::EmptyDatagram { index } => {
-                write!(f, "a datagram at {index} of no bytes")
+            Self::DatagramPointerLength {
+                offset_bytes,
+                length_bytes,
+            } => write!(
+                f,
+                "a datagram pointer of {length_bytes} bytes at {offset_bytes}"
+            ),
+            Self::DatagramPointerNotTerminated { offset_bytes } => {
+                write!(f, "the datagram pointer at {offset_bytes} does not end")
+            }
+            Self::DatagramInHeader { offset_bytes } => {
+                write!(f, "a datagram at {offset_bytes} inside the transfer header")
+            }
+            Self::DatagramOverlapsPointer {
+                offset_bytes,
+                pointer_offset_bytes,
+            } => write!(
+                f,
+                "a datagram at {offset_bytes} over the datagram pointer at {pointer_offset_bytes}"
+            ),
+            Self::EmptyDatagram { offset_bytes } => {
+                write!(f, "a datagram at {offset_bytes} of no bytes")
             }
             Self::DatagramOutsideBlock {
-                index,
-                length,
-                block_bytes,
+                offset_bytes,
+                length_bytes,
+                block_length_bytes,
             } => write!(
                 f,
-                "a datagram at {index} of {length} bytes in a block of {block_bytes}"
+                "a datagram at {offset_bytes} of {length_bytes} bytes in a block of \
+                 {block_length_bytes}"
             ),
-            Self::DatagramPointerChain { from, to } => {
-                write!(f, "a datagram pointer at {to} after one at {from}")
-            }
+            Self::DatagramPointerChain {
+                from_offset_bytes,
+                to_offset_bytes,
+            } => write!(
+                f,
+                "a datagram pointer at {to_offset_bytes} after one at {from_offset_bytes}"
+            ),
         }
     }
 }
 
-impl core::error::Error for Ntb16Error {}
+impl core::error::Error for TransferBlock16Error {}
 
 /// **Why frames are not a transfer block.** Each names the value that did not fit.
 ///
 /// A later release may add a refusal, so a `match` on it ends in a wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Ntb16BuildError {
+pub enum TransferBlock16BuildError {
     /// No datagrams: a block carries at least one frame.
     NoDatagrams,
     /// More datagrams than a 16-bit block can name.
@@ -230,25 +258,25 @@ pub enum Ntb16BuildError {
     #[non_exhaustive]
     BufferTooSmall {
         /// How many bytes the block needs.
-        required_bytes: usize,
+        needed_bytes: usize,
         /// How many the buffer holds.
-        buffer_bytes: usize,
+        buffer_length_bytes: usize,
     },
     /// A layout whose divisor or pointer alignment is not a power of two of at least 4, or whose
     /// remainder is not below its divisor.
     #[non_exhaustive]
     UnusableLayout {
         /// `wNdpOutDivisor`.
-        divisor: u16,
+        divisor_bytes: u16,
         /// `wNdpOutPayloadRemainder`.
-        remainder: u16,
+        remainder_bytes: u16,
         /// `wNdpOutAlignment`.
-        pointer_alignment: u16,
+        pointer_alignment_bytes: u16,
     },
 }
 
 /// One line in lower case with no closing period, naming the value that did not fit.
-impl core::fmt::Display for Ntb16BuildError {
+impl core::fmt::Display for TransferBlock16BuildError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::NoDatagrams => f.write_str("no datagrams to put in a transfer block"),
@@ -263,50 +291,54 @@ impl core::fmt::Display for Ntb16BuildError {
             }
             Self::BlockTooLong => f.write_str("the transfer block is too long"),
             Self::BufferTooSmall {
-                required_bytes,
-                buffer_bytes,
+                needed_bytes,
+                buffer_length_bytes,
             } => write!(
                 f,
-                "a block of {required_bytes} bytes in a buffer of {buffer_bytes}"
+                "a block of {needed_bytes} bytes in a buffer of {buffer_length_bytes}"
             ),
             Self::UnusableLayout {
-                divisor,
-                remainder,
-                pointer_alignment,
+                divisor_bytes,
+                remainder_bytes,
+                pointer_alignment_bytes,
             } => write!(
                 f,
-                "divisor {divisor}, remainder {remainder} and pointer alignment \
-                 {pointer_alignment} are no transfer block layout"
+                "divisor {divisor_bytes}, remainder {remainder_bytes} and pointer alignment \
+                 {pointer_alignment_bytes} are no transfer block layout"
             ),
         }
     }
 }
 
-impl core::error::Error for Ntb16BuildError {}
+impl core::error::Error for TransferBlock16BuildError {}
 
 /// **The transfer header of a 16-bit transfer block** (NCM 1.0 section 3.2.1). Only
-/// [`Ntb16Header::new`] and [`Ntb16Header::parse`] build one.
+/// [`TransferHeader16::new`] and [`TransferHeader16::parse`] build one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Ntb16Header {
+#[doc(alias = "NTH16")]
+pub struct TransferHeader16 {
     /// `wSequence`: the block's sequence number.
     sequence: u16,
-    /// (`block_length`, `wBlockLength` in NCM 1.0 section 3.2.1): the block's length on the wire,
-    /// padding included, or 0 for a block that a short packet ends.
-    #[doc(alias = "wBlockLength")]
-    block_length: u16,
+    /// (`block_length_bytes`, `wBlockLength` in NCM 1.0 section 3.2.1): the block's length on the
+    /// wire, padding included, or 0 for a block that a short packet ends.
+    block_length_bytes: u16,
     /// `wNdpIndex`: the offset of the first datagram pointer.
-    ndp_index: u16,
+    datagram_pointer_offset_bytes: u16,
 }
 
-impl Ntb16Header {
-    /// Build the header of a block of `block_length` bytes, with sequence number `sequence`,
-    /// whose first datagram pointer is at `ndp_index`.
+impl TransferHeader16 {
+    /// Build the header of a block of `block_length_bytes` bytes, with sequence number `sequence`,
+    /// whose first datagram pointer is at `datagram_pointer_offset_bytes`.
     #[must_use]
-    pub const fn new(sequence: u16, block_length: u16, ndp_index: u16) -> Ntb16Header {
-        Ntb16Header {
+    pub const fn new(
+        sequence: u16,
+        block_length_bytes: u16,
+        datagram_pointer_offset_bytes: u16,
+    ) -> TransferHeader16 {
+        TransferHeader16 {
             sequence,
-            block_length,
-            ndp_index,
+            block_length_bytes,
+            datagram_pointer_offset_bytes,
         }
     }
 
@@ -314,38 +346,45 @@ impl Ntb16Header {
     ///
     /// # Errors
     ///
-    /// [`Ntb16Error::WrongLength`] below twelve bytes, and [`Ntb16Error::NotAnNtb16`] for another
-    /// signature or a header length other than 12.
+    /// [`TransferBlock16Error::WrongLength`] below twelve bytes, and
+    /// [`TransferBlock16Error::NotATransferBlock16`] for another signature or a header length other
+    /// than 12.
     ///
     /// # Examples
     ///
     /// ```
-    /// use universal_serial_bus_host::ethernet_device::ntb16::Ntb16Header;
+    /// use universal_serial_bus_host::ethernet_device::transfer_block16::TransferHeader16;
     ///
-    /// let header = Ntb16Header::parse(&[
+    /// let header = TransferHeader16::parse(&[
     ///     0x4e, 0x43, 0x4d, 0x48, 12, 0, 7, 0, 44, 0, 12, 0,
     /// ]).unwrap();
     /// assert_eq!(
-    ///     (header.sequence(), header.block_length(), header.ndp_index()),
+    ///     (
+    ///         header.sequence(),
+    ///         header.block_length_bytes(),
+    ///         header.datagram_pointer_offset_bytes(),
+    ///     ),
     ///     (7, 44, 12)
     /// );
     /// ```
-    pub fn parse(bytes: &[u8]) -> Result<Ntb16Header, Ntb16Error> {
-        if bytes.len() < NTB16_HEADER_BYTES {
-            return Err(Ntb16Error::WrongLength {
-                received_bytes: bytes.len(),
-                required_bytes: NTB16_HEADER_BYTES,
+    pub fn parse(bytes: &[u8]) -> Result<TransferHeader16, TransferBlock16Error> {
+        if bytes.len() < TRANSFER_HEADER16_BYTES {
+            return Err(TransferBlock16Error::WrongLength {
+                received_length_bytes: bytes.len(),
+                needed_bytes: TRANSFER_HEADER16_BYTES,
             });
         }
         let signature = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
         let header_length = u16::from_le_bytes([bytes[4], bytes[5]]);
-        if signature != NTH16_SIGNATURE || header_length != NTB16_HEADER_BYTES as u16 {
-            return Err(Ntb16Error::NotAnNtb16);
+        if signature != TRANSFER_HEADER16_SIGNATURE
+            || header_length != TRANSFER_HEADER16_BYTES as u16
+        {
+            return Err(TransferBlock16Error::NotATransferBlock16);
         }
-        Ok(Ntb16Header {
+        Ok(TransferHeader16 {
             sequence: u16::from_le_bytes([bytes[6], bytes[7]]),
-            block_length: u16::from_le_bytes([bytes[8], bytes[9]]),
-            ndp_index: u16::from_le_bytes([bytes[10], bytes[11]]),
+            block_length_bytes: u16::from_le_bytes([bytes[8], bytes[9]]),
+            datagram_pointer_offset_bytes: u16::from_le_bytes([bytes[10], bytes[11]]),
         })
     }
 
@@ -357,25 +396,28 @@ impl Ntb16Header {
 
     /// `wBlockLength`: the block's length on the wire, padding included, or 0 for a block that a
     /// short packet ends.
+    #[doc(alias = "wBlockLength")]
     #[must_use]
-    pub const fn block_length(&self) -> u16 {
-        self.block_length
+    pub const fn block_length_bytes(&self) -> u16 {
+        self.block_length_bytes
     }
 
     /// `wNdpIndex`: the offset of the first datagram pointer.
+    #[doc(alias = "wNdpIndex")]
     #[must_use]
-    pub const fn ndp_index(&self) -> u16 {
-        self.ndp_index
+    pub const fn datagram_pointer_offset_bytes(&self) -> u16 {
+        self.datagram_pointer_offset_bytes
     }
 
     /// The twelve bytes of a transfer header.
     #[must_use]
-    pub const fn to_le_bytes(&self) -> [u8; NTB16_HEADER_BYTES] {
-        let [signature_0, signature_1, signature_2, signature_3] = NTH16_SIGNATURE.to_le_bytes();
-        let [header_0, header_1] = (NTB16_HEADER_BYTES as u16).to_le_bytes();
+    pub const fn to_le_bytes(&self) -> [u8; TRANSFER_HEADER16_BYTES] {
+        let [signature_0, signature_1, signature_2, signature_3] =
+            TRANSFER_HEADER16_SIGNATURE.to_le_bytes();
+        let [header_0, header_1] = (TRANSFER_HEADER16_BYTES as u16).to_le_bytes();
         let [sequence_0, sequence_1] = self.sequence.to_le_bytes();
-        let [block_0, block_1] = self.block_length.to_le_bytes();
-        let [index_0, index_1] = self.ndp_index.to_le_bytes();
+        let [block_0, block_1] = self.block_length_bytes.to_le_bytes();
+        let [index_0, index_1] = self.datagram_pointer_offset_bytes.to_le_bytes();
         [
             signature_0,
             signature_1,
@@ -396,26 +438,28 @@ impl Ntb16Header {
 /// **One datagram of a transfer block**: a frame at an offset in the block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Datagram<'a> {
-    /// The datagram's offset in its block.
-    offset: u16,
-    /// (`length`, `wDatagramLength` in NCM 1.0 section 3.3.1): the datagram's length.
-    #[doc(alias = "wDatagramLength")]
-    length: u16,
+    /// `wDatagramIndex`: the datagram's offset in its block.
+    offset_bytes: u16,
+    /// `wDatagramLength`: the datagram's length.
+    length_bytes: u16,
     /// The datagram itself.
     bytes: &'a [u8],
 }
 
 impl<'a> Datagram<'a> {
-    /// The datagram's offset in its block, as the datagram pointer names it.
+    /// (`offset_bytes`, `wDatagramIndex` in NCM 1.0 section 3.3.1): the datagram's offset in its
+    /// block, as the datagram pointer names it.
+    #[doc(alias = "wDatagramIndex")]
     #[must_use]
-    pub const fn offset(&self) -> u16 {
-        self.offset
+    pub const fn offset_bytes(&self) -> u16 {
+        self.offset_bytes
     }
 
-    /// The datagram's length in bytes.
+    /// (`length_bytes`, `wDatagramLength` in NCM 1.0 section 3.3.1): the datagram's length.
+    #[doc(alias = "wDatagramLength")]
     #[must_use]
-    pub const fn length(&self) -> u16 {
-        self.length
+    pub const fn length_bytes(&self) -> u16 {
+        self.length_bytes
     }
 
     /// The datagram's bytes.
@@ -425,28 +469,29 @@ impl<'a> Datagram<'a> {
     }
 }
 
-/// **A 16-bit transfer block read from a device** (NCM 1.0 section 3). Only [`Ntb16::parse`]
-/// builds one, so every datagram it answers lies inside the block.
+/// **A 16-bit transfer block read from a device** (NCM 1.0 section 3). Only
+/// [`TransferBlock16::parse`] builds one, so every datagram it answers lies inside the block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Ntb16<'a> {
+#[doc(alias = "NTB16")]
+pub struct TransferBlock16<'a> {
     /// The block itself.
     block: &'a [u8],
     /// The transfer header.
-    header: Ntb16Header,
+    header: TransferHeader16,
 }
 
-impl<'a> Ntb16<'a> {
+impl<'a> TransferBlock16<'a> {
     /// Read a transfer block a device sent, all of it.
     ///
     /// # Errors
     ///
-    /// An [`Ntb16Error`] naming the header or datagram pointer field that broke the rule.
+    /// An [`TransferBlock16Error`] naming the header or datagram pointer field that broke the rule.
     ///
     /// # Examples
     ///
     /// One frame of three bytes in a block the device sent:
     /// ```
-    /// use universal_serial_bus_host::ethernet_device::ntb16::Ntb16;
+    /// use universal_serial_bus_host::ethernet_device::transfer_block16::TransferBlock16;
     ///
     /// let mut block = [0u8; 32];
     /// block[..12].copy_from_slice(&[
@@ -456,34 +501,34 @@ impl<'a> Ntb16<'a> {
     /// block[20..24].copy_from_slice(&[28, 0, 3, 0]);
     /// block[24..28].copy_from_slice(&[0, 0, 0, 0]);
     /// block[28..].copy_from_slice(&[0xaa, 0xbb, 0xcc, 0]);
-    /// let transfer = Ntb16::parse(&block).unwrap();
+    /// let transfer = TransferBlock16::parse(&block).unwrap();
     /// assert_eq!(transfer.header().sequence(), 3);
     /// let datagrams: Vec<_> = transfer.datagrams().collect();
     /// assert_eq!(datagrams.len(), 1);
     /// assert_eq!(datagrams[0].bytes(), [0xaa, 0xbb, 0xcc]);
     /// ```
-    pub fn parse(block: &'a [u8]) -> Result<Ntb16<'a>, Ntb16Error> {
-        let header = Ntb16Header::parse(block)?;
-        let block_length = usize::from(header.block_length);
+    pub fn parse(block: &'a [u8]) -> Result<TransferBlock16<'a>, TransferBlock16Error> {
+        let header = TransferHeader16::parse(block)?;
+        let block_length = usize::from(header.block_length_bytes);
         let length = if block_length == 0 {
             block.len()
         } else {
             block_length
         };
-        if length < NTB16_HEADER_BYTES || length > block.len() {
-            return Err(Ntb16Error::LengthOutsideBlock {
-                length: header.block_length,
-                block_bytes: block.len(),
+        if length < TRANSFER_HEADER16_BYTES || length > block.len() {
+            return Err(TransferBlock16Error::LengthOutsideBlock {
+                block_length_bytes: header.block_length_bytes,
+                received_length_bytes: block.len(),
             });
         }
-        let first = usize::from(header.ndp_index);
-        if first % NDP16_ENTRY_BYTES != 0
-            || first < NTB16_HEADER_BYTES
-            || first + NDP16_HEADER_BYTES > length
+        let first = usize::from(header.datagram_pointer_offset_bytes);
+        if first % DATAGRAM_POINTER16_ENTRY_BYTES != 0
+            || first < TRANSFER_HEADER16_BYTES
+            || first + DATAGRAM_POINTER16_HEADER_BYTES > length
         {
-            return Err(Ntb16Error::DatagramPointerOutsideBlock {
-                offset: header.ndp_index,
-                block_bytes: length,
+            return Err(TransferBlock16Error::DatagramPointerOutsideBlock {
+                offset_bytes: header.datagram_pointer_offset_bytes,
+                block_length_bytes: length,
             });
         }
         // One walk of the chain. Each pointer's length and its link to the next are checked before
@@ -493,17 +538,21 @@ impl<'a> Ntb16<'a> {
         while let Some(at) = pointer {
             let end = datagram_pointer_end(block, length, at)?;
             let next = next_pointer(block, length, at, end)?;
-            let mut entry = at + NDP16_HEADER_BYTES;
+            let mut entry = at + DATAGRAM_POINTER16_HEADER_BYTES;
             loop {
-                if entry + NDP16_ENTRY_BYTES > end {
-                    return Err(Ntb16Error::DatagramPointerNotTerminated { offset: at as u16 });
+                if entry + DATAGRAM_POINTER16_ENTRY_BYTES > end {
+                    return Err(TransferBlock16Error::DatagramPointerNotTerminated {
+                        offset_bytes: at as u16,
+                    });
                 }
                 let index = u16::from_le_bytes([block[entry], block[entry + 1]]);
                 let datagram_length = u16::from_le_bytes([block[entry + 2], block[entry + 3]]);
-                entry += NDP16_ENTRY_BYTES;
+                entry += DATAGRAM_POINTER16_ENTRY_BYTES;
                 if index == 0 && datagram_length == 0 {
                     if entry != end {
-                        return Err(Ntb16Error::DatagramPointerNotTerminated { offset: at as u16 });
+                        return Err(TransferBlock16Error::DatagramPointerNotTerminated {
+                            offset_bytes: at as u16,
+                        });
                     }
                     break;
                 }
@@ -511,12 +560,12 @@ impl<'a> Ntb16<'a> {
             }
             pointer = next;
         }
-        Ok(Ntb16 { block, header })
+        Ok(TransferBlock16 { block, header })
     }
 
     /// The block's transfer header.
     #[must_use]
-    pub const fn header(&self) -> Ntb16Header {
+    pub const fn header(&self) -> TransferHeader16 {
         self.header
     }
 
@@ -525,12 +574,13 @@ impl<'a> Ntb16<'a> {
     pub fn datagrams(&self) -> Datagrams<'a> {
         Datagrams {
             block: self.block,
-            pointer: usize::from(self.header.ndp_index),
-            entry: usize::from(self.header.ndp_index) + NDP16_HEADER_BYTES,
-            end: usize::from(self.header.ndp_index)
+            pointer: usize::from(self.header.datagram_pointer_offset_bytes),
+            entry: usize::from(self.header.datagram_pointer_offset_bytes)
+                + DATAGRAM_POINTER16_HEADER_BYTES,
+            end: usize::from(self.header.datagram_pointer_offset_bytes)
                 + usize::from(u16::from_le_bytes([
-                    self.block[usize::from(self.header.ndp_index) + 4],
-                    self.block[usize::from(self.header.ndp_index) + 5],
+                    self.block[usize::from(self.header.datagram_pointer_offset_bytes) + 4],
+                    self.block[usize::from(self.header.datagram_pointer_offset_bytes) + 5],
                 ])),
         }
     }
@@ -544,16 +594,19 @@ fn next_pointer(
     length: usize,
     pointer: usize,
     end: usize,
-) -> Result<Option<usize>, Ntb16Error> {
+) -> Result<Option<usize>, TransferBlock16Error> {
     let next = u16::from_le_bytes([block[pointer + 6], block[pointer + 7]]);
     if next == 0 {
         return Ok(None);
     }
     let at = usize::from(next);
-    if at < end || at % NDP16_ENTRY_BYTES != 0 || at + NDP16_HEADER_BYTES > length {
-        return Err(Ntb16Error::DatagramPointerChain {
-            from: pointer as u16,
-            to: next,
+    if at < end
+        || at % DATAGRAM_POINTER16_ENTRY_BYTES != 0
+        || at + DATAGRAM_POINTER16_HEADER_BYTES > length
+    {
+        return Err(TransferBlock16Error::DatagramPointerChain {
+            from_offset_bytes: pointer as u16,
+            to_offset_bytes: next,
         });
     }
     Ok(Some(at))
@@ -569,29 +622,33 @@ fn datagram_inside(
     first: usize,
     index: u16,
     datagram_length: u16,
-) -> Result<(), Ntb16Error> {
+) -> Result<(), TransferBlock16Error> {
     if datagram_length == 0 {
-        return Err(Ntb16Error::EmptyDatagram { index });
+        return Err(TransferBlock16Error::EmptyDatagram {
+            offset_bytes: index,
+        });
     }
     let start = usize::from(index);
-    if start < NTB16_HEADER_BYTES {
-        return Err(Ntb16Error::DatagramInHeader { index });
+    if start < TRANSFER_HEADER16_BYTES {
+        return Err(TransferBlock16Error::DatagramInHeader {
+            offset_bytes: index,
+        });
     }
     let end = start + usize::from(datagram_length);
     if end > length {
-        return Err(Ntb16Error::DatagramOutsideBlock {
-            index,
-            length: datagram_length,
-            block_bytes: length,
+        return Err(TransferBlock16Error::DatagramOutsideBlock {
+            offset_bytes: index,
+            length_bytes: datagram_length,
+            block_length_bytes: length,
         });
     }
     clear_of_pointers(block, length, first, index, end)
 }
 
 /// Check that the datagram at `index`, which ends at `end`, shares no byte with any datagram
-/// pointer in the chain from `first`. [`Ntb16::parse`] reaches a datagram before it has walked the
-/// pointers after the datagram's own, so this walk checks each pointer's length as it goes, and a
-/// pointer whose length is broken ends the walk with the same refusal. Its own proof is
+/// pointer in the chain from `first`. [`TransferBlock16::parse`] reaches a datagram before it has
+/// walked the pointers after the datagram's own, so this walk checks each pointer's length as it
+/// goes, and a pointer whose length is broken ends the walk with the same refusal. Its own proof is
 /// `verification::a_datagram_is_clear_of_every_pointer_in_the_chain`, which the reader's proof
 /// relies on in place of this walk.
 fn clear_of_pointers(
@@ -600,15 +657,15 @@ fn clear_of_pointers(
     first: usize,
     index: u16,
     end: usize,
-) -> Result<(), Ntb16Error> {
+) -> Result<(), TransferBlock16Error> {
     let start = usize::from(index);
     let mut pointer = Some(first);
     while let Some(at) = pointer {
         let pointer_end = datagram_pointer_end(block, length, at)?;
         if start < pointer_end && at < end {
-            return Err(Ntb16Error::DatagramOverlapsPointer {
-                index,
-                pointer: at as u16,
+            return Err(TransferBlock16Error::DatagramOverlapsPointer {
+                offset_bytes: index,
+                pointer_offset_bytes: at as u16,
             });
         }
         pointer = next_pointer(block, length, at, pointer_end)?;
@@ -617,37 +674,46 @@ fn clear_of_pointers(
 }
 
 /// The first byte after the datagram pointer at `pointer`, checked against `length`.
-fn datagram_pointer_end(block: &[u8], length: usize, pointer: usize) -> Result<usize, Ntb16Error> {
+fn datagram_pointer_end(
+    block: &[u8],
+    length: usize,
+    pointer: usize,
+) -> Result<usize, TransferBlock16Error> {
     let signature = u32::from_le_bytes([
         block[pointer],
         block[pointer + 1],
         block[pointer + 2],
         block[pointer + 3],
     ]);
-    if signature != NDP16_NO_CRC_SIGNATURE && signature != NDP16_CRC_SIGNATURE {
-        return Err(Ntb16Error::NotADatagramPointer {
-            offset: pointer as u16,
+    if signature != DATAGRAM_POINTER16_NO_CYCLIC_REDUNDANCY_CHECK_SIGNATURE
+        && signature != DATAGRAM_POINTER16_CYCLIC_REDUNDANCY_CHECK_SIGNATURE
+    {
+        return Err(TransferBlock16Error::NotADatagramPointer {
+            offset_bytes: pointer as u16,
             signature,
         });
     }
     let pointer_length = u16::from_le_bytes([block[pointer + 4], block[pointer + 5]]);
     let pointer_length = usize::from(pointer_length);
-    if pointer_length < NDP16_MINIMUM_BYTES || pointer_length % NDP16_ENTRY_BYTES != 0 {
-        return Err(Ntb16Error::DatagramPointerLength {
-            offset: pointer as u16,
-            length: pointer_length as u16,
+    if pointer_length < DATAGRAM_POINTER16_MINIMUM_BYTES
+        || pointer_length % DATAGRAM_POINTER16_ENTRY_BYTES != 0
+    {
+        return Err(TransferBlock16Error::DatagramPointerLength {
+            offset_bytes: pointer as u16,
+            length_bytes: pointer_length as u16,
         });
     }
-    let end = pointer
-        .checked_add(pointer_length)
-        .ok_or(Ntb16Error::DatagramPointerLength {
-            offset: pointer as u16,
-            length: pointer_length as u16,
-        })?;
+    let end =
+        pointer
+            .checked_add(pointer_length)
+            .ok_or(TransferBlock16Error::DatagramPointerLength {
+                offset_bytes: pointer as u16,
+                length_bytes: pointer_length as u16,
+            })?;
     if end > length {
-        return Err(Ntb16Error::DatagramPointerLength {
-            offset: pointer as u16,
-            length: pointer_length as u16,
+        return Err(TransferBlock16Error::DatagramPointerLength {
+            offset_bytes: pointer as u16,
+            length_bytes: pointer_length as u16,
         });
     }
     Ok(end)
@@ -671,7 +737,7 @@ impl<'a> Iterator for Datagrams<'a> {
 
     fn next(&mut self) -> Option<Datagram<'a>> {
         loop {
-            if self.entry + NDP16_ENTRY_BYTES > self.end {
+            if self.entry + DATAGRAM_POINTER16_ENTRY_BYTES > self.end {
                 let next = u16::from_le_bytes([
                     *self.block.get(self.pointer + 6)?,
                     *self.block.get(self.pointer + 7)?,
@@ -680,7 +746,7 @@ impl<'a> Iterator for Datagrams<'a> {
                     return None;
                 }
                 self.pointer = usize::from(next);
-                self.entry = self.pointer + NDP16_HEADER_BYTES;
+                self.entry = self.pointer + DATAGRAM_POINTER16_HEADER_BYTES;
                 let length = u16::from_le_bytes([
                     *self.block.get(self.pointer + 4)?,
                     *self.block.get(self.pointer + 5)?,
@@ -696,7 +762,7 @@ impl<'a> Iterator for Datagrams<'a> {
                 *self.block.get(self.entry + 2)?,
                 *self.block.get(self.entry + 3)?,
             ]);
-            self.entry += NDP16_ENTRY_BYTES;
+            self.entry += DATAGRAM_POINTER16_ENTRY_BYTES;
             if index == 0 && length == 0 {
                 self.entry = self.end;
                 continue;
@@ -704,8 +770,8 @@ impl<'a> Iterator for Datagrams<'a> {
             let start = usize::from(index);
             let end = start.checked_add(usize::from(length))?;
             return Some(Datagram {
-                offset: index,
-                length,
+                offset_bytes: index,
+                length_bytes: length,
                 bytes: self.block.get(start..end)?,
             });
         }
@@ -744,34 +810,42 @@ impl BlockLayout {
     ///
     /// # Errors
     ///
-    /// [`Ntb16BuildError::UnusableLayout`] for a divisor or pointer alignment that is not a power
-    /// of two of at least 4, or a remainder not below the divisor. Linux's `cdc_ncm` replaces such
-    /// a value with 4 or 0; this refuses it, so the caller sees what the device reported.
+    /// [`TransferBlock16BuildError::UnusableLayout`] for a divisor or pointer alignment that is not
+    /// a power of two of at least 4, or a remainder not below the divisor. Linux's `cdc_ncm`
+    /// replaces such a value with 4 or 0; this refuses it, so the caller sees what the device
+    /// reported.
     ///
     /// # Examples
     ///
     /// ```
-    /// use universal_serial_bus_host::ethernet_device::ntb16::BlockLayout;
+    /// use universal_serial_bus_host::ethernet_device::transfer_block16::BlockLayout;
     ///
     /// let layout = BlockLayout::new(16, 2, 8).unwrap();
-    /// assert_eq!((layout.divisor(), layout.remainder(), layout.pointer_alignment()), (16, 2, 8));
+    /// assert_eq!(
+    ///     (
+    ///         layout.divisor_bytes(),
+    ///         layout.remainder_bytes(),
+    ///         layout.pointer_alignment_bytes(),
+    ///     ),
+    ///     (16, 2, 8)
+    /// );
     /// assert!(BlockLayout::new(6, 0, 4).is_err());
     /// ```
     pub const fn new(
         divisor: u16,
         remainder: u16,
         pointer_alignment: u16,
-    ) -> Result<BlockLayout, Ntb16BuildError> {
+    ) -> Result<BlockLayout, TransferBlock16BuildError> {
         if divisor < 4
             || !divisor.is_power_of_two()
             || remainder >= divisor
             || pointer_alignment < 4
             || !pointer_alignment.is_power_of_two()
         {
-            return Err(Ntb16BuildError::UnusableLayout {
-                divisor,
-                remainder,
-                pointer_alignment,
+            return Err(TransferBlock16BuildError::UnusableLayout {
+                divisor_bytes: divisor,
+                remainder_bytes: remainder,
+                pointer_alignment_bytes: pointer_alignment,
             });
         }
         Ok(BlockLayout {
@@ -784,14 +858,14 @@ impl BlockLayout {
     /// (`divisor`, `wNdpOutDivisor`): each frame's offset is `remainder` past a multiple of it.
     #[doc(alias = "wNdpOutDivisor")]
     #[must_use]
-    pub const fn divisor(&self) -> u16 {
+    pub const fn divisor_bytes(&self) -> u16 {
         self.divisor
     }
 
     /// (`remainder`, `wNdpOutPayloadRemainder`): each frame's offset modulo the divisor.
     #[doc(alias = "wNdpOutPayloadRemainder")]
     #[must_use]
-    pub const fn remainder(&self) -> u16 {
+    pub const fn remainder_bytes(&self) -> u16 {
         self.remainder
     }
 
@@ -799,7 +873,7 @@ impl BlockLayout {
     /// it.
     #[doc(alias = "wNdpOutAlignment")]
     #[must_use]
-    pub const fn pointer_alignment(&self) -> u16 {
+    pub const fn pointer_alignment_bytes(&self) -> u16 {
         self.pointer_alignment
     }
 
@@ -827,78 +901,83 @@ impl BlockLayout {
 ///
 /// # Errors
 ///
-/// An [`Ntb16BuildError`] for no datagrams, a frame of no bytes or too many bytes, a block that
-/// does not fit a 16-bit length, or a buffer too short for it.
+/// A [`TransferBlock16BuildError`] for no datagrams, a frame of no bytes or too many bytes, a block
+/// that does not fit a 16-bit length, or a buffer too short for it.
 ///
 /// # Examples
 ///
 /// Two frames of three bytes each:
 /// ```
-/// use universal_serial_bus_host::ethernet_device::ntb16::{BlockLayout, Ntb16, build_ntb16};
+/// use universal_serial_bus_host::ethernet_device::transfer_block16::{
+///     BlockLayout, TransferBlock16, build_transfer_block16,
+/// };
 ///
 /// let mut block = [0u8; 64];
-/// let written = build_ntb16(&mut block, 9, &[&[1, 2, 3], &[4, 5, 6]], BlockLayout::FOUR_BYTES).unwrap();
+/// let frames: [&[u8]; 2] = [&[1, 2, 3], &[4, 5, 6]];
+/// let written = build_transfer_block16(&mut block, 9, &frames, BlockLayout::FOUR_BYTES).unwrap();
 /// assert_eq!(written, 39);
-/// let transfer = Ntb16::parse(&block[..written]).unwrap();
+/// let transfer = TransferBlock16::parse(&block[..written]).unwrap();
 /// assert_eq!(transfer.header().sequence(), 9);
 /// let frames: Vec<&[u8]> = transfer.datagrams().map(|datagram| datagram.bytes()).collect();
 /// assert_eq!(frames, [&[1, 2, 3][..], &[4, 5, 6][..]]);
 /// ```
-pub fn build_ntb16(
+#[doc(alias = "NTB16")]
+pub fn build_transfer_block16(
     buffer: &mut [u8],
     sequence: u16,
     datagrams: &[&[u8]],
     layout: BlockLayout,
-) -> Result<usize, Ntb16BuildError> {
+) -> Result<usize, TransferBlock16BuildError> {
     let count = datagrams.len();
     if count == 0 {
-        return Err(Ntb16BuildError::NoDatagrams);
+        return Err(TransferBlock16BuildError::NoDatagrams);
     }
     let pointer_length = count
         .checked_add(1)
-        .and_then(|entries| entries.checked_mul(NDP16_ENTRY_BYTES))
-        .and_then(|entries| entries.checked_add(NDP16_HEADER_BYTES))
-        .ok_or(Ntb16BuildError::TooManyDatagrams { count })?;
-    let pointer = layout.pointer_at(NTB16_HEADER_BYTES);
+        .and_then(|entries| entries.checked_mul(DATAGRAM_POINTER16_ENTRY_BYTES))
+        .and_then(|entries| entries.checked_add(DATAGRAM_POINTER16_HEADER_BYTES))
+        .ok_or(TransferBlock16BuildError::TooManyDatagrams { count })?;
+    let pointer = layout.pointer_at(TRANSFER_HEADER16_BYTES);
     let pointer_end = pointer
         .checked_add(pointer_length)
         .filter(|end| *end <= usize::from(u16::MAX))
-        .ok_or(Ntb16BuildError::TooManyDatagrams { count })?;
+        .ok_or(TransferBlock16BuildError::TooManyDatagrams { count })?;
     let mut block_length = pointer_end;
     for (index, datagram) in datagrams.iter().enumerate() {
         if datagram.is_empty() {
-            return Err(Ntb16BuildError::EmptyDatagram { index });
+            return Err(TransferBlock16BuildError::EmptyDatagram { index });
         }
         if datagram.len() > usize::from(u16::MAX) {
-            return Err(Ntb16BuildError::DatagramTooLong {
+            return Err(TransferBlock16BuildError::DatagramTooLong {
                 length_bytes: datagram.len(),
             });
         }
         block_length = layout.frame_at(block_length) + datagram.len();
         if block_length > usize::from(u16::MAX) {
-            return Err(Ntb16BuildError::BlockTooLong);
+            return Err(TransferBlock16BuildError::BlockTooLong);
         }
     }
     if buffer.len() < block_length {
-        return Err(Ntb16BuildError::BufferTooSmall {
-            required_bytes: block_length,
-            buffer_bytes: buffer.len(),
+        return Err(TransferBlock16BuildError::BufferTooSmall {
+            needed_bytes: block_length,
+            buffer_length_bytes: buffer.len(),
         });
     }
     let buffer = &mut buffer[..block_length];
     buffer.fill(0);
-    let header = Ntb16Header::new(sequence, block_length as u16, pointer as u16);
-    buffer[..NTB16_HEADER_BYTES].copy_from_slice(&header.to_le_bytes());
-    buffer[pointer..pointer + 4].copy_from_slice(&NDP16_NO_CRC_SIGNATURE.to_le_bytes());
+    let header = TransferHeader16::new(sequence, block_length as u16, pointer as u16);
+    buffer[..TRANSFER_HEADER16_BYTES].copy_from_slice(&header.to_le_bytes());
+    buffer[pointer..pointer + 4]
+        .copy_from_slice(&DATAGRAM_POINTER16_NO_CYCLIC_REDUNDANCY_CHECK_SIGNATURE.to_le_bytes());
     buffer[pointer + 4..pointer + 6].copy_from_slice(&(pointer_length as u16).to_le_bytes());
-    let mut entry = pointer + NDP16_HEADER_BYTES;
+    let mut entry = pointer + DATAGRAM_POINTER16_HEADER_BYTES;
     let mut data = pointer_end;
     for datagram in datagrams {
         data = layout.frame_at(data);
         buffer[entry..entry + 2].copy_from_slice(&(data as u16).to_le_bytes());
         buffer[entry + 2..entry + 4].copy_from_slice(&(datagram.len() as u16).to_le_bytes());
         buffer[data..data + datagram.len()].copy_from_slice(datagram);
-        entry += NDP16_ENTRY_BYTES;
+        entry += DATAGRAM_POINTER16_ENTRY_BYTES;
         data += datagram.len();
     }
     Ok(block_length)
@@ -911,28 +990,29 @@ mod tests;
 mod verification {
     use super::*;
 
-    /// Falsification: replayable `falsifications/ethernet_device.ntb16.verification.the_ntb16_header_round_trips.patch`
+    /// Falsification: replayable `falsifications/ethernet_device.transfer_block16.verification.the_transfer_header_round_trips.patch`
     /// **The transfer header builder and parser round-trip, and the parser refuses every byte
     /// string shorter than one header**: for every sequence number, block length and pointer
-    /// offset, the twelve bytes [`Ntb16Header::to_le_bytes`] writes parse back to the same header.
+    /// offset, the twelve bytes [`TransferHeader16::to_le_bytes`] writes parse back to the same
+    /// header.
     #[kani::proof]
-    fn the_ntb16_header_round_trips() {
+    fn the_transfer_header_round_trips() {
         let sequence: u16 = kani::any();
         let block_length: u16 = kani::any();
-        let ndp_index: u16 = kani::any();
-        let header = Ntb16Header::new(sequence, block_length, ndp_index);
-        assert!(Ntb16Header::parse(&header.to_le_bytes()) == Ok(header));
+        let pointer_offset: u16 = kani::any();
+        let header = TransferHeader16::new(sequence, block_length, pointer_offset);
+        assert!(TransferHeader16::parse(&header.to_le_bytes()) == Ok(header));
         let short: [u8; 11] = kani::any();
         assert!(
-            Ntb16Header::parse(&short)
-                == Err(Ntb16Error::WrongLength {
-                    received_bytes: 11,
-                    required_bytes: 12
+            TransferHeader16::parse(&short)
+                == Err(TransferBlock16Error::WrongLength {
+                    received_length_bytes: 11,
+                    needed_bytes: 12
                 })
         );
     }
 
-    /// Falsification: replayable `falsifications/ethernet_device.ntb16.verification.the_ntb16_reader_is_total_and_accepts_only_inside_the_block.patch`
+    /// Falsification: replayable `falsifications/ethernet_device.transfer_block16.verification.the_block_reader_is_total_and_accepts_only_inside_the_block.patch`
     /// **The transfer block reader never panics, and every datagram it answers lies after the
     /// transfer header, inside the block's own length and clear of its datagram pointer**: for
     /// every 32-byte block, whose signatures and one pointer are fixed so that the solver reaches
@@ -942,25 +1022,27 @@ mod verification {
     #[kani::proof]
     #[kani::unwind(8)]
     #[kani::stub(clear_of_pointers, clear_of_pointers_as_proved)]
-    fn the_ntb16_reader_is_total_and_accepts_only_inside_the_block() {
+    fn the_block_reader_is_total_and_accepts_only_inside_the_block() {
         let mut block: [u8; 32] = kani::any();
         let pointer: usize = if kani::any() { 12 } else { 16 };
-        block[0..4].copy_from_slice(&NTH16_SIGNATURE.to_le_bytes());
-        block[4..6].copy_from_slice(&(NTB16_HEADER_BYTES as u16).to_le_bytes());
+        block[0..4].copy_from_slice(&TRANSFER_HEADER16_SIGNATURE.to_le_bytes());
+        block[4..6].copy_from_slice(&(TRANSFER_HEADER16_BYTES as u16).to_le_bytes());
         block[10..12].copy_from_slice(&(pointer as u16).to_le_bytes());
-        block[pointer..pointer + 4].copy_from_slice(&NDP16_NO_CRC_SIGNATURE.to_le_bytes());
+        block[pointer..pointer + 4].copy_from_slice(
+            &DATAGRAM_POINTER16_NO_CYCLIC_REDUNDANCY_CHECK_SIGNATURE.to_le_bytes(),
+        );
         block[pointer + 4..pointer + 6]
-            .copy_from_slice(&(NDP16_MINIMUM_BYTES as u16).to_le_bytes());
+            .copy_from_slice(&(DATAGRAM_POINTER16_MINIMUM_BYTES as u16).to_le_bytes());
         block[pointer + 6..pointer + 8].fill(0);
         block[pointer + 12..pointer + 16].fill(0);
         let len: usize = kani::any();
         kani::assume(len <= block.len());
         block[8..10].copy_from_slice(&(len as u16).to_le_bytes());
-        if let Ok(transfer) = Ntb16::parse(&block[..len]) {
-            let block_length = if transfer.header().block_length() == 0 {
+        if let Ok(transfer) = TransferBlock16::parse(&block[..len]) {
+            let block_length = if transfer.header().block_length_bytes() == 0 {
                 len
             } else {
-                usize::from(transfer.header().block_length())
+                usize::from(transfer.header().block_length_bytes())
             };
             assert!(
                 block_length <= len,
@@ -968,11 +1050,11 @@ mod verification {
             );
             let mut count = 0usize;
             for datagram in transfer.datagrams() {
-                let start = usize::from(datagram.offset());
-                let end = start + usize::from(datagram.length());
-                assert!(start >= NTB16_HEADER_BYTES, "after the header");
+                let start = usize::from(datagram.offset_bytes());
+                let end = start + usize::from(datagram.length_bytes());
+                assert!(start >= TRANSFER_HEADER16_BYTES, "after the header");
                 assert!(
-                    end <= pointer || start >= pointer + NDP16_MINIMUM_BYTES,
+                    end <= pointer || start >= pointer + DATAGRAM_POINTER16_MINIMUM_BYTES,
                     "clear of its pointer"
                 );
                 assert!(end <= block_length, "inside the block");
@@ -1000,7 +1082,7 @@ mod verification {
         first: usize,
         index: u16,
         end: usize,
-    ) -> Result<(), Ntb16Error> {
+    ) -> Result<(), TransferBlock16Error> {
         let first_end =
             first + usize::from(u16::from_le_bytes([block[first + 4], block[first + 5]]));
         let overlaps_first = usize::from(index) < first_end && first < end;
@@ -1008,14 +1090,14 @@ mod verification {
         if !overlaps_first && (only || kani::any()) {
             Ok(())
         } else {
-            Err(Ntb16Error::DatagramOverlapsPointer {
-                index,
-                pointer: first as u16,
+            Err(TransferBlock16Error::DatagramOverlapsPointer {
+                offset_bytes,
+                pointer_offset_bytes: first as u16,
             })
         }
     }
 
-    /// Falsification: replayable `falsifications/ethernet_device.ntb16.verification.a_datagram_is_clear_of_every_pointer_in_the_chain.patch`
+    /// Falsification: replayable `falsifications/ethernet_device.transfer_block16.verification.a_datagram_is_clear_of_every_pointer_in_the_chain.patch`
     /// **The overlap check accepts a datagram exactly when it shares no byte with any datagram
     /// pointer in the chain, and never panics**: for every 48-byte block whose chain from `first`
     /// the reader accepts (one pointer, or two, the most 48 bytes hold), and every
@@ -1028,7 +1110,9 @@ mod verification {
         kani::assume(length <= block.len());
         let first: usize = kani::any();
         kani::assume(first <= length);
-        kani::assume(first >= NTB16_HEADER_BYTES && first + NDP16_HEADER_BYTES <= length);
+        kani::assume(
+            first >= TRANSFER_HEADER16_BYTES && first + DATAGRAM_POINTER16_HEADER_BYTES <= length,
+        );
         // The chain as the reader accepts it: each pointer named and inside `length`,
         // each next one past the end of the last.
         let mut chain = [(0usize, 0usize); 2];
@@ -1048,7 +1132,7 @@ mod verification {
         let datagram_length: u16 = kani::any();
         let start = usize::from(index);
         let end = start + usize::from(datagram_length);
-        kani::assume(datagram_length != 0 && start >= NTB16_HEADER_BYTES && end <= length);
+        kani::assume(datagram_length != 0 && start >= TRANSFER_HEADER16_BYTES && end <= length);
         let overlaps = chain[..links]
             .iter()
             .any(|&(at, pointer_end)| start < pointer_end && at < end);
@@ -1056,8 +1140,9 @@ mod verification {
         assert!(verdict.is_ok() == !overlaps, "accepted exactly when clear");
         if let Err(refusal) = verdict {
             assert!(
-                matches!(refusal, Ntb16Error::DatagramOverlapsPointer { pointer, .. }
-                    if chain[..links].iter().any(|&(at, _)| at == usize::from(pointer))),
+                matches!(refusal, TransferBlock16Error::DatagramOverlapsPointer {
+                    pointer_offset_bytes: pointer, ..
+                } if chain[..links].iter().any(|&(at, _)| at == usize::from(pointer))),
                 "the refusal names a pointer of the chain"
             );
         }
@@ -1068,7 +1153,7 @@ mod verification {
         kani::cover!(links == 2 && verdict.is_ok(), "a two-pointer chain accepts");
     }
 
-    /// Falsification: replayable `falsifications/ethernet_device.ntb16.verification.the_ntb16_builder_lays_out_a_block_the_reader_accepts.patch`
+    /// Falsification: replayable `falsifications/ethernet_device.transfer_block16.verification.the_block_builder_lays_out_a_block_the_reader_accepts.patch`
     /// **The layout refuses what NCM 1.0 does not allow, the builder never panics, and every block
     /// it builds parses back with the same sequence number and the frame it was given, where the
     /// layout asks**: for every divisor, remainder and pointer alignment, and for every sequence
@@ -1077,7 +1162,7 @@ mod verification {
     #[kani::proof]
     #[kani::unwind(6)]
     #[kani::stub(clear_of_pointers, clear_of_pointers_as_proved)]
-    fn the_ntb16_builder_lays_out_a_block_the_reader_accepts() {
+    fn the_block_builder_lays_out_a_block_the_reader_accepts() {
         let (divisor, remainder, pointer_alignment): (u16, u16, u16) =
             (kani::any(), kani::any(), kani::any());
         let allowed = divisor >= 4
@@ -1094,27 +1179,27 @@ mod verification {
         let content = [0x11, 0x22, 0x33, 0x44];
         let sequence: u16 = kani::any();
         let mut buffer = [0u8; 64];
-        let written = build_ntb16(&mut buffer, sequence, &[&content], layout)
+        let written = build_transfer_block16(&mut buffer, sequence, &[&content], layout)
             .expect("64 bytes hold the header, pointer and frame");
         assert!(written <= buffer.len(), "inside the buffer");
-        let transfer = Ntb16::parse(&buffer[..written]).expect("the block reads back");
+        let transfer = TransferBlock16::parse(&buffer[..written]).expect("the block reads back");
         assert!(
             transfer.header().sequence() == sequence,
             "the sequence number"
         );
         assert!(
-            transfer.header().block_length() as usize == written,
+            transfer.header().block_length_bytes() as usize == written,
             "the block length"
         );
         assert!(
-            transfer.header().ndp_index() % pointer_alignment == 0,
+            transfer.header().datagram_pointer_offset_bytes() % pointer_alignment == 0,
             "the pointer where the layout asks"
         );
         let mut datagrams = transfer.datagrams();
         let datagram = datagrams.next().expect("the one frame");
         assert!(datagram.bytes() == content, "the frame");
         assert!(
-            datagram.offset() % divisor == remainder,
+            datagram.offset_bytes() % divisor == remainder,
             "the frame where the layout asks"
         );
         assert!(datagrams.next().is_none(), "and no other");

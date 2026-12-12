@@ -19,13 +19,14 @@
 //!   device which frames to accept.
 //! - [`NetworkConnection::parse`] and [`ConnectionSpeedChange::parse`] read the two notifications
 //!   of ECM 1.2 section 6.3, and [`Notification::parse`] reads either.
-//! - [`ntb16`] reads and builds the 16-bit transfer blocks of NCM 1.0 section 3, which carry the
+//! - [`transfer_block16`] reads and builds the 16-bit transfer blocks of NCM 1.0 section 3, which carry the
 //!   frames themselves.
 //!
 //! The frames on the data interface, the transfers themselves and the encapsulated commands of
 //! NCM are the caller's.
 
-pub mod ntb16;
+#[doc(alias = "NTB16")]
+pub mod transfer_block16;
 
 use crate::communications_device::{CLASS_COMMUNICATIONS, CLASS_DATA};
 use crate::descriptor::{
@@ -202,9 +203,9 @@ pub struct EthernetDevice {
     #[doc(alias = "wMaxSegmentSize")]
     maximum_segment_size_bytes: u16,
     /// `bcdNcmVersion` of the NCM functional descriptor, and `None` for ECM.
-    ncm_version_binary_coded_decimal: Option<u16>,
+    network_control_model_release_binary_coded_decimal: Option<u16>,
     /// `bmNetworkCapabilities` of the NCM functional descriptor, and `None` for ECM.
-    ncm_network_capabilities: Option<u8>,
+    network_capabilities: Option<u8>,
     /// The notification endpoint's number and direction (`0x82` for endpoint 2 `IN`), with the
     /// reserved bits 6:4 of `bEndpointAddress` cleared.
     notification_endpoint: u8,
@@ -264,15 +265,15 @@ impl EthernetDevice {
     /// `bcdNcmVersion` of the NCM functional descriptor, and `None` for ECM.
     #[doc(alias = "bcdNcmVersion")]
     #[must_use]
-    pub const fn ncm_version_binary_coded_decimal(&self) -> Option<u16> {
-        self.ncm_version_binary_coded_decimal
+    pub const fn network_control_model_release_binary_coded_decimal(&self) -> Option<u16> {
+        self.network_control_model_release_binary_coded_decimal
     }
 
     /// `bmNetworkCapabilities` of the NCM functional descriptor, and `None` for ECM.
     #[doc(alias = "bmNetworkCapabilities")]
     #[must_use]
-    pub const fn ncm_network_capabilities(&self) -> Option<u8> {
-        self.ncm_network_capabilities
+    pub const fn network_capabilities(&self) -> Option<u8> {
+        self.network_capabilities
     }
 
     /// The notification endpoint's number and direction (`0x82` for endpoint 2 `IN`), with the
@@ -687,8 +688,8 @@ fn ethernet_device(
         control_interface: ready.control.number(),
         mac_address_string_index: ready.mac_address_string_index,
         maximum_segment_size_bytes: ready.maximum_segment_size_bytes,
-        ncm_version_binary_coded_decimal: ready.ncm_version,
-        ncm_network_capabilities: ready.ncm_capabilities,
+        network_control_model_release_binary_coded_decimal: ready.ncm_version,
+        network_capabilities: ready.ncm_capabilities,
         notification_endpoint: ready.notification.number_and_direction(),
         notification_maximum_packet_size_bytes: ready.notification.maximum_packet_size_bytes(),
         notification_interval: ready.notification.interval(),
@@ -744,9 +745,9 @@ pub enum NotificationError {
     #[non_exhaustive]
     WrongLength {
         /// How many bytes there were.
-        received_bytes: usize,
+        received_length_bytes: usize,
         /// How many the notification holds.
-        expected_bytes: usize,
+        needed_bytes: usize,
     },
     /// A notification of another kind, or one whose `wValue` or `wLength` is not what ECM 1.2
     /// section 6.3 sets.
@@ -758,11 +759,11 @@ impl core::fmt::Display for NotificationError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::WrongLength {
-                received_bytes,
-                expected_bytes,
+                received_length_bytes,
+                needed_bytes,
             } => write!(
                 f,
-                "a notification of {received_bytes} bytes, not {expected_bytes}"
+                "a notification of {received_length_bytes} bytes, not {needed_bytes}"
             ),
             Self::NotThisNotification => f.write_str("not this Ethernet notification"),
         }
@@ -820,9 +821,9 @@ impl NetworkConnection {
         else {
             return Err(match bytes.len() {
                 NETWORK_CONNECTION_NOTIFICATION_BYTES => NotificationError::NotThisNotification,
-                received_bytes => NotificationError::WrongLength {
-                    received_bytes,
-                    expected_bytes: NETWORK_CONNECTION_NOTIFICATION_BYTES,
+                received_length_bytes => NotificationError::WrongLength {
+                    received_length_bytes,
+                    needed_bytes: NETWORK_CONNECTION_NOTIFICATION_BYTES,
                 },
             });
         };
@@ -914,9 +915,9 @@ impl ConnectionSpeedChange {
                 CONNECTION_SPEED_CHANGE_NOTIFICATION_BYTES => {
                     NotificationError::NotThisNotification
                 }
-                received_bytes => NotificationError::WrongLength {
-                    received_bytes,
-                    expected_bytes: CONNECTION_SPEED_CHANGE_NOTIFICATION_BYTES,
+                received_length_bytes => NotificationError::WrongLength {
+                    received_length_bytes,
+                    needed_bytes: CONNECTION_SPEED_CHANGE_NOTIFICATION_BYTES,
                 },
             });
         };
@@ -1182,12 +1183,12 @@ mod verification {
                 "wMaxSegmentSize"
             );
             assert!(
-                ethernet.ncm_version_binary_coded_decimal()
+                ethernet.network_control_model_release_binary_coded_decimal()
                     == Some(u16::from_le_bytes([bytes[52], bytes[53]])),
                 "bcdNcmVersion"
             );
             assert!(
-                ethernet.ncm_network_capabilities() == Some(bytes[54]),
+                ethernet.network_capabilities() == Some(bytes[54]),
                 "bmNetworkCapabilities"
             );
             assert!(

@@ -1,0 +1,20 @@
+Falsifies `universal_serial_bus_host::ethernet_device.transfer_block16.verification.the_transfer_header_round_trips`.
+
+The defect: the transfer header parser accepts eleven bytes and reads the twelfth, which is
+outside them, so a short string is neither refused nor safe.
+
+Expected to fail: the harness's refusal of an eleven-byte string, at the panics the missing check
+let through.
+
+diff --git a/src/ethernet_device/transfer_block16.rs b/src/ethernet_device/transfer_block16.rs
+--- a/src/ethernet_device/transfer_block16.rs
++++ b/src/ethernet_device/transfer_block16.rs
+@@ -368,7 +368,7 @@
+     /// );
+     /// ```
+     pub fn parse(bytes: &[u8]) -> Result<TransferHeader16, TransferBlock16Error> {
+-        if bytes.len() < TRANSFER_HEADER16_BYTES {
++        if bytes.len() < TRANSFER_HEADER16_BYTES - 1 {
+             return Err(TransferBlock16Error::WrongLength {
+                 received_length_bytes: bytes.len(),
+                 needed_bytes: TRANSFER_HEADER16_BYTES,
