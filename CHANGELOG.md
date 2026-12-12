@@ -5,10 +5,38 @@ sentence beside it.
 
 ## Unreleased
 
-- `hub` reads the Universal Serial Bus (USB) 3 hub descriptor as `SuperSpeedHubDescriptor` and a USB 3 port's status and
+- `human_interface_device::report_field_locations` gives each field of one report its bit
+  offset, per report kind and `Report ID`, from `main_items`, and `ReportFieldLocation::values`
+  reads the field's values from a report, signed or unsigned by its logical minimum. It refuses a
+  field wider than 32 bits, a report too short for the field, and a numbered report whose first
+  byte is another ID, as `ReportValueError`. The BSD and Linux names `hid_locate`,
+  `hid_location`, `hid_get_data` and `hid_field_extract` are documentation aliases.
+- `reference/xhci_qemu/`: a runnable reference integration with a real host controller. It drives
+  QEMU's Extensible Host Controller Interface (xHCI) controller through the enumeration plan, the
+  hub port plan and the boot keyboard module, and `scripts/reference-integration` runs it in
+  continuous integration. The adapter crate keeps the controller dependency; the published package keeps none.
+- `hub` builds the transaction translator's requests. `clear_transaction_translator_buffer` clears the buffer of one
+  bulk or control endpoint after a split transaction failed, with Universal Serial Bus (USB) 2.0
+  Table 11-18's fields.
+  `reset_transaction_translator` returns a translator to its configured state, and `get_transaction_translator_state` asks for its debug
+  state after `STOP_TT`. `select_multiple_transaction_translators` returns the `SET_INTERFACE` that
+  selects one translator per port when the hub offers it. Each doc comment says when a host sends
+  the request, and a test checks the request sequence a host sends after a failed split control transfer.
+- Two Kani harnesses prove the three builders place every field at its specified bits, each with a
+  falsification patch.
+- A Kani harness proves the value `ReportFieldLocation::values` reads for a one-value field equals
+  the value read one bit at a time, at every shift and every width up to 32 bits, with or without a
+  report ID byte. It carries a falsification patch.
+- A Kani harness proves, for a field of up to eight values in nine bytes of report data, that every
+  value equals the value read one bit at a time at `offset_bits + i * report_size_bits`. Each step
+  leaves the reader as if started at the next index, so the result holds by induction. A
+  falsification patch steps by whole bytes.
+- `hub` reads the USB 3 hub descriptor as `SuperSpeedHubDescriptor` and a USB 3 port's status and
   changes as `SuperSpeedPortStatus`, with its `LinkState`. It builds `SET_PORT_LINK_STATE` and the
   warm reset, and `PortConnection` brings a USB 3 port up after the warm reset a broken link needs.
-  The captured USB 3 hub descriptor is now read by its parser. No live run has used the plan.
+  The captured USB 3 hub descriptor is now read by its parser. No live run has used the plan. Two
+  Kani harnesses, each with a falsification patch, prove the USB 3 parsers total and the USB 3 port
+  step in bounds, and the crate has forty-four harnesses.
 
 ## 0.1.0 (2026-12-10)
 

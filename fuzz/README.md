@@ -45,5 +45,8 @@ parses it before it reads a single report. The target hands one string to the it
 the main item parser. It holds that the items tile the string, each starting where the last
 ended, that a parse without a refusal closes every collection it opens and keeps within its bound
 on nesting, and that each field's usages count what they yield and `nth` lands where single steps
-do. The Kani harnesses prove the same up to 8 bytes; a real descriptor is 50 bytes to a few
+do. It then lays out each report the parse names, holds that its fields pack from bit 0, and hands
+the same string to the value reader as if it were a report: either the report is refused, or it
+yields exactly the field's count of values. The Kani harnesses prove the item reader and parser up
+to 8 bytes, and the layout and value reader for one field; a real descriptor is 50 bytes to a few
 kilobytes long, which is what the fuzzer adds.
