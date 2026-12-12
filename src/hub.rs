@@ -155,21 +155,24 @@ const PORT_CHANGE_DEFINED: u16 = 0x001f;
 /// reserved.
 const HUB_STATUS_DEFINED: u16 = 0x0003;
 
-/// `wPortStatus` bits 8:5, the USB 3 link state (USB 3.2 Table 10-10).
+/// `wPortStatus` bits 8:5, the USB 3 link state (USB 3.2 Table 10-13).
 const SUPER_SPEED_PORT_LINK_STATE: u16 = 0x01e0;
-/// `wPortStatus` bit 9, Port Power of a USB 3 hub (USB 3.2 Table 10-10).
+/// `wPortStatus` bit 9, Port Power of a USB 3 hub (USB 3.2 Table 10-13).
 const SUPER_SPEED_PORT_POWER: u16 = 1 << 9;
-/// The `wPortStatus` mask of a USB 3 port (USB 3.2 Table 10-10): bits 0 to 4, the four link-state
-/// bits and power at bit 9, and the speed field at bits 12:10. Bits 13 to 15 are reserved.
-const SUPER_SPEED_PORT_STATUS_DEFINED: u16 = 0x1fff;
-/// The `wPortChange` mask of a USB 3 port (USB 3.2 Table 10-11): connection, enable, over-current,
-/// reset, the warm-reset change, the link-state change and the configuration error. Bit 2, the
-/// USB 2.0 suspend change, is reserved for a USB 3 port, as are bits 8 to 15.
-const SUPER_SPEED_PORT_CHANGE_DEFINED: u16 = 0x00fb;
-/// The feature selector `PORT_LINK_STATE` (USB 3.2 Table 10-7), whose value goes in the high byte
+/// The `wPortStatus` mask of a USB 3 port (USB 3.2 Table 10-13): connection, enable, over-current
+/// and reset at bits 0, 1, 3 and 4, the four link-state bits and power at bit 9. Bit 2, the USB
+/// 2.0 suspend bit, is reserved for a USB 3 port, and so are bits 13 to 15. Bits 12:10 are
+/// `PORT_SPEED`, whose one defined value is 0, so the mask leaves them out and a reply that sets
+/// one is refused as well.
+const SUPER_SPEED_PORT_STATUS_DEFINED: u16 = 0x03fb;
+/// The `wPortChange` mask of a USB 3 port (USB 3.2 Table 10-14): connection, over-current, reset,
+/// the warm-reset change, the link-state change and the configuration error. Bits 1 and 2, the
+/// USB 2.0 enable and suspend changes, are reserved for a USB 3 port, as are bits 8 to 15.
+const SUPER_SPEED_PORT_CHANGE_DEFINED: u16 = 0x00f9;
+/// The feature selector `PORT_LINK_STATE` (USB 3.2 Table 10-9), whose value goes in the high byte
 /// of `wIndex`.
 const PORT_LINK_STATE_SELECTOR: u16 = 5;
-/// The feature selector `BH_PORT_RESET`, the warm reset (USB 3.2 Table 10-7). The hub clears it
+/// The feature selector `BH_PORT_RESET`, the warm reset (USB 3.2 Table 10-9). The hub clears it
 /// when the reset ends.
 const WARM_PORT_RESET_SELECTOR: u16 = 28;
 
@@ -271,7 +274,7 @@ pub enum StatusReplyError {
         /// The second word of the reply, `wHubChange` or `wPortChange`.
         change_word: u16,
     },
-    /// A USB 3 port's `wPortStatus` holds a link state the specification reserves: 12, 13 or 14.
+    /// A USB 3 port's `wPortStatus` holds a reserved link state: 12, 13 or 14 (USB 3.2 Table 10-13).
     #[non_exhaustive]
     ReservedLinkState {
         /// The link state as the status word's bits 8:5 held it.
@@ -1477,7 +1480,9 @@ pub const RESET_POLL_MILLISECONDS: u16 = 10;
 pub const RESET_TIMEOUT_MILLISECONDS: u16 = 500;
 /// **How long [`PortConnection`] waits for a hub to end a USB 3 port's warm reset** before it
 /// gives up: 1000 milliseconds, the bound FreeBSD's `usbd_req_warm_reset_port`
-/// (`sys/dev/usb/usb_request.c`) gives its ten-millisecond polls.
+/// (`sys/dev/usb/usb_request.c`) gives its polls. The plan polls every
+/// [`RESET_POLL_MILLISECONDS`]; FreeBSD polls every `usb_port_reset_delay`, 50 milliseconds by
+/// default (`USB_PORT_RESET_DELAY`, `sys/dev/usb/usb.h`).
 pub const WARM_RESET_TIMEOUT_MILLISECONDS: u16 = 1000;
 /// **How long a device may take to recover from a reset** before the host sends it a request:
 /// 250 milliseconds, OpenBSD's `USB_PORT_RESET_RECOVERY` (`sys/dev/usb/usb.h`).
@@ -1559,8 +1564,10 @@ pub enum PortProgress {
     /// before it starts a new plan.
     OtherChange(PortStatus),
     /// The same for a USB 3 port: a link-state change, such as U3, resume or the inactive state, an
-    /// over-current, or the hub disabling the port. A link-state change clears the same way, and
-    /// the host reads the link state in the returned status.
+    /// over-current or a configuration error. A USB 3 hub has no enable change, so a port it
+    /// disabled shows as a link-state change to [`LinkState::Disabled`] or
+    /// [`LinkState::Inactive`]. A link-state change clears the same way, and the host reads the
+    /// link state in the returned status.
     SuperSpeedOtherChange(SuperSpeedPortStatus),
 }
 
@@ -1690,8 +1697,11 @@ impl ObservedStatus {
 /// changed as a reset ended and the debounce that followed never held still. After
 /// [`PortConnectionError::NotEnabled`] read while `PORT_RESET` still showed the port resetting,
 /// the hub may yet enable it. After any of the four, before the host resets another port, it
-/// disables this one with [`clear_port_enable`]. To try the port again, the host starts a new plan
-/// with [`PortConnection::new`].
+/// disables this one: a USB 2.0 port with [`clear_port_enable`], and a USB 3 port, which has no
+/// `PORT_ENABLE` the host may clear, with [`set_port_link_state`] to [`LinkState::Disabled`] (USB
+/// 3.2 section 10.16.2.10). To try the port again, the host starts a new plan: for a USB 2.0 port
+/// with [`PortConnection::new`], and for a USB 3 port with [`PortConnection::new_super_speed`],
+/// after it moves a port it disabled back to [`LinkState::ReceiveDetect`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PortConnectionError {
@@ -2006,11 +2016,10 @@ const fn lowest_change(pending: u16) -> PortChange {
 }
 
 /// The lowest change bit set in `pending`, which is a nonzero `wPortChange` with only the defined
-/// bits 0, 1, 3, 4, 5, 6 and 7 set.
+/// bits 0, 3, 4, 5, 6 and 7 set.
 const fn lowest_super_speed_change(pending: u16) -> SuperSpeedPortChange {
     match pending.trailing_zeros() {
         0 => SuperSpeedPortChange::Connection,
-        1 => SuperSpeedPortChange::Enable,
         3 => SuperSpeedPortChange::OverCurrent,
         4 => SuperSpeedPortChange::Reset,
         5 => SuperSpeedPortChange::WarmReset,

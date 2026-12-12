@@ -369,7 +369,7 @@ fn status_changes<'a>(
     })
 }
 
-/// **The USB 3 hub descriptor** (USB 3.2 section 10.15.2.1, Table 10-8): how many ports the hub
+/// **The USB 3 hub descriptor** (USB 3.2 section 10.15.2.1, Table 10-5): how many ports the hub
 /// has, how it powers and guards them, and which hold a device that cannot be unplugged. It holds
 /// the USB 2.0 header, then `bHubHdrDecLat`, `wHubDelay` and a two-byte `DeviceRemovable` bitmap.
 /// Only [`SuperSpeedHubDescriptor::parse`] builds one, and its fields are private, each read
@@ -473,7 +473,9 @@ impl SuperSpeedHubDescriptor {
         self.ports
     }
 
-    /// `wHubCharacteristics` as the hub sent it.
+    /// `wHubCharacteristics` as the hub sent it. Bits 15:5 are reserved in the USB 3 descriptor
+    /// (USB 3.2 Table 10-5): the USB 2.0 descriptor's think time and port indicator bits have no
+    /// meaning here.
     #[doc(alias = "wHubCharacteristics")]
     #[must_use]
     pub const fn characteristics(&self) -> u16 {
@@ -552,11 +554,6 @@ impl SuperSpeedHubDescriptor {
         }
     }
 
-    /// Whether the ports carry indicator lights the host may set (`wHubCharacteristics` bit 7).
-    pub const fn has_port_indicators(&self) -> bool {
-        self.characteristics & 0x80 != 0
-    }
-
     /// Whether the device on `port` can be unplugged (`DeviceRemovable`, where a set bit says it
     /// cannot). `None` for a port past [`SuperSpeedHubDescriptor::ports`].
     ///
@@ -572,13 +569,13 @@ impl SuperSpeedHubDescriptor {
     }
 
     /// How many bytes the hub's status change bitmap holds: one bit for the hub and one for each
-    /// port, padded to a whole byte (USB 3.2 section 10.15.2.2). The status change endpoint's
+    /// port, padded to a whole byte (USB 3.2 section 10.13.4). The status change endpoint's
     /// packet must hold at least this many.
     pub const fn status_change_bitmap_size_bytes(&self) -> usize {
         bitmap_size_bytes(self.ports)
     }
 
-    /// **Read the status change endpoint's bitmap** (USB 3.2 section 10.15.2.2): bit 0 says the
+    /// **Read the status change endpoint's bitmap** (USB 3.2 section 10.13.4): bit 0 says the
     /// hub's own status changed, and bit `n` that port `n`'s did. The iterator yields each change
     /// in bit order, the hub first. A buffer longer than
     /// [`SuperSpeedHubDescriptor::status_change_bitmap_size_bytes`] is accepted and its tail

@@ -1414,7 +1414,6 @@ fn the_captured_super_speed_hub_descriptor_reads_as_linux_reads_it() {
         hub.over_current_protection(),
         OverCurrentProtection::Individual
     );
-    assert!(!hub.has_port_indicators());
     assert_eq!(hub.power_on_to_power_good_code(), 50);
     assert_eq!(hub.power_on_to_power_good_milliseconds(), 100);
     assert_eq!(hub.controller_current_code(), 2);
@@ -1509,7 +1508,7 @@ fn each_super_speed_port_status_and_change_bit_reads_alone() {
         let change = SuperSpeedPortStatus::parse(&[0, 0, low, high]);
         assert_eq!(
             status.is_ok(),
-            SUPER_SPEED_PORT_STATUS_DEFINED & word != 0 && bit < 13,
+            SUPER_SPEED_PORT_STATUS_DEFINED & word != 0,
             "{bit}"
         );
         assert_eq!(
@@ -1523,7 +1522,25 @@ fn each_super_speed_port_status_and_change_bit_reads_alone() {
         let status = SuperSpeedPortStatus::parse(&[0, 0, bits[0], bits[1]]).unwrap();
         assert_eq!(status.changes().collect::<Vec<_>>(), [change]);
     }
-    // The reserved change bit 2 is refused, and so is a reserved link state.
+    // The status bit 2 (the USB 2.0 suspend bit) and the speed bits 12:10, whose one defined
+    // value is 0, are refused; so are the change bits 1 and 2 (the USB 2.0 enable and suspend
+    // changes) and a reserved link state.
+    for status_word in [0x0004u16, 0x0400, 0x0800, 0x1000] {
+        assert_eq!(
+            SuperSpeedPortStatus::parse(&[status_word as u8, (status_word >> 8) as u8, 0, 0]),
+            Err(StatusReplyError::ReservedBits {
+                status_word,
+                change_word: 0
+            })
+        );
+    }
+    assert_eq!(
+        SuperSpeedPortStatus::parse(&[0, 0, 0x02, 0]),
+        Err(StatusReplyError::ReservedBits {
+            status_word: 0,
+            change_word: 0x0002
+        })
+    );
     assert!(matches!(
         SuperSpeedPortStatus::parse(&[0, 0, 0x04, 0]),
         Err(StatusReplyError::ReservedBits { .. })
@@ -1611,7 +1628,6 @@ fn the_super_speed_requests_follow_the_tables() {
     );
     let cases = [
         (SuperSpeedPortChange::Connection, 16),
-        (SuperSpeedPortChange::Enable, 17),
         (SuperSpeedPortChange::OverCurrent, 19),
         (SuperSpeedPortChange::Reset, 20),
         (SuperSpeedPortChange::WarmReset, 29),
@@ -1697,7 +1713,6 @@ impl FakeSuperSpeedPort {
                         (CLEAR_FEATURE, selector) => {
                             let bit = match selector {
                                 16 => 1 << 0,
-                                17 => 1 << 1,
                                 19 => 1 << 3,
                                 20 => 1 << 4,
                                 25 => 1 << 6,
@@ -1919,8 +1934,8 @@ fn the_super_speed_characteristics_fields_read_each_value() {
         with(0x18).over_current_protection(),
         OverCurrentProtection::None
     );
-    assert!(!with(0).has_port_indicators());
-    assert!(with(0x80).has_port_indicators());
+    // Bits 15:5 are reserved in the USB 3 descriptor, and read back as sent.
+    assert_eq!(with(0x80).characteristics(), 0x80);
 }
 
 #[test]

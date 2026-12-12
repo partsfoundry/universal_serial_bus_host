@@ -889,7 +889,7 @@ fn stage_in_bounds(kind: PortKind, stage: Stage) -> bool {
                 }
                 (PortKind::SuperSpeed, ObservedStatus::SuperSpeed(status)) => {
                     pending != 0
-                        && pending & !0x00fb == 0
+                        && pending & !0x00f9 == 0
                         && SuperSpeedPortChange::DEFINED.iter().all(|&change| {
                             pending & change.bit() == 0 || status.has_changed(change)
                         })
@@ -1025,10 +1025,10 @@ fn a_hub_port_step_is_total_and_stays_in_bounds() {
 /// status read showed a connected, powered port. By induction every run of the plan stays in
 /// bounds. The harness does not prove that a run ends.
 ///
-/// **The unwind bound of 9** covers the walks over the seven change bits in `stage_in_bounds`,
+/// **The unwind bound of 8** covers the walks over the six change bits in `stage_in_bounds`,
 /// plus the call that ends each.
 #[kani::proof]
-#[kani::unwind(9)]
+#[kani::unwind(8)]
 fn a_super_speed_port_step_is_total_and_stays_in_bounds() {
     let port: core::num::NonZeroU8 = kani::any();
     let stage = match kani::any::<u8>() % 6 {
