@@ -7,10 +7,10 @@ Expected to fail: the harness's `"the parity"` assertion. Kani 0.68.0 describes 
 placeholder for a message it cannot format, at the line of that assertion.
 
 diff --git a/src/vendor_serial/ftdi.rs b/src/vendor_serial/ftdi.rs
-index cc492e9..1f95e38 100644
+index 6c9a879..e23378b 100644
 --- a/src/vendor_serial/ftdi.rs
 +++ b/src/vendor_serial/ftdi.rs
-@@ -572,7 +572,7 @@
+@@ -611,7 +611,7 @@ fn data_value(settings: &LineSettings) -> u16 {
          StopBits::OneAndAHalf => 1,
          StopBits::Two => 2,
      };

@@ -7,10 +7,10 @@ Expected to fail: the harness's `(5..=8).contains(&data_bits)` assertion. Kani 0
 it at the line of that assertion.
 
 diff --git a/src/vendor_serial.rs b/src/vendor_serial.rs
-index 5ecb571..86f58f9 100644
+index c622477..0fa0f20 100644
 --- a/src/vendor_serial.rs
 +++ b/src/vendor_serial.rs
-@@ -145,7 +145,7 @@
+@@ -146,7 +146,7 @@ impl LineSettings {
          stop_bits: StopBits,
      ) -> Result<LineSettings, LineSettingsError> {
          match data_bits {
