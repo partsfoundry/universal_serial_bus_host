@@ -209,13 +209,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## What is proven
 
-Thirty-six [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
-input up to its bound. Eighteen are in `src/verification.rs`: nine about chapter 9, five about the
-boot keyboard and four about the hub. Two more about chapter 9, the device states, are in
+Thirty-eight [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
+input up to its bound. Twenty are in `src/verification.rs`: nine about chapter 9, five about the
+boot keyboard and six about the hub. Two more about chapter 9, the device states, are in
 `src/device_state.rs`, and every other module has its harnesses in a `verification` module of its
 own. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the eleven about
 chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/class-module-proofs.md) the other
-twenty-five.
+twenty-seven.
 
 What lies outside the proofs is in [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md#what-lies-outside-the-proofs).
 
@@ -253,10 +253,10 @@ cargo kani --harness verification::the_header_parsers_are_total --exact   # one 
 patch -p1 --no-backup-if-mismatch < falsifications/verification.the_header_parsers_are_total.patch
 cargo kani --harness verification::the_header_parsers_are_total --exact   # now fails
 git checkout -- src
-cargo kani                                                                # all thirty-six
+cargo kani                                                                # all thirty-eight
 ```
 
-All thirty-six take about 35 to 40 minutes on one core of a Linux `x86_64` host and peak near 3.5
+All thirty-eight take about 35 to 40 minutes on one core of a Linux `x86_64` host and peak near 3.5
 gigabytes of memory, so cap them, as in `systemd-run --user --scope -p MemoryMax=8G cargo kani`.
 [docs/running-the-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/running-the-proofs.md) says how to read the warnings
 of a passing run.
@@ -291,8 +291,10 @@ Extensible Host Controller Interface (xHCI) controller, on 2026-12-09 (UTC). A h
 crate's enumeration plan for every device on a root port and behind a USB 2.0 hub. Each class
 module's find function accepted a real device, and the exchanges that followed completed, except the
 one under BUGS. `tests/fixtures` holds the descriptors with the Linux kernel's reading of the same
-devices, and `tests/real_devices.rs` runs them. Not shown: a device behind a USB 3 hub, and
-`set_hub_depth` to a real hub.
+devices, and `tests/real_devices.rs` runs them. The captured configuration of the USB 2.0 hub
+offers the multi-translator alternate setting, which `select_multiple_transaction_translators`
+chooses. Not shown: a device behind a USB 3 hub, `set_hub_depth` to a real hub, and a
+split-transaction failure with its recovery.
 
 ## The reference integration
 
@@ -323,9 +325,11 @@ The published package keeps no controller dependency.
   `SET_ADDRESS`, and models no device detached from its port: a caller drops the state then.
 - A USB 2.0 hub only: `HubDescriptor::parse` refuses the USB 3 hub descriptor as
   `HubError::SuperSpeedHub`, and nothing reads a USB 3 port's status. No test has sent
-  `set_hub_depth` to a real hub. The hub module builds no transaction translator request, so a hub with a
-  translator per port runs with one shared translator. It reads no `PortPwrCtrlMask`, builds neither
-  the port test nor the port indicator request, and leaves power budgeting to the host.
+  `set_hub_depth` to a real hub. The hub module builds the transaction translator's buffer clear,
+  reset and debug-state requests, and `select_multiple_transaction_translators` chooses one
+  translator per port, but it builds no `STOP_TT` and schedules no split transaction. It reads no
+  `PortPwrCtrlMask`, builds neither the port test nor the port indicator request, and leaves power
+  budgeting to the host.
   `PortConnection` clears every change bit it reads, but reports a change other than a connection
   change only when no connection change came with it, and only in `PortProgress::OtherChange`. It
   clears a change that comes during a debounce or reset, such as an over-current, unreported. It repowers, suspends and resumes no port. The specification sets no limit on a

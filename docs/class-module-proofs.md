@@ -1,8 +1,8 @@
 # The class modules' proofs
 
 [The chapter 9 page](chapter-9-proofs.md) lists the eleven proofs about chapter 9. These are the
-other twenty-five, about the class modules. Each holds for every input up to the bound it names. The boot keyboard's and the hub's
-are in `src/verification.rs`, the bulk-only transaction's in
+other twenty-seven, about the class modules. Each holds for every input up to the bound it names.
+The boot keyboard's and the hub's are in `src/verification.rs`, the bulk-only transaction's in
 `src/mass_storage/transaction/verification.rs`, and each other later module's in a `verification`
 module at the end of its own file.
 
@@ -33,7 +33,7 @@ One is about the boot keyboard's lights:
   number, `set_lights` builds the eight bytes Human Interface Device (HID) 1.11 section 7.2.2
   gives.
 
-Four are about the hub:
+Six are about the hub:
 
 - `the_hub_parsers_are_total`: for every byte string of up to 39 bytes, the hub descriptor, port
   status and hub status parsers never panic. 39 bytes holds the descriptor of a hub of 255 ports.
@@ -50,6 +50,13 @@ Four are about the hub:
   only after a status read showed a device connected to a powered port. By induction every run of
   the plan stays in bounds. The harness does not prove that a run ends, since a hub may report a
   new connection during each reset.
+- `the_tt_buffer_request_places_each_field_at_its_bits`: for every device address of up to 127,
+  every endpoint number in either direction, both transfer types `CLEAR_TT_BUFFER` defines, and
+  every port, `clear_transaction_translator_buffer` places the endpoint number, address, type and direction where
+  Universal Serial Bus (USB) 2.0 Table 11-18 puts them and leaves the reserved bits zero.
+- `the_tt_reset_and_state_requests_place_their_port_and_length`: for every nonzero port and every
+  length, `reset_transaction_translator` and `get_transaction_translator_state` carry the port in `wIndex`, `RESET_TT` has zero `wValue`
+  and length, and `GET_TT_STATE` has zero flags and the length the caller asked for.
 
 Two are about the boot mouse, in `src/boot_mouse.rs`:
 

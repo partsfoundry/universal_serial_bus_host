@@ -6,4 +6,5 @@ src/descriptor.rs: replace > with >= in <impl Iterator for Descriptors<'a>>::nex
 src/hub.rs: replace << with >> # the mask is 1 << 0, and 1 >> 0 is the same 1
 src/communications_device.rs: replace | with ^ in ControlLines::to_bits # bit 0 and bit 1 never overlap, so | and ^ build the same word
 src/request.rs: replace | with ^ in SetupPacket::get_descriptor # the descriptor type fills the high byte and the index the low byte, so | and ^ build the same word
+src/hub.rs: replace | with ^ in clear_transaction_translator_buffer (3 mutants) # the fields occupy disjoint bits after masking, so | and ^ build the same word
 src/boot_keyboard.rs: replace | with ^ in Lights::to_le_bytes (4 mutants) # the five lights' bits never overlap, so | and ^ build the same byte
