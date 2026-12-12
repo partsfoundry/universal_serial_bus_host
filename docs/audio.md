@@ -17,8 +17,8 @@ endpoints that move it.
 - It reads every terminal and unit of the control interface in the order the device sent them, and
   every streaming interface of the function at alternate setting 1 and above with an isochronous
   endpoint. The data endpoint and the feedback endpoint are both kept. An alternate setting that
-  offers only formats other than Type I (PCM) is left out rather than refused, as OpenBSD's
-  `uaudio_process_as_format` skips it.
+  offers only formats other than Type I, pulse-code modulation (PCM), is left out rather than
+  refused, as OpenBSD's `uaudio_process_as_format` skips it.
 - `AudioFunction::terminals` yields the terminals, `units` every other control descriptor,
   `feature_units` the units whose mute and volume requests the module builds, `clock_sources` and
   `clock_selectors` the version 2.0 clock topology, and `streams` the alternate settings. A stream

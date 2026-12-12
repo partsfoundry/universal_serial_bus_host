@@ -365,7 +365,7 @@ devices, and `tests/real_devices.rs` runs them. Not shown: a device behind a USB
   only `SERIAL_STATE`, and refuses one that sets a reserved bit, where Linux reads the bits it
   knows.
 - Audio descriptors, not audio: the module selects no alternate setting, reads no sample, and
-  reads Type I (PCM) formats only.
+  reads only Type I formats, pulse-code modulation (PCM).
   [docs/audio.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/audio.md)
   has the bounds.
 - The transport, not the commands: the crate runs a command's transaction and reads no SCSI. A

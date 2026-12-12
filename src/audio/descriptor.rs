@@ -489,7 +489,7 @@ impl<'a> FeatureUnit<'a> {
     /// `2 * number - 1` and `2 * number - 2`: 0b11 when the host can set it, 0b01 when it can only
     /// read it, and 0b10 is not allowed (version 2.0 section 4.7.2.8). Only 0b11 counts, as OpenBSD's
     /// `uaudio` keeps only the controls the host can program.
-    fn host_settable(&self, channel: u8, number: u32) -> bool {
+    fn is_host_settable(&self, channel: u8, number: u32) -> bool {
         let Some(control) = self.channel_control(channel) else {
             return false;
         };
@@ -509,14 +509,14 @@ impl<'a> FeatureUnit<'a> {
     /// both set in version 2.0.
     #[must_use]
     pub fn supports_mute(&self, channel: u8) -> bool {
-        self.host_settable(channel, 1)
+        self.is_host_settable(channel, 1)
     }
 
     /// Whether the host can set `channel`'s `VOLUME_CONTROL`: bit 1 in version 1.0, and bits 3:2
     /// both set in version 2.0.
     #[must_use]
     pub fn supports_volume(&self, channel: u8) -> bool {
-        self.host_settable(channel, 2)
+        self.is_host_settable(channel, 2)
     }
 
     /// Read a feature unit of `version`.

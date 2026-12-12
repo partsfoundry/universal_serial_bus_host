@@ -10,9 +10,9 @@ sentence beside it.
   interface association, and returns its terminals, units and streaming alternate settings with
   their formats and isochronous endpoints. Each class-specific descriptor has a parser, from the
   control header to the clock selector. It builds the requests that set the sampling frequency
-  (three bytes to an endpoint in version 1.0 and four to a clock source in version 2.0) and read and set mute
-  and volume, each addressed to an `Entity`: its ID and its control interface, in the high and low
-  bytes of `wIndex`. Version 2.0 reads with `CUR` (0x01).
+  (three bytes to an endpoint in version 1.0, four to a clock source in version 2.0) and read and
+  set mute and volume. A unit or clock request is addressed to an `Entity`: its ID and its control
+  interface, in the high and low bytes of `wIndex`. Version 2.0 reads with `CUR` (0x01).
 - Twelve Kani harnesses prove the audio descriptor parsers and requests total, each with a
   falsification patch, and a fourth fuzz target covers the class-specific descriptors. The fixtures
   hold a version 1.0 microphone read from the device and a version 2.0 digital-to-analog converter
