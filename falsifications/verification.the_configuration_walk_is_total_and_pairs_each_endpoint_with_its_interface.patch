@@ -8,10 +8,10 @@ endpoint to read.
 Expected to fail: the harness's "an endpoint after an interface is read as one" assertion.
 
 diff --git a/src/descriptor.rs b/src/descriptor.rs
-index 602f053..5f5233e 100644
+index a079401..e649901 100644
 --- a/src/descriptor.rs
 +++ b/src/descriptor.rs
-@@ -1256,7 +1256,6 @@ impl<'a> Iterator for ConfigurationWalk<'a> {
+@@ -1258,7 +1258,6 @@ impl<'a> Iterator for ConfigurationWalk<'a> {
          Some(Ok(match (descriptor[1], self.interface, self.endpoint) {
              (INTERFACE, _, _) => {
                  let interface = InterfaceDescriptor::from_layout(descriptor);

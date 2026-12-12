@@ -6,10 +6,10 @@ empty or short descriptor from the device is an out-of-bounds read.
 Expected to fail: the bounds check on `bytes[0]` in `DeviceDescriptor::parse`.
 
 diff --git a/src/descriptor.rs b/src/descriptor.rs
-index 602f053..d697915 100644
+index a079401..f87ca88 100644
 --- a/src/descriptor.rs
 +++ b/src/descriptor.rs
-@@ -335,9 +335,6 @@ impl DeviceDescriptor {
+@@ -337,9 +337,6 @@ impl DeviceDescriptor {
      /// }
      /// ```
      pub fn parse(bytes: &[u8]) -> Result<DeviceDescriptor, DescriptorError> {

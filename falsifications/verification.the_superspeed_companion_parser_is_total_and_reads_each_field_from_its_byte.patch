@@ -8,10 +8,10 @@ Expected to fail: the bounds check on `bytes[0]` in
 `SuperSpeedEndpointCompanionDescriptor::parse`.
 
 diff --git a/src/descriptor/association.rs b/src/descriptor/association.rs
-index 5b709d0..9e2a6fa 100644
+index c853840..856eee9 100644
 --- a/src/descriptor/association.rs
 +++ b/src/descriptor/association.rs
-@@ -293,9 +293,6 @@ impl SuperSpeedEndpointCompanionDescriptor {
+@@ -294,9 +294,6 @@ impl SuperSpeedEndpointCompanionDescriptor {
      /// }
      /// ```
      pub fn parse(bytes: &[u8]) -> Result<SuperSpeedEndpointCompanionDescriptor, DescriptorError> {
