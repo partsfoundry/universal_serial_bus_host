@@ -5,6 +5,12 @@ sentence beside it.
 
 ## Unreleased
 
+- `human_interface_device::report_field_locations` gives each field of one report its bit
+  offset, per report kind and `Report ID`, from `main_items`, and `ReportFieldLocation::values`
+  reads the field's values from a report, signed or unsigned by its logical minimum. It refuses a
+  field wider than 32 bits, a report too short for the field, and a numbered report whose first
+  byte is another ID, as `ReportValueError`. The BSD and Linux names `hid_locate`,
+  `hid_location`, `hid_get_data` and `hid_field_extract` are documentation aliases.
 - `reference/xhci_qemu/`: a runnable reference integration with a real host controller. It drives
   QEMU's Extensible Host Controller Interface (xHCI) controller through the enumeration plan, the
   hub port plan and the boot keyboard module, and `scripts/reference-integration` runs it in
@@ -17,7 +23,7 @@ sentence beside it.
   selects one translator per port when the hub offers it. Each doc comment says when a host sends
   the request, and a test checks the request sequence a host sends after a failed split control transfer.
 - Two Kani harnesses prove the three builders place every field at its specified bits, each with a
-  falsification patch. The crate has thirty-eight harnesses.
+  falsification patch. The crate has forty harnesses.
 
 ## 0.1.0 (2026-12-10)
 
