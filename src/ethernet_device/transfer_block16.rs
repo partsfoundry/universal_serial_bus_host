@@ -1091,7 +1091,7 @@ mod verification {
             Ok(())
         } else {
             Err(TransferBlock16Error::DatagramOverlapsPointer {
-                offset_bytes,
+                offset_bytes: index,
                 pointer_offset_bytes: first as u16,
             })
         }
