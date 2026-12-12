@@ -144,10 +144,12 @@ two, about the values in a report, in `src/human_interface_device/report_values.
   shift 0 to 7 within its byte, so every width is read across every byte boundary it can cross.
   The values after a field's first are the next harness's.
 - `every_later_value_is_the_value_read_bit_by_bit`: for any nine bytes of report data and any field
-  of one to eight values, each 0 to 32 bits, starting at any bit of the first byte, signed or not,
-  the value the reader yields at any index `i` equals the model's at `offset_bits + i *
-  report_size_bits`, and the reader then has `report_count - i - 1` values left. The harness starts
-  the reader at the chosen index, so the second fact carries it to every index from the first.
+  of one to eight values, each 0 to 32 bits, that fits in the nine bytes from a first value at any
+  bit of the first byte, signed or not, the reader yields this. At any index `i` below the count,
+  the value equals the model's at `offset_bits + i * report_size_bits`, and the step leaves the
+  reader exactly as one started at `i + 1`. At the count it yields nothing. The reader starts at
+  index 0, so by induction every value it yields is the model's, and it yields `report_count` of
+  them.
 
 Three are about a serial port, in `src/communications_device.rs`:
 
