@@ -101,6 +101,9 @@ Each device class is a module of its own:
   too (`SerialStateReassembler`).
 - `vendor_serial`: the match, line requests and status bytes of `ftdi`, `cp210x` and `ch34x`
   adapters.
+- `audio`, a USB audio function (`find_audio_function`), its class-specific descriptors, and its
+  sampling frequency, mute and volume requests. Refusals are `AudioFunctionError`;
+  [docs/audio.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/audio.md).
 
 ## EXAMPLES
 
@@ -243,10 +246,10 @@ fn main() -> Result<(), Box<dyn core::error::Error>> {
 
 ## What is proven
 
-Fifty-six [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
+Sixty-eight [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
 input up to its bound. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the eleven about
 chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/class-module-proofs.md) the other
-forty-five.
+fifty-seven.
 
 What lies outside the proofs is in [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md#what-lies-outside-the-proofs).
 
@@ -284,23 +287,24 @@ cargo kani --harness verification::the_header_parsers_are_total --exact   # one 
 patch -p1 --no-backup-if-mismatch < falsifications/verification.the_header_parsers_are_total.patch
 cargo kani --harness verification::the_header_parsers_are_total --exact   # now fails
 git checkout -- src
-cargo kani                                                                # all fifty-six
+cargo kani                                                                # all sixty-eight
 ```
 
-All fifty-six take more than 45 minutes on one core of a Linux `x86_64` host and peak near 4
+All sixty-eight take more than 45 minutes on one core of a Linux `x86_64` host and peak near 4
 gigabytes of memory, so cap them, as in `systemd-run --user --scope -p MemoryMax=8G cargo kani`.
 [docs/running-the-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/running-the-proofs.md) says how to read the warnings
 of a passing run.
 
 ### Fuzzing
 
-Three cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
+Four cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
 bound. `universal_serial_bus_host_configuration` feeds arbitrary bytes to the descriptor parsers,
 the configuration walk, every class module's match, the vendor serial status readers, the hub
 descriptor and status parsers and the status change bitmap reader.
 `universal_serial_bus_host_boot_report_changes` feeds two arbitrary reports to the report parser
-and `changes`, and `universal_serial_bus_host_report_descriptor` feeds an arbitrary report
-descriptor to the item reader and the main item parser. They need cargo-fuzz and a nightly
+and `changes`, `universal_serial_bus_host_report_descriptor` feeds an arbitrary report
+descriptor to the item reader and the main item parser, and `universal_serial_bus_host_audio` feeds
+the audio parsers. They need cargo-fuzz and a nightly
 toolchain. From the repository root:
 
 ```sh
@@ -309,7 +313,7 @@ cargo install --locked cargo-fuzz
 cargo +nightly fuzz run universal_serial_bus_host_configuration -- -max_total_time=60
 ```
 
-`cargo +nightly fuzz list` names all three targets; run each the same way. The first run spends
+`cargo +nightly fuzz list` names all four targets; run each the same way. The first run spends
 about 20 seconds compiling, and each target starts from an empty corpus.
 
 Without `-max_total_time` a target runs until it finds a crash or you stop it. Inputs go in
@@ -400,6 +404,10 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
   interface. It refuses network functions and vendor serial chips. Of the notifications, it reads
   only `SERIAL_STATE`, and refuses one that sets a reserved bit, where Linux reads the bits it
   knows.
+- Audio descriptors, not audio: the module selects no alternate setting, reads no sample, and
+  reads only Type I formats, pulse-code modulation (PCM).
+  [docs/audio.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/audio.md)
+  has the bounds.
 - The transport, not the commands: the crate runs a command's transaction and reads no SCSI. A
   port reset after a failed recovery is the caller's.
 - Vendor serial: published ids only, no FT8U232AM, no `CH34x` break or 1.5 stop bits, no
@@ -410,7 +418,8 @@ The references are the USB 2.0 and 3.2 specifications for the descriptors and re
 interface device. The hub module follows chapter 11 of USB 2.0, and its unit tests replay a session
 captured from QEMU's `usb-hub`. Mass storage follows the Mass Storage Class Specification Overview
 1.4 and Bulk-Only Transport 1.0. The serial port follows CDC 1.2 and its subclass specification for
-public switched telephone network (PSTN) devices 1.2. Vendor serial follows AN232B-05 from Future
+public switched telephone network (PSTN) devices 1.2. The audio module follows the USB Audio Device
+Class 1.0 and 2.0 specifications. Vendor serial follows AN232B-05 from Future
 Technology Devices International, AN205 from Silicon Labs and the CH341 datasheet.
 
 ## How it differs from embassy-usb and crab-usb
@@ -424,13 +433,11 @@ whole asynchronous stack, it is the better choice. `crab-usb` 0.12.1 is the full
 programs with an allocator. It has drivers for the Extensible Host Controller Interface (xHCI), the Enhanced Host Controller Interface (EHCI) and a
 common USB 2.0 core, and it needs `alloc`. It can also drive a device from user space through `libusb`.
 
-This crate is for someone who writes their own controller driver and wants only the chapter 9
-layer: `no_std`, no allocation, no `unsafe`, no input or output of its own, and proofs. It does
-less than either. Its limits are USB 2.0 hubs only, so a USB 3 device enumerates but a USB 3
-hub is refused. It reads the first configuration only, and decodes no strings during enumeration.
-It extracts no values from a report, skips companion descriptors, and does not use the Binary
-Object Store (BOS). Interface Association Descriptors (IAD) are passed over, not used to group
-interfaces. BUGS has the rest, and
+This crate is for someone who writes a controller driver and wants only the chapter 9 layer:
+`no_std`, no allocation, no `unsafe`, no input or output, and proofs. It does less than either.
+It reads the first configuration, decodes no strings during enumeration, extracts no report
+values, skips companion descriptors, and does not use the Binary Object Store (BOS). An interface
+association groups an audio function's interfaces; elsewhere it is passed over. BUGS has the rest, and
 [docs/compared-crates.toml](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/compared-crates.toml) dates each version read.
 
 ## Minimum Rust version

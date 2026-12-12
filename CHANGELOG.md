@@ -30,7 +30,7 @@ sentence beside it.
 - A Kani harness proves, for a field of up to eight values in nine bytes of report data, that every
   value equals the value read one bit at a time at `offset_bits + i * report_size_bits`. Each step
   leaves the reader as if started at the next index, so the result holds by induction. A
-  falsification patch steps by whole bytes, and the crate has forty-two harnesses.
+  falsification patch steps by whole bytes.
 - `vendor_serial` adds a module for each of the three vendor families most serial adapters use:
   `ftdi`, `cp210x` and `ch34x`. Each `find` matches a class `0xff` interface with a bulk pair by
   vendor and product id. The `ftdi` requests name the port and place the divisor's high bits by
@@ -40,8 +40,20 @@ sentence beside it.
   holds the line all three take. Names spell out what the vendors abbreviate, with the vendor's
   name as an alias: `FlowControl::RequestToSendClearToSend`, `cp210x::INTERFACE_ENABLE`,
   `reached_bits_per_second` and `xon_limit_characters`. Fourteen Kani harnesses prove the
-  arithmetic, the encodings, the matches and the readers total, and the crate has fifty-six. No
+  arithmetic, the encodings, the matches and the readers total. No
   adapter of these families has been on the bench, so no fixture captures one yet (#113).
+- `audio`: a Universal Serial Bus (USB) audio function, from the USB Audio Device Class version 1.0 and 2.0. `find_audio_function`
+  matches the control interface and the streaming interfaces its header collects, or the function's
+  interface association, and returns its terminals, units and streaming alternate settings with
+  their formats and isochronous endpoints. Each class-specific descriptor has a parser, from the
+  control header to the clock selector. It builds the requests that set the sampling frequency
+  (three bytes to an endpoint in version 1.0, four to a clock source in version 2.0) and read and
+  set mute and volume. A unit or clock request is addressed to an `Entity`: its ID and its control
+  interface, in the high and low bytes of `wIndex`. Version 2.0 reads with `CUR` (0x01).
+- Twelve Kani harnesses prove the audio descriptor parsers and requests total, each with a
+  falsification patch, and a fourth fuzz target covers the class-specific descriptors. The fixtures
+  hold a version 1.0 microphone read from the device and a version 2.0 digital-to-analog converter
+  transcribed from a published enumeration. The crate has sixty-eight harnesses.
 
 ## 0.1.0 (2026-12-10)
 
