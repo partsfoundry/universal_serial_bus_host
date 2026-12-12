@@ -1,0 +1,21 @@
+Falsifies `universal_serial_bus_host::vendor_serial::ch34x::verification::the_status_reader_is_total_and_inverts_the_lines`.
+
+The defect: the interrupt status reader takes the lines as the chip sent them, without the
+inversion that makes a clear bit an asserted line.
+
+Expected to fail: the harness's `status.lines()` assertion. Kani 0.68.0 describes it at the line
+of that assertion.
+
+diff --git a/src/vendor_serial/ch34x.rs b/src/vendor_serial/ch34x.rs
+index c446882..1897d4d 100644
+--- a/src/vendor_serial/ch34x.rs
++++ b/src/vendor_serial/ch34x.rs
+@@ -575,7 +575,7 @@
+             });
+         };
+         Ok(Status {
+-            lines: !bytes[2] & 0x0f,
++            lines: bytes[2] & 0x0f,
+             multiple_changes: bytes[1] & MULTIPLE_CHANGES_MASK != 0,
+         })
+     }

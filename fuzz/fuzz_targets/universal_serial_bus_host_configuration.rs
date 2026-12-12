@@ -3,8 +3,9 @@
 //! The input is one byte string, handed to the device descriptor parser, the control packet size
 //! reader, the configuration header, interface and endpoint parsers, the typed configuration walk,
 //! the matches to a boot keyboard, a boot mouse, a hub, a mass storage interface, any human
-//! interface device and a serial port, and to the hub descriptor and status parsers and the status
-//! change bitmap reader. A walk refuses a string shorter than its `wTotalLength`, so each is run a
+//! interface device, a serial port and the three vendor serial families, and to the hub
+//! descriptor and status parsers, the status change bitmap reader and each vendor's status
+//! reader. A walk refuses a string shorter than its `wTotalLength`, so each is run a
 //! second time with that field set to the string's length, which reaches the walk on every input.
 //! The crate's Kani harnesses prove the walk and the interrupt matches total up to 25 bytes in any
 //! shape, the mass storage match up to 32, the human interface device match in one 34-byte shape,
@@ -30,6 +31,8 @@ use universal_serial_bus_host::hub::{
 };
 use universal_serial_bus_host::human_interface_device::find_human_interface_device;
 use universal_serial_bus_host::mass_storage::find_mass_storage;
+use universal_serial_bus_host::vendor_serial::cp210x::{FlowControl, ModemStatus};
+use universal_serial_bus_host::vendor_serial::{ch34x, ftdi};
 
 fuzz_target!(|data: &[u8]| {
     if let Ok(device) = DeviceDescriptor::parse(data) {
@@ -45,6 +48,11 @@ fuzz_target!(|data: &[u8]| {
     let _ = EndpointDescriptor::parse(data);
     let _ = PortStatus::parse(data);
     let _ = HubStatus::parse(data);
+    let _ = ftdi::Status::parse(data);
+    let _ = ModemStatus::parse(data);
+    let _ = FlowControl::parse(data);
+    let _ = ch34x::Status::parse_interrupt(data);
+    let _ = ch34x::Status::parse_registers(data);
     hub(data);
 
     walk(data);
@@ -118,6 +126,20 @@ fn walk(configuration: &[u8]) {
             serial.bulk_in_maximum_packet_size_bytes() != 0
                 && serial.bulk_out_maximum_packet_size_bytes() != 0
         );
+    }
+    if let Ok(serial) = ftdi::find(0x0403, 0x6001, 0x0600, configuration) {
+        assert!(serial.bulk_in_endpoint() & 0x80 != 0 && serial.bulk_in_endpoint() & 0x0f != 0);
+        assert!(serial.bulk_out_endpoint() & 0x80 == 0 && serial.bulk_out_endpoint() & 0x0f != 0);
+    }
+    if let Ok(serial) =
+        universal_serial_bus_host::vendor_serial::cp210x::find(0x10c4, 0xea60, configuration)
+    {
+        assert!(serial.bulk_in_endpoint() & 0x80 != 0 && serial.bulk_in_endpoint() & 0x0f != 0);
+        assert!(serial.bulk_out_endpoint() & 0x80 == 0 && serial.bulk_out_endpoint() & 0x0f != 0);
+    }
+    if let Ok(serial) = ch34x::find(0x1a86, 0x7523, configuration) {
+        assert!(serial.bulk_in_endpoint() & 0x80 != 0 && serial.bulk_in_endpoint() & 0x0f != 0);
+        assert!(serial.bulk_out_endpoint() & 0x80 == 0 && serial.bulk_out_endpoint() & 0x0f != 0);
     }
 }
 

@@ -97,6 +97,8 @@ Each device class is a module of its own:
   `AbstractControlModelError`. It builds the four class requests, reads and writes the line coding
   (`LineCoding`), and reads the `SERIAL_STATE` notification (`SerialState`), from smaller packets
   too (`SerialStateReassembler`).
+- `vendor_serial`: the match, line requests and status bytes of `ftdi`, `cp210x` and `ch34x`
+  adapters.
 
 ## EXAMPLES
 
@@ -209,13 +211,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## What is proven
 
-Thirty-eight [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
-input up to its bound. Twenty are in `src/verification.rs`: nine about chapter 9, five about the
-boot keyboard and six about the hub. Two more about chapter 9, the device states, are in
-`src/device_state.rs`, and every other module has its harnesses in a `verification` module of its
-own. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the eleven about
+Fifty-two [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
+input up to its bound. Twenty-two (chapter 9, the boot keyboard, the hub) are in
+`src/verification.rs` and `src/device_state.rs`; every other module has a `verification` module. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the eleven about
 chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/class-module-proofs.md) the other
-twenty-seven.
+forty-one.
 
 What lies outside the proofs is in [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md#what-lies-outside-the-proofs).
 
@@ -253,10 +253,10 @@ cargo kani --harness verification::the_header_parsers_are_total --exact   # one 
 patch -p1 --no-backup-if-mismatch < falsifications/verification.the_header_parsers_are_total.patch
 cargo kani --harness verification::the_header_parsers_are_total --exact   # now fails
 git checkout -- src
-cargo kani                                                                # all thirty-eight
+cargo kani                                                                # all of them
 ```
 
-All thirty-eight take about 35 to 40 minutes on one core of a Linux `x86_64` host and peak near 3.5
+All of them take more than 35 minutes on one core of a Linux `x86_64` host and peak near 3.5
 gigabytes of memory, so cap them, as in `systemd-run --user --scope -p MemoryMax=8G cargo kani`.
 [docs/running-the-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/running-the-proofs.md) says how to read the warnings
 of a passing run.
@@ -265,8 +265,7 @@ of a passing run.
 
 Three cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
 bound. `universal_serial_bus_host_configuration` feeds arbitrary bytes to the descriptor parsers,
-the configuration walk, the boot keyboard, boot mouse, hub, mass storage, human interface device
-and serial port matches, the hub descriptor and status parsers and the status change bitmap reader.
+the configuration walk, every class module's match, the vendor serial status readers, the hub descriptor and status parsers and the status change bitmap reader.
 `universal_serial_bus_host_boot_report_changes` feeds two arbitrary reports to the report parser
 and `changes`, and `universal_serial_bus_host_report_descriptor` feeds an arbitrary report
 descriptor to the item reader and the main item parser. They need cargo-fuzz and a nightly
@@ -298,8 +297,8 @@ split-transaction failure with its recovery.
 
 ## BUGS
 
-- Six device classes: the crate has the boot keyboard, boot mouse, hub, mass storage, human
-  interface device and serial port modules and no other.
+- Seven device classes: boot keyboard, boot mouse, hub, mass storage, human interface device,
+  serial port and vendor serial, and no other.
 - Enumeration reads the first configuration only, and choosing among several is the caller's. It
   checks the configuration's length and header but does not walk the descriptors beneath it, so
   a defect there reaches the class module that walks it. A `find_` function stops at its match,
@@ -366,13 +365,16 @@ split-transaction failure with its recovery.
   knows.
 - The transport, not the commands: the crate runs a command's transaction and reads no SCSI. A
   port reset after a failed recovery is the caller's.
+- Vendor serial: published ids only, no FT8U232AM, no `CH34x` break or 1.5 stop bits, no
+  fixture yet.
 
 The references are the USB 2.0 and 3.2 specifications for the descriptors and requests, and the HID
 1.11 specification and Usage Tables 1.5 for the boot keyboard, the boot mouse and any human
 interface device. The hub module follows chapter 11 of USB 2.0, and its unit tests replay a session
 captured from QEMU's `usb-hub`. Mass storage follows the Mass Storage Class Specification Overview
 1.4 and Bulk-Only Transport 1.0. The serial port follows CDC 1.2 and its subclass specification for
-public switched telephone network (PSTN) devices 1.2.
+public switched telephone network (PSTN) devices 1.2. Vendor serial follows AN232B-05 (FTDI),
+AN205 (Silicon Labs) and the CH341 datasheet.
 
 ## How it differs from embassy-usb and crab-usb
 

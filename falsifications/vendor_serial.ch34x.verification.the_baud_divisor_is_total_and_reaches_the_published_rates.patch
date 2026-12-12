@@ -1,0 +1,21 @@
+Falsifies `universal_serial_bus_host::vendor_serial::ch34x::verification::the_baud_divisor_is_total_and_reaches_the_published_rates`.
+
+The defect: the arithmetic refuses divisor 2, which the CH341 datasheet allows and 3,000,000
+bits per second needs.
+
+Expected to fail: the harness's `"the datasheet's table"` assertion for 3,000,000. Kani 0.68.0
+describes it at the line of that assertion.
+
+diff --git a/src/vendor_serial/ch34x.rs b/src/vendor_serial/ch34x.rs
+index c446882..6f631a6 100644
+--- a/src/vendor_serial/ch34x.rs
++++ b/src/vendor_serial/ch34x.rs
+@@ -456,7 +456,7 @@
+         if prescaler == 1 && divisor <= 8 {
+             continue;
+         }
+-        if (2..=256).contains(&divisor) {
++        if (3..=256).contains(&divisor) {
+             return Ok(BaudDivisor {
+                 prescaler,
+                 divisor: divisor as u16,

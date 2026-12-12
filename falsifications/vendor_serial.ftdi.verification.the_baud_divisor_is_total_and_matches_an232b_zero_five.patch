@@ -1,0 +1,21 @@
+Falsifies `universal_serial_bus_host::vendor_serial::ftdi::verification::the_baud_divisor_is_total_and_matches_an232b_zero_five`.
+
+The defect: the 48 MHz divisor truncates instead of rounding to the nearest eighth, so 57600
+becomes `0x8034` where AN232B-05's table holds `0xC034`.
+
+Expected to fail: the harness's `"the 48 MHz table"` assertion. Kani 0.68.0 describes it with
+its placeholder for a message it cannot format, at the line of that assertion.
+
+diff --git a/src/vendor_serial/ftdi.rs b/src/vendor_serial/ftdi.rs
+index 6c9a879..4b10d31 100644
+--- a/src/vendor_serial/ftdi.rs
++++ b/src/vendor_serial/ftdi.rs
+@@ -548,7 +548,7 @@
+     let speed = u64::from(bits_per_second);
+     let (divisor_eighths, high_speed) = match chip {
+         Chip::Ft232H if bits_per_second >= 1200 => ((960_000_000 + 5 * speed) / (10 * speed), true),
+-        Chip::Ft232 | Chip::Ft232H => ((48_000_000 + speed) / (2 * speed), false),
++        Chip::Ft232 | Chip::Ft232H => (48_000_000 / (2 * speed), false),
+     };
+     if !integer_fits(divisor_eighths) {
+         return Err(FtdiError::NoBaudRate { bits_per_second });

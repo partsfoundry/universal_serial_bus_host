@@ -1,0 +1,43 @@
+# <path> <token> <reason>
+# Chip part numbers and application note numbers name no words, so no expansion can spell
+# them. Each line covers the first use of one token in one file. Prose the crate writes
+# expands every acronym that abbreviates words.
+README.md AN205 application note number, not an abbreviation of words
+README.md AN232B chip part number, not an abbreviation of words
+README.md CH341 chip part number, not an abbreviation of words
+README.md FT8U232AM chip part number, not an abbreviation of words
+docs/class-module-proofs.md AN205 application note number, not an abbreviation of words
+docs/class-module-proofs.md AN232B chip part number, not an abbreviation of words
+docs/class-module-proofs.md CH34x chip part number, not an abbreviation of words
+docs/class-module-proofs.md CP210x chip part number, not an abbreviation of words
+docs/class-module-proofs.md XOFF flow control character name, not an abbreviation of words
+docs/class-module-proofs.md XON flow control character name, not an abbreviation of words
+src/vendor_serial.rs CH340 chip part number, not an abbreviation of words
+src/vendor_serial.rs CH341 chip part number, not an abbreviation of words
+src/vendor_serial.rs FT part number prefix in FT-X, not an abbreviation of words
+src/vendor_serial.rs FT2232D chip part number, not an abbreviation of words
+src/vendor_serial.rs FT2232H chip part number, not an abbreviation of words
+src/vendor_serial.rs FT232B chip part number, not an abbreviation of words
+src/vendor_serial.rs FT232H chip part number, not an abbreviation of words
+src/vendor_serial.rs FT232R chip part number, not an abbreviation of words
+src/vendor_serial.rs FT4232H chip part number, not an abbreviation of words
+src/vendor_serial/ch34x.rs CH341A chip part number, not an abbreviation of words
+src/vendor_serial/cp210x.rs AN205 application note number, not an abbreviation of words
+src/vendor_serial/cp210x.rs AN571 application note number, not an abbreviation of words
+src/vendor_serial/cp210x.rs CP2101 chip part number, not an abbreviation of words
+src/vendor_serial/cp210x.rs CP2102 chip part number, not an abbreviation of words
+src/vendor_serial/cp210x.rs CP2103 chip part number, not an abbreviation of words
+src/vendor_serial/cp210x.rs XOFF flow control character name, not an abbreviation of words
+src/vendor_serial/cp210x.rs XON flow control character name, not an abbreviation of words
+src/vendor_serial/ftdi.rs AN232B chip part number, not an abbreviation of words
+src/vendor_serial/ftdi.rs FT2232C chip part number, not an abbreviation of words
+src/vendor_serial/ftdi.rs FT230X chip part number, not an abbreviation of words
+src/vendor_serial/ftdi.rs FT231X chip part number, not an abbreviation of words
+src/vendor_serial/ftdi.rs FT232 chip part number, not an abbreviation of words
+src/vendor_serial/ftdi.rs FT232AM chip part number, not an abbreviation of words
+src/vendor_serial/ftdi.rs FT232BM chip part number, not an abbreviation of words
+src/vendor_serial/ftdi.rs FT245 chip part number, not an abbreviation of words
+src/vendor_serial/ftdi.rs FT4232HA chip part number, not an abbreviation of words
+src/vendor_serial/ftdi.rs FT8U232AM chip part number, not an abbreviation of words
+src/vendor_serial/ftdi.rs UART chip part number, not an abbreviation of words
+tests/real_devices.rs CH343 chip part number, not an abbreviation of words

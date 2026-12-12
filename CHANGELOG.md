@@ -5,6 +5,15 @@ sentence beside it.
 
 ## Unreleased
 
+- `vendor_serial` adds a module for each of the three vendor families most serial adapters use:
+  `ftdi`, `cp210x` and `ch34x`. Each `find` matches a class `0xff` interface with a bulk pair by
+  vendor and product id. The `ftdi` requests name the port and place the divisor's high bits by
+  part, as FreeBSD and Linux do, and refuse a rate below 184 bits per second. Each builds its
+  family's requests for the baud rate, data bits, parity, stop bits and flow control, and reads the
+  status bytes its chip reports the modem lines in. `Family::of` names a family, and `LineSettings`
+  holds the line all three take. Fourteen Kani harnesses prove the arithmetic, the encodings, the
+  matches and the readers total. No adapter of these families has been on the bench, so no fixture
+  captures one yet. All names are provisional.
 - `hub` builds the transaction translator's requests. `clear_transaction_translator_buffer` clears the buffer of one
   bulk or control endpoint after a split transaction failed, with Universal Serial Bus (USB) 2.0
   Table 11-18's fields.
