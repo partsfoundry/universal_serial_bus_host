@@ -23,8 +23,9 @@ use universal_serial_bus_host::human_interface_device::{
 };
 use universal_serial_bus_host::mass_storage::find_mass_storage;
 
-/// The number of devices the 2026-12-09 bench session met. A directory removed from the fixtures
-/// fails the test instead of passing it with one device fewer.
+/// The number of fixture directories: ten devices the 2026-12-09 bench session met and two Ethernet
+/// functions read from `lsusb -v`. A directory removed from the fixtures fails the test instead of
+/// passing it with one device fewer.
 const DEVICES: usize = 12;
 
 /// Every fixture directory, in name order.
@@ -210,16 +211,16 @@ fn each_class_module_accepted_a_real_device() {
 }
 
 /// What Linux read from the same device is what the probe read, except where `README.md` records a
-/// difference.
+/// difference. Only the bench devices have two readings to compare.
 #[test]
 #[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn the_probe_and_linux_read_the_same_bytes() {
-    let mut compared = 0;
+    let mut unread = Vec::new();
     for directory in directories() {
         let Some(linux) = optional_bytes(&directory, "linux-descriptors.bin") else {
+            unread.extend(directory.file_name().and_then(|name| name.to_str()).map(String::from));
             continue;
         };
-        compared += 1;
         let mut probe = bytes(&directory, "device.bin");
         probe.extend(bytes(&directory, "configuration.bin"));
         assert_eq!(
@@ -229,8 +230,9 @@ fn the_probe_and_linux_read_the_same_bytes() {
             directory.display()
         );
     }
-    // The CH343 serial adapter was not attached during the Linux boot, so it has no Linux bytes.
-    assert_eq!(compared, DEVICES - 1);
+    // The CH343 serial adapter was not attached during the Linux boot. The two Ethernet functions'
+    // bytes come from `lsusb -v` alone, so there is no second reading of them to compare.
+    assert_eq!(unread, ["12d1-14dc", "18d1-4eeb", "1a86-55d3"]);
 }
 
 #[test]

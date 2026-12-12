@@ -3,8 +3,9 @@
 One directory for each device that a bench session on an Intel 200-series Platform Controller Hub
 (PCH) Extensible Host Controller Interface (xHCI) controller met on 2026-12-09 (UTC), named for the
 device's vendor and product in hexadecimal and never for the unit. Two more directories hold
-Ethernet functions read from `lsusb -v` on other Linux hosts; their `linux-descriptors.bin` is the
-device and configuration reconstructed field by field from that output, not a sysfs file. The session ran
+Ethernet functions read from `lsusb -v` on other Linux hosts; their `device.bin` and
+`configuration.bin` are reconstructed field by field from that output, and nothing else read them.
+The session ran
 universal_serial_bus_host 0.1.0-pre.3, then booted a Linux live image on the same machine, in the
 same ports, to read the same devices a second way. `tests/real_devices.rs` walks every directory.
 
@@ -78,6 +79,6 @@ A difference stays here with its reason. None is erased.
 - CH343 (`1a86-55d3`): it was not attached when Linux booted, so it has no `linux-` files and no
   comparison. The probe's bytes are its only reading.
 - The two Ethernet captures (`12d1-14dc`, `18d1-4eeb`) were not part of the 2026-12-09 session, so
-  their `results.txt` is what the crate answered after the module was added. Their
-  `linux-descriptors.bin` is reconstructed from `lsusb -v`, and no report descriptor or SCSI answer
-  was read from either.
+  their `results.txt` is what the crate answered after the module was added. Their bytes are
+  reconstructed from `lsusb -v`, the only reading, so they have no `linux-descriptors.bin` and no
+  comparison. A usbmon capture or sysfs `descriptors` file from either device would give one.
