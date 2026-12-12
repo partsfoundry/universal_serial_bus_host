@@ -486,27 +486,30 @@ impl<'a> Ntb16<'a> {
                 block_bytes: length,
             });
         }
-        // The pointers first, so that each datagram can then be held clear of all of them.
+        // One walk of the chain. Each pointer's length and its link to the next are checked before
+        // its entries, and each entry is checked as it is read, so the zero entry that ends a
+        // pointer must be its last.
         let mut pointer = Some(first);
         while let Some(at) = pointer {
             let end = datagram_pointer_end(block, length, at)?;
-            terminator(block, at, end)?;
-            pointer = next_pointer(block, length, at, end)?;
-        }
-        let mut pointer = Some(first);
-        while let Some(at) = pointer {
-            let end = datagram_pointer_end(block, length, at)?;
+            let next = next_pointer(block, length, at, end)?;
             let mut entry = at + NDP16_HEADER_BYTES;
             loop {
+                if entry + NDP16_ENTRY_BYTES > end {
+                    return Err(Ntb16Error::DatagramPointerNotTerminated { offset: at as u16 });
+                }
                 let index = u16::from_le_bytes([block[entry], block[entry + 1]]);
                 let datagram_length = u16::from_le_bytes([block[entry + 2], block[entry + 3]]);
                 entry += NDP16_ENTRY_BYTES;
                 if index == 0 && datagram_length == 0 {
+                    if entry != end {
+                        return Err(Ntb16Error::DatagramPointerNotTerminated { offset: at as u16 });
+                    }
                     break;
                 }
                 datagram_inside(block, length, first, index, datagram_length)?;
             }
-            pointer = next_pointer(block, length, at, end)?;
+            pointer = next;
         }
         Ok(Ntb16 { block, header })
     }
@@ -531,24 +534,6 @@ impl<'a> Ntb16<'a> {
                 ])),
         }
     }
-}
-
-/// Check that the datagram pointer at `pointer`, which ends at `end`, lists its zero entry last
-/// and nowhere before.
-fn terminator(block: &[u8], pointer: usize, end: usize) -> Result<(), Ntb16Error> {
-    let mut entry = pointer + NDP16_HEADER_BYTES;
-    while entry + NDP16_ENTRY_BYTES <= end {
-        if block[entry..entry + NDP16_ENTRY_BYTES] == [0; NDP16_ENTRY_BYTES] {
-            if entry + NDP16_ENTRY_BYTES == end {
-                return Ok(());
-            }
-            break;
-        }
-        entry += NDP16_ENTRY_BYTES;
-    }
-    Err(Ntb16Error::DatagramPointerNotTerminated {
-        offset: pointer as u16,
-    })
 }
 
 /// The next datagram pointer after the one at `pointer`, which ends at `end`, or `None` at the end
@@ -604,8 +589,9 @@ fn datagram_inside(
 }
 
 /// Check that the datagram at `index`, which ends at `end`, shares no byte with any datagram
-/// pointer in the chain from `first`. The chain is the one [`Ntb16::parse`] has already walked, so
-/// every pointer in it lies inside `length`. Its own proof is
+/// pointer in the chain from `first`. [`Ntb16::parse`] reaches a datagram before it has walked the
+/// pointers after the datagram's own, so this walk checks each pointer's length as it goes, and a
+/// pointer whose length is broken ends the walk with the same refusal. Its own proof is
 /// `verification::a_datagram_is_clear_of_every_pointer_in_the_chain`, which the reader's proof
 /// relies on in place of this walk.
 fn clear_of_pointers(
@@ -618,7 +604,7 @@ fn clear_of_pointers(
     let start = usize::from(index);
     let mut pointer = Some(first);
     while let Some(at) = pointer {
-        let pointer_end = at + usize::from(u16::from_le_bytes([block[at + 4], block[at + 5]]));
+        let pointer_end = datagram_pointer_end(block, length, at)?;
         if start < pointer_end && at < end {
             return Err(Ntb16Error::DatagramOverlapsPointer {
                 index,
