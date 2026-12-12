@@ -55,6 +55,14 @@ one (a serial number string descriptor on the bus) reads `<serial string descrip
 | `0525-a4a2` | QEMU's `usb-net`, two configurations | every configuration read at its own index; the two configuration headers differ |
 | `1d6b-0102` | the Linux Foundation webcam gadget | an interface association groups interfaces 0 and 1; a three-interface composite configuration |
 
+## Audio fixtures
+
+The microphone at `046d-0ab7` is a USB Audio Device Class version 1.0 function, and
+`tests/audio.rs` reads its configuration as one. `audio/` holds a version 2.0 device read from a
+published enumeration rather than this bench session; its README records the source. That
+directory does not match the `vid-pid` name of a bench device, so `tests/real_devices.rs` leaves it
+to `tests/audio.rs`.
+
 ## Where the probe and Linux differ
 
 A difference stays here with its reason. None is erased.
