@@ -995,10 +995,7 @@ mod verification {
                 assert!(count <= 1, "at most the one entry");
             }
             kani::cover!(true, "a block is read");
-            kani::cover!(
-                pointer == 16 && transfer.datagrams().count() == 1,
-                "a datagram before its pointer"
-            );
+            kani::cover!(pointer == 16 && count == 1, "a datagram before its pointer");
         }
     }
 
