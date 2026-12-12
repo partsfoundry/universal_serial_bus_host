@@ -1,6 +1,6 @@
 Falsifies `universal_serial_bus_host::verification::the_tt_buffer_request_places_each_field_at_its_bits`.
 
-The defect: `clear_tt_buffer` shifts the endpoint type into bits 13:12, which USB 2.0 Table 11-18
+The defect: `clear_transaction_translator_buffer` shifts the endpoint type into bits 13:12, which USB 2.0 Table 11-18
 reserves, instead of bits 12:11. A bulk endpoint's type then reads as an interrupt endpoint's.
 
 Expected to fail: the endpoint type assertion and the reserved bits assertion in the harness.
@@ -9,7 +9,7 @@ diff --git a/src/hub.rs b/src/hub.rs
 index 457df36..bf49274 100644
 --- a/src/hub.rs
 +++ b/src/hub.rs
-@@ -1135,7 +1135,7 @@ pub const fn clear_tt_buffer(
+@@ -1135,7 +1135,7 @@ pub const fn clear_transaction_translator_buffer(
          request: CLEAR_TRANSACTION_TRANSLATOR_BUFFER,
          value: (endpoint & 0x0f) as u16
              | ((bus_address as u16) << 4)

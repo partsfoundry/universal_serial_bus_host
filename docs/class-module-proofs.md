@@ -52,10 +52,10 @@ Six are about the hub:
   new connection during each reset.
 - `the_tt_buffer_request_places_each_field_at_its_bits`: for every device address of up to 127,
   every endpoint number in either direction, both transfer types `CLEAR_TT_BUFFER` defines, and
-  every port, `clear_tt_buffer` places the endpoint number, address, type and direction where
+  every port, `clear_transaction_translator_buffer` places the endpoint number, address, type and direction where
   Universal Serial Bus (USB) 2.0 Table 11-18 puts them and leaves the reserved bits zero.
 - `the_tt_reset_and_state_requests_place_their_port_and_length`: for every nonzero port and every
-  length, `reset_tt` and `get_tt_state` carry the port in `wIndex`, `RESET_TT` has zero `wValue`
+  length, `reset_transaction_translator` and `get_transaction_translator_state` carry the port in `wIndex`, `RESET_TT` has zero `wValue`
   and length, and `GET_TT_STATE` has zero flags and the length the caller asked for.
 
 Two are about the boot mouse, in `src/boot_mouse.rs`:

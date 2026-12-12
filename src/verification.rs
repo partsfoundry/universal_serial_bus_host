@@ -19,7 +19,8 @@ use super::hub::{
     CONNECTION_DEBOUNCE_TIMEOUT_MILLISECONDS, GET_TRANSACTION_TRANSLATOR_STATE, HubDescriptor,
     HubStatus, Phase, PortAction, PortChange, PortConnection, PortProgress, PortStatus,
     RESET_POLL_MILLISECONDS, RESET_TIMEOUT_MILLISECONDS, RESET_TRANSACTION_TRANSLATOR, Stage,
-    StatusChange, clear_tt_buffer, find_hub, get_tt_state, reset_tt,
+    StatusChange, clear_transaction_translator_buffer, find_hub, get_transaction_translator_state,
+    reset_transaction_translator,
 };
 use super::request::{DeviceStatus, EndpointStatus, SET_BUS_ADDRESS, SetupPacket};
 
@@ -970,13 +971,15 @@ fn the_tt_buffer_request_places_each_field_at_its_bits() {
     kani::assume(bus_address <= 127);
     kani::assume(endpoint & 0x70 == 0);
     kani::assume(port_number != 0);
+    kani::assume(!bulk || endpoint & 0x0f != 0);
     let translator_port = NonZeroU8::new(port_number).unwrap();
     let transfer_type = if bulk {
         TransferType::Bulk
     } else {
         TransferType::Control
     };
-    let Some(packet) = clear_tt_buffer(bus_address, endpoint, transfer_type, translator_port)
+    let Some(packet) =
+        clear_transaction_translator_buffer(bus_address, endpoint, transfer_type, translator_port)
     else {
         kani::assert(false, "a control or bulk endpoint is accepted");
         return;
@@ -1030,7 +1033,7 @@ fn the_tt_reset_and_state_requests_place_their_port_and_length() {
     let length: u16 = kani::any();
     kani::assume(port_number != 0);
     let translator_port = NonZeroU8::new(port_number).unwrap();
-    let reset = reset_tt(translator_port);
+    let reset = reset_transaction_translator(translator_port);
     assert_eq!(
         reset.request_type.get(),
         0x23,
@@ -1040,7 +1043,7 @@ fn the_tt_reset_and_state_requests_place_their_port_and_length() {
     assert_eq!(reset.value, 0, "wValue is zero");
     assert_eq!(reset.index, u16::from(port_number), "translator port");
     assert_eq!(reset.length, 0, "no data stage");
-    let state = get_tt_state(translator_port, length);
+    let state = get_transaction_translator_state(translator_port, length);
     assert_eq!(
         state.request_type.get(),
         0xa3,

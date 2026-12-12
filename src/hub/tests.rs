@@ -698,23 +698,26 @@ fn the_tt_requests_carry_table_11_18s_fields() {
     let three = port(3);
     let cases: [(SetupPacket, &str); 6] = [
         (
-            clear_tt_buffer(5, 0x82, TransferType::Bulk, three).unwrap(),
+            clear_transaction_translator_buffer(5, 0x82, TransferType::Bulk, three).unwrap(),
             "23 08 9052 0003 0000",
         ),
         (
-            clear_tt_buffer(5, 0x02, TransferType::Bulk, three).unwrap(),
+            clear_transaction_translator_buffer(5, 0x02, TransferType::Bulk, three).unwrap(),
             "23 08 1052 0003 0000",
         ),
         (
-            clear_tt_buffer(5, 0x00, TransferType::Control, three).unwrap(),
+            clear_transaction_translator_buffer(5, 0x00, TransferType::Control, three).unwrap(),
             "23 08 0050 0003 0000",
         ),
         (
-            clear_tt_buffer(5, 0x80, TransferType::Control, three).unwrap(),
+            clear_transaction_translator_buffer(5, 0x80, TransferType::Control, three).unwrap(),
             "23 08 8050 0003 0000",
         ),
-        (reset_tt(three), "23 09 0000 0003 0000"),
-        (get_tt_state(three, 4), "a3 0a 0000 0003 0004"),
+        (reset_transaction_translator(three), "23 09 0000 0003 0000"),
+        (
+            get_transaction_translator_state(three, 4),
+            "a3 0a 0000 0003 0004",
+        ),
     ];
     for (packet, line) in cases {
         assert_eq!(packet.to_le_bytes(), usbmon_setup(line), "{line}");
@@ -722,20 +725,31 @@ fn the_tt_requests_carry_table_11_18s_fields() {
 }
 
 #[test]
-fn clear_tt_buffer_refuses_what_it_cannot_name() {
+fn clear_transaction_translator_buffer_refuses_what_it_cannot_name() {
     let three = port(3);
-    assert!(clear_tt_buffer(127, 0x0f, TransferType::Bulk, three).is_some());
-    assert_eq!(clear_tt_buffer(128, 0, TransferType::Control, three), None);
+    assert!(clear_transaction_translator_buffer(127, 0x0f, TransferType::Bulk, three).is_some());
+    assert_eq!(
+        clear_transaction_translator_buffer(128, 0, TransferType::Control, three),
+        None
+    );
     for endpoint in [0x10, 0x20, 0x40, 0x70] {
         assert_eq!(
-            clear_tt_buffer(5, endpoint, TransferType::Control, three),
+            clear_transaction_translator_buffer(5, endpoint, TransferType::Control, three),
             None,
             "{endpoint:#04x}"
         );
     }
+    assert_eq!(
+        clear_transaction_translator_buffer(5, 0x00, TransferType::Bulk, three),
+        None
+    );
+    assert_eq!(
+        clear_transaction_translator_buffer(5, 0x80, TransferType::Bulk, three),
+        None
+    );
     for transfer_type in [TransferType::Isochronous, TransferType::Interrupt] {
         assert_eq!(
-            clear_tt_buffer(5, 0x81, transfer_type, three),
+            clear_transaction_translator_buffer(5, 0x81, transfer_type, three),
             None,
             "{transfer_type:?}"
         );
@@ -743,35 +757,37 @@ fn clear_tt_buffer_refuses_what_it_cannot_name() {
 }
 
 /// A split control transfer to a full-speed device fails. The host clears both directions of
-/// endpoint 0, retries, and clears again; when the retry fails once more, it resets the translator.
-/// The setup bytes are the ones USB 2.0 sections 11.17.5, 11.24.2.3 and 11.24.2.9 give, as Linux's
-/// `hub_clear_tt_buffer` sends them.
+/// endpoint 0, and when the retry fails once more, it resets the translator. The test checks the
+/// setup bytes of those three requests, as USB 2.0 sections 11.17.5, 11.24.2.3 and 11.24.2.9 give
+/// them and Linux's `hub_clear_tt_buffer` sends them. It replays no capture.
 #[test]
-fn a_split_transaction_failure_is_replayed_and_recovered() {
+fn a_failed_split_control_transfer_clears_both_directions_then_resets() {
     let bus_address = 7;
     let translator = port(3);
-    let recovery: Vec<_> = [0x00, 0x80]
+    let clears: Vec<_> = [0x00, 0x80]
         .into_iter()
         .map(|endpoint| {
-            clear_tt_buffer(bus_address, endpoint, TransferType::Control, translator).unwrap()
+            clear_transaction_translator_buffer(
+                bus_address,
+                endpoint,
+                TransferType::Control,
+                translator,
+            )
+            .unwrap()
         })
         .collect();
     assert_eq!(
-        recovery[0].to_le_bytes(),
+        clears[0].to_le_bytes(),
         usbmon_setup("23 08 0070 0003 0000")
     );
     assert_eq!(
-        recovery[1].to_le_bytes(),
+        clears[1].to_le_bytes(),
         usbmon_setup("23 08 8070 0003 0000")
     );
-    assert_ne!(recovery[0], recovery[1], "one request for each direction");
+    assert_ne!(clears[0], clears[1], "one request for each direction");
     assert_eq!(
-        reset_tt(translator).to_le_bytes(),
+        reset_transaction_translator(translator).to_le_bytes(),
         usbmon_setup("23 09 0000 0003 0000")
-    );
-    assert_eq!(
-        get_tt_state(translator, 4).to_le_bytes(),
-        usbmon_setup("a3 0a 0000 0003 0004")
     );
 }
 
