@@ -515,9 +515,10 @@ fn an_interface_association_groups_the_interfaces_it_covers() {
     );
 }
 
-/// **The BOS a real `SuperSpeed` device sent reads as its capability descriptors.** The QEMU
-/// tablet reports a USB 2.0 extension and a `SuperSpeed` capability: high speed and `SuperSpeed`
-/// supported, low speed the least it works at, and one service interval's 32-microsecond U2 exit
+/// **The BOS a real `SuperSpeed` device sent reads as its capability descriptors.** QEMU's
+/// `usb-storage` device reports a USB 2.0 extension that supports link power management (QEMU
+/// sets bit 1, "LPM") and a `SuperSpeed` capability: full, high and `SuperSpeed` supported, all
+/// functions available from full speed (`bFunctionalitySupport` 1), and a 32-microsecond U2 exit
 /// latency.
 #[test]
 #[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
@@ -537,11 +538,11 @@ fn the_bos_reads_its_capability_descriptors() {
         panic!("a USB 2.0 extension, then a SuperSpeed capability");
     };
     assert_eq!(extension.attributes(), 2);
-    assert!(!extension.supports_link_power_management());
+    assert!(extension.supports_link_power_management());
     assert_eq!(superspeed.attributes(), 0);
     assert_eq!(
         (superspeed.speeds_supported(), superspeed.minimum_speed()),
-        (0x0e, Some(Speed::Low)),
+        (0x0e, Some(Speed::Full)),
     );
     assert!(superspeed.supports_speed(Speed::Full));
     assert!(superspeed.supports_speed(Speed::High));

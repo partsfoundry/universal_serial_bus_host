@@ -225,7 +225,7 @@ fn main() -> Result<(), BosError> {
     // A BOS with a USB 2.0 extension (LPM) and a SuperSpeed capability.
     let bos = BosDescriptor::parse(&[
         5, 0x0f, 22, 0, 2,
-        7, 0x10, 2, 1, 0, 0, 0,
+        7, 0x10, 2, 2, 0, 0, 0,
         10, 0x10, 3, 0, 0x0e, 0, 1, 10, 32, 0,
     ])?;
     let mut capabilities = bos.capabilities();

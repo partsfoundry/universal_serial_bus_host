@@ -128,7 +128,7 @@ impl<'a> BosDescriptor<'a> {
     /// fn main() -> Result<(), BosError> {
     ///     // A BOS with one USB 2.0 extension capability that supports link power management.
     ///     let bos = BosDescriptor::parse(&[
-    ///         5, 0x0f, 12, 0, 1, 7, 0x10, 2, 1, 0, 0, 0,
+    ///         5, 0x0f, 12, 0, 1, 7, 0x10, 2, 2, 0, 0, 0,
     ///     ])?;
     ///     let capabilities = bos.capabilities().collect::<Result<Vec<_>, _>>()?;
     ///     let [DeviceCapability::Usb20Extension(extension)] = capabilities.as_slice() else {
@@ -280,30 +280,32 @@ pub enum DeviceCapability<'a> {
 }
 
 /// **A USB 2.0 extension capability** (USB 2.0 LPM ECN): its one field is `bmAttributes`, whose
-/// bit 0 says the device supports link power management. It is [`DeviceCapability::Usb20Extension`]
-/// when a BOS holds one.
+/// bit 1 says the device supports link power management. It is [`DeviceCapability::Usb20Extension`]
+/// when a BOS holds one. The best effective service latency (BESL) fields in bits 2 to 15 are not
+/// decoded; [`Usb20ExtensionCapability::attributes`] holds them as the device sent them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Usb20ExtensionCapability {
-    /// `bmAttributes`: bit 0 set for a device that supports link power management; the other bits
-    /// are reserved.
+    /// `bmAttributes`: bit 1 set for a device that supports link power management, and bits 2 to
+    /// 15 for its best effective service latency; bit 0 is reserved.
     #[doc(alias = "bmAttributes")]
     attributes: u32,
 }
 
 impl Usb20ExtensionCapability {
-    /// `bmAttributes`: bit 0 set for a device that supports link power management; the other bits
-    /// are reserved.
+    /// `bmAttributes`: bit 1 set for a device that supports link power management, and bits 2 to
+    /// 15 for its best effective service latency; bit 0 is reserved.
     #[doc(alias = "bmAttributes")]
     #[must_use]
     pub const fn attributes(&self) -> u32 {
         self.attributes
     }
 
-    /// Whether the device supports link power management (LPM), bit 0 of `bmAttributes`.
+    /// Whether the device supports link power management (LPM), bit 1 of `bmAttributes`. Bit 0
+    /// is reserved and is not read.
     #[must_use]
     pub const fn supports_link_power_management(&self) -> bool {
-        self.attributes & 1 != 0
+        self.attributes & 0b10 != 0
     }
 
     /// Read the fields of bytes already checked to hold the layout.
@@ -315,20 +317,24 @@ impl Usb20ExtensionCapability {
 }
 
 /// **A `SuperSpeed` capability** (USB 3.2 section 9.6.2.2): the speeds the device supports, the
-/// speed below which it does not work, and its exit latencies from the U1 and U2 link states.
+/// lowest speed at which all of its functions are available, whether it sends latency tolerance
+/// messages, and its exit latencies from the U1 and U2 link states. A `SuperSpeed` device always
+/// supports the U1 and U2 link states, so this capability has no link power management bit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SuperSpeedCapability {
-    /// `bmAttributes`: bit 0 set for a device that supports link power management, bit 1 for one
-    /// that supports latency tolerance messaging; the other bits are reserved.
+    /// `bmAttributes`: bit 1 set for a device that supports latency tolerance messaging; bit 0
+    /// and bits 2 to 7 are reserved.
     #[doc(alias = "bmAttributes")]
     attributes: u8,
-    /// `wSpeedSupported`: a bit for each speed the device supports. Bit 0 is low speed, bit 1 full
-    /// speed, bit 2 high speed, bit 3 `SuperSpeed`, and bit 4 `SuperSpeedPlus`.
-    #[doc(alias = "wSpeedSupported")]
+    /// `wSpeedsSupported`: a bit for each speed the device supports. Bit 0 is low speed, bit 1
+    /// full speed, bit 2 high speed and bit 3 `SuperSpeed` (Gen 1); bits 4 to 15 are reserved. A
+    /// `SuperSpeedPlus` device reports its rates in a capability of its own, type 0x0a.
+    #[doc(alias = "wSpeedsSupported")]
     speeds_supported: u16,
-    /// `bFunctionalitySupport`: the lowest speed code at which the device works. 1 is low speed, 2
-    /// full, 3 high and 4 `SuperSpeed`; any other value names no speed this crate knows.
+    /// `bFunctionalitySupport`: the bit number in `wSpeedsSupported` of the lowest speed at which
+    /// all of the device's functions are available. 0 is low speed, 1 full, 2 high and 3
+    /// `SuperSpeed`; any other value names no speed.
     #[doc(alias = "bFunctionalitySupport")]
     minimum_speed_code: u8,
     /// `bU1DevExitLat`: the device's exit latency from the U1 link state, in microseconds.
@@ -341,18 +347,12 @@ pub struct SuperSpeedCapability {
 }
 
 impl SuperSpeedCapability {
-    /// `bmAttributes`: bit 0 set for a device that supports link power management, bit 1 for one
-    /// that supports latency tolerance messaging; the other bits are reserved.
+    /// `bmAttributes`: bit 1 set for a device that supports latency tolerance messaging; bit 0
+    /// and bits 2 to 7 are reserved.
     #[doc(alias = "bmAttributes")]
     #[must_use]
     pub const fn attributes(&self) -> u8 {
         self.attributes
-    }
-
-    /// Whether the device supports link power management, bit 0 of `bmAttributes`.
-    #[must_use]
-    pub const fn supports_link_power_management(&self) -> bool {
-        self.attributes & 1 != 0
     }
 
     /// Whether the device supports latency tolerance messaging, bit 1 of `bmAttributes`.
@@ -361,37 +361,40 @@ impl SuperSpeedCapability {
         self.attributes & 2 != 0
     }
 
-    /// `wSpeedSupported`: a bit for each speed the device supports. Bit 0 is low speed, bit 1 full
-    /// speed, bit 2 high speed, bit 3 `SuperSpeed`, and bit 4 `SuperSpeedPlus`.
-    #[doc(alias = "wSpeedSupported")]
+    /// `wSpeedsSupported`: a bit for each speed the device supports. Bit 0 is low speed, bit 1
+    /// full speed, bit 2 high speed and bit 3 `SuperSpeed` (Gen 1); bits 4 to 15 are reserved. A
+    /// `SuperSpeedPlus` device reports its rates in a capability of its own, type 0x0a.
+    #[doc(alias = "wSpeedsSupported")]
     #[must_use]
     pub const fn speeds_supported(&self) -> u16 {
         self.speeds_supported
     }
 
-    /// Whether the device supports `speed`, from `wSpeedSupported`. [`Speed::Super`] reads bits 3
-    /// and 4, `SuperSpeed` and `SuperSpeedPlus`.
+    /// Whether the device supports `speed`, from its own bit of `wSpeedsSupported`:
+    /// [`Speed::Super`] reads bit 3, and no speed reads a reserved bit.
     #[must_use]
     pub const fn supports_speed(&self, speed: Speed) -> bool {
         let bits = match speed {
             Speed::Low => 0x0001,
             Speed::Full => 0x0002,
             Speed::High => 0x0004,
-            Speed::Super => 0x0018,
+            Speed::Super => 0x0008,
         };
         self.speeds_supported & bits != 0
     }
 
-    /// `bFunctionalitySupport`: the lowest speed at which the device works, when its code names
-    /// one this crate knows.
+    /// `bFunctionalitySupport`: the lowest speed at which all of the device's functions are
+    /// available, when its value is the bit number of a speed in `wSpeedsSupported` (0 low, 1
+    /// full, 2 high, 3 `SuperSpeed`). A device may still work, with fewer functions, at a lower
+    /// speed it supports.
     #[doc(alias = "bFunctionalitySupport")]
     #[must_use]
     pub const fn minimum_speed(&self) -> Option<Speed> {
         match self.minimum_speed_code {
-            1 => Some(Speed::Low),
-            2 => Some(Speed::Full),
-            3 => Some(Speed::High),
-            4 => Some(Speed::Super),
+            0 => Some(Speed::Low),
+            1 => Some(Speed::Full),
+            2 => Some(Speed::High),
+            3 => Some(Speed::Super),
             _ => None,
         }
     }
@@ -437,8 +440,9 @@ mod tests {
     fn a_bos_reads_its_capabilities() {
         let bytes = [
             5, 0x0f, 22, 0, 2, // BOS, 22 bytes, two capabilities
-            7, 0x10, 2, 3, 0, 0, 0, // USB 2.0 extension: LPM and BESL
-            10, 0x10, 3, 3, 0x0e, 0, 3, 10, 32, 0, // SuperSpeed capability
+            7, 0x10, 2, 2, 0, 0, 0, // USB 2.0 extension: LPM in bit 1
+            10, 0x10, 3, 2, 0x0e, 0, 2, 10, 32,
+            0, // SuperSpeed capability: LTM, high speed up
         ];
         let bos = BosDescriptor::parse(&bytes).unwrap();
         assert_eq!((bos.total_length(), bos.device_capabilities()), (22, 2));
@@ -446,13 +450,20 @@ mod tests {
         let DeviceCapability::Usb20Extension(extension) = capabilities[0] else {
             panic!("a USB 2.0 extension");
         };
-        assert_eq!(extension.attributes(), 3);
+        assert_eq!(extension.attributes(), 2);
         assert!(extension.supports_link_power_management());
+        // Bit 0 is reserved: a device that sets only it does not support link power management.
+        let reserved = [5, 0x0f, 12, 0, 1, 7, 0x10, 2, 1, 0, 0, 0];
+        let bos = BosDescriptor::parse(&reserved).unwrap();
+        let Some(Ok(DeviceCapability::Usb20Extension(extension))) = bos.capabilities().next()
+        else {
+            panic!("a USB 2.0 extension");
+        };
+        assert!(!extension.supports_link_power_management());
         let DeviceCapability::SuperSpeed(superspeed) = capabilities[1] else {
             panic!("a SuperSpeed capability");
         };
-        assert_eq!(superspeed.attributes(), 3);
-        assert!(superspeed.supports_link_power_management());
+        assert_eq!(superspeed.attributes(), 2);
         assert!(superspeed.supports_latency_tolerance());
         assert_eq!(superspeed.speeds_supported(), 0x0e);
         assert_eq!(superspeed.minimum_speed(), Some(Speed::High));
@@ -550,25 +561,39 @@ mod tests {
             panic!("a SuperSpeed capability");
         };
         assert_eq!(superspeed.attributes(), 0);
-        assert!(!superspeed.supports_link_power_management());
         assert!(!superspeed.supports_latency_tolerance());
-        assert_eq!(superspeed.minimum_speed(), None);
         assert!(!superspeed.supports_speed(Speed::Super));
+        // `bFunctionalitySupport` is the bit number of a speed in `wSpeedsSupported`, and each
+        // speed reads its own bit only.
         for (code, speed) in [
-            (1, Speed::Low),
-            (2, Speed::Full),
-            (3, Speed::High),
-            (4, Speed::Super),
+            (0, Some(Speed::Low)),
+            (1, Some(Speed::Full)),
+            (2, Some(Speed::High)),
+            (3, Some(Speed::Super)),
+            (4, None),
+            (0xff, None),
         ] {
             let mut capability = zero;
             capability[11] = code;
+            capability[9] = 1u8.checked_shl(u32::from(code)).unwrap_or(0);
             let bos = BosDescriptor::parse(&capability).unwrap();
             let Some(Ok(DeviceCapability::SuperSpeed(superspeed))) = bos.capabilities().next()
             else {
                 panic!("a SuperSpeed capability");
             };
-            assert_eq!(superspeed.minimum_speed(), Some(speed));
+            assert_eq!(superspeed.minimum_speed(), speed);
+            for other in [Speed::Low, Speed::Full, Speed::High, Speed::Super] {
+                assert_eq!(superspeed.supports_speed(other), Some(other) == speed);
+            }
         }
+        // Bit 0 of `bmAttributes` is reserved and is not latency tolerance.
+        let mut reserved = zero;
+        reserved[8] = 1;
+        let bos = BosDescriptor::parse(&reserved).unwrap();
+        let Some(Ok(DeviceCapability::SuperSpeed(superspeed))) = bos.capabilities().next() else {
+            panic!("a SuperSpeed capability");
+        };
+        assert!(!superspeed.supports_latency_tolerance());
     }
 
     /// Each `BosError` prints one lower-case line, and is a `core::error::Error`.

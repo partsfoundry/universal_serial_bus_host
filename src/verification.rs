@@ -183,8 +183,11 @@ fn the_superspeed_companion_parser_is_total_and_reads_each_field_from_its_byte()
 /// whole and inside `wTotalLength`**, for every byte string of up to 25 bytes the solver can
 /// choose. A walk begins only over a buffer that holds all of `wTotalLength`, and one that ends
 /// without a refusal ends exactly there. A USB 2.0 extension and a `SuperSpeed` capability are
-/// read as themselves exactly when they hold their layout, and each field is read from its byte.
-/// The bound of 25 bytes and the unwind bound of 11 are the descriptor walk's, for the same
+/// read as themselves exactly when they hold their layout, and each field is read from its byte:
+/// link power management from bit 1 of the extension's `bmAttributes`, latency tolerance from bit
+/// 1 of the `SuperSpeed` capability's, each speed from its own bit of `wSpeedsSupported`, and the
+/// lowest speed with every function as the bit number `bFunctionalitySupport` names. No reading
+/// depends on a reserved bit. The bound of 25 bytes and the unwind bound of 11 are the descriptor walk's, for the same
 /// reasons.
 #[kani::proof]
 #[kani::unwind(11)]
@@ -228,6 +231,10 @@ fn the_bos_parser_and_capability_walk_are_total_and_yield_whole_capabilities() {
                         ]),
                     "its attributes are its own bytes"
                 );
+                assert!(
+                    extension.supports_link_power_management() == (bytes[at + 3] & 0b10 != 0),
+                    "link power management is bit 1"
+                );
                 saw_extension = true;
             }
             DeviceCapability::SuperSpeed(superspeed) => {
@@ -239,6 +246,23 @@ fn the_bos_parser_and_capability_walk_are_total_and_yield_whole_capabilities() {
                     superspeed.speeds_supported()
                         == u16::from_le_bytes([bytes[at + 4], bytes[at + 5]]),
                     "its speeds are its own bytes"
+                );
+                assert!(
+                    superspeed.supports_latency_tolerance() == (bytes[at + 3] & 0b10 != 0),
+                    "latency tolerance is bit 1"
+                );
+                let speeds = [Speed::Low, Speed::Full, Speed::High, Speed::Super];
+                for (bit, speed) in speeds.into_iter().enumerate() {
+                    assert!(
+                        superspeed.supports_speed(speed)
+                            == (superspeed.speeds_supported() & (1 << bit) != 0),
+                        "each speed is its own bit"
+                    );
+                }
+                let code = usize::from(bytes[at + 6]);
+                assert!(
+                    superspeed.minimum_speed() == speeds.get(code).copied(),
+                    "bFunctionalitySupport is the bit number of a speed"
                 );
                 saw_superspeed = true;
             }
