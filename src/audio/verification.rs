@@ -162,6 +162,14 @@ fn the_mixer_unit_reader_is_total() {
                     "its channel configuration"
                 );
             }
+            if version == AudioVersion::Two {
+                let length = usize::from(bytes[0]);
+                assert!(length >= 13 + pins, "13 + p bytes at least");
+                assert!(
+                    unit.controls().map(<[u8]>::len) == Some(length - 13 - pins),
+                    "bmMixerControls runs from iChannelNames to bmControls"
+                );
+            }
         }
     }
     kani::cover!(len >= 13);

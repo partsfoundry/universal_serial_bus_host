@@ -515,3 +515,26 @@ fn a_version_two_feature_unit_reads_two_bits_per_control() {
     assert!(unit.supports_mute(2) && !unit.supports_volume(2));
     assert!(!unit.supports_mute(3) && !unit.supports_volume(3));
 }
+
+/// **A version 2.0 mixer's `bmMixerControls` runs to `bmControls`**: `bLength` is 13 + p + N, with
+/// N set by the channel counts rather than the pin count. Two pins of mono input to one output
+/// channel need one byte of mix controls, a 16-byte descriptor.
+#[test]
+fn a_version_two_mixer_reads_its_controls_from_its_length() {
+    let bytes = [
+        16, 0x24, 4, 0x24, 2, 0x0a, 0x23, 1, 4, 0, 0, 0, 0, 0xc0, 0, 0,
+    ];
+    let mixer = MixerUnit::parse(&bytes, AudioVersion::Two).expect("a mixer unit");
+    assert_eq!(mixer.sources(), &[0x0a, 0x23]);
+    assert_eq!(mixer.channels(), 1);
+    assert_eq!(mixer.channel_configuration(), 4);
+    assert_eq!(mixer.controls(), Some(&[0xc0][..]));
+    let mut short = [0; 14];
+    short.copy_from_slice(&bytes[..14]);
+    short[0] = 14;
+    assert_eq!(
+        MixerUnit::parse(&short, AudioVersion::Two),
+        Err(DescriptorError::NotThatDescriptor),
+        "shorter than 13 + p"
+    );
+}

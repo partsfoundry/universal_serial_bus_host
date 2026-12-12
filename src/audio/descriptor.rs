@@ -625,7 +625,9 @@ impl<'a> MixerUnit<'a> {
         self.channel_configuration
     }
 
-    /// `bmMixerControls`, in version 2.0: the mix controls of each input pin.
+    /// `bmMixerControls`, in version 2.0: one bit for each pair of an input channel and an output
+    /// channel, set when that mix is programmable. Its length is whatever `bLength` leaves
+    /// between `iChannelNames` and `bmControls`.
     #[must_use]
     pub const fn controls(&self) -> Option<&'a [u8]> {
         self.controls
@@ -666,7 +668,9 @@ impl<'a> MixerUnit<'a> {
                     5,
                 )?;
                 let pins = usize::from(descriptor[4]);
-                if descriptor.len() < 13 + 5 * pins {
+                // bLength is 13 + p + N, where N bytes of bmMixerControls follow iChannelNames
+                // and bmControls and iMixer close the descriptor (version 2.0 section 4.7.2.6).
+                if descriptor.len() < 13 + pins {
                     return Err(DescriptorError::NotThatDescriptor);
                 }
                 Ok(Self {
@@ -674,7 +678,7 @@ impl<'a> MixerUnit<'a> {
                     sources: &descriptor[5..5 + pins],
                     channels: descriptor[5 + pins],
                     channel_configuration: u32_at(descriptor, 6 + pins),
-                    controls: Some(&descriptor[11 + pins..11 + 5 * pins]),
+                    controls: Some(&descriptor[11 + pins..descriptor.len() - 2]),
                 })
             }
         }

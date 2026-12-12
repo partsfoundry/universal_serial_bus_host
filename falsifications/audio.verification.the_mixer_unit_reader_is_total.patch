@@ -7,7 +7,7 @@ Expected to fail: the harness's "its channel count" assertion. Kani 0.68.0 descr
 diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
 --- a/src/audio/descriptor.rs
 +++ b/src/audio/descriptor.rs
-@@ -653,7 +653,7 @@
+@@ -655,7 +655,7 @@
                  Ok(Self {
                      unit: descriptor[3],
                      sources: &descriptor[5..5 + pins],
