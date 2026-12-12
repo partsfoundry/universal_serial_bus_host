@@ -28,8 +28,11 @@ same ports, to read the same devices a second way. `tests/real_devices.rs` walks
 - `linux-scsi.txt`: the vendor, model and revision Linux read from a storage device.
 - `linux-usbmon.txt`: Linux's `usbmon` capture of the requests described under the SanDisk Ultra
   below.
-- `linux-stty.txt`: the speed, data bits, parity and stop bits Linux reported for a serial adapter
-  with `stty -a`.
+- `linux-stty.txt`, `linux-set-line-coding.bin`, `linux-get-line-coding.bin`: the line coding of a
+  serial adapter, from a session that set a coding other than 9600 8N1. `stty -a` after the set,
+  the seven data bytes of the `SET_LINE_CODING` that `usbmon` captured, and the seven bytes
+  `GET_LINE_CODING` returned afterwards, read with libusb while cdc-acm was unbound. Linux never
+  reads the line coding from a device, so `stty` alone could not differ from the crate.
 
 Serial numbers are withheld. The probe printed none, and the one place where a Linux capture held
 one (a serial number string descriptor on the bus) reads `<serial string descriptor withheld>`.
@@ -74,7 +77,9 @@ A difference stays here with its reason. None is erased.
   transfer path fails on this device. A run with a one-second wait would. The device passed no
   INQUIRY in any boot because the transport never started, so only Linux read its identity.
 - CH343 (`1a86-55d3`): it was not attached when Linux booted, so no Linux reading is recorded yet.
-  When the next session reads it, `linux-descriptors.bin` must equal `device.bin` followed by
-  `configuration.bin`, and `linux-stty.txt` must agree with `line-coding.bin` on the speed, data
-  bits, parity and stop bits. `the_serial_adapters_bytes_are_the_ones_linux_read` in
-  `tests/real_devices.rs` holds that comparison and stays ignored until both files are here.
+  The next session records `linux-descriptors.bin`, which `the_probe_and_linux_read_the_same_bytes`
+  then compares with `device.bin` followed by `configuration.bin`. It also records the three
+  line coding files above, taken after `stty -F /dev/ttyACM0 115200 cs7 parenb parodd cstopb` (or
+  another coding that is not the default). The test
+  `the_serial_adapters_line_coding_bytes_are_the_ones_linux_sent_and_read` in
+  `tests/real_devices.rs` stays ignored until they are here.

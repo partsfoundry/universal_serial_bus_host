@@ -223,7 +223,7 @@ fn the_probe_and_linux_read_the_same_bytes() {
         );
     }
     // The CH343 serial adapter was not attached during the Linux boot, so it has no Linux bytes
-    // yet. Its own test below compares them once the next session records them.
+    // yet. The count rises by one when the next session records its `linux-descriptors.bin`.
     assert_eq!(compared, DEVICES - 1);
 }
 
@@ -419,34 +419,49 @@ fn stty_stop_bits(description: &str) -> StopBits {
     }
 }
 
-/// The reading Linux takes of the same adapter: sysfs `descriptors`, and what `stty -a` answered
-/// after the crate set the line coding. The 2026-12-09 session moved the adapter back to the bench
-/// host before Linux booted, so the fixture has neither file yet; this test waits on the next
-/// session that attaches it under Linux.
+/// The line coding bytes that crossed the bus under Linux, checked against `stty` and the crate.
+/// Linux never reads the line coding from the device, so `stty -a` alone only shows Linux's own
+/// settings. The session therefore sets a coding that is not the 9600 8N1 default, and records
+/// three files: `linux-stty.txt` (the settings it asked for), `linux-set-line-coding.bin` (the
+/// seven data bytes of the `SET_LINE_CODING` that `usbmon` captured) and
+/// `linux-get-line-coding.bin` (the seven bytes `GET_LINE_CODING` returned after it, read with
+/// libusb while cdc-acm was unbound). The `stty` values must parse from the captured bytes, the
+/// crate must encode them to the same bytes, and the device must have kept them. The descriptors
+/// are compared by `the_probe_and_linux_read_the_same_bytes`, which reads `linux-descriptors.bin`
+/// once the session records it. The 2026-12-09 session moved the adapter back to the bench host
+/// before Linux booted, so none of these files exist yet.
 #[test]
 #[cfg_attr(
     not(miri),
-    ignore = "waits on a Linux boot with the CH343 attached, which records the fixture bytes"
+    ignore = "waits on a Linux boot with the CH343 attached, which records the line coding bytes"
 )]
 #[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
-fn the_serial_adapters_bytes_are_the_ones_linux_read() {
+fn the_serial_adapters_line_coding_bytes_are_the_ones_linux_sent_and_read() {
     let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/1a86-55d3");
+    let linux = text(&directory, "linux-stty.txt");
+    let sent = bytes(&directory, "linux-set-line-coding.bin");
+    let read_back = bytes(&directory, "linux-get-line-coding.bin");
 
-    let mut probe = bytes(&directory, "device.bin");
-    probe.extend(bytes(&directory, "configuration.bin"));
-    assert_eq!(
-        probe,
-        bytes(&directory, "linux-descriptors.bin"),
-        "{}: device and configuration",
-        directory.display()
+    // A default coding would pass whatever the device and the crate do.
+    let wanted = LineCoding::new(
+        stty_bits_per_second(&linux),
+        stty_stop_bits(&linux),
+        stty_parity(&linux),
+        stty_data_bits(&linux),
+    )
+    .expect("stty names a data bit count the specification defines");
+    assert_ne!(
+        wanted.to_le_bytes(),
+        [0x80, 0x25, 0x00, 0x00, 0x00, 0x00, 0x08],
+        "the session must set a coding other than 9600 8N1"
     );
 
-    let coding = LineCoding::parse(&bytes(&directory, "line-coding.bin")).expect("a line coding");
-    let linux = text(&directory, "linux-stty.txt");
-    assert_eq!(stty_bits_per_second(&linux), coding.bits_per_second());
-    assert_eq!(stty_data_bits(&linux), coding.data_bits());
-    assert_eq!(stty_parity(&linux), coding.parity());
-    assert_eq!(stty_stop_bits(&linux), coding.stop_bits());
+    // The bytes Linux put on the bus parse to what stty says, and the crate encodes the same.
+    let parsed = LineCoding::parse(&sent).expect("seven captured bytes");
+    assert_eq!(parsed, wanted);
+    assert_eq!(wanted.to_le_bytes().as_slice(), sent.as_slice());
+    // The device kept what was set.
+    assert_eq!(read_back, sent);
 }
 
 #[test]
