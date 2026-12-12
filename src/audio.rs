@@ -33,8 +33,8 @@
 //! a larger function is refused rather than silently truncated.
 
 use crate::descriptor::{
-    ConfigurationWalk, DescriptorError, EndpointDescriptor, InterfaceDescriptor, TransferType,
-    WalkedDescriptor,
+    ConfigurationWalk, DescriptorError, EndpointDescriptor, INTERFACE_ASSOCIATION,
+    InterfaceDescriptor, TransferType, WalkedDescriptor,
 };
 use crate::request::{Direction, Recipient, RequestKind, RequestType, SetupPacket};
 mod descriptor;
@@ -52,11 +52,14 @@ pub const SUBCLASS_AUDIO_STREAMING: u8 = 0x02;
 
 /// The protocol code of version 1.0 at an audio interface (version 1.0 section 4.2: no class-specific
 /// protocol).
-pub const PROTOCOL_UAC1: u8 = 0x00;
+#[doc(alias = "UAC_VERSION_1")]
+#[doc(alias = "PR_PROTOCOL_UNDEFINED")]
+pub const PROTOCOL_VERSION_1: u8 = 0x00;
 /// The protocol code of version 2.0 at an audio interface and in an interface association (version 2.0 section
 /// 4.1: Internet Protocol version 2.0).
 #[doc(alias = "IP_VERSION_02_00")]
-pub const PROTOCOL_UAC2: u8 = 0x20;
+#[doc(alias = "UAC_VERSION_2")]
+pub const PROTOCOL_VERSION_2: u8 = 0x20;
 
 /// `bDescriptorType` of a class-specific interface descriptor (version 1.0 table A-4, version 2.0 table 4-1).
 #[doc(alias = "CS_INTERFACE")]
@@ -64,12 +67,11 @@ pub const CLASS_SPECIFIC_INTERFACE_DESCRIPTOR_TYPE: u8 = 0x24;
 /// `bDescriptorType` of a class-specific endpoint descriptor (version 1.0 table A-4, version 2.0 table 4-1).
 #[doc(alias = "CS_ENDPOINT")]
 pub const CLASS_SPECIFIC_ENDPOINT_DESCRIPTOR_TYPE: u8 = 0x25;
-/// `bDescriptorType` of an interface association descriptor (USB 2.0 Engineering Change Notice (ECN), table 9-16).
-#[doc(alias = "IAD")]
-pub const INTERFACE_ASSOCIATION_DESCRIPTOR_TYPE: u8 = 0x0b;
 
 /// The control header's `bDescriptorSubtype` (version 1.0 table A-5, version 2.0 table 4-2).
-pub const AC_HEADER: u8 = 0x01;
+#[doc(alias = "HEADER")]
+#[doc(alias = "AC_HEADER")]
+pub const AUDIO_CONTROL_HEADER: u8 = 0x01;
 /// A terminal's `bDescriptorSubtype` for an input terminal.
 pub const INPUT_TERMINAL: u8 = 0x02;
 /// A terminal's `bDescriptorSubtype` for an output terminal.
@@ -94,22 +96,28 @@ pub const CLOCK_MULTIPLIER: u8 = 0x0c;
 pub const SAMPLE_RATE_CONVERTER: u8 = 0x0d;
 
 /// The streaming interface's `bDescriptorSubtype` for its general descriptor.
-pub const AS_GENERAL: u8 = 0x01;
+#[doc(alias = "AS_GENERAL")]
+pub const AUDIO_STREAMING_GENERAL: u8 = 0x01;
 /// The streaming interface's `bDescriptorSubtype` for a format type descriptor.
 pub const FORMAT_TYPE: u8 = 0x02;
 /// The class-specific endpoint's `bDescriptorSubtype` for the general endpoint descriptor.
-pub const EP_GENERAL: u8 = 0x01;
+#[doc(alias = "EP_GENERAL")]
+pub const ENDPOINT_GENERAL: u8 = 0x01;
 
 /// The format type code of a Type I format (version 1.0 section 3.7.2.2, version 2.0 section 2.3.1.6.1).
 pub const FORMAT_TYPE_I: u8 = 0x01;
 
-/// `bRequest` `SET_CUR` (version 1.0 section 5.2.1, version 2.0 section 5.2.1).
-pub const SET_CUR: u8 = 0x01;
-/// `bRequest` `GET_CUR`, version 1.0 only.
-pub const GET_CUR: u8 = 0x81;
-/// `bRequest` `CUR` of version 2.0 (table A-14), which both sets and reads the current value of a
-/// control; `bmRequestType` gives the direction. It is the same code as [`SET_CUR`].
-pub const CUR: u8 = 0x01;
+/// The `bRequest` that sets the current value of a control (version 1.0 section 5.2.1, version 2.0
+/// section 5.2.1).
+#[doc(alias = "SET_CUR")]
+pub const SET_CURRENT: u8 = 0x01;
+/// The `bRequest` that reads the current value of a control, version 1.0 only.
+#[doc(alias = "GET_CUR")]
+pub const GET_CURRENT: u8 = 0x81;
+/// The version 2.0 `bRequest` that both sets and reads the current value of a control (table
+/// A-14); `bmRequestType` gives the direction. It is the same code as [`SET_CURRENT`].
+#[doc(alias = "CUR")]
+pub const CURRENT: u8 = 0x01;
 /// `bRequest` `RANGE` of version 2.0 (table A-14), which reads a control's minimum, maximum and
 /// resolution in one reply. Version 2.0 has no `GET_MIN`, `GET_MAX` or `GET_RES`.
 pub const RANGE: u8 = 0x02;
@@ -125,10 +133,12 @@ pub const SET_MAXIMUM: u8 = 0x03;
 /// The `bRequest` that reads the maximum of a control, version 1.0 only.
 #[doc(alias = "GET_MAX")]
 pub const GET_MAXIMUM: u8 = 0x83;
-/// `bRequest` `SET_RES`, version 1.0 only.
-pub const SET_RES: u8 = 0x04;
-/// `bRequest` `GET_RES`, version 1.0 only.
-pub const GET_RES: u8 = 0x84;
+/// The `bRequest` that sets the resolution of a control, version 1.0 only.
+#[doc(alias = "SET_RES")]
+pub const SET_RESOLUTION: u8 = 0x04;
+/// The `bRequest` that reads the resolution of a control, version 1.0 only.
+#[doc(alias = "GET_RES")]
+pub const GET_RESOLUTION: u8 = 0x84;
 
 /// The control selector `MUTE_CONTROL` of a feature unit (version 1.0 table 5-2, version 2.0 table 5-2).
 pub const MUTE_CONTROL: u16 = 0x01;
@@ -140,12 +150,13 @@ pub const VOLUME_CONTROL: u16 = 0x02;
 pub const SAMPLING_FREQUENCY_CONTROL: u16 = 0x01;
 
 /// How many bytes a version 1.0 sampling frequency carries: a 24-bit value (version 1.0 section 5.2.3.1).
-pub const SAMPLING_FREQUENCY_BYTES_UAC1: usize = 3;
+pub const VERSION_1_SAMPLING_FREQUENCY_BYTES: usize = 3;
 /// How many bytes a version 2.0 sampling frequency carries: a 32-bit value (version 2.0 section 5.2.3.1).
-pub const SAMPLING_FREQUENCY_BYTES_UAC2: usize = 4;
+pub const VERSION_2_SAMPLING_FREQUENCY_BYTES: usize = 4;
 
 /// The highest sampling frequency that version 1.0's three bytes can carry (0xFFFFFF Hz).
-pub const MAXIMUM_UAC1_SAMPLING_FREQUENCY: u32 = 0x00ff_ffff;
+#[doc(alias = "MAXIMUM_UAC1_SAMPLING_FREQUENCY")]
+pub const MAXIMUM_VERSION_1_SAMPLING_FREQUENCY_HERTZ: u32 = 0x00ff_ffff;
 
 /// How many control descriptors an [`AudioFunction`] holds.
 pub const MAXIMUM_CONTROL_DESCRIPTORS: usize = 24;
@@ -160,8 +171,10 @@ pub const MAXIMUM_ENDPOINTS: usize = 2;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AudioVersion {
     /// version 1.0, protocol 0.
+    #[doc(alias = "UAC_VERSION_1")]
     One,
     /// version 2.0, protocol 0x20.
+    #[doc(alias = "UAC_VERSION_2")]
     Two,
 }
 
@@ -179,8 +192,8 @@ impl AudioVersion {
     #[must_use]
     pub const fn protocol(self) -> u8 {
         match self {
-            Self::One => PROTOCOL_UAC1,
-            Self::Two => PROTOCOL_UAC2,
+            Self::One => PROTOCOL_VERSION_1,
+            Self::Two => PROTOCOL_VERSION_2,
         }
     }
 
@@ -198,8 +211,8 @@ impl AudioVersion {
     #[must_use]
     pub const fn from_protocol(protocol: u8) -> Option<AudioVersion> {
         match protocol {
-            PROTOCOL_UAC1 => Some(Self::One),
-            PROTOCOL_UAC2 => Some(Self::Two),
+            PROTOCOL_VERSION_1 => Some(Self::One),
+            PROTOCOL_VERSION_2 => Some(Self::Two),
             _ => None,
         }
     }
@@ -208,8 +221,8 @@ impl AudioVersion {
     #[must_use]
     pub const fn sampling_frequency_bytes(self) -> usize {
         match self {
-            Self::One => SAMPLING_FREQUENCY_BYTES_UAC1,
-            Self::Two => SAMPLING_FREQUENCY_BYTES_UAC2,
+            Self::One => VERSION_1_SAMPLING_FREQUENCY_BYTES,
+            Self::Two => VERSION_2_SAMPLING_FREQUENCY_BYTES,
         }
     }
 }
@@ -658,7 +671,7 @@ fn read_control<'a>(
     version: AudioVersion,
 ) -> Result<ControlRead<'a>, AudioFunctionError> {
     let descriptor = match bytes[2] {
-        AC_HEADER => {
+        AUDIO_CONTROL_HEADER => {
             let header = AudioControlHeader::parse(bytes, version)?;
             return Ok(ControlRead::Header {
                 collections: header.collections(),
@@ -714,7 +727,7 @@ fn read_stream<'a>(
 ) -> Result<(), AudioFunctionError> {
     if bytes[1] == CLASS_SPECIFIC_INTERFACE_DESCRIPTOR_TYPE {
         match bytes[2] {
-            AS_GENERAL => {
+            AUDIO_STREAMING_GENERAL => {
                 stream.general = Some(StreamingGeneral::parse(bytes, version)?);
             }
             // A format other than Type I (PCM) is skipped, not refused, as OpenBSD's
@@ -828,7 +841,7 @@ impl<'a> Finder<'a> {
     }
 
     fn other(&mut self, bytes: &'a [u8]) -> Result<(), AudioFunctionError> {
-        if bytes[1] == INTERFACE_ASSOCIATION_DESCRIPTOR_TYPE
+        if bytes[1] == INTERFACE_ASSOCIATION
             && bytes.len() >= 8
             && bytes[4] == CLASS_AUDIO
             && self.association.is_none()
@@ -1021,19 +1034,20 @@ impl SamplingFrequency {
     }
 
     /// The three bytes a version 1.0 sampling frequency carries, or `None` above
-    /// [`MAXIMUM_UAC1_SAMPLING_FREQUENCY`].
+    /// [`MAXIMUM_VERSION_1_SAMPLING_FREQUENCY_HERTZ`].
     ///
     /// # Examples
     ///
     /// ```
     /// use universal_serial_bus_host::audio::SamplingFrequency;
     ///
-    /// assert_eq!(SamplingFrequency::new(44_100).uac1_bytes(), Some([0x44, 0xac, 0]));
-    /// assert_eq!(SamplingFrequency::new(1 << 24).uac1_bytes(), None);
+    /// assert_eq!(SamplingFrequency::new(44_100).to_version_1_bytes(), Some([0x44, 0xac, 0]));
+    /// assert_eq!(SamplingFrequency::new(1 << 24).to_version_1_bytes(), None);
     /// ```
     #[must_use]
-    pub const fn uac1_bytes(self) -> Option<[u8; SAMPLING_FREQUENCY_BYTES_UAC1]> {
-        if self.0 > MAXIMUM_UAC1_SAMPLING_FREQUENCY {
+    #[doc(alias = "uac1_bytes")]
+    pub const fn to_version_1_bytes(self) -> Option<[u8; VERSION_1_SAMPLING_FREQUENCY_BYTES]> {
+        if self.0 > MAXIMUM_VERSION_1_SAMPLING_FREQUENCY_HERTZ {
             return None;
         }
         let bytes = self.0.to_le_bytes();
@@ -1047,10 +1061,11 @@ impl SamplingFrequency {
     /// ```
     /// use universal_serial_bus_host::audio::SamplingFrequency;
     ///
-    /// assert_eq!(SamplingFrequency::new(48_000).uac2_bytes(), [0x80, 0xbb, 0, 0]);
+    /// assert_eq!(SamplingFrequency::new(48_000).to_version_2_bytes(), [0x80, 0xbb, 0, 0]);
     /// ```
     #[must_use]
-    pub const fn uac2_bytes(self) -> [u8; SAMPLING_FREQUENCY_BYTES_UAC2] {
+    #[doc(alias = "uac2_bytes")]
+    pub const fn to_version_2_bytes(self) -> [u8; VERSION_2_SAMPLING_FREQUENCY_BYTES] {
         self.0.to_le_bytes()
     }
 }
@@ -1178,8 +1193,8 @@ impl SamplingFrequencyTarget {
 /// 1.0, `CUR` in version 2.0, whose direction is in `bmRequestType` alone.
 const fn read_current(version: AudioVersion) -> u8 {
     match version {
-        AudioVersion::One => GET_CUR,
-        AudioVersion::Two => CUR,
+        AudioVersion::One => GET_CURRENT,
+        AudioVersion::Two => CURRENT,
     }
 }
 
@@ -1214,7 +1229,7 @@ const fn sampling_frequency_request(
     };
     let version = target.version();
     let request = match direction {
-        Direction::HostToDevice => SET_CUR,
+        Direction::HostToDevice => SET_CURRENT,
         Direction::DeviceToHost => read_current(version),
     };
     class_request(
@@ -1229,8 +1244,8 @@ const fn sampling_frequency_request(
 
 /// **Setting the sampling frequency** (the class requests of version 1.0 section 5.2 and version
 /// 2.0 section 5.2): `SET_CUR` of three bytes to a version 1.0 endpoint, or `CUR` of four bytes to a
-/// version 2.0 clock source. The data stage is [`SamplingFrequency::uac1_bytes`] or
-/// [`SamplingFrequency::uac2_bytes`].
+/// version 2.0 clock source. The data stage is [`SamplingFrequency::to_version_1_bytes`] or
+/// [`SamplingFrequency::to_version_2_bytes`].
 ///
 /// # Examples
 ///
@@ -1275,7 +1290,7 @@ const fn feature_unit_request(
     length: u16,
 ) -> SetupPacket {
     let request = match direction {
-        Direction::HostToDevice => SET_CUR,
+        Direction::HostToDevice => SET_CURRENT,
         Direction::DeviceToHost => read_current(version),
     };
     class_request(

@@ -40,7 +40,7 @@ line coding of the serial port does:
 
 - `set_sampling_frequency` and `get_sampling_frequency` take a `SamplingFrequencyTarget`: an
   endpoint in version 1.0, with three bytes, or a clock source `Entity` in version 2.0, with four.
-  `SamplingFrequency::uac1_bytes` and `SamplingFrequency::uac2_bytes` give the data stage.
+  `SamplingFrequency::to_version_1_bytes` and `SamplingFrequency::to_version_2_bytes` give the data stage.
 - `set_mute`, `get_mute`, `set_volume` and `get_volume` address a feature unit `Entity` and
   channel `channel`, where 0 is the master. `mute_value` and `Volume::to_le_bytes` give the data
   stage.

@@ -106,7 +106,7 @@ fn the_feature_unit_reader_is_total() {
                 unit.unit() == bytes[3] && unit.source() == bytes[4],
                 "the IDs"
             );
-            let size = usize::from(unit.control_size());
+            let size = usize::from(unit.control_size_bytes());
             let expected = match version {
                 AudioVersion::One => usize::from(bytes[5]),
                 AudioVersion::Two => 4,
@@ -279,8 +279,8 @@ fn the_audio_format_reader_is_total() {
             assert!(bytes[3] == 1, "Type I in both versions");
             if version == AudioVersion::One {
                 assert!(format.channels() == Some(bytes[4]), "its channels");
-                assert!(format.subslot_size() == bytes[5], "its subframe size");
-                assert!(format.bit_resolution() == bytes[6], "its resolution");
+                assert!(format.subslot_size_bytes() == bytes[5], "its subframe size");
+                assert!(format.resolution_bits() == bytes[6], "its resolution");
                 if bytes[7] != 0 {
                     assert!(
                         format.sample_rates().discrete().count() == usize::from(bytes[7]),
@@ -288,8 +288,8 @@ fn the_audio_format_reader_is_total() {
                     );
                 }
             } else {
-                assert!(format.subslot_size() == bytes[4], "its subslot size");
-                assert!(format.bit_resolution() == bytes[5], "its resolution");
+                assert!(format.subslot_size_bytes() == bytes[4], "its subslot size");
+                assert!(format.resolution_bits() == bytes[5], "its resolution");
                 assert!(
                     format.channels().is_none(),
                     "no channels in a version 2.0 format"

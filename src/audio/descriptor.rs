@@ -6,10 +6,10 @@
 //! never panics. [`crate::audio::find_audio_function`] walks them in the order a device sends them.
 
 use super::{
-    AC_HEADER, AS_GENERAL, AudioVersion, CLASS_SPECIFIC_ENDPOINT_DESCRIPTOR_TYPE,
-    CLASS_SPECIFIC_INTERFACE_DESCRIPTOR_TYPE, CLOCK_SELECTOR, CLOCK_SOURCE, EP_GENERAL,
-    FEATURE_UNIT, FORMAT_TYPE, FORMAT_TYPE_I, INPUT_TERMINAL, MIXER_UNIT, OUTPUT_TERMINAL,
-    SELECTOR_UNIT,
+    AUDIO_CONTROL_HEADER, AUDIO_STREAMING_GENERAL, AudioVersion,
+    CLASS_SPECIFIC_ENDPOINT_DESCRIPTOR_TYPE, CLASS_SPECIFIC_INTERFACE_DESCRIPTOR_TYPE,
+    CLOCK_SELECTOR, CLOCK_SOURCE, ENDPOINT_GENERAL, FEATURE_UNIT, FORMAT_TYPE, FORMAT_TYPE_I,
+    INPUT_TERMINAL, MIXER_UNIT, OUTPUT_TERMINAL, SELECTOR_UNIT,
 };
 use crate::descriptor::DescriptorError;
 
@@ -173,7 +173,7 @@ impl<'a> AudioControlHeader<'a> {
                 let descriptor = class_descriptor(
                     bytes,
                     CLASS_SPECIFIC_INTERFACE_DESCRIPTOR_TYPE,
-                    AC_HEADER,
+                    AUDIO_CONTROL_HEADER,
                     8,
                 )?;
                 let collections = usize::from(descriptor[7]);
@@ -192,7 +192,7 @@ impl<'a> AudioControlHeader<'a> {
                 let descriptor = class_descriptor(
                     bytes,
                     CLASS_SPECIFIC_INTERFACE_DESCRIPTOR_TYPE,
-                    AC_HEADER,
+                    AUDIO_CONTROL_HEADER,
                     9,
                 )?;
                 Ok(Self {
@@ -455,8 +455,9 @@ impl<'a> FeatureUnit<'a> {
 
     /// How many bytes one channel's control field holds: `bControlSize` in version 1.0, and 4 in version 2.0,
     /// which leaves the field out of the descriptor.
+    #[doc(alias = "bControlSize")]
     #[must_use]
-    pub const fn control_size(&self) -> u8 {
+    pub const fn control_size_bytes(&self) -> u8 {
         self.control_size_bytes
     }
 
@@ -466,10 +467,11 @@ impl<'a> FeatureUnit<'a> {
         self.controls
     }
 
-    /// How many channels the unit controls, master excluded.
+    /// How many channels the unit controls, master excluded. A descriptor of at most 255 bytes
+    /// holds fewer than 255 control fields, so the count fits a byte.
     #[must_use]
-    pub const fn channels(&self) -> usize {
-        self.controls.len() / self.control_size_bytes as usize - 1
+    pub const fn channels(&self) -> u8 {
+        (self.controls.len() / self.control_size_bytes as usize - 1) as u8
     }
 
     /// The control field of `channel`, where 0 is the master and 1 to [`Self::channels`] are the
@@ -973,7 +975,7 @@ impl StreamingGeneral {
                 let descriptor = class_descriptor(
                     bytes,
                     CLASS_SPECIFIC_INTERFACE_DESCRIPTOR_TYPE,
-                    AS_GENERAL,
+                    AUDIO_STREAMING_GENERAL,
                     7,
                 )?;
                 Ok(Self {
@@ -990,7 +992,7 @@ impl StreamingGeneral {
                 let descriptor = class_descriptor(
                     bytes,
                     CLASS_SPECIFIC_INTERFACE_DESCRIPTOR_TYPE,
-                    AS_GENERAL,
+                    AUDIO_STREAMING_GENERAL,
                     16,
                 )?;
                 Ok(Self {
@@ -1043,7 +1045,7 @@ pub struct AudioFormat<'a> {
     format_type: u8,
     channels: Option<u8>,
     subslot_size_bytes: u8,
-    bit_resolution: u8,
+    resolution_bits: u8,
     sample_rates: SampleRates<'a>,
 }
 
@@ -1062,16 +1064,17 @@ impl<'a> AudioFormat<'a> {
 
     /// `bSubframeSize`: how many bytes one sample's channel occupies.
     #[doc(alias = "bSubframeSize")]
+    #[doc(alias = "bSubslotSize")]
     #[must_use]
-    pub const fn subslot_size(&self) -> u8 {
+    pub const fn subslot_size_bytes(&self) -> u8 {
         self.subslot_size_bytes
     }
 
     /// `bBitResolution`: how many bits of each subframe carry a sample.
     #[doc(alias = "bBitResolution")]
     #[must_use]
-    pub const fn bit_resolution(&self) -> u8 {
-        self.bit_resolution
+    pub const fn resolution_bits(&self) -> u8 {
+        self.resolution_bits
     }
 
     /// The rates the format offers.
@@ -1097,7 +1100,7 @@ impl<'a> AudioFormat<'a> {
     /// # fn main() -> Result<(), universal_serial_bus_host::DescriptorError> {
     /// let bytes = [11, 0x24, 2, 1, 2, 2, 16, 1, 0x44, 0xac, 0];
     /// let format = AudioFormat::parse(&bytes, AudioVersion::One)?;
-    /// assert_eq!((format.channels(), format.subslot_size(), format.bit_resolution()), (Some(2), 2, 16));
+    /// assert_eq!((format.channels(), format.subslot_size_bytes(), format.resolution_bits()), (Some(2), 2, 16));
     /// assert_eq!(format.sample_rates().discrete().collect::<Vec<u32>>(), [44_100]);
     /// # Ok(())
     /// # }
@@ -1138,7 +1141,7 @@ impl<'a> AudioFormat<'a> {
                     format_type: descriptor[3],
                     channels: Some(descriptor[4]),
                     subslot_size_bytes: descriptor[5],
-                    bit_resolution: descriptor[6],
+                    resolution_bits: descriptor[6],
                     sample_rates,
                 })
             }
@@ -1156,7 +1159,7 @@ impl<'a> AudioFormat<'a> {
                     format_type: descriptor[3],
                     channels: None,
                     subslot_size_bytes: descriptor[4],
-                    bit_resolution: descriptor[5],
+                    resolution_bits: descriptor[5],
                     sample_rates: SampleRates::Unspecified,
                 })
             }
@@ -1216,7 +1219,7 @@ impl StreamingEndpointDescriptor {
                 let descriptor = class_descriptor(
                     bytes,
                     CLASS_SPECIFIC_ENDPOINT_DESCRIPTOR_TYPE,
-                    EP_GENERAL,
+                    ENDPOINT_GENERAL,
                     7,
                 )?;
                 Ok(Self {
@@ -1230,7 +1233,7 @@ impl StreamingEndpointDescriptor {
                 let descriptor = class_descriptor(
                     bytes,
                     CLASS_SPECIFIC_ENDPOINT_DESCRIPTOR_TYPE,
-                    EP_GENERAL,
+                    ENDPOINT_GENERAL,
                     8,
                 )?;
                 Ok(Self {

@@ -155,21 +155,21 @@ fn the_uac2_converter_is_a_whole_audio_function() {
         streams[0]
             .formats()
             .next()
-            .map(|format| (format.subslot_size(), format.bit_resolution())),
+            .map(|format| (format.subslot_size_bytes(), format.resolution_bits())),
         Some((4, 32))
     );
     assert_eq!(
         streams[1]
             .formats()
             .next()
-            .map(|format| format.bit_resolution()),
+            .map(|format| format.resolution_bits()),
         Some(24)
     );
     assert_eq!(
         streams[2]
             .formats()
             .next()
-            .map(|format| format.bit_resolution()),
+            .map(|format| format.resolution_bits()),
         Some(32)
     );
 }

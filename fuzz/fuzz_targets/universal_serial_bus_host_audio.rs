@@ -66,8 +66,8 @@ fn match_audio(data: &[u8]) {
     }
     for unit in function.feature_units() {
         for channel in 0..=unit.channels() {
-            let _ = unit.supports_mute(channel as u8);
-            let _ = unit.supports_volume(channel as u8);
+            let _ = unit.supports_mute(channel);
+            let _ = unit.supports_volume(channel);
         }
     }
 }

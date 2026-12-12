@@ -132,8 +132,8 @@ fn the_requests_are_laid_out_as_each_version_says() {
         get_sampling_frequency(clock).to_le_bytes(),
         [0xa1, 0x01, 0, 1, 2, 0x29, 4, 0]
     );
-    assert_eq!(frequency.uac1_bytes(), Some([0x80, 0xbb, 0x00]));
-    assert_eq!(frequency.uac2_bytes(), [0x80, 0xbb, 0x00, 0x00]);
+    assert_eq!(frequency.to_version_1_bytes(), Some([0x80, 0xbb, 0x00]));
+    assert_eq!(frequency.to_version_2_bytes(), [0x80, 0xbb, 0x00, 0x00]);
 
     // Feature unit 7 of control interface 3.
     let unit = Entity::new(3, 7);
@@ -314,8 +314,8 @@ fn the_streaming_descriptors_read_their_own_fields() {
     assert_eq!(
         (
             format.channels(),
-            format.subslot_size(),
-            format.bit_resolution()
+            format.subslot_size_bytes(),
+            format.resolution_bits()
         ),
         (Some(2), 2, 16)
     );
@@ -525,7 +525,7 @@ fn the_feature_unit_accessors_answer_their_fields() {
     };
     assert_eq!(unit.unit(), 10);
     assert_eq!(unit.source(), 17);
-    assert_eq!(unit.control_size(), 2);
+    assert_eq!(unit.control_size_bytes(), 2);
     assert_eq!(unit.controls(), &[1, 0, 2, 0, 3, 0]);
     assert_eq!(unit.channels(), 2);
     assert_eq!(unit.channel_control(2), Some(&[3, 0][..]));
@@ -701,7 +701,7 @@ const fn interface(number: u8, alternate_setting: u8, class: (u8, u8, u8)) -> [u
 }
 
 /// A version 1.0 control header that collects no interface.
-const HEADER: [u8; 8] = [8, 0x24, AC_HEADER, 0, 1, 8, 0, 0];
+const HEADER: [u8; 8] = [8, 0x24, AUDIO_CONTROL_HEADER, 0, 1, 8, 0, 0];
 
 /// An asynchronous isochronous endpoint of 192 bytes.
 const fn isochronous_endpoint(number_and_direction: u8) -> [u8; 7] {
@@ -806,27 +806,9 @@ fn only_an_audio_interface_association_bounds_the_function() {
         descriptors.extend_from_slice(&streams);
         configuration_of(&descriptors)
     };
-    let association = [
-        8,
-        INTERFACE_ASSOCIATION_DESCRIPTOR_TYPE,
-        0,
-        2,
-        CLASS_AUDIO,
-        1,
-        0,
-        0,
-    ];
+    let association = [8, INTERFACE_ASSOCIATION, 0, 2, CLASS_AUDIO, 1, 0, 0];
     assert_eq!(streams_of(&function(&association)), [(1, 1)]);
-    let video = [
-        8,
-        INTERFACE_ASSOCIATION_DESCRIPTOR_TYPE,
-        0,
-        2,
-        0x0e,
-        1,
-        0,
-        0,
-    ];
+    let video = [8, INTERFACE_ASSOCIATION, 0, 2, 0x0e, 1, 0, 0];
     assert_eq!(streams_of(&function(&video)), [(1, 1), (2, 1)]);
     let lookalike = [8, 0x30, 1, 1, CLASS_AUDIO, 1, 0, 0];
     assert_eq!(streams_of(&function(&lookalike)), [(1, 1), (2, 1)]);
@@ -891,7 +873,7 @@ fn the_endpoint_and_stream_accessors_answer_their_fields() {
     );
     assert_eq!(Volume::new(-300).raw(), -300);
     assert_eq!(
-        SamplingFrequency::new(MAXIMUM_UAC1_SAMPLING_FREQUENCY).uac1_bytes(),
+        SamplingFrequency::new(MAXIMUM_VERSION_1_SAMPLING_FREQUENCY_HERTZ).to_version_1_bytes(),
         Some([0xff, 0xff, 0xff])
     );
 }
