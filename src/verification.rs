@@ -86,6 +86,11 @@ fn the_configuration_walk_is_total_and_pairs_each_endpoint_with_its_interface() 
                         == companion_descriptor.attributes() & 0x1f,
                     "its streams are its attribute bits"
                 );
+                assert!(
+                    companion_descriptor.isochronous_multiplier_code()
+                        == companion_descriptor.attributes() & 0b11,
+                    "its multiplier is its attribute bits"
+                );
                 last_endpoint = None;
             }
             Ok(WalkedDescriptor::Other(other)) => {

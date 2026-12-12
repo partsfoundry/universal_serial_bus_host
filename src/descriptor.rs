@@ -1144,7 +1144,11 @@ pub enum WalkedDescriptor<'a> {
     /// endpoint descriptor immediately before it. A companion that does not immediately follow an
     /// endpoint descriptor (one before any endpoint, a second companion, or one after a class
     /// descriptor) belongs to no endpoint, and comes to [`WalkedDescriptor::Other`] like every
-    /// unread descriptor.
+    /// unread descriptor. This is Linux's reading (`usb_parse_ss_endpoint_companion` looks only
+    /// at the descriptor directly after the endpoint). FreeBSD's `usb_ed_comp_foreach` is looser:
+    /// it skips class-specific descriptors and takes the first companion before the next endpoint
+    /// or interface. A caller that wants FreeBSD's reading can pair an `Other` companion with the
+    /// last endpoint itself.
     #[non_exhaustive]
     EndpointCompanion {
         /// The endpoint the companion describes.

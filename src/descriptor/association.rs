@@ -193,9 +193,10 @@ impl Iterator for InterfaceNumbers {
 
 impl core::iter::FusedIterator for InterfaceNumbers {}
 
-/// **A `SuperSpeed` endpoint companion descriptor** (USB 3.2 section 9.6.7): a bulk endpoint's
-/// maximum burst and stream count, and a periodic endpoint's bytes in a service interval. It
-/// follows the endpoint descriptor it describes. Only
+/// **A `SuperSpeed` endpoint companion descriptor** (USB 3.2 section 9.6.7): an endpoint's
+/// maximum burst, a bulk endpoint's stream count, an isochronous endpoint's burst multiplier, and
+/// a periodic endpoint's bytes in a service interval. It immediately follows the endpoint
+/// descriptor it describes. Only
 /// [`SuperSpeedEndpointCompanionDescriptor::parse`] and [`ConfigurationWalk`] build one, and its
 /// fields are private, each read through a method of the same name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -204,8 +205,10 @@ pub struct SuperSpeedEndpointCompanionDescriptor {
     /// `bMaxBurst`: how many packets beyond the first the endpoint may send in one burst.
     #[doc(alias = "bMaxBurst")]
     maximum_burst: u8,
-    /// `bmAttributes`: for a bulk endpoint, the number of streams in bits 4:0, and the stream
-    /// identifier the endpoint needs in bits 7:5; zero for every other endpoint.
+    /// `bmAttributes`, whose layout depends on the endpoint's transfer type. For a bulk endpoint,
+    /// bits 4:0 are `MaxStreams` and bits 7:5 are reserved. For an isochronous endpoint, bits 1:0
+    /// are `Mult`, bit 7 says a `SuperSpeedPlus` isochronous companion follows, and bits 6:2 are
+    /// reserved. For a control or interrupt endpoint every bit is reserved.
     #[doc(alias = "bmAttributes")]
     attributes: u8,
     /// (`bytes_per_interval`, `wBytesPerInterval` in USB 3.2 Table 9-18): the maximum bytes an
@@ -222,8 +225,10 @@ impl SuperSpeedEndpointCompanionDescriptor {
         self.maximum_burst
     }
 
-    /// `bmAttributes`: for a bulk endpoint, the number of streams in bits 4:0, and the stream
-    /// identifier the endpoint needs in bits 7:5; zero for every other endpoint.
+    /// `bmAttributes`, whose layout depends on the endpoint's transfer type. For a bulk endpoint,
+    /// bits 4:0 are `MaxStreams` and bits 7:5 are reserved. For an isochronous endpoint, bits 1:0
+    /// are `Mult`, bit 7 says a `SuperSpeedPlus` isochronous companion follows, and bits 6:2 are
+    /// reserved. For a control or interrupt endpoint every bit is reserved.
     #[doc(alias = "bmAttributes")]
     #[must_use]
     pub const fn attributes(&self) -> u8 {
@@ -238,11 +243,25 @@ impl SuperSpeedEndpointCompanionDescriptor {
         self.bytes_per_interval
     }
 
-    /// `bMaxStreams`: how many streams the endpoint supports, from bits 4:0 of `bmAttributes`, as
-    /// the encoded count: a stream count of `n` here means `2^n` streams, and 0 means none.
+    /// `MaxStreams`: how many streams a bulk endpoint supports, from bits 4:0 of `bmAttributes`,
+    /// as the encoded count: a value of `n` here means `2^n` streams, and 0 means none. It is
+    /// meaningful only for a bulk endpoint; for another transfer type these bits hold other
+    /// fields or are reserved.
+    #[doc(alias = "MaxStreams")]
     #[must_use]
     pub const fn maximum_streams_code(&self) -> u8 {
         self.attributes & 0x1f
+    }
+
+    /// `Mult`: one less than the most bursts an isochronous endpoint sends in a service interval,
+    /// from bits 1:0 of `bmAttributes`. The endpoint moves at most `bMaxBurst + 1` packets times
+    /// `Mult + 1` per interval, and a host programs it into the endpoint context (the Extensible
+    /// Host Controller Interface's `Mult` field). It is meaningful only for an isochronous
+    /// endpoint; for another transfer type these bits hold other fields or are reserved.
+    #[doc(alias = "Mult")]
+    #[must_use]
+    pub const fn isochronous_multiplier_code(&self) -> u8 {
+        self.attributes & 0b11
     }
 }
 
@@ -422,7 +441,13 @@ mod tests {
         assert_eq!(companion.maximum_burst(), 8);
         assert_eq!(companion.attributes(), 0x12);
         assert_eq!(companion.maximum_streams_code(), 0x12);
+        assert_eq!(companion.isochronous_multiplier_code(), 2);
         assert_eq!(companion.bytes_per_interval(), 0x1234);
+        // An isochronous companion: `Mult` 1 in bits 1:0 and the `SuperSpeedPlus` flag in bit 7.
+        let isochronous =
+            SuperSpeedEndpointCompanionDescriptor::parse(&[6, 0x30, 2, 0x81, 0, 0x0c]).unwrap();
+        assert_eq!(isochronous.isochronous_multiplier_code(), 1);
+        assert_eq!(isochronous.attributes(), 0x81);
         assert_eq!(
             SuperSpeedEndpointCompanionDescriptor::parse(&[6, 0x30, 8, 0, 0]),
             Err(DescriptorError::Truncated)
