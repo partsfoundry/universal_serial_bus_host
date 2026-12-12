@@ -498,7 +498,7 @@ fn an_interface_association_groups_the_interfaces_it_covers() {
     assert_eq!(
         (
             association.first_interface(),
-            association.interface_count(),
+            association.interfaces(),
             association.class(),
         ),
         (0, 2, 0x0e),
@@ -543,7 +543,10 @@ fn the_bos_reads_its_capability_descriptors() {
     assert!(extension.supports_link_power_management());
     assert_eq!(superspeed.attributes(), 0);
     assert_eq!(
-        (superspeed.speeds_supported(), superspeed.minimum_speed()),
+        (
+            superspeed.speeds_supported(),
+            superspeed.lowest_fully_functional_speed()
+        ),
         (0x0e, Some(Speed::Full)),
     );
     assert!(superspeed.supports_speed(Speed::Full));

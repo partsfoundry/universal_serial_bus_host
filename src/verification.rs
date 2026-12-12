@@ -73,7 +73,8 @@ fn the_configuration_walk_is_total_and_pairs_each_endpoint_with_its_interface() 
             }
             Ok(WalkedDescriptor::InterfaceAssociation(association)) => {
                 assert!(
-                    association.interface_count() == 0 || association.interfaces().next().is_some(),
+                    association.interfaces() == 0
+                        || association.interface_numbers().next().is_some(),
                     "its interfaces are read from its own bytes"
                 );
                 last_endpoint = None;
@@ -142,13 +143,13 @@ fn the_interface_association_parser_is_total_and_reads_each_field_from_its_byte(
     );
     if let Ok(association) = parsed {
         assert!(association.first_interface() == bytes[2], "bFirstInterface");
-        assert!(association.interface_count() == bytes[3], "bInterfaceCount");
+        assert!(association.interfaces() == bytes[3], "bInterfaceCount");
         assert!(association.class() == bytes[4], "bFunctionClass");
         assert!(association.subclass() == bytes[5], "bFunctionSubClass");
         assert!(association.protocol() == bytes[6], "bFunctionProtocol");
         assert!(association.string_index() == bytes[7], "iFunction");
-        let mut numbers = association.interfaces();
-        if association.interface_count() == 0 {
+        let mut numbers = association.interface_numbers();
+        if association.interfaces() == 0 {
             assert_eq!(numbers.next(), None, "a count of zero covers no interface");
         } else {
             assert_eq!(
@@ -275,7 +276,7 @@ fn the_bos_parser_and_capability_walk_are_total_and_yield_whole_capabilities() {
                 }
                 let code = usize::from(bytes[at + 6]);
                 assert!(
-                    superspeed.minimum_speed() == speeds.get(code).copied(),
+                    superspeed.lowest_fully_functional_speed() == speeds.get(code).copied(),
                     "bFunctionalitySupport is the bit number of a speed"
                 );
                 saw_superspeed = true;

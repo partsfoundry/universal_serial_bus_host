@@ -354,7 +354,7 @@ pub struct SuperSpeedCapability {
     /// all of the device's functions are available. 0 is low speed, 1 full, 2 high and 3
     /// `SuperSpeed`; any other value names no speed.
     #[doc(alias = "bFunctionalitySupport")]
-    minimum_speed_code: u8,
+    lowest_fully_functional_speed_code: u8,
     /// `bU1DevExitLat`: the device's exit latency from the U1 link state, in microseconds.
     #[doc(alias = "bU1DevExitLat")]
     u1_exit_latency_microseconds: u8,
@@ -409,8 +409,8 @@ impl SuperSpeedCapability {
     /// speed it supports.
     #[doc(alias = "bFunctionalitySupport")]
     #[must_use]
-    pub const fn minimum_speed(&self) -> Option<Speed> {
-        match self.minimum_speed_code {
+    pub const fn lowest_fully_functional_speed(&self) -> Option<Speed> {
+        match self.lowest_fully_functional_speed_code {
             0 => Some(Speed::Low),
             1 => Some(Speed::Full),
             2 => Some(Speed::High),
@@ -439,7 +439,7 @@ impl SuperSpeedCapability {
         SuperSpeedCapability {
             attributes: bytes[3],
             speeds_supported: u16::from_le_bytes([bytes[4], bytes[5]]),
-            minimum_speed_code: bytes[6],
+            lowest_fully_functional_speed_code: bytes[6],
             u1_exit_latency_microseconds: bytes[7],
             u2_exit_latency_microseconds: u16::from_le_bytes([bytes[8], bytes[9]]),
         }
@@ -486,7 +486,10 @@ mod tests {
         assert_eq!(superspeed.attributes(), 2);
         assert!(superspeed.supports_latency_tolerance_messaging());
         assert_eq!(superspeed.speeds_supported(), 0x0e);
-        assert_eq!(superspeed.minimum_speed(), Some(Speed::High));
+        assert_eq!(
+            superspeed.lowest_fully_functional_speed(),
+            Some(Speed::High)
+        );
         assert!(superspeed.supports_speed(Speed::High));
         assert!(!superspeed.supports_speed(Speed::Low));
         assert_eq!(
@@ -610,7 +613,7 @@ mod tests {
             else {
                 panic!("a SuperSpeed capability");
             };
-            assert_eq!(superspeed.minimum_speed(), speed);
+            assert_eq!(superspeed.lowest_fully_functional_speed(), speed);
             for other in [Speed::Low, Speed::Full, Speed::High, Speed::Super] {
                 assert_eq!(superspeed.supports_speed(other), Some(other) == speed);
             }

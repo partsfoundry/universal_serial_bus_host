@@ -52,7 +52,7 @@ impl InterfaceAssociationDescriptor {
     /// settings not counted.
     #[doc(alias = "bInterfaceCount")]
     #[must_use]
-    pub const fn interface_count(&self) -> u8 {
+    pub const fn interfaces(&self) -> u8 {
         self.interface_count
     }
 
@@ -106,10 +106,10 @@ impl InterfaceAssociationDescriptor {
     ///     // Interfaces 0 and 1 form a video function.
     ///     let association = InterfaceAssociationDescriptor::parse(&[8, 0x0b, 0, 2, 0x0e, 3, 0, 5])?;
     ///     assert_eq!(
-    ///         (association.first_interface(), association.interface_count(), association.class()),
+    ///         (association.first_interface(), association.interfaces(), association.class()),
     ///         (0, 2, 0x0e),
     ///     );
-    ///     assert!(association.interfaces().eq([0, 1]));
+    ///     assert!(association.interface_numbers().eq([0, 1]));
     ///     Ok(())
     /// }
     /// ```
@@ -148,11 +148,11 @@ impl InterfaceAssociationDescriptor {
     ///
     /// # fn main() -> Result<(), universal_serial_bus_host::DescriptorError> {
     /// let association = InterfaceAssociationDescriptor::parse(&[8, 0x0b, 2, 3, 1, 2, 0, 0])?;
-    /// assert!(association.interfaces().eq([2, 3, 4]));
+    /// assert!(association.interface_numbers().eq([2, 3, 4]));
     /// # Ok(())
     /// # }
     /// ```
-    pub fn interfaces(&self) -> InterfaceNumbers {
+    pub fn interface_numbers(&self) -> InterfaceNumbers {
         let first = self.first_interface;
         let count = self.interface_count;
         InterfaceNumbers {
@@ -164,9 +164,9 @@ impl InterfaceAssociationDescriptor {
 }
 
 /// **The interface numbers an interface association covers**, in number order, built by
-/// [`InterfaceAssociationDescriptor::interfaces`]. It yields `bFirstInterface` through the next
-/// `bInterfaceCount - 1` numbers, and nothing for a count of zero. It never runs past 255, since
-/// an interface number is one byte.
+/// [`InterfaceAssociationDescriptor::interface_numbers`]. It yields `bFirstInterface` through the
+/// next `bInterfaceCount - 1` numbers, and nothing for a count of zero. It never runs past 255,
+/// since an interface number is one byte.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InterfaceNumbers {
     next: u8,
@@ -401,7 +401,7 @@ pub fn interfaces_in_association<'a>(
     Ok(AssociationInterfaces {
         walk: ConfigurationWalk::new(configuration)?,
         first_interface: association.first_interface(),
-        interface_count: association.interface_count(),
+        interface_count: association.interfaces(),
         done: false,
     })
 }
@@ -417,12 +417,12 @@ mod tests {
         let association =
             InterfaceAssociationDescriptor::parse(&[8, 0x0b, 2, 3, 0x0e, 3, 2, 9]).unwrap();
         assert_eq!(association.first_interface(), 2);
-        assert_eq!(association.interface_count(), 3);
+        assert_eq!(association.interfaces(), 3);
         assert_eq!((association.class(), association.subclass()), (0x0e, 3));
         assert_eq!((association.protocol(), association.string_index()), (2, 9));
-        assert!(association.interfaces().eq([2, 3, 4]));
+        assert!(association.interface_numbers().eq([2, 3, 4]));
         let empty = InterfaceAssociationDescriptor::parse(&[8, 0x0b, 0, 0, 0, 0, 0, 0]).unwrap();
-        assert_eq!(empty.interfaces().next(), None);
+        assert_eq!(empty.interface_numbers().next(), None);
         assert_eq!(
             InterfaceAssociationDescriptor::parse(&[8, 0x0b, 0, 1, 0, 0, 0]),
             Err(DescriptorError::Truncated)

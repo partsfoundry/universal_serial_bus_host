@@ -86,7 +86,7 @@ fn walk(configuration: &[u8]) {
                         for interface in grouped.map_while(Result::ok) {
                             assert!(
                                 association
-                                    .interfaces()
+                                    .interface_numbers()
                                     .any(|number| number == interface.number())
                             );
                         }
