@@ -33,18 +33,21 @@ sentence beside it.
   falsification patch steps by whole bytes, and the crate has forty-two harnesses.
 - `ethernet_device` reads an Ethernet control model (ECM) or network control model (NCM) function.
   `find_ethernet_device` matches its interfaces and the alternate setting that holds the bulk pair,
-  `set_ethernet_packet_filter` builds the class request, `NetworkConnection` and
-  `ConnectionSpeedChange` read the notifications, and `ethernet_device::transfer_block16` reads and
-  builds NCM's 16-bit transfer blocks. The reader takes a frame wherever the device placed it,
+  and `set_ethernet_packet_filter` builds the class request. `NetworkConnection` and
+  `ConnectionSpeedChange` read the notifications, and `notifications` reads each of several in one
+  transfer. `get_transfer_block_parameters` and `TransferBlockParameters` ask for and read NCM's
+  block sizes and layouts, and `ethernet_device::transfer_block16` reads and builds NCM's 16-bit
+  transfer blocks. The reader takes a frame wherever the device placed it,
   before its datagram pointer as Linux's gadget sends or after it, and refuses one in the header or
   over a pointer. `build_transfer_block16` places the pointer and each frame where a `BlockLayout`,
   the device's `GET_NTB_PARAMETERS` divisor, remainder and alignment, asks. Two descriptor sets
   transcribed from `lsusb -v` listings, a Huawei E3372 in ECM mode and a Google Pixel 6a in NCM
-  mode, join `tests/fixtures/transcribed` as extra tests labelled as transcribed; neither was read
+  mode, join `tests/fixtures/transcribed` as extra tests labelled as transcribed. Neither was read
   from a device, and neither counts as a real fixture.
-- Seven Kani harnesses prove the Ethernet match, both notification parsers, the transfer header,
-  the block reader, the overlap walk and the builder, each with a falsification patch, and the
-  crate has forty-nine harnesses.
+- Nine Kani harnesses, each with a falsification patch, prove the Ethernet match, both
+  notification parsers, the walk over a transfer's notifications, the transfer block parameters
+  reader, the transfer header, the block reader, the overlap walk and the builder. The crate has
+  fifty-one harnesses.
 
 ## 0.1.0 (2026-12-10)
 

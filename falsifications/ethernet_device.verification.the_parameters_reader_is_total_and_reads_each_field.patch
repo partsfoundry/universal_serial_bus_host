@@ -1,0 +1,19 @@
+Falsifies `universal_serial_bus_host::ethernet_device.verification.the_parameters_reader_is_total_and_reads_each_field`.
+
+The defect: the reader swaps `wNdpOutPayloadRemainder` and `wNdpOutAlignment`, so a host would
+lay out its blocks by the alignment where the device asked for the remainder.
+
+Expected to fail: the harness's `"the out layout"` assertion.
+
+diff --git a/src/ethernet_device.rs b/src/ethernet_device.rs
+--- a/src/ethernet_device.rs
++++ b/src/ethernet_device.rs
+@@ -889,7 +889,7 @@
+             in_maximum_block_size_bytes: long(4),
+             in_layout: [word(8), word(10), word(12)],
+             out_maximum_block_size_bytes: long(16),
+-            out_layout: [word(20), word(22), word(24)],
++            out_layout: [word(20), word(24), word(22)],
+             out_maximum_datagrams: word(26),
+         })
+     }

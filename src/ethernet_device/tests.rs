@@ -411,6 +411,152 @@ fn the_notification_parser_dispatches_by_code() {
     );
 }
 
+/// `NETWORK_CONNECTION` (connected, interface 2) and `CONNECTION_SPEED_CHANGE` (10 Mb/s down,
+/// 1 Mb/s up) in one 24-byte transfer, the case FreeBSD's `cdce_intr_read_callback` walks.
+const TWO_NOTIFICATIONS: [u8; 24] = [
+    0xa1, 0x00, 1, 0, 2, 0, 0, 0, //
+    0xa1, 0x2a, 0, 0, 2, 0, 8, 0, //
+    0x80, 0x96, 0x98, 0, 0x40, 0x42, 0x0f, 0,
+];
+
+#[test]
+fn the_walk_reads_each_notification_of_a_transfer() {
+    let mut walk = notifications(&TWO_NOTIFICATIONS);
+    assert!(matches!(
+        walk.next(),
+        Some(Ok(Notification::NetworkConnection(connection)))
+            if connection.interface() == 2 && connection.is_connected()
+    ));
+    assert!(matches!(
+        walk.next(),
+        Some(Ok(Notification::ConnectionSpeedChange(change)))
+            if change.downlink_bits_per_second() == 10_000_000
+                && change.uplink_bits_per_second() == 1_000_000
+    ));
+    assert_eq!(walk.next(), None);
+    assert_eq!(walk.next(), None);
+    assert_eq!(notifications(&[]).next(), None);
+    // The single parser refuses the same transfer whole.
+    assert_eq!(
+        Notification::parse(&TWO_NOTIFICATIONS),
+        Err(NotificationError::WrongLength {
+            received_length_bytes: 24,
+            needed_bytes: 8
+        })
+    );
+}
+
+#[test]
+fn the_walk_passes_over_another_notification_and_stops_at_a_cut_one() {
+    // RESPONSE_AVAILABLE, then NETWORK_CONNECTION.
+    let mut walk = notifications(&[
+        0xa1, 0x01, 0, 0, 0, 0, 0, 0, //
+        0xa1, 0x00, 0, 0, 0, 0, 0, 0,
+    ]);
+    assert_eq!(
+        walk.next(),
+        Some(Err(NotificationError::NotThisNotification))
+    );
+    assert!(matches!(
+        walk.next(),
+        Some(Ok(Notification::NetworkConnection(connection))) if !connection.is_connected()
+    ));
+    assert_eq!(walk.next(), None);
+    // The speed change cut after twenty bytes: one whole notification, then the twelve left.
+    let mut walk = notifications(&TWO_NOTIFICATIONS[..20]);
+    assert!(matches!(walk.next(), Some(Ok(_))));
+    assert_eq!(
+        walk.next(),
+        Some(Err(NotificationError::WrongLength {
+            received_length_bytes: 12,
+            needed_bytes: 16
+        }))
+    );
+    assert_eq!(walk.next(), None);
+    // A transfer cut inside a header.
+    let mut walk = notifications(&TWO_NOTIFICATIONS[..5]);
+    assert_eq!(
+        walk.next(),
+        Some(Err(NotificationError::WrongLength {
+            received_length_bytes: 5,
+            needed_bytes: 8
+        }))
+    );
+    assert_eq!(walk.next(), None);
+}
+
+/// A device that takes 16-bit blocks only, receives up to 16 KiB and 32 frames per block, and asks
+/// the frames it receives to start 2 bytes past a multiple of 4.
+const PARAMETERS: [u8; 28] = [
+    28, 0, 1, 0, 0, 0x40, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0, //
+    0, 0x40, 0, 0, 4, 0, 2, 0, 4, 0, 32, 0,
+];
+
+#[test]
+fn the_parameters_request_asks_for_twenty_eight_bytes() {
+    assert_eq!(
+        get_transfer_block_parameters(3).to_le_bytes(),
+        [0xa1, 0x80, 0, 0, 3, 0, 28, 0]
+    );
+}
+
+#[test]
+fn the_parameters_reply_answers_its_limits_and_layouts() {
+    let parameters = TransferBlockParameters::parse(&PARAMETERS).unwrap();
+    assert!(parameters.supports_transfer_block16());
+    assert!(!parameters.supports_transfer_block32());
+    assert_eq!(parameters.in_maximum_block_size_bytes(), 16_384);
+    assert_eq!(parameters.out_maximum_block_size_bytes(), 16_384);
+    assert_eq!(parameters.out_maximum_datagrams(), 32);
+    let in_layout = parameters.in_layout().unwrap();
+    assert_eq!(
+        (
+            in_layout.divisor_bytes(),
+            in_layout.remainder_bytes(),
+            in_layout.pointer_alignment_bytes()
+        ),
+        (4, 0, 4)
+    );
+    let out_layout = parameters.out_layout().unwrap();
+    assert_eq!(
+        (
+            out_layout.divisor_bytes(),
+            out_layout.remainder_bytes(),
+            out_layout.pointer_alignment_bytes()
+        ),
+        (4, 2, 4)
+    );
+}
+
+#[test]
+fn the_parameters_reply_refuses_other_lengths_and_unusable_layouts() {
+    assert_eq!(
+        TransferBlockParameters::parse(&PARAMETERS[..27]),
+        Err(TransferBlockParametersError::WrongLength {
+            received_length_bytes: 27
+        })
+    );
+    let mut longer = PARAMETERS;
+    longer[0] = 32;
+    assert_eq!(
+        TransferBlockParameters::parse(&longer),
+        Err(TransferBlockParametersError::WrongStatedLength {
+            stated_length_bytes: 32
+        })
+    );
+    // A divisor of 0 and an alignment of 3 are no layout.
+    let mut unusable = PARAMETERS;
+    unusable[20] = 0;
+    unusable[24] = 3;
+    let parameters = TransferBlockParameters::parse(&unusable).unwrap();
+    assert!(parameters.in_layout().is_ok());
+    assert_eq!(
+        parameters.out_layout(),
+        transfer_block16::BlockLayout::new(0, 2, 3)
+    );
+    assert!(parameters.out_layout().is_err());
+}
+
 #[test]
 fn the_refusals_print_one_line_each() {
     extern crate std;
@@ -446,6 +592,20 @@ fn the_refusals_print_one_line_each() {
     assert_eq!(
         NotificationError::NotThisNotification.to_string(),
         "not this Ethernet notification"
+    );
+    assert_eq!(
+        TransferBlockParametersError::WrongLength {
+            received_length_bytes: 27
+        }
+        .to_string(),
+        "transfer block parameters of 27 bytes, not 28"
+    );
+    assert_eq!(
+        TransferBlockParametersError::WrongStatedLength {
+            stated_length_bytes: 32
+        }
+        .to_string(),
+        "transfer block parameters that state 32 bytes, not 28"
     );
 }
 

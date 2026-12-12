@@ -17,13 +17,17 @@
 //!   that holds both bulk endpoints.
 //! - [`set_ethernet_packet_filter`] builds the class request of ECM 1.2 section 6.2 that tells the
 //!   device which frames to accept.
+//! - [`get_transfer_block_parameters`] builds NCM's `GET_NTB_PARAMETERS` request, and
+//!   [`TransferBlockParameters::parse`] reads the reply: the block sizes the device takes and the
+//!   [`BlockLayout`] it asks of blocks the host sends.
 //! - [`NetworkConnection::parse`] and [`ConnectionSpeedChange::parse`] read the two notifications
-//!   of ECM 1.2 section 6.3, and [`Notification::parse`] reads either.
-//! - [`transfer_block16`] reads and builds the 16-bit transfer blocks of NCM 1.0 section 3, which carry the
-//!   frames themselves.
+//!   of ECM 1.2 section 6.3, [`Notification::parse`] reads either, and [`notifications`] reads
+//!   each notification of a transfer that holds several.
+//! - [`transfer_block16`] reads and builds the 16-bit transfer blocks of NCM 1.0 section 3, which
+//!   carry the frames themselves.
 //!
-//! The frames on the data interface, the transfers themselves and the encapsulated commands of
-//! NCM are the caller's.
+//! The frames on the data interface, the transfers themselves and the other commands of NCM are
+//! the caller's.
 
 #[doc(alias = "NTB16")]
 pub mod transfer_block16;
@@ -34,6 +38,7 @@ use crate::descriptor::{
     WalkedDescriptor,
 };
 use crate::request::{Direction, Recipient, RequestKind, RequestType, SetupPacket};
+use transfer_block16::{BlockLayout, TransferBlock16BuildError};
 
 /// The Ethernet networking control model subclass (ECM 1.2 section 3.3, table 4).
 #[doc(alias = "ECM")]
@@ -61,6 +66,14 @@ const NCM: u8 = 0x1a;
 /// The class request `SET_ETHERNET_PACKET_FILTER` (ECM 1.2 section 6.2.3), whose `wValue` is a
 /// [`PACKET_FILTER_`](PACKET_FILTER_PROMISCUOUS) bitmap.
 pub const SET_ETHERNET_PACKET_FILTER: u8 = 0x43;
+
+/// The class request `GET_NTB_PARAMETERS` (NCM 1.0 section 6.2.1), whose reply is the 28 bytes
+/// [`TransferBlockParameters::parse`] reads.
+#[doc(alias = "GET_NTB_PARAMETERS")]
+pub const GET_TRANSFER_BLOCK_PARAMETERS: u8 = 0x80;
+/// How many bytes the `GET_NTB_PARAMETERS` reply holds (NCM 1.0 section 6.2.1, table 6-3).
+#[doc(alias = "NTB_PARAMETERS")]
+pub const TRANSFER_BLOCK_PARAMETERS_BYTES: usize = 28;
 
 /// `PACKET_TYPE_PROMISCUOUS`, bit 0 of a packet filter (ECM 1.2 table 12): every frame.
 pub const PACKET_FILTER_PROMISCUOUS: u16 = 0x0001;
@@ -734,6 +747,225 @@ pub const fn set_ethernet_packet_filter(interface: u8, filter: u16) -> SetupPack
     }
 }
 
+/// **`GET_NTB_PARAMETERS`, on the communications interface `interface`** (NCM 1.0 section
+/// 6.2.1): the device answers the 28 bytes [`TransferBlockParameters::parse`] reads. A host asks
+/// before it selects the data interface's alternate setting with the bulk pair.
+///
+/// # Examples
+///
+/// ```
+/// use universal_serial_bus_host::ethernet_device::get_transfer_block_parameters;
+///
+/// assert_eq!(
+///     get_transfer_block_parameters(0).to_le_bytes(),
+///     [0xa1, 0x80, 0, 0, 0, 0, 28, 0]
+/// );
+/// ```
+#[doc(alias = "GET_NTB_PARAMETERS")]
+pub const fn get_transfer_block_parameters(interface: u8) -> SetupPacket {
+    SetupPacket {
+        request_type: RequestType::new(
+            Direction::DeviceToHost,
+            RequestKind::Class,
+            Recipient::Interface,
+        ),
+        request: GET_TRANSFER_BLOCK_PARAMETERS,
+        value: 0,
+        index: interface as u16,
+        length: TRANSFER_BLOCK_PARAMETERS_BYTES as u16,
+    }
+}
+
+/// **Why bytes are not a `GET_NTB_PARAMETERS` reply.** Each names what broke the rule.
+///
+/// A later release may add a refusal, so a `match` on it ends in a wildcard arm.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum TransferBlockParametersError {
+    /// Not 28 bytes.
+    #[non_exhaustive]
+    WrongLength {
+        /// How many bytes there were.
+        received_length_bytes: usize,
+    },
+    /// A `wLength` field other than 28, the length NCM 1.0 sets for the structure.
+    #[non_exhaustive]
+    WrongStatedLength {
+        /// (`stated_length_bytes`, `wLength` in NCM 1.0 table 6-3): the length the reply states.
+        #[doc(alias = "wLength")]
+        stated_length_bytes: u16,
+    },
+}
+
+/// One line in lower case with no closing period, naming what broke the rule.
+impl core::fmt::Display for TransferBlockParametersError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::WrongLength {
+                received_length_bytes,
+            } => write!(
+                f,
+                "transfer block parameters of {received_length_bytes} bytes, not 28"
+            ),
+            Self::WrongStatedLength {
+                stated_length_bytes,
+            } => write!(
+                f,
+                "transfer block parameters that state {stated_length_bytes} bytes, not 28"
+            ),
+        }
+    }
+}
+
+impl core::error::Error for TransferBlockParametersError {}
+
+/// **The `GET_NTB_PARAMETERS` reply** (NCM 1.0 section 6.2.1, table 6-3): which block formats the
+/// device takes, the longest block it sends and takes, and where it asks the frames and datagram
+/// pointers of each direction to start. Only [`TransferBlockParameters::parse`] builds one.
+#[doc(alias = "NTB_PARAMETERS")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TransferBlockParameters {
+    /// `bmNtbFormatsSupported`.
+    formats: u16,
+    /// `dwNtbInMaxSize`.
+    in_maximum_block_size_bytes: u32,
+    /// `wNdpInDivisor`, `wNdpInPayloadRemainder` and `wNdpInAlignment`.
+    in_layout: [u16; 3],
+    /// `dwNtbOutMaxSize`.
+    out_maximum_block_size_bytes: u32,
+    /// `wNdpOutDivisor`, `wNdpOutPayloadRemainder` and `wNdpOutAlignment`.
+    out_layout: [u16; 3],
+    /// `wNtbOutMaxDatagrams`.
+    out_maximum_datagrams: u16,
+}
+
+impl TransferBlockParameters {
+    /// Read the 28 bytes of a `GET_NTB_PARAMETERS` reply. The values are the device's own; the
+    /// layouts are checked only when [`in_layout`](Self::in_layout) or
+    /// [`out_layout`](Self::out_layout) asks for one.
+    ///
+    /// # Errors
+    ///
+    /// [`TransferBlockParametersError::WrongLength`] unless the reply is 28 bytes, and
+    /// [`TransferBlockParametersError::WrongStatedLength`] when its `wLength` is not 28.
+    ///
+    /// # Examples
+    ///
+    /// A device that takes 16-bit blocks of up to 16 KiB each way, asks the frames it receives to
+    /// start 2 bytes past a multiple of 4, and takes up to 32 frames in a block:
+    /// ```
+    /// use universal_serial_bus_host::ethernet_device::TransferBlockParameters;
+    ///
+    /// let parameters = TransferBlockParameters::parse(&[
+    ///     28, 0, 1, 0, 0, 0x40, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0, //
+    ///     0, 0x40, 0, 0, 4, 0, 2, 0, 4, 0, 32, 0,
+    /// ])
+    /// .unwrap();
+    /// assert!(parameters.supports_transfer_block16());
+    /// assert!(!parameters.supports_transfer_block32());
+    /// assert_eq!(parameters.out_maximum_block_size_bytes(), 16_384);
+    /// assert_eq!(parameters.out_maximum_datagrams(), 32);
+    /// let layout = parameters.out_layout().unwrap();
+    /// assert_eq!((layout.divisor_bytes(), layout.remainder_bytes()), (4, 2));
+    /// ```
+    pub fn parse(bytes: &[u8]) -> Result<TransferBlockParameters, TransferBlockParametersError> {
+        let Ok(bytes) = <&[u8; TRANSFER_BLOCK_PARAMETERS_BYTES]>::try_from(bytes) else {
+            return Err(TransferBlockParametersError::WrongLength {
+                received_length_bytes: bytes.len(),
+            });
+        };
+        let word = |at: usize| u16::from_le_bytes([bytes[at], bytes[at + 1]]);
+        let long = |at: usize| {
+            u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+        };
+        let stated_length_bytes = word(0);
+        if usize::from(stated_length_bytes) != TRANSFER_BLOCK_PARAMETERS_BYTES {
+            return Err(TransferBlockParametersError::WrongStatedLength {
+                stated_length_bytes,
+            });
+        }
+        Ok(TransferBlockParameters {
+            formats: word(2),
+            in_maximum_block_size_bytes: long(4),
+            in_layout: [word(8), word(10), word(12)],
+            out_maximum_block_size_bytes: long(16),
+            out_layout: [word(20), word(22), word(24)],
+            out_maximum_datagrams: word(26),
+        })
+    }
+
+    /// Bit 0 of `bmNtbFormatsSupported`: the device takes 16-bit transfer blocks, which NCM 1.0
+    /// requires of every device.
+    #[doc(alias = "bmNtbFormatsSupported")]
+    #[must_use]
+    pub const fn supports_transfer_block16(&self) -> bool {
+        self.formats & 0x0001 != 0
+    }
+
+    /// Bit 1 of `bmNtbFormatsSupported`: the device also takes 32-bit transfer blocks, which this
+    /// crate does not read or build.
+    #[doc(alias = "bmNtbFormatsSupported")]
+    #[must_use]
+    pub const fn supports_transfer_block32(&self) -> bool {
+        self.formats & 0x0002 != 0
+    }
+
+    /// (`in_maximum_block_size_bytes`, `dwNtbInMaxSize`): the longest block the device sends, so
+    /// the length of the bulk `IN` transfer the host reads into.
+    #[doc(alias = "dwNtbInMaxSize")]
+    #[must_use]
+    pub const fn in_maximum_block_size_bytes(&self) -> u32 {
+        self.in_maximum_block_size_bytes
+    }
+
+    /// (`out_maximum_block_size_bytes`, `dwNtbOutMaxSize`): the longest block the device takes
+    /// from the host.
+    #[doc(alias = "dwNtbOutMaxSize")]
+    #[must_use]
+    pub const fn out_maximum_block_size_bytes(&self) -> u32 {
+        self.out_maximum_block_size_bytes
+    }
+
+    /// (`out_maximum_datagrams`, `wNtbOutMaxDatagrams`): the most frames the device takes in one
+    /// block, or 0 when it states no limit.
+    #[doc(alias = "wNtbOutMaxDatagrams")]
+    #[must_use]
+    pub const fn out_maximum_datagrams(&self) -> u16 {
+        self.out_maximum_datagrams
+    }
+
+    /// `wNdpInDivisor`, `wNdpInPayloadRemainder` and `wNdpInAlignment`: where the device places
+    /// the frames and datagram pointers of the blocks it sends. [`transfer_block16`]'s reader takes
+    /// a frame wherever it lies, so a host needs this only to check the device.
+    ///
+    /// # Errors
+    ///
+    /// What [`BlockLayout::new`] refuses.
+    #[doc(alias = "wNdpInDivisor")]
+    #[doc(alias = "wNdpInPayloadRemainder")]
+    #[doc(alias = "wNdpInAlignment")]
+    pub const fn in_layout(&self) -> Result<BlockLayout, TransferBlock16BuildError> {
+        let [divisor, remainder, alignment] = self.in_layout;
+        BlockLayout::new(divisor, remainder, alignment)
+    }
+
+    /// `wNdpOutDivisor`, `wNdpOutPayloadRemainder` and `wNdpOutAlignment`: where the device asks
+    /// the host to place the frames and datagram pointers of the blocks it sends, the layout
+    /// [`build_transfer_block16`](transfer_block16::build_transfer_block16) takes.
+    ///
+    /// # Errors
+    ///
+    /// What [`BlockLayout::new`] refuses. The value is refused, not replaced by a usable one, so
+    /// the caller sees what the device reported.
+    #[doc(alias = "wNdpOutDivisor")]
+    #[doc(alias = "wNdpOutPayloadRemainder")]
+    #[doc(alias = "wNdpOutAlignment")]
+    pub const fn out_layout(&self) -> Result<BlockLayout, TransferBlock16BuildError> {
+        let [divisor, remainder, alignment] = self.out_layout;
+        BlockLayout::new(divisor, remainder, alignment)
+    }
+}
+
 /// **Why bytes are not an Ethernet notification.** Each names what broke the rule.
 ///
 /// A later release may add a refusal, so a `match` on it ends in a wildcard arm.
@@ -999,6 +1231,82 @@ impl Notification {
         }
     }
 }
+
+/// **Each notification of one interrupt transfer, in order** (CDC 1.2 section 6.3): a device may
+/// send several in a transfer, such as `NETWORK_CONNECTION` followed by `CONNECTION_SPEED_CHANGE`
+/// in 24 bytes. Each notification's length is its eight-byte header and the `wLength` bytes after
+/// it, as FreeBSD's `cdce_intr_read_callback` steps through them.
+///
+/// The iterator yields what [`Notification::parse`] answers for each whole notification, so a
+/// notification of another kind yields [`NotificationError::NotThisNotification`] and the next
+/// one follows. A transfer that ends inside a header, or before the end a header's `wLength` sets,
+/// yields [`NotificationError::WrongLength`] for the bytes left, and the iterator ends there. A
+/// notification split across transfers is not joined.
+///
+/// # Examples
+///
+/// ```
+/// use universal_serial_bus_host::ethernet_device::{notifications, Notification};
+///
+/// let transfer = [
+///     0xa1, 0x00, 1, 0, 0, 0, 0, 0, // NETWORK_CONNECTION: connected
+///     0xa1, 0x2a, 0, 0, 0, 0, 8, 0, // CONNECTION_SPEED_CHANGE
+///     0x80, 0x96, 0x98, 0, 0x80, 0x96, 0x98, 0, // 10 Mb/s each way
+/// ];
+/// let mut read = notifications(&transfer);
+/// assert!(matches!(
+///     read.next(),
+///     Some(Ok(Notification::NetworkConnection(connection))) if connection.is_connected()
+/// ));
+/// assert!(matches!(
+///     read.next(),
+///     Some(Ok(Notification::ConnectionSpeedChange(change)))
+///         if change.downlink_bits_per_second() == 10_000_000
+/// ));
+/// assert!(read.next().is_none());
+/// ```
+pub const fn notifications(transfer: &[u8]) -> Notifications<'_> {
+    Notifications { rest: transfer }
+}
+
+/// **The iterator [`notifications`] returns.** It ends after the last whole notification, or after
+/// the refusal of a transfer that ends inside one.
+#[derive(Debug, Clone)]
+pub struct Notifications<'a> {
+    /// The bytes of the transfer not yet read.
+    rest: &'a [u8],
+}
+
+impl Iterator for Notifications<'_> {
+    type Item = Result<Notification, NotificationError>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.rest.is_empty() {
+            return None;
+        }
+        let received_length_bytes = self.rest.len();
+        let &[_, _, _, _, _, _, length_0, length_1, ..] = self.rest else {
+            self.rest = &[];
+            return Some(Err(NotificationError::WrongLength {
+                received_length_bytes,
+                needed_bytes: NOTIFICATION_HEADER_BYTES,
+            }));
+        };
+        let needed_bytes =
+            NOTIFICATION_HEADER_BYTES + usize::from(u16::from_le_bytes([length_0, length_1]));
+        let Some((notification, rest)) = self.rest.split_at_checked(needed_bytes) else {
+            self.rest = &[];
+            return Some(Err(NotificationError::WrongLength {
+                received_length_bytes,
+                needed_bytes,
+            }));
+        };
+        self.rest = rest;
+        Some(Notification::parse(notification))
+    }
+}
+
+impl core::iter::FusedIterator for Notifications<'_> {}
 
 #[cfg(test)]
 mod tests;
@@ -1296,5 +1604,99 @@ mod verification {
         // Not vacuous: each notification is read.
         kani::cover!(connection.is_ok());
         kani::cover!(change.is_ok());
+    }
+
+    /// Falsification: replayable `falsifications/ethernet_device.verification.the_parameters_reader_is_total_and_reads_each_field.patch`
+    /// **The `GET_NTB_PARAMETERS` reader never panics, and reads each field where NCM 1.0 table 6-3
+    /// puts it**: it accepts only 28 bytes that state 28 in `wLength`, and each layout it yields is
+    /// the one [`BlockLayout::new`] answers for the three words. For every byte string of up to 28
+    /// bytes.
+    #[kani::proof]
+    fn the_parameters_reader_is_total_and_reads_each_field() {
+        let bytes: [u8; TRANSFER_BLOCK_PARAMETERS_BYTES] = kani::any();
+        let len: usize = kani::any();
+        kani::assume(len <= bytes.len());
+        let word = |at: usize| u16::from_le_bytes([bytes[at], bytes[at + 1]]);
+        let long = |at: usize| {
+            u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+        };
+        let read = TransferBlockParameters::parse(&bytes[..len]);
+        if let Ok(parameters) = read {
+            assert!(len == 28 && word(0) == 28, "28 bytes that state 28");
+            assert!(
+                parameters.supports_transfer_block16() == (bytes[2] & 1 != 0)
+                    && parameters.supports_transfer_block32() == (bytes[2] & 2 != 0),
+                "bmNtbFormatsSupported"
+            );
+            assert!(
+                parameters.in_maximum_block_size_bytes() == long(4),
+                "dwNtbInMaxSize"
+            );
+            assert!(
+                parameters.out_maximum_block_size_bytes() == long(16),
+                "dwNtbOutMaxSize"
+            );
+            assert!(
+                parameters.out_maximum_datagrams() == word(26),
+                "wNtbOutMaxDatagrams"
+            );
+            assert!(
+                parameters.in_layout() == BlockLayout::new(word(8), word(10), word(12)),
+                "the in layout"
+            );
+            assert!(
+                parameters.out_layout() == BlockLayout::new(word(20), word(22), word(24)),
+                "the out layout"
+            );
+        } else {
+            assert!(len != 28 || word(0) != 28, "a refusal names a real fault");
+        }
+        // Not vacuous: a reply is read, and its out layout is usable.
+        kani::cover!(read.is_ok_and(|parameters| parameters.out_layout().is_ok()));
+    }
+
+    /// Falsification: replayable `falsifications/ethernet_device.verification.the_notification_walk_is_total_and_reads_each_whole_notification.patch`
+    /// **The walk over one transfer never panics, and reads each notification whole**: every item
+    /// it yields comes from the bytes the headers before it leave, the lengths of the whole
+    /// notifications it reads add up to at most the transfer, and a refusal of a cut notification is
+    /// the last item. For every transfer of up to 24 bytes, the length of the two notifications of
+    /// ECM 1.2 back to back. Each item takes eight bytes or ends the walk, so four steps cover it.
+    #[kani::proof]
+    #[kani::unwind(5)]
+    fn the_notification_walk_is_total_and_reads_each_whole_notification() {
+        let bytes: [u8; 24] = kani::any();
+        let len: usize = kani::any();
+        kani::assume(len <= bytes.len());
+        let transfer = &bytes[..len];
+        let mut walk = notifications(transfer);
+        let mut offset = 0;
+        let mut items = 0;
+        while let Some(item) = walk.next() {
+            items += 1;
+            assert!(items <= 4, "one item per eight bytes, and one refusal");
+            assert!(offset < len, "an item only while bytes are left");
+            let rest = &transfer[offset..];
+            if let Err(NotificationError::WrongLength {
+                received_length_bytes,
+                needed_bytes,
+            }) = item
+            {
+                if received_length_bytes == rest.len() && needed_bytes > rest.len() {
+                    assert!(walk.next().is_none(), "a cut notification ends the walk");
+                    break;
+                }
+            }
+            let stated =
+                NOTIFICATION_HEADER_BYTES + usize::from(u16::from_le_bytes([rest[6], rest[7]]));
+            assert!(stated <= rest.len(), "a whole notification");
+            assert!(
+                item == Notification::parse(&rest[..stated]),
+                "what the parser answers for it"
+            );
+            offset += stated;
+        }
+        assert!(offset <= len, "no byte past the transfer");
+        // Not vacuous: two notifications are read from one transfer.
+        kani::cover!(items == 2 && offset == len && len == 24);
     }
 }

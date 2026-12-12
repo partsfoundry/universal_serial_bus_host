@@ -100,7 +100,7 @@ Each device class is a module of its own:
   (`LineCoding`), and reads the `SERIAL_STATE` notification (`SerialState`), from smaller packets
   too (`SerialStateReassembler`).
 - `ethernet_device`, an Ethernet control model (ECM) or network control model (NCM) adapter,
-  with NCM's 16-bit transfer blocks (`transfer_block16`).
+  with NCM's transfer blocks.
 
 ## EXAMPLES
 
@@ -243,13 +243,13 @@ fn main() -> Result<(), Box<dyn core::error::Error>> {
 
 ## What is proven
 
-Forty-nine [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
+Fifty-one [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
 input up to its bound. Twenty are in `src/verification.rs`: nine about chapter 9, five about the
 boot keyboard and six about the hub. Two more about chapter 9, the device states, are in
 `src/device_state.rs`, and every other module has its harnesses in a `verification` module of its
 own. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the eleven about
 chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/class-module-proofs.md) the other
-thirty-eight.
+forty.
 
 What lies outside the proofs is in [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md#what-lies-outside-the-proofs).
 
@@ -287,10 +287,10 @@ cargo kani --harness verification::the_header_parsers_are_total --exact   # one 
 patch -p1 --no-backup-if-mismatch < falsifications/verification.the_header_parsers_are_total.patch
 cargo kani --harness verification::the_header_parsers_are_total --exact   # now fails
 git checkout -- src
-cargo kani                                                                # all forty-nine
+cargo kani                                                                # all fifty-one
 ```
 
-All forty-nine take about 50 to 55 minutes on one core of a Linux `x86_64` host and peak near 4
+All fifty-one take about 50 to 55 minutes on one core of a Linux `x86_64` host and peak near 4
 gigabytes of memory, so cap them, as in `systemd-run --user --scope -p MemoryMax=8G cargo kani`.
 [docs/running-the-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/running-the-proofs.md) says how to read the warnings
 of a passing run.
@@ -325,8 +325,7 @@ one under BUGS. `tests/fixtures` holds the descriptors with the Linux kernel's r
 devices, and `tests/real_devices.rs` runs them. The captured configuration of the USB 2.0 hub
 offers the multi-translator alternate setting, which `select_multiple_transaction_translators`
 chooses. Not shown: a device behind a USB 3 hub, `set_hub_depth` to a real hub, a
-split-transaction failure with its recovery, and a real Ethernet function: the two in
-`tests/fixtures/transcribed` were rebuilt from `lsusb -v` listings and are tested apart.
+split-transaction failure with its recovery, and a real Ethernet function.
 
 ## The reference integration
 
@@ -337,7 +336,7 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
 
 - The reference integration has [limits](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md#its-limits).
 - Seven device classes: boot keyboard, boot mouse, hub, mass storage, human interface device,
-  serial port and Ethernet, and no other.
+  serial port and Ethernet; no other.
 - Enumeration reads the first configuration only, and choosing among several is the caller's. It
   checks the configuration's length and header but does not walk the descriptors beneath it, so
   a defect there reaches the class module that walks it. A `find_` function stops at its match,
@@ -403,15 +402,15 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
   knows.
 - The transport, not the commands: the crate runs a command's transaction and reads no SCSI. A
   port reset after a failed recovery is the caller's.
-- Ethernet: one function, control at alternate setting 0, one pointer per built
-  block; no NCM command, `SET_INTERFACE`, split notification or `GET_NTB_PARAMETERS`.
+- Ethernet: one function, control at alternate setting 0, one pointer per built block, no NCM
+  command but `GET_NTB_PARAMETERS`, no `SET_INTERFACE`, no notification split across transfers.
 
 The references are the USB 2.0 and 3.2 specifications for the descriptors and requests, and the HID
 1.11 specification and Usage Tables 1.5 for the boot keyboard, the boot mouse and any human
 interface device. The hub module follows chapter 11 of USB 2.0, and its unit tests replay a session
 captured from QEMU's `usb-hub`. Mass storage follows the Mass Storage Class Specification Overview
 1.4 and Bulk-Only Transport 1.0. The serial port follows CDC 1.2 and its subclass specification for
-public switched telephone network (PSTN) devices 1.2, and the Ethernet module ECM 1.2 and NCM 1.0.
+public switched telephone network (PSTN) devices 1.2.
 
 ## How it differs from embassy-usb and crab-usb
 

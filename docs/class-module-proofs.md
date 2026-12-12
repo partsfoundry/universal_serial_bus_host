@@ -1,7 +1,7 @@
 # The class modules' proofs
 
 [The chapter 9 page](chapter-9-proofs.md) lists the eleven proofs about chapter 9. These are the
-other thirty-eight, about the class modules. Each holds for every input up to the bound it names.
+other forty, about the class modules. Each holds for every input up to the bound it names.
 The boot keyboard's and the hub's are in `src/verification.rs`, the bulk-only transaction's in
 `src/mass_storage/transaction/verification.rs`, and each other later module's in a `verification`
 module at the end of its own file.
@@ -162,7 +162,7 @@ Three are about a serial port, in `src/communications_device.rs`:
 - `the_serial_state_reader_is_total_and_accepts_only_a_serial_state`: for up to 12 bytes, it
   accepts only a `SERIAL_STATE` notification with no reserved bit set.
 
-Three are about an Ethernet function, in `src/ethernet_device.rs`:
+Five are about an Ethernet function, in `src/ethernet_device.rs`:
 
 - `the_ecm_match_is_total_and_accepts_only_a_whole_function`: for the 94-byte shape of the Huawei
   E3372 in its Ethernet control model (ECM) mode, cut at every length, `find_ethernet_device` never panics. It accepts only
@@ -175,6 +175,13 @@ Three are about an Ethernet function, in `src/ethernet_device.rs`:
 - `the_ethernet_notifications_are_total_and_accept_only_their_own`: for up to 16 bytes, each of
   `NetworkConnection::parse` and `ConnectionSpeedChange::parse` accepts only its own notification,
   with the value and length ECM 1.2 sets, and reads every field from its own byte.
+- `the_notification_walk_is_total_and_reads_each_whole_notification`: for every transfer of up to
+  24 bytes, `notifications` never panics, reads each notification whole by its `wLength`, answers
+  for it what `Notification::parse` answers, and ends with the refusal of a notification the
+  transfer cuts short.
+- `the_parameters_reader_is_total_and_reads_each_field`: for up to 28 bytes,
+  `TransferBlockParameters::parse` accepts only 28 bytes that state 28, reads every field where
+  NCM 1.0 table 6-3 puts it, and yields the layouts `BlockLayout::new` answers.
 
 Four are about a 16-bit transfer block, in `src/ethernet_device/transfer_block16.rs`:
 
