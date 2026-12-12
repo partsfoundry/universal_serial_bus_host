@@ -438,4 +438,70 @@ mod verification {
         kani::cover!(signed && report_size_bits == 5 && value < 0);
         kani::cover!(numbered && report_size_bits == 32 && offset_bits == 15);
     }
+
+    /// Falsification: replayable `falsifications/human_interface_device.report_values.verification.every_later_value_is_the_value_read_bit_by_bit.patch`
+    /// **Every value of a field is the value read one bit at a time at its own place**: for any
+    /// nine bytes of report data and any field of one to eight values, each 0 to 32 bits, whose
+    /// first value starts at any bit of the first byte, signed or not, the value the reader yields
+    /// at any index `i` equals the bit-by-bit model's at `offset_bits + i * report_size_bits`, and
+    /// the reader then has `report_count - i - 1` values left. The harness starts the reader at the
+    /// chosen index, so the second fact is what carries it to every index from the first: each
+    /// step reads the value at its own index and moves to the next one.
+    #[kani::proof]
+    #[kani::unwind(10)]
+    fn every_later_value_is_the_value_read_bit_by_bit() {
+        let payload: [u8; 9] = kani::any();
+        let report_size_bits: u32 = kani::any();
+        kani::assume(report_size_bits <= MAXIMUM_VALUE_BITS);
+        let report_count: u32 = kani::any();
+        kani::assume((1..=8).contains(&report_count));
+        let offset_bits: u64 = kani::any();
+        kani::assume(offset_bits < 8);
+        kani::assume(offset_bits + u64::from(report_size_bits) * u64::from(report_count) <= 72);
+        let index: u32 = kani::any();
+        kani::assume(index < report_count);
+        let signed: bool = kani::any();
+        let field = ReportField {
+            kind: FieldKind::Input,
+            flags: 0,
+            report_id: None,
+            report_size_bits,
+            report_count,
+            logical_minimum: if signed { -1 } else { 0 },
+            logical_maximum: 1,
+            physical_minimum: 0,
+            physical_maximum: 0,
+            unit_exponent: 0,
+            unit: 0,
+            local_items: &[],
+            usage_page: 0,
+            usage_count: 0,
+        };
+        let location = ReportFieldLocation { field, offset_bits };
+        let mut values = location
+            .values(&payload)
+            .expect("the field ends inside nine bytes");
+        values.next = index;
+        let value = values
+            .next()
+            .expect("a value at every index below the count");
+        let expected = value_read_bit_by_bit(
+            &payload,
+            offset_bits + u64::from(index) * u64::from(report_size_bits),
+            report_size_bits,
+            signed,
+        );
+        assert!(
+            value == expected,
+            "the value read bit by bit at its own place"
+        );
+        assert!(
+            values.len() == (report_count - index - 1) as usize,
+            "one step to the next value"
+        );
+        // Not vacuous: a 32-bit second value, and a narrow value well inside a field.
+        kani::cover!(index == 1 && report_size_bits == 32);
+        kani::cover!(index >= 2 && report_size_bits == 5 && offset_bits == 7);
+        kani::cover!(signed && index == 7 && value < 0);
+    }
 }
