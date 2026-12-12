@@ -1,0 +1,18 @@
+Falsifies `universal_serial_bus_host::audio::verification::the_input_terminal_reader_is_total`.
+
+The defect: the version 1.0 input terminal reads its type from the byte of its ID.
+
+Expected to fail: the harness's "the terminal type" assertion. Kani 0.68.0 describes it with its placeholder for a message it cannot format, at the line of that assertion.
+
+diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
+--- a/src/audio/descriptor.rs
++++ b/src/audio/descriptor.rs
+@@ -294,7 +294,7 @@
+                 )?;
+                 Ok(Self {
+                     id: descriptor[3],
+-                    terminal_type: u16_at(descriptor, 4),
++                    terminal_type: u16_at(descriptor, 3),
+                     associated_terminal: descriptor[6],
+                     channels: descriptor[7],
+                     channel_configuration: u32::from(u16_at(descriptor, 8)),
