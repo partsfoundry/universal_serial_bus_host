@@ -35,6 +35,8 @@ pub const INTERFACE_DESCRIPTOR_BYTES: usize = 9;
 pub const ENDPOINT_DESCRIPTOR_BYTES: usize = 7;
 /// `bDescriptorType` of an interface association descriptor, which groups interfaces into one
 /// function (Interface Association Descriptor Engineering Change Notification (ECN) to USB 2.0).
+#[doc(alias = "IAD")]
+#[doc(alias = "INTERFACE_ASSOCIATION_DESCRIPTOR_TYPE")]
 pub const INTERFACE_ASSOCIATION: u8 = 0x0b;
 /// How many bytes an interface association descriptor holds (the ECN's layout).
 pub const INTERFACE_ASSOCIATION_DESCRIPTOR_BYTES: usize = 8;

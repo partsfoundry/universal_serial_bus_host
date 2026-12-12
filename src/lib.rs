@@ -2,6 +2,9 @@
 #![forbid(unsafe_code)]
 #![doc = include_str!("../README.md")]
 
+#[doc(alias = "uac")]
+#[doc(alias = "usb audio")]
+pub mod audio;
 #[doc(alias = "usb")]
 pub mod boot_keyboard;
 #[doc(alias = "usb")]

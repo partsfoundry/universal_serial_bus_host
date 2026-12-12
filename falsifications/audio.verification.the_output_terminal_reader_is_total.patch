@@ -1,0 +1,18 @@
+Falsifies `universal_serial_bus_host::audio::verification::the_output_terminal_reader_is_total`.
+
+The defect: the version 1.0 output terminal reads its source from the byte of its associated terminal.
+
+Expected to fail: the harness's "the source ID" assertion. Kani 0.68.0 describes it with its placeholder for a message it cannot format, at the line of that assertion.
+
+diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
+--- a/src/audio/descriptor.rs
++++ b/src/audio/descriptor.rs
+@@ -403,7 +403,7 @@
+                     id: descriptor[3],
+                     terminal_type: u16_at(descriptor, 4),
+                     associated_terminal: descriptor[6],
+-                    source: descriptor[7],
++                    source: descriptor[6],
+                     clock_source: None,
+                     controls: None,
+                 })
