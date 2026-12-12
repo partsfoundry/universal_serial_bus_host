@@ -298,19 +298,12 @@ split-transaction failure with its recovery.
 
 ## The reference integration
 
-`reference/xhci_qemu/` drives QEMU's Extensible Host Controller Interface (xHCI) controller through
-`Enumeration`, `find_hub`, `PortConnection` and `find_boot_keyboard`, with
-[docs/reference-integration.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md) for the run and the named hardware:
-
-```sh
-scripts/reference-integration
-```
-
-The published package keeps no controller dependency.
+`scripts/reference-integration` runs `reference/xhci_qemu/`, which drives QEMU's
+Extensible Host Controller Interface (xHCI); [details](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md).
 
 ## BUGS
 
-- The reference integration's limits are in [its document](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md#its-limits).
+- The reference integration has [limits](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md#its-limits).
 - Six device classes: the crate has the boot keyboard, boot mouse, hub, mass storage, human
   interface device and serial port modules and no other.
 - Enumeration reads the first configuration only, and choosing among several is the caller's. It
