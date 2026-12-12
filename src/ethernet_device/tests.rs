@@ -1,24 +1,24 @@
-//! The tests of the Ethernet module, over descriptors captured from two devices and the
-//! notifications and requests of ECM 1.2.
+//! The tests of the Ethernet module, over descriptors transcribed from two devices' `lsusb -v`
+//! listings and the notifications and requests of ECM 1.2.
 
 use super::*;
 use EthernetDeviceError::*;
 
-/// A Huawei E3372 long-term evolution (LTE) modem in its ECM mode, as a Linux host read its
-/// configuration: one
-/// communications interface of subclass 6, its three functional descriptors and its notification
-/// endpoint, the data interface with its bulk pair, and the modem's mass storage interface, which
-/// the match passes over. The capture is in `tests/fixtures/12d1-14dc/`.
+/// A Huawei E3372 long-term evolution (LTE) modem in its ECM mode, transcribed field by field from
+/// an `lsusb -v` listing and not read from a device: one communications interface of subclass 6,
+/// its three functional descriptors and its notification endpoint, the data interface with its bulk
+/// pair, and the modem's mass storage interface, which the match passes over. The transcription is
+/// in `tests/fixtures/transcribed/12d1-14dc/`.
 const HUAWEI_E3372_ECM: &[u8; 94] =
-    include_bytes!("../../tests/fixtures/12d1-14dc/configuration.bin");
+    include_bytes!("../../tests/fixtures/transcribed/12d1-14dc/configuration.bin");
 
-/// A Google Pixel 6a sharing its connection over NCM, as a Linux host read its configuration: an
-/// interface association, the communications interface of subclass 13 with its header, union,
-/// Ethernet networking and NCM functional descriptors, and a data interface whose alternate
-/// setting 0 has no endpoint and whose alternate setting 1 has the bulk pair. The capture is in
-/// `tests/fixtures/18d1-4eeb/`.
+/// A Google Pixel 6a sharing its connection over NCM, transcribed from an `lsusb -v` listing and
+/// not read from a device: an interface association, the communications interface of subclass 13
+/// with its header, union, Ethernet networking and NCM functional descriptors, and a data interface
+/// whose alternate setting 0 has no endpoint and whose alternate setting 1 has the bulk pair. The
+/// transcription is in `tests/fixtures/transcribed/18d1-4eeb/`.
 const GOOGLE_PIXEL_6A_NCM: &[u8; 94] =
-    include_bytes!("../../tests/fixtures/18d1-4eeb/configuration.bin");
+    include_bytes!("../../tests/fixtures/transcribed/18d1-4eeb/configuration.bin");
 
 /// QEMU's `usb-net` in its Ethernet control model configuration, whose data interface offers the
 /// bulk pair only at alternate setting 1.

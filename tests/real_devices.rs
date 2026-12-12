@@ -6,6 +6,10 @@
 //! `hub-descriptor.bin`, `report-descriptor-interface-<n>.bin` and `line-coding.bin` are what the
 //! device sent to a host built on this crate. `results.txt` is what the crate answered then. The
 //! `linux-` files are what Linux read from the same device on the same machine.
+//!
+//! `tests/fixtures/transcribed` is apart: descriptor sets rebuilt by hand from `lsusb -v` listings,
+//! which no host built on this crate read. They are extra tests, labelled as transcribed, and no
+//! test here counts them as a real device.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -23,21 +27,38 @@ use universal_serial_bus_host::human_interface_device::{
 };
 use universal_serial_bus_host::mass_storage::find_mass_storage;
 
-/// The number of fixture directories: ten devices the 2026-12-09 bench session met and two Ethernet
-/// functions read from `lsusb -v`. A directory removed from the fixtures fails the test instead of
-/// passing it with one device fewer.
-const DEVICES: usize = 12;
+/// The number of fixture directories: the ten devices the 2026-12-09 bench session met. A
+/// directory removed from the fixtures fails the test instead of passing it with one device fewer.
+const DEVICES: usize = 10;
 
-/// Every fixture directory, in name order.
-fn directories() -> Vec<PathBuf> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+/// The directory of descriptor sets transcribed from `lsusb -v` listings, not read from a device.
+const TRANSCRIBED: &str = "transcribed";
+
+/// The number of transcribed directories: two Ethernet functions.
+const TRANSCRIBED_DEVICES: usize = 2;
+
+/// Every directory in `tests/fixtures/<under>`, in name order, without the transcribed ones.
+fn directories_in(under: &str) -> Vec<PathBuf> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(under);
     let mut found: Vec<PathBuf> = fs::read_dir(&root)
-        .expect("tests/fixtures exists")
+        .unwrap_or_else(|error| panic!("{}: {error}", root.display()))
         .map(|entry| entry.expect("a readable entry").path())
-        .filter(|path| path.is_dir())
+        .filter(|path| path.is_dir() && !path.ends_with(TRANSCRIBED))
         .collect();
     found.sort();
     found
+}
+
+/// Every directory of a device a host built on this crate read, in name order.
+fn directories() -> Vec<PathBuf> {
+    directories_in("")
+}
+
+/// Every directory of a transcribed descriptor set, in name order.
+fn transcribed_directories() -> Vec<PathBuf> {
+    directories_in(TRANSCRIBED)
 }
 
 fn bytes(directory: &Path, name: &str) -> Vec<u8> {
@@ -186,7 +207,7 @@ fn every_configuration_walks_to_its_end() {
 #[test]
 #[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn each_class_module_accepted_a_real_device() {
-    let mut accepted = [0_usize; 7];
+    let mut accepted = [0_usize; 6];
     for directory in directories() {
         let configuration = bytes(&directory, "configuration.bin");
         accepted[0] += usize::from(find_boot_keyboard(&configuration).is_ok());
@@ -195,7 +216,6 @@ fn each_class_module_accepted_a_real_device() {
         accepted[3] += usize::from(find_human_interface_device(&configuration).is_ok());
         accepted[4] += usize::from(find_abstract_control_model(&configuration).is_ok());
         accepted[5] += usize::from(find_hub(&configuration).is_ok());
-        accepted[6] += usize::from(find_ethernet_device(&configuration).is_ok());
     }
     for (count, class) in accepted.iter().zip([
         "boot keyboard",
@@ -204,9 +224,51 @@ fn each_class_module_accepted_a_real_device() {
         "human interface device",
         "serial port",
         "hub",
-        "Ethernet function",
     ]) {
         assert!(*count > 0, "no fixture is a {class}");
+    }
+}
+
+/// The Ethernet descriptor sets transcribed from `lsusb -v` listings. They are extra tests and not
+/// real fixtures: no device was read, so they show only that the crate agrees with a reading of
+/// the listing. Each still gets the answer recorded in its `results.txt`, walks to its end, is
+/// named for the vendor and product it gives, and is an Ethernet function the match accepts.
+#[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
+fn each_transcribed_ethernet_function_gets_its_recorded_answer() {
+    let directories = transcribed_directories();
+    assert_eq!(directories.len(), TRANSCRIBED_DEVICES);
+    for directory in &directories {
+        let recorded: Vec<String> = text(directory, "results.txt")
+            .lines()
+            .map(str::to_owned)
+            .collect();
+        assert_eq!(answers(directory), recorded, "{}", directory.display());
+        let device =
+            DeviceDescriptor::parse(&bytes(directory, "device.bin")).expect("a device descriptor");
+        assert_eq!(
+            directory.file_name().and_then(|name| name.to_str()),
+            Some(format!("{:04x}-{:04x}", device.vendor(), device.product()).as_str())
+        );
+        let configuration = bytes(directory, "configuration.bin");
+        let walk = ConfigurationWalk::new(&configuration).expect("a configuration header");
+        assert_eq!(
+            usize::from(walk.header().total_length()),
+            configuration.len()
+        );
+        for descriptor in walk {
+            descriptor.expect("a descriptor of the configuration");
+        }
+        assert!(
+            find_ethernet_device(&configuration).is_ok(),
+            "{}",
+            directory.display()
+        );
+        assert!(
+            optional_bytes(directory, "linux-descriptors.bin").is_none(),
+            "{}: a transcription has no second reading",
+            directory.display()
+        );
     }
 }
 
@@ -235,9 +297,8 @@ fn the_probe_and_linux_read_the_same_bytes() {
             directory.display()
         );
     }
-    // The CH343 serial adapter was not attached during the Linux boot. The two Ethernet functions'
-    // bytes come from `lsusb -v` alone, so there is no second reading of them to compare.
-    assert_eq!(unread, ["12d1-14dc", "18d1-4eeb", "1a86-55d3"]);
+    // The CH343 serial adapter was not attached during the Linux boot.
+    assert_eq!(unread, ["1a86-55d3"]);
 }
 
 #[test]

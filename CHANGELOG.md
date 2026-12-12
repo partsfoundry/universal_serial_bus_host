@@ -38,8 +38,10 @@ sentence beside it.
   builds NCM's 16-bit transfer blocks. The reader takes a frame wherever the device placed it,
   before its datagram pointer as Linux's gadget sends or after it, and refuses one in the header or
   over a pointer. `build_transfer_block16` places the pointer and each frame where a `BlockLayout`,
-  the device's `GET_NTB_PARAMETERS` divisor, remainder and alignment, asks. Two captures, a Huawei
-  E3372 in ECM mode and a Google Pixel 6a in NCM mode, join `tests/fixtures`.
+  the device's `GET_NTB_PARAMETERS` divisor, remainder and alignment, asks. Two descriptor sets
+  transcribed from `lsusb -v` listings, a Huawei E3372 in ECM mode and a Google Pixel 6a in NCM
+  mode, join `tests/fixtures/transcribed` as extra tests labelled as transcribed; neither was read
+  from a device, and neither counts as a real fixture.
 - Seven Kani harnesses prove the Ethernet match, both notification parsers, the transfer header,
   the block reader, the overlap walk and the builder, each with a falsification patch, and the
   crate has forty-nine harnesses.

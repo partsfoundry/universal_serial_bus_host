@@ -324,8 +324,9 @@ module's find function accepted a real device, and the exchanges that followed c
 one under BUGS. `tests/fixtures` holds the descriptors with the Linux kernel's reading of the same
 devices, and `tests/real_devices.rs` runs them. The captured configuration of the USB 2.0 hub
 offers the multi-translator alternate setting, which `select_multiple_transaction_translators`
-chooses. Not shown: a device behind a USB 3 hub, `set_hub_depth` to a real hub, and a
-split-transaction failure with its recovery.
+chooses. Not shown: a device behind a USB 3 hub, `set_hub_depth` to a real hub, a
+split-transaction failure with its recovery, and a real Ethernet function: the two in
+`tests/fixtures/transcribed` were rebuilt from `lsusb -v` listings and are tested apart.
 
 ## The reference integration
 
