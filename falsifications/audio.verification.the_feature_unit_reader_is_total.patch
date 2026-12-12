@@ -1,0 +1,18 @@
+Falsifies `universal_serial_bus_host::audio::verification::the_feature_unit_reader_is_total`.
+
+The defect: the version 1.0 feature unit reports four-byte controls, which version 2.0 alone has.
+
+Expected to fail: the harness's "the control size each version lays out" assertion. Kani 0.68.0 describes it with its placeholder for a message it cannot format, at the line of that assertion.
+
+diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
+--- a/src/audio/descriptor.rs
++++ b/src/audio/descriptor.rs
+@@ -561,7 +561,7 @@
+                 Ok(Self {
+                     unit: descriptor[3],
+                     source: descriptor[4],
+-                    control_size_bytes: control_size,
++                    control_size_bytes: 4,
+                     controls,
+                     version,
+                 })

@@ -47,6 +47,14 @@ one (a serial number string descriptor on the bus) reads `<serial string descrip
 | `8087-0a2b` | an Intel Bluetooth adapter | refused by every find function, which is itself a recorded answer |
 | `c0f4-08f5` | a low speed boot keyboard with a second interface | `find_boot_keyboard`; `find_human_interface_device`; a 65-byte report descriptor |
 
+## Audio fixtures
+
+The microphone at `046d-0ab7` is a USB Audio Device Class version 1.0 function, and
+`tests/audio.rs` reads its configuration as one. `audio/` holds a version 2.0 device read from a
+published enumeration rather than this bench session; its README records the source. That
+directory does not match the `vid-pid` name of a bench device, so `tests/real_devices.rs` leaves it
+to `tests/audio.rs`.
+
 ## Where the probe and Linux differ
 
 A difference stays here with its reason. None is erased.

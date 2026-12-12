@@ -1,0 +1,19 @@
+Falsifies `universal_serial_bus_host::audio::verification::the_streaming_endpoint_reader_is_total`.
+
+The defect: the version 1.0 streaming endpoint reads its lock delay from its delay units byte.
+
+Expected to fail: the harness's "its delay" assertion. Kani 0.68.0 describes it with its placeholder for a message it cannot format, at the line of that assertion.
+
+diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
+index d1170cc..4c0fa3d 100644
+--- a/src/audio/descriptor.rs
++++ b/src/audio/descriptor.rs
+@@ -1223,7 +1223,7 @@ impl StreamingEndpointDescriptor {
+                     attributes: descriptor[3],
+                     controls: None,
+                     lock_delay_units: descriptor[4],
+-                    lock_delay: u16_at(descriptor, 5),
++                    lock_delay: u16_at(descriptor, 4),
+                 })
+             }
+             AudioVersion::Two => {

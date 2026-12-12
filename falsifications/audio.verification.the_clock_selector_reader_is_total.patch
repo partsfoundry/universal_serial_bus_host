@@ -1,0 +1,18 @@
+Falsifies `universal_serial_bus_host::audio::verification::the_clock_selector_reader_is_total`.
+
+The defect: the clock selector reads its clock ID from its subtype byte.
+
+Expected to fail: the harness's "its clock ID" assertion. Kani 0.68.0 describes it with its placeholder for a message it cannot format, at the line of that assertion.
+
+diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
+--- a/src/audio/descriptor.rs
++++ b/src/audio/descriptor.rs
+@@ -821,7 +821,7 @@
+             return Err(DescriptorError::NotThatDescriptor);
+         }
+         Ok(Self {
+-            clock: descriptor[3],
++            clock: descriptor[2],
+             sources: &descriptor[5..5 + pins],
+             controls: descriptor[5 + pins],
+         })

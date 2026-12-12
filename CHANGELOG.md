@@ -3,6 +3,21 @@
 Dates are UTC. One line per release, what changed and why, so a reader of the diff has the
 sentence beside it.
 
+## Unreleased
+
+- `audio`: a Universal Serial Bus (USB) audio function, from the USB Audio Device Class version 1.0 and 2.0. `find_audio_function`
+  matches the control interface and the streaming interfaces its header collects, or the function's
+  interface association, and returns its terminals, units and streaming alternate settings with
+  their formats and isochronous endpoints. Each class-specific descriptor has a parser, from the
+  control header to the clock selector. It builds the requests that set the sampling frequency
+  (three bytes to an endpoint in version 1.0, four to a clock source in version 2.0) and read and
+  set mute and volume. A unit or clock request is addressed to an `Entity`: its ID and its control
+  interface, in the high and low bytes of `wIndex`. Version 2.0 reads with `CUR` (0x01).
+- Twelve Kani harnesses prove the audio descriptor parsers and requests total, each with a
+  falsification patch, and a fourth fuzz target covers the class-specific descriptors. The fixtures
+  hold a version 1.0 microphone read from the device and a version 2.0 digital-to-analog converter
+  transcribed from a published enumeration.
+
 ## 0.1.0 (2026-12-10)
 
 - First release. The host side of Universal Serial Bus (USB) chapter 9 as pure computation, with

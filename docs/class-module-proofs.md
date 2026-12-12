@@ -1,10 +1,10 @@
 # The class modules' proofs
 
 [The chapter 9 page](chapter-9-proofs.md) lists the eleven proofs about chapter 9. These are the
-other twenty-five, about the class modules. Each holds for every input up to the bound it names. The boot keyboard's and the hub's
+other thirty-seven, about the class modules. Each holds for every input up to the bound it names. The boot keyboard's and the hub's
 are in `src/verification.rs`, the bulk-only transaction's in
-`src/mass_storage/transaction/verification.rs`, and each other later module's in a `verification`
-module at the end of its own file.
+`src/mass_storage/transaction/verification.rs`, the audio class's in `src/audio/verification.rs`,
+and each other later module's in a `verification` module at the end of its own file.
 
 Two are about the boot keyboard's interface match:
 
@@ -131,3 +131,41 @@ Three are about a serial port, in `src/communications_device.rs`:
   bytes with defined codes and writes them back unchanged.
 - `the_serial_state_reader_is_total_and_accepts_only_a_serial_state`: for up to 12 bytes, it
   accepts only a `SERIAL_STATE` notification with no reserved bit set.
+
+Twelve are about an audio function, in `src/audio/verification.rs`. The first eleven prove each descriptor
+parser total in both versions where the layouts differ, over a byte string of up to its bound:
+the control header, the input and output terminals, the feature, mixer and selector units, the
+clock source and selector, the streaming general descriptor, the audio format and the class-specific
+streaming endpoint. Each reads its fields from the bytes its specification lays them at, and each
+accepts only its own descriptor type, subtype and a length that holds it.
+
+- `the_audio_control_header_reader_is_total`: for up to 16 bytes, a version 1.0 collection fits its
+  descriptor, and a version 2.0 header reads its category and controls.
+- `the_input_terminal_reader_is_total` and `the_output_terminal_reader_is_total`: for up to 20 and
+  16 bytes, the type, ID, channels and clock source come from their fields.
+- `the_feature_unit_reader_is_total`: for up to 40 bytes, the control size each version lays out
+  divides the fields into whole channels.
+- `the_mixer_unit_reader_is_total`: for up to 40 bytes, the sources fit the descriptor and the
+  channel count and configuration come from their fields.
+- `the_selector_unit_reader_is_total` and `the_clock_selector_reader_is_total`: for up to 32
+  bytes, each source fits and the ID and controls come from their bytes.
+- `the_clock_source_reader_is_total`: for up to 12 bytes, the clock ID, attributes and controls
+  come from their bytes.
+- `the_streaming_general_reader_is_total`: for up to 20 bytes, the terminal link comes from its
+  byte and, in version 2.0, the format type, format bits and channels do too.
+- `the_audio_format_reader_is_total`: for up to 32 bytes, a version 1.0 Type I format carries each
+  discrete rate or a continuous range whose minimum does not exceed its maximum, and a version 2.0
+  format carries its subslot size and resolution.
+- `the_streaming_endpoint_reader_is_total`: for up to 12 bytes, the attributes, controls, delay
+  units and delay come from their bytes.
+
+The twelfth is about the requests:
+
+- `the_audio_requests_are_laid_out`: for every target, unit, channel, frequency and volume, the
+  version 1.0 sampling frequency request goes to an endpoint in three bytes, the version 2.0 one to a clock
+  source in four, and the mute and volume requests go to the feature unit with the channel in
+  `wValue` and the unit in `wIndex`, in one and two bytes.
+
+The audio function match is not proven here: a shape that reaches its streaming path is too slow
+for the proof budget, so the fixtures of `tests/audio.rs` and the
+`universal_serial_bus_host_audio` fuzz target reach it instead.
