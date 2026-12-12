@@ -1,8 +1,9 @@
 //! Find the QEMU Extensible Host Controller Interface (xHCI) controller and map its registers.
 //!
-//! A peripheral component interconnect (PCI) device a kernel driver holds is refused, so the run
-//! cannot take a controller another driver serves. A run against named hardware passes the device's
-//! address, and any controller with the xHCI class code is accepted.
+//! A run against named hardware passes the device's address. The device must have the xHCI class
+//! code (serial bus, Universal Serial Bus, xHCI programming interface), and anything else is
+//! refused before it is touched. A kernel driver that holds an accepted controller is unbound, and
+//! the run then takes the controller.
 
 use std::fs;
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -13,6 +14,10 @@ use crate::memory::Registers;
 /// The vendor and device identifiers of QEMU's `qemu-xhci` controller.
 const QEMU_VENDOR: u16 = 0x1b36;
 const QEMU_DEVICE: u16 = 0x000d;
+
+/// The class code of an xHCI controller: serial bus (0x0c), Universal Serial Bus (0x03), xHCI
+/// programming interface (0x30).
+const XHCI_CLASS: u32 = 0x000c_0330;
 
 /// A controller the driver can use, with its registers mapped.
 pub struct Controller {
@@ -40,6 +45,12 @@ pub fn find(device_name: Option<&str>) -> Result<Controller, String> {
             || read_hex(&path.join("device"))? != QEMU_DEVICE
         {
             continue;
+        }
+        let class = read_class(&path)?;
+        if class != XHCI_CLASS {
+            return Err(format!(
+                "{name} has class {class:#08x}, not the xHCI class {XHCI_CLASS:#08x}"
+            ));
         }
         if path.join("driver").exists() {
             unbind(&path, &name)?;
@@ -72,6 +83,13 @@ fn unbind(device: &Path, name: &str) -> Result<(), String> {
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     Err(format!("{name} stayed bound to a kernel driver"))
+}
+
+fn read_class(device: &Path) -> Result<u32, String> {
+    let path = device.join("class");
+    let text = fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+    u32::from_str_radix(text.trim().trim_start_matches("0x"), 16)
+        .map_err(|error| format!("{}: {error}", path.display()))
 }
 
 fn read_hex(path: &Path) -> Result<u16, String> {
