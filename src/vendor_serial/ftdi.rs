@@ -18,8 +18,12 @@
 //!   [`Serial::set_line_settings`] carries a break.
 //! - [`Status::parse`] reads the two status bytes and reports the lines.
 //!
-//! The requests are OpenBSD's `uftdi` in shape and the divisor arithmetic is AN232B-05's, written
-//! from the arithmetic and the published table and copying no driver text. The FT8U232AM of
+//! Each request names its port in `wIndex`: 0 on the single-port FT232B and FT232R, and 1 plus
+//! the interface number on every other part ([`Serial::port`]). The baud request's divisor bits
+//! above 15 go to `wIndex` bit 0 on port 0 and to bit 8 beside the port otherwise. This is how
+//! FreeBSD's `uftdi` (`uftdi_devtype_setup`, `uftdi_encode_baudrate`) and Linux's `ftdi_sio`
+//! (`change_speed`) build them. The divisor arithmetic is AN232B-05's, written from the
+//! arithmetic and the published table and copying no driver text. The FT8U232AM of
 //! release 0x0200 and older takes a different divisor encoding and is refused. The FT245 parallel
 //! first in, first out (FIFO) input shares the FT232's product id and interface shape, so `find`
 //! accepts one, and the requests it builds are the UART's rather than the FIFO's.
@@ -54,7 +58,7 @@ pub const MODEM_CONTROL: u8 = 0x01;
 #[doc(alias = "FTDI_SIO_SET_FLOW_CTRL")]
 pub const SET_FLOW_CONTROL: u8 = 0x02;
 /// The vendor request `FTDI_SIO_SET_BAUD_RATE` (`0x03`), which carries the divisor in `wValue` and
-/// the divisor's upper bits and the channel in `wIndex`.
+/// the divisor's high bits and the port in `wIndex`.
 #[doc(alias = "FTDI_SIO_SET_BAUD_RATE")]
 pub const SET_BAUD_RATE: u8 = 0x03;
 /// The vendor request `FTDI_SIO_SET_DATA` (`0x04`), which carries the data bits, parity and stop
@@ -207,7 +211,7 @@ pub enum FtdiError {
     /// The configuration has no vendor-specific interface with a bulk `IN` and a bulk `OUT`
     /// endpoint.
     NoSerialInterface,
-    /// The rate is 0 or above the chip's generator, so no divisor exists.
+    /// The rate is outside the range the chip's generator reaches, so no divisor exists.
     #[non_exhaustive]
     NoBaudRate {
         /// The rate asked for.
@@ -264,6 +268,7 @@ impl core::error::Error for FtdiError {}
 pub struct Serial {
     configuration: u8,
     interface: u8,
+    port: u8,
     bulk_in_endpoint: u8,
     bulk_in_maximum_packet_size_bytes: u16,
     bulk_out_endpoint: u8,
@@ -278,10 +283,18 @@ impl Serial {
         self.configuration
     }
 
-    /// The interface number, which the vendor requests carry as their channel.
+    /// The interface number, from which [`Serial::port`] follows.
     #[must_use]
     pub const fn interface(&self) -> u8 {
         self.interface
+    }
+
+    /// **The port the vendor requests name in `wIndex`'s low byte**: 0 on the single-port FT232B
+    /// and FT232R (releases 0x0400 and 0x0600), and 1 plus the interface number on every other
+    /// part, whose first port FTDI numbers 1 (FreeBSD's `FTDI_PIT_SIOA`).
+    #[must_use]
+    pub const fn port(&self) -> u8 {
+        self.port
     }
 
     /// The bulk `IN` endpoint's number and direction, with the reserved bits cleared.
@@ -319,7 +332,7 @@ impl Serial {
     ///
     /// # Errors
     ///
-    /// [`FtdiError::NoBaudRate`] for 0 or a rate above [`Chip::maximum_bits_per_second`].
+    /// [`FtdiError::NoBaudRate`] for a rate the generator does not reach, as [`divisor`] says.
     ///
     /// # Examples
     ///
@@ -335,8 +348,9 @@ impl Serial {
         divisor(self.chip, bits_per_second)
     }
 
-    /// **`FTDI_SIO_SET_BAUD_RATE`, on this adapter**: `wValue` holds the divisor's low word and
-    /// `wIndex` its upper bits and the channel (AN232B-05).
+    /// **`FTDI_SIO_SET_BAUD_RATE`, on this adapter**: `wValue` holds the divisor's low word. On
+    /// port 0, `wIndex` holds the divisor's [`BaudDivisor::high_bits`]; on any other port, it holds
+    /// them in its high byte and the port in its low byte.
     ///
     /// # Errors
     ///
@@ -362,7 +376,11 @@ impl Serial {
             request_type: vendor_request(),
             request: SET_BAUD_RATE,
             value: divisor.low_word(),
-            index: divisor.upper_byte() + u16::from(self.interface),
+            index: if self.port == 0 {
+                divisor.high_bits()
+            } else {
+                (divisor.high_bits() << 8) + u16::from(self.port)
+            },
             length: 0,
         })
     }
@@ -378,13 +396,13 @@ impl Serial {
             request_type: vendor_request(),
             request: SET_DATA,
             value,
-            index: u16::from(self.interface),
+            index: u16::from(self.port),
             length: 0,
         }
     }
 
     /// **`FTDI_SIO_SET_FLOW_CTRL`, on this adapter**: `wIndex` names the handshake in its high
-    /// byte and the channel in its low byte, and `wValue` carries the XON and XOFF characters for
+    /// byte and the port in its low byte, and `wValue` carries the XON and XOFF characters for
     /// an XON/XOFF handshake.
     pub fn set_flow_control(&self, flow_control: FlowControl) -> SetupPacket {
         let (value, handshake) = match flow_control {
@@ -399,7 +417,7 @@ impl Serial {
             request_type: vendor_request(),
             request: SET_FLOW_CONTROL,
             value,
-            index: handshake + u16::from(self.interface),
+            index: handshake + u16::from(self.port),
             length: 0,
         }
     }
@@ -426,19 +444,19 @@ impl Serial {
             request_type: vendor_request(),
             request: MODEM_CONTROL,
             value,
-            index: u16::from(self.interface),
+            index: u16::from(self.port),
             length: 0,
         }
     }
 
-    /// **`FTDI_SIO_RESET`, on this adapter**: the value 0 resets the channel's input and output,
+    /// **`FTDI_SIO_RESET`, on this adapter**: the value 0 resets the port's input and output,
     /// flow control and the two control lines.
     pub fn reset(&self) -> SetupPacket {
         SetupPacket {
             request_type: vendor_request(),
             request: RESET,
             value: 0,
-            index: u16::from(self.interface),
+            index: u16::from(self.port),
             length: 0,
         }
     }
@@ -454,7 +472,7 @@ impl Serial {
             ),
             request: GET_MODEM_STATUS,
             value: 0,
-            index: u16::from(self.interface),
+            index: u16::from(self.port),
             length: STATUS_BYTES as u16,
         }
     }
@@ -471,9 +489,10 @@ const fn vendor_request() -> RequestType {
 
 /// **The divisor a chip's baud generator takes**, in the packed form its request carries.
 ///
-/// The value holds the integer part and the fractional part in the chip's own encoding: AN232B-05
-/// calls the fractional part a sub-integer prescaler. The request puts bits 15:0 in `wValue` and
-/// whatever stands above bit 15 in `wIndex` bit 8, so a packed value may need 17 bits.
+/// The value holds the 14-bit integer part and the fractional part in the chip's own encoding:
+/// AN232B-05 calls the fractional part a sub-integer prescaler. Its code takes bits 16:14, and the
+/// 120 MHz generator adds bit 17, so a packed value needs 18 bits. The request puts bits 15:0 in
+/// `wValue` and the two above in `wIndex`, where [`Serial::set_baud_rate`] places them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BaudDivisor(u32);
 
@@ -490,10 +509,10 @@ impl BaudDivisor {
         self.0 as u16
     }
 
-    /// The bits above 16, moved to `wIndex` bit 8, which is where the request puts them.
+    /// Bits 17:16, moved down to bits 1:0. [`Serial::set_baud_rate`] puts them in `wIndex`.
     #[must_use]
-    pub const fn upper_byte(self) -> u16 {
-        ((self.0 >> 8) & 0xff00) as u16
+    pub const fn high_bits(self) -> u16 {
+        (self.0 >> 16) as u16
     }
 }
 
@@ -503,7 +522,7 @@ impl BaudDivisor {
 /// The 48 MHz generator divides 3,000,000 by the rate, in eighths, and packs the three bits into
 /// the chip's sub-integer prescaler. The 120 MHz generator divides 12,000,000 and adds bit 17 to
 /// turn off the divide by 2.5 that would otherwise halve the rate (AN232B-05). A rate below 1200 on
-/// the 120 MHz parts uses the 48 MHz arithmetic, as the driver these were written against does.
+/// the 120 MHz parts uses the 48 MHz arithmetic, as FreeBSD and Linux do.
 ///
 /// # Errors
 ///
@@ -515,7 +534,7 @@ impl BaudDivisor {
 /// use universal_serial_bus_host::vendor_serial::ftdi::{Chip, divisor};
 ///
 /// let low_speed = divisor(Chip::Ft232, 115_200).unwrap();
-/// assert_eq!((low_speed.low_word(), low_speed.upper_byte()), (0x001a, 0));
+/// assert_eq!((low_speed.low_word(), low_speed.high_bits()), (0x001a, 0));
 /// let high_speed = divisor(Chip::Ft232H, 115_200).unwrap();
 /// assert_eq!(high_speed.value(), 0x2_c068);
 /// ```
@@ -524,15 +543,19 @@ pub fn divisor(chip: Chip, bits_per_second: u32) -> Result<BaudDivisor, FtdiErro
         return Err(FtdiError::NoBaudRate { bits_per_second });
     }
     let speed = u64::from(bits_per_second);
-    match chip {
-        Chip::Ft232 => Ok(BaudDivisor(pack((48_000_000 + speed) / (2 * speed), false))),
-        Chip::Ft232H if bits_per_second < 1200 => {
-            Ok(BaudDivisor(pack((48_000_000 + speed) / (2 * speed), false)))
-        }
-        Chip::Ft232H => Ok(BaudDivisor(pack(
-            (960_000_000 + 5 * speed) / (10 * speed),
-            true,
-        ))),
+    let (divisor_eighths, high_speed) = match chip {
+        Chip::Ft232H if bits_per_second >= 1200 => ((960_000_000 + 5 * speed) / (10 * speed), true),
+        Chip::Ft232 | Chip::Ft232H => ((48_000_000 + speed) / (2 * speed), false),
+    };
+    Ok(BaudDivisor(pack(divisor_eighths, high_speed)))
+}
+
+/// **The port for `interface` on the part `device_release_binary_coded_decimal` names**, or `None`
+/// for interface 255 on a multi-port part, whose port would not fit a byte.
+const fn port_of(device_release_binary_coded_decimal: u16, interface: u8) -> Option<u8> {
+    match device_release_binary_coded_decimal {
+        0x0400 | 0x0600 => Some(0),
+        _ => interface.checked_add(1),
     }
 }
 
@@ -743,7 +766,8 @@ impl Status {
 /// [`FtdiError::NotFtdi`] for a vendor and product id this module does not drive,
 /// [`FtdiError::UnsupportedDeviceRelease`] for a release whose divisor encoding it does not know,
 /// [`FtdiError::Descriptor`] for what the walk refuses, and [`FtdiError::NoSerialInterface`] when
-/// no vendor interface holds a bulk pair.
+/// no vendor interface holds a bulk pair, or the one that does is interface 255 on a multi-port
+/// part, whose port would not fit `wIndex`'s low byte.
 ///
 /// # Examples
 ///
@@ -757,7 +781,7 @@ impl Status {
 ///     7, 5, 0x02, 2, 64, 0, 0, // endpoint 2 `OUT`, bulk
 /// ];
 /// let serial = find(0x0403, 0x6001, 0x0600, &configuration).unwrap();
-/// assert_eq!((serial.interface(), serial.chip()), (0, Chip::Ft232));
+/// assert_eq!((serial.interface(), serial.port(), serial.chip()), (0, 0, Chip::Ft232));
 /// assert_eq!((serial.bulk_in_endpoint(), serial.bulk_out_endpoint()), (0x81, 0x02));
 /// ```
 pub fn find(
@@ -777,9 +801,13 @@ pub fn find(
     let Some(found) = find_serial_interface(configuration)? else {
         return Err(FtdiError::NoSerialInterface);
     };
+    let Some(port) = port_of(device_release_binary_coded_decimal, found.interface()) else {
+        return Err(FtdiError::NoSerialInterface);
+    };
     Ok(Serial {
         configuration: found.configuration(),
         interface: found.interface(),
+        port,
         bulk_in_endpoint: found.bulk_in_endpoint(),
         bulk_in_maximum_packet_size_bytes: found.bulk_in_maximum_packet_size_bytes(),
         bulk_out_endpoint: found.bulk_out_endpoint(),
@@ -825,6 +853,7 @@ mod tests {
         let serial = find(0x0403, 0x6001, 0x0600, &SERIAL).unwrap();
         assert_eq!(serial.configuration(), 1);
         assert_eq!(serial.interface(), 0);
+        assert_eq!(serial.port(), 0);
         assert_eq!(serial.bulk_in_endpoint(), 0x81);
         assert_eq!(serial.bulk_in_maximum_packet_size_bytes(), 64);
         assert_eq!(serial.bulk_out_endpoint(), 0x02);
@@ -878,7 +907,10 @@ mod tests {
             7, 5, 0x03, 2, 64, 0, 0, //
         ];
         let serial = find(0x0403, 0x6010, 0x0700, &configuration).unwrap();
-        assert_eq!((serial.interface(), serial.chip()), (1, Chip::Ft232H));
+        assert_eq!(
+            (serial.interface(), serial.port(), serial.chip()),
+            (1, 2, Chip::Ft232H)
+        );
         assert_eq!(
             (serial.bulk_in_endpoint(), serial.bulk_out_endpoint()),
             (0x82, 0x03)
@@ -983,14 +1015,60 @@ mod tests {
     }
 
     #[test]
+    fn the_port_is_zero_only_on_the_single_port_forty_eight_megahertz_parts() {
+        for (product, release, port) in [
+            (0x6001, 0x0400, 0),
+            (0x6001, 0x0600, 0),
+            (0x6010, 0x0500, 1),
+            (0x6010, 0x0700, 1),
+            (0x6011, 0x0800, 1),
+            (0x6014, 0x0900, 1),
+            (0x6015, 0x1000, 1),
+        ] {
+            assert_eq!(
+                find(0x0403, product, release, &SERIAL).unwrap().port(),
+                port,
+                "{release:#06x}"
+            );
+        }
+        // Interface 255 on a multi-port part has no port that fits the byte.
+        let mut configuration = SERIAL;
+        configuration[11] = 255;
+        assert_eq!(
+            find(0x0403, 0x6010, 0x0700, &configuration),
+            Err(FtdiError::NoSerialInterface)
+        );
+        assert_eq!(
+            find(0x0403, 0x6001, 0x0600, &configuration).map(|serial| serial.port()),
+            Ok(0)
+        );
+    }
+
+    #[test]
+    fn the_baud_request_puts_bit_sixteen_where_the_part_reads_it() {
+        // 14,400 is 208 and 3/8, whose fraction code 4 sets divisor bit 16.
+        let single_port = find(0x0403, 0x6001, 0x0600, &SERIAL).unwrap();
+        assert_eq!(
+            single_port.set_baud_rate(14_400).unwrap().to_le_bytes(),
+            [0x40, 0x03, 0xd0, 0x00, 0x01, 0x00, 0, 0]
+        );
+        let two_port = find(0x0403, 0x6010, 0x0500, &SERIAL).unwrap();
+        assert_eq!(
+            two_port.set_baud_rate(14_400).unwrap().to_le_bytes(),
+            [0x40, 0x03, 0xd0, 0x00, 0x01, 0x01, 0, 0]
+        );
+    }
+
+    #[test]
     fn the_divisor_is_split_where_the_baud_request_puts_it() {
         let divisor = divisor(Chip::Ft232H, 115_200).unwrap();
         assert_eq!(divisor.low_word(), 0xc068);
-        assert_eq!(divisor.upper_byte(), 0x0200);
+        assert_eq!(divisor.high_bits(), 0b10);
+        // The FT232H's one interface is port 1, as Linux's `change_speed` sends it.
         let serial = find(0x0403, 0x6014, 0x0900, &SERIAL).unwrap();
         assert_eq!(
             serial.set_baud_rate(115_200).unwrap().to_le_bytes(),
-            [0x40, 0x03, 0x68, 0xc0, 0x00, 0x02, 0, 0]
+            [0x40, 0x03, 0x68, 0xc0, 0x01, 0x02, 0, 0]
         );
     }
 
@@ -1064,15 +1142,32 @@ mod tests {
             serial.get_modem_status().to_le_bytes(),
             [0xc0, 0x05, 0, 0, 0, 0, 2, 0]
         );
+        // Port 1, the first interface of a multi-port part, in every request.
         let serial = find(0x0403, 0x6010, 0x0700, &SERIAL).unwrap();
         assert_eq!(
             serial.set_flow_control(FlowControl::RtsCts).to_le_bytes(),
-            [0x40, 0x02, 0, 0, 0, 1, 0, 0]
+            [0x40, 0x02, 0, 0, 1, 1, 0, 0]
         );
-        // An interface in the same request word as the divisor's upper byte and the handshake.
-        let at_three = Serial {
+        assert_eq!(
+            serial.set_line_settings(&settings, false).to_le_bytes(),
+            [0x40, 0x04, 0x08, 0x00, 1, 0, 0, 0]
+        );
+        assert_eq!(
+            serial
+                .set_control_lines(ControlLines::default())
+                .to_le_bytes(),
+            [0x40, 0x01, 0x00, 0x03, 1, 0, 0, 0]
+        );
+        assert_eq!(serial.reset().to_le_bytes(), [0x40, 0x00, 0, 0, 1, 0, 0, 0]);
+        assert_eq!(
+            serial.get_modem_status().to_le_bytes(),
+            [0xc0, 0x05, 0, 0, 1, 0, 2, 0]
+        );
+        // A port in the same request word as the divisor's high bits and the handshake.
+        let at_four = Serial {
             configuration: 1,
             interface: 3,
+            port: 4,
             bulk_in_endpoint: 0x81,
             bulk_in_maximum_packet_size_bytes: 64,
             bulk_out_endpoint: 0x02,
@@ -1080,12 +1175,12 @@ mod tests {
             chip: Chip::Ft232,
         };
         assert_eq!(
-            at_three.set_baud_rate(14_400).unwrap().to_le_bytes(),
-            [0x40, 0x03, 0xd0, 0x00, 0x03, 0x01, 0, 0]
+            at_four.set_baud_rate(14_400).unwrap().to_le_bytes(),
+            [0x40, 0x03, 0xd0, 0x00, 0x04, 0x01, 0, 0]
         );
         assert_eq!(
-            at_three.set_flow_control(FlowControl::RtsCts).to_le_bytes(),
-            [0x40, 0x02, 0, 0, 0x03, 0x01, 0, 0]
+            at_four.set_flow_control(FlowControl::RtsCts).to_le_bytes(),
+            [0x40, 0x02, 0, 0, 0x04, 0x01, 0, 0]
         );
     }
 
@@ -1207,9 +1302,9 @@ mod verification {
 
     /// Falsification: replayable `falsifications/vendor_serial.ftdi.verification.the_baud_divisor_is_total_and_matches_an232b_zero_five.patch`
     /// **The divisor is total and matches AN232B-05's table**: for every rate and either chip, the
-    /// arithmetic never panics, refuses 0 and above the generator, and answers the published
-    /// divisor for each rate in the table. Every packed divisor keeps its fractional code in bits
-    /// 16:14 and, on the 120 MHz parts, bit 17.
+    /// arithmetic never panics, refuses 0 and above the generator, and
+    /// answers the published divisor for each rate in the table. Every packed divisor keeps its
+    /// fractional code in bits 16:14 and, on the 120 MHz parts, bit 17.
     #[kani::proof]
     fn the_baud_divisor_is_total_and_matches_an232b_zero_five() {
         let chip = if kani::any() {
@@ -1218,15 +1313,15 @@ mod verification {
             Chip::Ft232H
         };
         let bits_per_second: u32 = kani::any();
+        let reached = (1..=chip.maximum_bits_per_second()).contains(&bits_per_second);
         if let Ok(divisor) = divisor(chip, bits_per_second) {
-            assert!(bits_per_second != 0);
-            assert!(bits_per_second <= chip.maximum_bits_per_second());
+            assert!(reached, "only a rate the generator reaches");
             assert!(
                 divisor.value() & 0x8000_0000 == 0,
                 "no bit above the request's two words"
             );
         } else {
-            assert!(bits_per_second == 0 || bits_per_second > chip.maximum_bits_per_second());
+            assert!(!reached, "every rate the generator reaches");
         }
         for (rate, expected) in [
             (300u32, 0x2710u32),
@@ -1271,8 +1366,8 @@ mod verification {
     /// **The line settings and every request are laid out as AN232B-05 says**: for every settings
     /// value and both control lines, the data value keeps the data bits in bits 3:0, the parity in
     /// bits 10:8 and the stop bits in bits 13:11, and the break is bit 14. The baud request puts
-    /// the divisor's low word in `wValue` and its upper bits in `wIndex` bit 8 with the channel in
-    /// the low byte, and every request goes to the chip as a vendor request.
+    /// the divisor's low word in `wValue`. Its high bits go to `wIndex` bit 0 on port 0, and to bit
+    /// 8 beside the port on any other. Every request names the port in `wIndex`'s low byte.
     #[kani::proof]
     fn the_line_settings_and_requests_are_laid_out_as_an232b_zero_five() {
         let data_bits: u8 = kani::any();
@@ -1308,30 +1403,49 @@ mod verification {
         assert!(value >> 11 & 7 == expected_stop_bits, "the stop bits");
         assert!(value & 0x4000 == 0, "no break in the data value");
         assert!(value & 0x8000 == 0, "no reserved bit");
+        let port: u8 = kani::any();
+        let chip = if kani::any() {
+            Chip::Ft232
+        } else {
+            Chip::Ft232H
+        };
         let serial = Serial {
             configuration: 1,
             interface: 3,
+            port,
             bulk_in_endpoint: 0x81,
             bulk_in_maximum_packet_size_bytes: 64,
             bulk_out_endpoint: 0x02,
             bulk_out_maximum_packet_size_bytes: 64,
-            chip: Chip::Ft232H,
+            chip,
         };
         let packet = serial.set_line_settings(&settings, true);
         assert!(packet.value == value | 0x4000, "the break is bit 14");
-        assert!(packet.index == 3 && packet.length == 0);
-        let baud = serial.set_baud_rate(115_200).unwrap();
-        let divisor = divisor(Chip::Ft232H, 115_200).unwrap();
+        assert!(packet.index == u16::from(port) && packet.length == 0);
+        // 14,400 sets divisor bit 16 on the 48 MHz generator, and 115,200 bit 17 on the 120 MHz.
+        let rate = if chip == Chip::Ft232 { 14_400 } else { 115_200 };
+        let baud = serial.set_baud_rate(rate).unwrap();
+        let divisor = divisor(chip, rate).unwrap();
+        assert!(divisor.high_bits() != 0);
         assert!(baud.value == divisor.low_word());
-        assert!(baud.index == divisor.upper_byte() | 3);
+        if port == 0 {
+            assert!(baud.index == divisor.high_bits(), "the high bits at bit 0");
+        } else {
+            assert!(
+                baud.index == divisor.high_bits() << 8 | u16::from(port),
+                "the high bits at bit 8, the port below"
+            );
+        }
         let lines = serial.set_control_lines(crate::vendor_serial::ControlLines {
             data_terminal_ready: kani::any(),
             request_to_send: kani::any(),
         });
         assert!(lines.value & 0x0300 == 0x0300, "both lines are controlled");
         assert!(lines.value & !0x0303 == 0, "only the line and control bits");
-        assert!(serial.reset().value == 0);
-        assert!(serial.get_modem_status().length == 2);
+        assert!(lines.index == u16::from(port), "the port");
+        assert!(serial.reset().value == 0 && serial.reset().index == u16::from(port));
+        let status = serial.get_modem_status();
+        assert!(status.length == 2 && status.index == u16::from(port));
         kani::cover!(data_value(&settings) == u16::from(data_bits));
     }
 
@@ -1377,8 +1491,9 @@ mod verification {
     /// **The match is total and accepts only a bulk pair**: for every 32-byte configuration in one
     /// interface's shape with the vendor class fixed, and every prefix of it, `find` never panics.
     /// What it accepts is an interface at alternate setting 0 with a bulk `IN` and a bulk `OUT`
-    /// endpoint, each numbered above 0 with packets of at least a byte. A refused configuration is
-    /// refused as one of the walk's own refusals or as no interface.
+    /// endpoint, each numbered above 0 with packets of at least a byte, on port 0 for a
+    /// single-port part and port 1 plus the interface for a multi-port one. A refused
+    /// configuration is refused as one of the walk's own refusals or as no interface.
     #[kani::proof]
     #[kani::unwind(8)]
     fn the_match_is_total_and_accepts_only_a_bulk_pair() {
@@ -1391,10 +1506,24 @@ mod verification {
         bytes[14] = 0xff;
         let len: usize = kani::any();
         kani::assume(len <= bytes.len());
-        let found = find(0x0403, 0x6001, 0x0600, &bytes[..len]);
+        let single_port: bool = kani::any();
+        let (product, release) = if single_port {
+            (0x6001, 0x0600)
+        } else {
+            (0x6010, 0x0700)
+        };
+        let found = find(0x0403, product, release, &bytes[..len]);
         match &found {
             Ok(serial) => {
                 assert!(serial.interface() == bytes[11], "the interface number");
+                if single_port {
+                    assert!(serial.port() == 0, "port 0 on a single-port part");
+                } else {
+                    assert!(
+                        u16::from(serial.port()) == u16::from(bytes[11]) + 1,
+                        "port 1 for the first interface"
+                    );
+                }
                 assert!(serial.bulk_in_endpoint() & 0x80 != 0, "bulk IN");
                 assert!(serial.bulk_in_endpoint() & 0x0f != 0, "not endpoint zero");
                 assert!(serial.bulk_out_endpoint() & 0x80 == 0, "bulk OUT");
@@ -1430,6 +1559,7 @@ mod accessor_tests {
         let value = Serial {
             configuration: 3,
             interface: 4,
+            port: 6,
             bulk_in_endpoint: 0x85,
             bulk_in_maximum_packet_size_bytes: 512,
             bulk_out_endpoint: 0x05,
@@ -1438,6 +1568,7 @@ mod accessor_tests {
         };
         assert_eq!(value.configuration(), 3);
         assert_eq!(value.interface(), 4);
+        assert_eq!(value.port(), 6);
         assert_eq!(value.bulk_in_endpoint(), 0x85);
         assert_eq!(value.bulk_in_maximum_packet_size_bytes(), 512);
         assert_eq!(value.bulk_out_endpoint(), 0x05);
