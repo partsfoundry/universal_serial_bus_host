@@ -550,7 +550,7 @@ pub fn divisor(chip: Chip, bits_per_second: u32) -> Result<BaudDivisor, FtdiErro
         Chip::Ft232H if bits_per_second >= 1200 => ((960_000_000 + 5 * speed) / (10 * speed), true),
         Chip::Ft232 | Chip::Ft232H => ((48_000_000 + speed) / (2 * speed), false),
     };
-    if divisor_eighths >> 3 > MAXIMUM_DIVISOR_INTEGER {
+    if !integer_fits(divisor_eighths) {
         return Err(FtdiError::NoBaudRate { bits_per_second });
     }
     Ok(BaudDivisor(pack(divisor_eighths, high_speed)))
@@ -558,6 +558,13 @@ pub fn divisor(chip: Chip, bits_per_second: u32) -> Result<BaudDivisor, FtdiErro
 
 /// The largest integer part the divisor's 14 bits hold.
 const MAXIMUM_DIVISOR_INTEGER: u64 = 0x3fff;
+
+/// **Whether the integer part of `divisor_eighths` fits the divisor's 14 bits.** No whole rate
+/// lands on the boundary itself (183 bits per second needs 16,393, 184 needs 16,304), so the
+/// comparison is its own function and its test holds the boundary.
+const fn integer_fits(divisor_eighths: u64) -> bool {
+    divisor_eighths >> 3 <= MAXIMUM_DIVISOR_INTEGER
+}
 
 /// **The port for `interface` on the part `device_release_binary_coded_decimal` names**, or `None`
 /// for interface 255 on a multi-port part, whose port would not fit a byte.
@@ -1033,6 +1040,13 @@ mod tests {
             }
             assert_eq!(divisor(chip, 184).unwrap().value() & 0x3fff, 16_304);
         }
+    }
+
+    #[test]
+    fn the_largest_integer_part_fits_and_the_next_does_not() {
+        assert!(integer_fits(0));
+        assert!(integer_fits((MAXIMUM_DIVISOR_INTEGER << 3) | 7));
+        assert!(!integer_fits((MAXIMUM_DIVISOR_INTEGER + 1) << 3));
     }
 
     #[test]
