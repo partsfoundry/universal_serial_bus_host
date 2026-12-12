@@ -38,6 +38,17 @@ The report target feeds two eight-byte reports to the parser and, for each pair 
 the bound and the order for every pair, so this target checks that the parser's acceptance and the
 difference agree.
 
+## `universal_serial_bus_host_audio`
+
+An audio function's class-specific descriptors are a byte string the device chose, and the
+streaming interfaces of a real function are nested inside a configuration with terminals, units
+and several alternate settings. The target hands one string to every audio descriptor parser and to
+`find_audio_function`. It holds that every endpoint the match yields is isochronous, numbered above
+zero and carries packets of at least a byte, that a format's discrete rates tile its bytes, and
+that a feature unit's channel accessors stay within its controls. The Kani harnesses prove each
+parser total and the requests laid out; the match itself is reached here and by the fixtures, since
+a shape that covers its streaming path is too slow to prove.
+
 ## `universal_serial_bus_host_report_descriptor`
 
 A human interface device's report descriptor is a byte string the device chose, and the host

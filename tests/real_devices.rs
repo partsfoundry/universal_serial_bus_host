@@ -37,7 +37,23 @@ const TRANSCRIBED: &str = "transcribed";
 /// The number of transcribed directories: two Ethernet functions.
 const TRANSCRIBED_DEVICES: usize = 2;
 
-/// Every directory in `tests/fixtures/<under>`, in name order, without the transcribed ones.
+/// Whether a directory is named for a vendor and product in hexadecimal. The top-level fixtures
+/// directory also holds `audio` (walked by `tests/audio.rs`) and `transcribed`, which are not
+/// bench-session devices.
+fn is_device_directory(path: &Path) -> bool {
+    let name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default();
+    let (vendor, product) = name.split_once('-').unwrap_or_default();
+    vendor.len() == 4
+        && product.len() == 4
+        && vendor.bytes().all(|byte| byte.is_ascii_hexdigit())
+        && product.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+/// Every directory in `tests/fixtures/<under>`, in name order. Under the top level it keeps only
+/// device directories, which leaves out `audio` and `transcribed`.
 fn directories_in(under: &str) -> Vec<PathBuf> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures")
@@ -45,7 +61,8 @@ fn directories_in(under: &str) -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = fs::read_dir(&root)
         .unwrap_or_else(|error| panic!("{}: {error}", root.display()))
         .map(|entry| entry.expect("a readable entry").path())
-        .filter(|path| path.is_dir() && !path.ends_with(TRANSCRIBED))
+        .filter(|path| path.is_dir())
+        .filter(|path| !under.is_empty() || is_device_directory(path))
         .collect();
     found.sort();
     found
