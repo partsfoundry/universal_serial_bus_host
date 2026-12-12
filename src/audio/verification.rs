@@ -93,6 +93,7 @@ fn the_output_terminal_reader_is_total() {
 /// Falsification: replayable `falsifications/audio.verification.the_feature_unit_reader_is_total.patch`
 /// **The feature unit reader never panics, and accepts only controls that tile whole fields**:
 /// in version 1.0 a nonzero control size that divides the fields, and in version 2.0 fields of four bytes.
+/// Mute and volume are settable by one bit each in version 1.0 and by two set bits each in version 2.0.
 #[kani::proof]
 fn the_feature_unit_reader_is_total() {
     let bytes: [u8; 40] = kani::any();
@@ -120,6 +121,18 @@ fn the_feature_unit_reader_is_total() {
             if version == AudioVersion::Two {
                 assert!(size == 4, "four-byte fields");
             }
+            let channel: u8 = kani::any();
+            let (mute, volume) = match unit.channel_control(channel) {
+                None => (false, false),
+                Some(field) => match version {
+                    AudioVersion::One => (field[0] & 0x01 != 0, field[0] & 0x02 != 0),
+                    AudioVersion::Two => (field[0] & 0x03 == 0x03, field[0] & 0x0c == 0x0c),
+                },
+            };
+            assert!(
+                unit.supports_mute(channel) == mute && unit.supports_volume(channel) == volume,
+                "one bit per control in version 1.0, two set bits in version 2.0"
+            );
         }
     }
     kani::cover!(len >= 13);

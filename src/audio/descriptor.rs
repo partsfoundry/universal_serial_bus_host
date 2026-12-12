@@ -437,6 +437,7 @@ pub struct FeatureUnit<'a> {
     pub(super) source: u8,
     pub(super) control_size_bytes: u8,
     pub(super) controls: &'a [u8],
+    pub(super) version: AudioVersion,
 }
 
 impl<'a> FeatureUnit<'a> {
@@ -481,18 +482,41 @@ impl<'a> FeatureUnit<'a> {
         self.controls.get(start..end)
     }
 
-    /// Whether `channel` supports `MUTE_CONTROL`.
-    #[must_use]
-    pub fn supports_mute(&self, channel: u8) -> bool {
-        self.channel_control(channel)
-            .is_some_and(|control| control[0] & 0x01 != 0)
+    /// Whether the host can set control `number` (1 for mute, 2 for volume) of `channel`.
+    ///
+    /// Version 1.0 gives each control one bit, bit `number - 1`, set when the control is present;
+    /// a present control takes `SET_CUR`. Version 2.0 gives each control two bits, bits
+    /// `2 * number - 1` and `2 * number - 2`: 0b11 when the host can set it, 0b01 when it can only
+    /// read it, and 0b10 is not allowed (version 2.0 section 4.7.2.8). Only 0b11 counts, as OpenBSD's
+    /// `uaudio` keeps only the controls the host can program.
+    fn host_settable(&self, channel: u8, number: u32) -> bool {
+        let Some(control) = self.channel_control(channel) else {
+            return false;
+        };
+        let bitmap = u32::from_le_bytes([
+            control[0],
+            control.get(1).copied().unwrap_or(0),
+            control.get(2).copied().unwrap_or(0),
+            control.get(3).copied().unwrap_or(0),
+        ]);
+        match self.version {
+            AudioVersion::One => bitmap >> (number - 1) & 1 == 1,
+            AudioVersion::Two => bitmap >> (2 * (number - 1)) & 0b11 == 0b11,
+        }
     }
 
-    /// Whether `channel` supports `VOLUME_CONTROL`.
+    /// Whether the host can set `channel`'s `MUTE_CONTROL`: bit 0 in version 1.0, and bits 1:0
+    /// both set in version 2.0.
+    #[must_use]
+    pub fn supports_mute(&self, channel: u8) -> bool {
+        self.host_settable(channel, 1)
+    }
+
+    /// Whether the host can set `channel`'s `VOLUME_CONTROL`: bit 1 in version 1.0, and bits 3:2
+    /// both set in version 2.0.
     #[must_use]
     pub fn supports_volume(&self, channel: u8) -> bool {
-        self.channel_control(channel)
-            .is_some_and(|control| control[0] & 0x02 != 0)
+        self.host_settable(channel, 2)
     }
 
     /// Read a feature unit of `version`.
@@ -539,6 +563,7 @@ impl<'a> FeatureUnit<'a> {
                     source: descriptor[4],
                     control_size_bytes: control_size,
                     controls,
+                    version,
                 })
             }
             AudioVersion::Two => {
@@ -557,6 +582,7 @@ impl<'a> FeatureUnit<'a> {
                     source: descriptor[4],
                     control_size_bytes: 4,
                     controls,
+                    version,
                 })
             }
         }

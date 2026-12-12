@@ -488,6 +488,7 @@ fn the_feature_unit_accessors_answer_their_fields() {
         source: 17,
         control_size_bytes: 2,
         controls: &[1, 0, 2, 0, 3, 0],
+        version: AudioVersion::One,
     };
     assert_eq!(unit.unit(), 10);
     assert_eq!(unit.source(), 17);
@@ -495,4 +496,22 @@ fn the_feature_unit_accessors_answer_their_fields() {
     assert_eq!(unit.controls(), &[1, 0, 2, 0, 3, 0]);
     assert_eq!(unit.channels(), 2);
     assert_eq!(unit.channel_control(2), Some(&[3, 0][..]));
+}
+
+/// **A version 2.0 feature unit reads two bits per control**: mute in bits 1:0 and volume in bits
+/// 3:2, settable only at 0b11. Reading version 1.0's one bit per control would take a read-only
+/// mute (0b01) as settable and miss a settable volume (0b1100).
+#[test]
+fn a_version_two_feature_unit_reads_two_bits_per_control() {
+    // Master: mute settable, volume settable. Channel 1: mute read-only, volume settable.
+    // Channel 2: mute settable, volume read-only.
+    let bytes = [
+        18, 0x24, 6, 7, 5, 0x0f, 0, 0, 0, 0x0d, 0, 0, 0, 0x07, 0, 0, 0, 0,
+    ];
+    let unit = FeatureUnit::parse(&bytes, AudioVersion::Two).expect("a feature unit");
+    assert_eq!(unit.channels(), 2);
+    assert!(unit.supports_mute(0) && unit.supports_volume(0));
+    assert!(!unit.supports_mute(1) && unit.supports_volume(1));
+    assert!(unit.supports_mute(2) && !unit.supports_volume(2));
+    assert!(!unit.supports_mute(3) && !unit.supports_volume(3));
 }
