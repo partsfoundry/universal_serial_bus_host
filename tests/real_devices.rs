@@ -222,7 +222,8 @@ fn the_probe_and_linux_read_the_same_bytes() {
             directory.display()
         );
     }
-    // The CH343 serial adapter was not attached during the Linux boot, so it has no Linux bytes.
+    // The CH343 serial adapter was not attached during the Linux boot, so it has no Linux bytes
+    // yet. The count rises by one when the next session records its `linux-descriptors.bin`.
     assert_eq!(compared, DEVICES - 1);
 }
 
@@ -367,6 +368,100 @@ fn inquiry_answers_are_the_identity_linux_read() {
         assert_eq!(quoted, linux, "{}", directory.display());
     }
     assert_eq!(compared, 2);
+}
+
+/// The bits per second `stty -a` printed, the word after `speed`.
+fn stty_bits_per_second(description: &str) -> u32 {
+    let words: Vec<&str> = description.split_whitespace().collect();
+    let speed = words
+        .iter()
+        .position(|word| *word == "speed")
+        .unwrap_or_else(|| panic!("no speed in {description:?}"));
+    words[speed + 1].parse().expect("a decimal speed")
+}
+
+/// The data bits `stty -a` printed, one of `cs5`, `cs6`, `cs7` and `cs8`.
+fn stty_data_bits(description: &str) -> u8 {
+    for word in description.split_whitespace() {
+        if let Some(bits) = word.strip_prefix("cs") {
+            if let Ok(bits) = bits.parse() {
+                return bits;
+            }
+        }
+    }
+    panic!("no data bits in {description:?}");
+}
+
+/// The parity `stty -a` printed. `stty` has no spelling for mark or space parity, which no serial
+/// adapter here uses.
+fn stty_parity(description: &str) -> Parity {
+    let words: Vec<&str> = description.split_whitespace().collect();
+    if words.contains(&"-parenb") {
+        Parity::None
+    } else if !words.contains(&"parenb") {
+        panic!("no parity in {description:?}");
+    } else if words.contains(&"parodd") {
+        Parity::Odd
+    } else {
+        Parity::Even
+    }
+}
+
+/// The stop bits `stty -a` printed.
+fn stty_stop_bits(description: &str) -> StopBits {
+    let words: Vec<&str> = description.split_whitespace().collect();
+    if words.contains(&"-cstopb") {
+        StopBits::One
+    } else if words.contains(&"cstopb") {
+        StopBits::Two
+    } else {
+        panic!("no stop bits in {description:?}");
+    }
+}
+
+/// The line coding bytes that crossed the bus under Linux, checked against `stty` and the crate.
+/// Linux never reads the line coding from the device, so `stty -a` alone only shows Linux's own
+/// settings. The session therefore sets a coding that is not the 9600 8N1 default, and records
+/// three files: `linux-stty.txt` (the settings it asked for), `linux-set-line-coding.bin` (the
+/// seven data bytes of the `SET_LINE_CODING` that `usbmon` captured) and
+/// `linux-get-line-coding.bin` (the seven bytes `GET_LINE_CODING` returned after it, read with
+/// libusb while cdc-acm was unbound). The `stty` values must parse from the captured bytes, the
+/// crate must encode them to the same bytes, and the device must have kept them. The descriptors
+/// are compared by `the_probe_and_linux_read_the_same_bytes`, which reads `linux-descriptors.bin`
+/// once the session records it. The 2026-12-09 session moved the adapter back to the bench host
+/// before Linux booted, so none of these files exist yet.
+#[test]
+#[cfg_attr(
+    not(miri),
+    ignore = "waits on a Linux boot with the CH343 attached, which records the line coding bytes"
+)]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
+fn the_serial_adapters_line_coding_bytes_are_the_ones_linux_sent_and_read() {
+    let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/1a86-55d3");
+    let linux = text(&directory, "linux-stty.txt");
+    let sent = bytes(&directory, "linux-set-line-coding.bin");
+    let read_back = bytes(&directory, "linux-get-line-coding.bin");
+
+    // A default coding would pass whatever the device and the crate do.
+    let wanted = LineCoding::new(
+        stty_bits_per_second(&linux),
+        stty_stop_bits(&linux),
+        stty_parity(&linux),
+        stty_data_bits(&linux),
+    )
+    .expect("stty names a data bit count the specification defines");
+    assert_ne!(
+        wanted.to_le_bytes(),
+        [0x80, 0x25, 0x00, 0x00, 0x00, 0x00, 0x08],
+        "the session must set a coding other than 9600 8N1"
+    );
+
+    // The bytes Linux put on the bus parse to what stty says, and the crate encodes the same.
+    let parsed = LineCoding::parse(&sent).expect("seven captured bytes");
+    assert_eq!(parsed, wanted);
+    assert_eq!(wanted.to_le_bytes().as_slice(), sent.as_slice());
+    // The device kept what was set.
+    assert_eq!(read_back, sent);
 }
 
 #[test]
