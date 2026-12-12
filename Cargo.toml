@@ -3,7 +3,7 @@ name = "universal_serial_bus_host"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
-description = "The host side of USB chapter 9 as pure computation: descriptors, the configuration walk, setup packets, device states and enumeration of any device, with boot keyboard, boot mouse, hub, mass storage, human interface device and serial port class modules, proven total with Kani"
+description = "The host side of USB chapter 9 as pure computation: descriptors, the configuration walk, setup packets, device states and enumeration of any device, with boot keyboard, boot mouse, hub, mass storage, human interface device, serial port and Ethernet class modules, proven total with Kani"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/partsfoundry/universal_serial_bus_host"
 documentation = "https://docs.rs/universal_serial_bus_host"
@@ -17,6 +17,11 @@ categories = ["no-std", "embedded", "hardware-support"]
 # what a class adds (the boot keyboard's interface match, requests and eight-byte report). Every byte this crate parses came from a device a stranger plugged in,
 # so it is written to refuse rather than to trust, and it is the part of a driver the model
 # checker reaches.
+
+[package.metadata.kani]
+# `kani::stub` is unstable in Kani: the transfer block reader's proof stands in for the overlap walk
+# with what that walk's own proof establishes (src/ethernet_device/ntb16.rs).
+unstable = { stubbing = true }
 
 [lints.rust]
 # `cfg(kani)` is set by the Kani model checker, which proves this crate's harnesses.

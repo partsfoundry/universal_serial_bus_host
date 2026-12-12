@@ -1,0 +1,23 @@
+Falsifies `universal_serial_bus_host::ethernet_device.verification.the_ethernet_notifications_are_total_and_accept_only_their_own`.
+
+The defect: `NETWORK_CONNECTION` accepts every `wValue` above 1 and reads it as connected,
+where ECM 1.2 section 6.3.1 defines only 0 and 1.
+
+Expected to fail: the harness's `"a defined wValue"` assertion.
+
+diff --git a/src/ethernet_device.rs b/src/ethernet_device.rs
+--- a/src/ethernet_device.rs
++++ b/src/ethernet_device.rs
+@@ -829,11 +829,7 @@
+         if request_type != NOTIFICATION_REQUEST_TYPE || notification != NETWORK_CONNECTION {
+             return Err(NotificationError::NotThisNotification);
+         }
+-        let connected = match u16::from_le_bytes([value_0, value_1]) {
+-            0 => false,
+-            1 => true,
+-            _ => return Err(NotificationError::NotThisNotification),
+-        };
++        let connected = u16::from_le_bytes([value_0, value_1]) != 0;
+         Ok(NetworkConnection {
+             interface: u16::from_le_bytes([index_0, index_1]),
+             connected,

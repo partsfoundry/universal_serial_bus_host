@@ -18,9 +18,9 @@ jobs:
   proofs:
     uses: partsfoundry/crate-workflows/.github/workflows/proofs.yml@7409e7a8078b61ba431ea9aa7e59d3df2bd272c3
     with:
-      # The harnesses take about 23 minutes in one job, over its 20-minute budget, so they run in two
+      # The harnesses take about 45 minutes in one job, over its 20-minute budget, so they run in four
       # shards, balanced by `.github/kani-harness-seconds`.
-      kani-shards: 2
+      kani-shards: 4
       # A patch that applies only at a shifted line, or with fuzz, fails the form check and the loom
       # replay.
       exact-falsification-patches: true

@@ -2,7 +2,10 @@
 
 One directory for each device that a bench session on an Intel 200-series Platform Controller Hub
 (PCH) Extensible Host Controller Interface (xHCI) controller met on 2026-12-09 (UTC), named for the
-device's vendor and product in hexadecimal and never for the unit. The session ran
+device's vendor and product in hexadecimal and never for the unit. Two more directories hold
+Ethernet functions read from `lsusb -v` on other Linux hosts; their `device.bin` and
+`configuration.bin` are reconstructed field by field from that output, and nothing else read them.
+The session ran
 universal_serial_bus_host 0.1.0-pre.3, then booted a Linux live image on the same machine, in the
 same ports, to read the same devices a second way. `tests/real_devices.rs` walks every directory.
 
@@ -42,6 +45,8 @@ one (a serial number string descriptor on the bus) reads `<serial string descrip
 | `0781-556c` | SanDisk Ultra, a flash drive | `find_mass_storage`; see the difference below |
 | `0bda-0411` | a SuperSpeed hub | `find_hub` accepts it; `HubDescriptor::parse` refuses its descriptor as `SuperSpeedHub` |
 | `0bda-5411` | a USB 2.0 hub, five ports | `find_hub`; `HubDescriptor::parse`; the devices behind it enumerated through it |
+| `12d1-14dc` | a Huawei E3372 LTE modem in its ECM mode | `find_ethernet_device` (ECM); a data interface whose bulk pair shares alternate setting 0 |
+| `18d1-4eeb` | a Google Pixel 6a sharing its connection over NCM | `find_ethernet_device` (NCM); an interface association, an NCM functional descriptor and a pair at alternate setting 1 |
 | `1a86-55d3` | a CH343 serial adapter | `find_abstract_control_model`; the line coding read, set and read back unchanged |
 | `30fa-0400` | a low speed boot mouse | `find_boot_mouse`; `find_human_interface_device`; a 64-byte report descriptor |
 | `8087-0a2b` | an Intel Bluetooth adapter | refused by every find function, which is itself a recorded answer |
@@ -73,3 +78,7 @@ A difference stays here with its reason. None is erased.
   INQUIRY in any boot because the transport never started, so only Linux read its identity.
 - CH343 (`1a86-55d3`): it was not attached when Linux booted, so it has no `linux-` files and no
   comparison. The probe's bytes are its only reading.
+- The two Ethernet captures (`12d1-14dc`, `18d1-4eeb`) were not part of the 2026-12-09 session, so
+  their `results.txt` is what the crate answered after the module was added. Their bytes are
+  reconstructed from `lsusb -v`, the only reading, so they have no `linux-descriptors.bin` and no
+  comparison. A usbmon capture or sysfs `descriptors` file from either device would give one.

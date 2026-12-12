@@ -1,6 +1,6 @@
 # Seconds each harness of 20 seconds or more took: the hosted run at bd04ec6 for the older ones, and
-# a local run for the two bulk-only transaction harnesses. They balance the proof shards and prove
-# nothing; a harness without a line is short.
+# local runs for the bulk-only transaction, Ethernet and transfer block harnesses. They balance the
+# proof shards and prove nothing; a harness without a line is short.
 mass_storage::transaction::verification::every_action_is_one_the_transport_allows_at_that_point 208
 mass_storage::transaction::verification::the_transaction_is_total_and_done_within_the_maximum_actions 180
 verification::two_reports_produce_their_events_in_order 141
@@ -15,3 +15,8 @@ human_interface_device::verification::the_main_item_parser_is_total_and_accepts_
 verification::the_hub_match_is_total_and_accepts_only_an_interrupt_in 33
 verification::two_boot_keyboard_interfaces_are_matched_as_two 32
 human_interface_device::verification::the_human_interface_device_match_is_total_and_accepts_only_an_interrupt_in 31
+ethernet_device::verification::the_ecm_match_is_total_and_accepts_only_a_whole_function 345
+ethernet_device::verification::the_ncm_match_is_total_and_accepts_only_a_whole_function 356
+ethernet_device::ntb16::verification::the_ntb16_reader_is_total_and_accepts_only_inside_the_block 369
+ethernet_device::ntb16::verification::the_ntb16_builder_lays_out_a_block_the_reader_accepts 250
+ethernet_device::ntb16::verification::a_datagram_is_clear_of_every_pointer_in_the_chain 33

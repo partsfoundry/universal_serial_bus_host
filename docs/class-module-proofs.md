@@ -1,7 +1,7 @@
 # The class modules' proofs
 
 [The chapter 9 page](chapter-9-proofs.md) lists the eleven proofs about chapter 9. These are the
-other twenty-seven, about the class modules. Each holds for every input up to the bound it names.
+other thirty-four, about the class modules. Each holds for every input up to the bound it names.
 The boot keyboard's and the hub's are in `src/verification.rs`, the bulk-only transaction's in
 `src/mass_storage/transaction/verification.rs`, and each other later module's in a `verification`
 module at the end of its own file.
@@ -138,3 +138,37 @@ Three are about a serial port, in `src/communications_device.rs`:
   bytes with defined codes and writes them back unchanged.
 - `the_serial_state_reader_is_total_and_accepts_only_a_serial_state`: for up to 12 bytes, it
   accepts only a `SERIAL_STATE` notification with no reserved bit set.
+
+Three are about an Ethernet function, in `src/ethernet_device.rs`:
+
+- `the_ecm_match_is_total_and_accepts_only_a_whole_function`: for the 94-byte shape of the Huawei
+  E3372 in its Ethernet control model (ECM) mode, cut at every length, `find_ethernet_device` never panics. It accepts only
+  a communications interface of class 2, subclass 6, whose union names it and whose data interface
+  follows with a bulk `IN` and a bulk `OUT` endpoint in one alternate setting.
+- `the_ncm_match_is_total_and_accepts_only_a_whole_function`: the same contract over the 94-byte
+  shape of the Google Pixel 6a, whose interface association, network control model (NCM)
+  functional descriptor and data
+  interface alternate setting 1 its match must read.
+- `the_ethernet_notifications_are_total_and_accept_only_their_own`: for up to 16 bytes, each of
+  `NetworkConnection::parse` and `ConnectionSpeedChange::parse` accepts only its own notification,
+  with the value and length ECM 1.2 sets, and reads every field from its own byte.
+
+Four are about a 16-bit transfer block, in `src/ethernet_device/ntb16.rs`:
+
+- `the_ntb16_header_round_trips`: for every sequence number, block length and pointer offset, the
+  twelve bytes `Ntb16Header::to_le_bytes` writes parse back to the same header, and it refuses a
+  shorter string.
+- `the_ntb16_reader_is_total_and_accepts_only_inside_the_block`: for every 32-byte block, whose
+  signatures and one pointer the harness fixes at 12 or 16, and every prefix of one,
+  `Ntb16::parse` never panics. Every datagram it answers starts after the transfer header, stays
+  clear of its pointer, before it (as Linux's `f_ncm` lays a block out) or after, and ends inside
+  the block's own length. The walk that keeps a datagram clear of every pointer in the chain is
+  stubbed here with what the next harness proves of it, so this proof does not unwind it.
+- `a_datagram_is_clear_of_every_pointer_in_the_chain`: for every 48-byte block whose chain of one
+  or two datagram pointers the reader accepts, and every datagram after the transfer
+  header and inside the block, `clear_of_pointers` never panics and accepts the datagram exactly
+  when it shares no byte with any pointer in the chain.
+- `the_ntb16_builder_lays_out_a_block_the_reader_accepts`: `BlockLayout::new` accepts exactly the
+  divisors, remainders and pointer alignments NCM 1.0 allows. For every sequence number and layout
+  up to 16, `build_ntb16` never panics on a four-byte frame in a 64-byte buffer, and the block it
+  builds parses back with the same sequence number and the frame, each where the layout asks.

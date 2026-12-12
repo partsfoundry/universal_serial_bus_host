@@ -16,15 +16,17 @@ use universal_serial_bus_host::communications_device::{
     LineCoding, Parity, StopBits, find_abstract_control_model,
 };
 use universal_serial_bus_host::descriptor::{ConfigurationWalk, DeviceDescriptor};
+use universal_serial_bus_host::ethernet_device::find_ethernet_device;
 use universal_serial_bus_host::hub::{HubDescriptor, HubError, find_hub};
 use universal_serial_bus_host::human_interface_device::{
     find_human_interface_device, items, main_items,
 };
 use universal_serial_bus_host::mass_storage::find_mass_storage;
 
-/// The number of devices the 2026-12-09 bench session met. A directory removed from the fixtures
-/// fails the test instead of passing it with one device fewer.
-const DEVICES: usize = 10;
+/// The number of fixture directories: ten devices the 2026-12-09 bench session met and two Ethernet
+/// functions read from `lsusb -v`. A directory removed from the fixtures fails the test instead of
+/// passing it with one device fewer.
+const DEVICES: usize = 12;
 
 /// Every fixture directory, in name order.
 fn directories() -> Vec<PathBuf> {
@@ -82,6 +84,10 @@ fn answers(directory: &Path) -> Vec<String> {
     lines.push(answer(
         "find_abstract_control_model",
         find_abstract_control_model(&configuration),
+    ));
+    lines.push(answer(
+        "find_ethernet_device",
+        find_ethernet_device(&configuration),
     ));
     let hub = find_hub(&configuration);
     lines.push(answer("find_hub", hub));
@@ -180,7 +186,7 @@ fn every_configuration_walks_to_its_end() {
 #[test]
 #[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn each_class_module_accepted_a_real_device() {
-    let mut accepted = [0_usize; 6];
+    let mut accepted = [0_usize; 7];
     for directory in directories() {
         let configuration = bytes(&directory, "configuration.bin");
         accepted[0] += usize::from(find_boot_keyboard(&configuration).is_ok());
@@ -189,6 +195,7 @@ fn each_class_module_accepted_a_real_device() {
         accepted[3] += usize::from(find_human_interface_device(&configuration).is_ok());
         accepted[4] += usize::from(find_abstract_control_model(&configuration).is_ok());
         accepted[5] += usize::from(find_hub(&configuration).is_ok());
+        accepted[6] += usize::from(find_ethernet_device(&configuration).is_ok());
     }
     for (count, class) in accepted.iter().zip([
         "boot keyboard",
@@ -197,22 +204,28 @@ fn each_class_module_accepted_a_real_device() {
         "human interface device",
         "serial port",
         "hub",
+        "Ethernet function",
     ]) {
         assert!(*count > 0, "no fixture is a {class}");
     }
 }
 
 /// What Linux read from the same device is what the probe read, except where `README.md` records a
-/// difference.
+/// difference. Only the bench devices have two readings to compare.
 #[test]
 #[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn the_probe_and_linux_read_the_same_bytes() {
-    let mut compared = 0;
+    let mut unread = Vec::new();
     for directory in directories() {
         let Some(linux) = optional_bytes(&directory, "linux-descriptors.bin") else {
+            unread.extend(
+                directory
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .map(String::from),
+            );
             continue;
         };
-        compared += 1;
         let mut probe = bytes(&directory, "device.bin");
         probe.extend(bytes(&directory, "configuration.bin"));
         assert_eq!(
@@ -222,8 +235,9 @@ fn the_probe_and_linux_read_the_same_bytes() {
             directory.display()
         );
     }
-    // The CH343 serial adapter was not attached during the Linux boot, so it has no Linux bytes.
-    assert_eq!(compared, DEVICES - 1);
+    // The CH343 serial adapter was not attached during the Linux boot. The two Ethernet functions'
+    // bytes come from `lsusb -v` alone, so there is no second reading of them to compare.
+    assert_eq!(unread, ["12d1-14dc", "18d1-4eeb", "1a86-55d3"]);
 }
 
 #[test]

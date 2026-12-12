@@ -1,0 +1,7 @@
+configuration 0 find_boot_keyboard refused NoBootKeyboard
+configuration 0 find_boot_mouse refused NoBootMouse
+configuration 0 find_mass_storage ok MassStorage { configuration: 1, interface: 2, subclass: 6, bulk_in_endpoint: 132, bulk_in_maximum_packet_size_bytes: 512, bulk_out_endpoint: 4, bulk_out_maximum_packet_size_bytes: 512 }
+configuration 0 find_human_interface_device refused NoHumanInterfaceDevice
+configuration 0 find_abstract_control_model refused NoAbstractControlModel
+configuration 0 find_ethernet_device ok EthernetDevice { configuration: 1, model: EthernetControlModel, control_interface: 0, mac_address_string_index: 7, maximum_segment_size_bytes: 1514, ncm_version_binary_coded_decimal: None, ncm_network_capabilities: None, notification_endpoint: 131, notification_maximum_packet_size_bytes: 16, notification_interval: 5, data_interface: 1, data_alternate_setting: 0, bulk_in_endpoint: 130, bulk_in_maximum_packet_size_bytes: 512, bulk_out_endpoint: 2, bulk_out_maximum_packet_size_bytes: 512 }
+configuration 0 find_hub refused NoHub

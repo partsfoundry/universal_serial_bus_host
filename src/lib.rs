@@ -17,6 +17,11 @@ pub mod device_state;
 #[doc(alias = "usb")]
 pub mod enumeration;
 #[doc(alias = "usb")]
+#[doc(alias = "cdc")]
+#[doc(alias = "ecm")]
+#[doc(alias = "ncm")]
+pub mod ethernet_device;
+#[doc(alias = "usb")]
 pub mod hub;
 #[doc(alias = "hid")]
 pub mod human_interface_device;

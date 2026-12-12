@@ -97,6 +97,8 @@ Each device class is a module of its own:
   `AbstractControlModelError`. It builds the four class requests, reads and writes the line coding
   (`LineCoding`), and reads the `SERIAL_STATE` notification (`SerialState`), from smaller packets
   too (`SerialStateReassembler`).
+- `ethernet_device`, an Ethernet control model (ECM) or network control model (NCM) adapter,
+  with NCM's 16-bit transfer blocks (`ntb16`).
 
 ## EXAMPLES
 
@@ -209,13 +211,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## What is proven
 
-Thirty-eight [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
+Forty-five [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
 input up to its bound. Twenty are in `src/verification.rs`: nine about chapter 9, five about the
 boot keyboard and six about the hub. Two more about chapter 9, the device states, are in
 `src/device_state.rs`, and every other module has its harnesses in a `verification` module of its
 own. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the eleven about
 chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/class-module-proofs.md) the other
-twenty-seven.
+thirty-four.
 
 What lies outside the proofs is in [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md#what-lies-outside-the-proofs).
 
@@ -253,24 +255,21 @@ cargo kani --harness verification::the_header_parsers_are_total --exact   # one 
 patch -p1 --no-backup-if-mismatch < falsifications/verification.the_header_parsers_are_total.patch
 cargo kani --harness verification::the_header_parsers_are_total --exact   # now fails
 git checkout -- src
-cargo kani                                                                # all thirty-eight
+cargo kani                                                                # all forty-five
 ```
 
-All thirty-eight take about 35 to 40 minutes on one core of a Linux `x86_64` host and peak near 3.5
+All forty-five take about 45 to 50 minutes on one core of a Linux `x86_64` host and peak near 3.5
 gigabytes of memory, so cap them, as in `systemd-run --user --scope -p MemoryMax=8G cargo kani`.
 [docs/running-the-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/running-the-proofs.md) says how to read the warnings
 of a passing run.
 
 ### Fuzzing
 
-Three cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
+Four cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
 bound. `universal_serial_bus_host_configuration` feeds arbitrary bytes to the descriptor parsers,
-the configuration walk, the boot keyboard, boot mouse, hub, mass storage, human interface device
-and serial port matches, the hub descriptor and status parsers and the status change bitmap reader.
-`universal_serial_bus_host_boot_report_changes` feeds two arbitrary reports to the report parser
-and `changes`, and `universal_serial_bus_host_report_descriptor` feeds an arbitrary report
-descriptor to the item reader and the main item parser. They need cargo-fuzz and a nightly
-toolchain. From the repository root:
+the configuration walk, every class match and the hub parsers. `..._boot_report_changes` reaches
+the report parser and `changes`, `..._report_descriptor` the item reader and main item parser, and
+`..._ntb16` the block reader. From the repository root:
 
 ```sh
 rustup toolchain install nightly --profile minimal
@@ -278,7 +277,7 @@ cargo install --locked cargo-fuzz
 cargo +nightly fuzz run universal_serial_bus_host_configuration -- -max_total_time=60
 ```
 
-`cargo +nightly fuzz list` names all three targets; run each the same way. The first run spends
+`cargo +nightly fuzz list` names all four targets; run each the same way. The first run spends
 about 20 seconds compiling, and each target starts from an empty corpus.
 
 Without `-max_total_time` a target runs until it finds a crash or you stop it. Inputs go in
@@ -298,8 +297,8 @@ split-transaction failure with its recovery.
 
 ## BUGS
 
-- Six device classes: the crate has the boot keyboard, boot mouse, hub, mass storage, human
-  interface device and serial port modules and no other.
+- Seven device classes: boot keyboard, boot mouse, hub, mass storage, human interface device,
+  serial port and Ethernet, and no other.
 - Enumeration reads the first configuration only, and choosing among several is the caller's. It
   checks the configuration's length and header but does not walk the descriptors beneath it, so
   a defect there reaches the class module that walks it. A `find_` function stops at its match,
@@ -366,13 +365,15 @@ split-transaction failure with its recovery.
   knows.
 - The transport, not the commands: the crate runs a command's transaction and reads no SCSI. A
   port reset after a failed recovery is the caller's.
+- Ethernet: one function, control at alternate setting 0, one pointer per built
+  block; no NCM command, `SET_INTERFACE`, split notification or `GET_NTB_PARAMETERS`.
 
 The references are the USB 2.0 and 3.2 specifications for the descriptors and requests, and the HID
 1.11 specification and Usage Tables 1.5 for the boot keyboard, the boot mouse and any human
 interface device. The hub module follows chapter 11 of USB 2.0, and its unit tests replay a session
 captured from QEMU's `usb-hub`. Mass storage follows the Mass Storage Class Specification Overview
 1.4 and Bulk-Only Transport 1.0. The serial port follows CDC 1.2 and its subclass specification for
-public switched telephone network (PSTN) devices 1.2.
+public switched telephone network (PSTN) devices 1.2, and the Ethernet module ECM 1.2 and NCM 1.0.
 
 ## How it differs from embassy-usb and crab-usb
 

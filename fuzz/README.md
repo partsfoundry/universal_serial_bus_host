@@ -47,3 +47,13 @@ ended, that a parse without a refusal closes every collection it opens and keeps
 on nesting, and that each field's usages count what they yield and `nth` lands where single steps
 do. The Kani harnesses prove the same up to 8 bytes; a real descriptor is 50 bytes to a few
 kilobytes long, which is what the fuzzer adds.
+
+## `universal_serial_bus_host_ntb16`
+
+A network control model device packs its Ethernet frames into a transfer block whose header and
+datagram pointers are bytes it chose. The target hands one string to the transfer header parser and
+the block reader, then hands the reader the same string with `wBlockLength` set to its length, so
+that every input reaches the datagram pointers and not only those whose block length fits. It
+holds that every datagram an accepted block answers lies after the header, inside the block and
+clear of every datagram pointer, and names its own bytes, and that no input panics. The Kani harnesses prove the reader total up to 32 bytes in one shape; a
+real block is as long as the device's maximum transfer, which is what the fuzzer adds.
