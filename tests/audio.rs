@@ -1,4 +1,4 @@
-//! The two real audio functions in `tests/fixtures`, one per version of the class.
+//! The two audio functions in `tests/fixtures`, one per version of the class.
 //!
 //! `tests/fixtures/README.md` describes the bench session's ten devices, named by vendor and
 //! product. The microphone of that set is a version 1.0 function, and its configuration is read from its
@@ -77,7 +77,7 @@ fn the_uac1_microphone_is_a_whole_audio_function() {
 
 #[test]
 #[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
-fn the_uac2_speaker_is_a_whole_audio_function() {
+fn the_uac2_converter_is_a_whole_audio_function() {
     let configuration = fs::read(audio_directory().join("152a-85dd/configuration.bin"))
         .expect("the version 2.0 configuration");
     let function = find_audio_function(&configuration).expect("a version 2.0 audio function");

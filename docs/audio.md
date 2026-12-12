@@ -71,8 +71,9 @@ interface association, treats every later streaming interface of the same versio
 
 ## Fixtures
 
-`tests/audio.rs` reads two real functions. A Logitech microphone of the 2026-12-09 bench session
-is the version 1.0 fixture, at `tests/fixtures/046d-0ab7`. A Thesycon M500 digital-to-analog
-converter is the version 2.0 fixture, at `tests/fixtures/audio/152a-85dd`; the fixture's README
-records the published enumeration the bytes come from. The `universal_serial_bus_host_audio` fuzz
+`tests/audio.rs` reads two functions. A Logitech microphone, read from the device in the
+2026-12-09 bench session, is the version 1.0 fixture, at `tests/fixtures/046d-0ab7`. A Thesycon
+M500 digital-to-analog converter, transcribed from a published enumeration, is the version 2.0
+fixture, at `tests/fixtures/audio/152a-85dd`; the fixture's README names the source. It holds no
+feature unit or mixer, so those parsers meet version 2.0 bytes only in unit tests. The `universal_serial_bus_host_audio` fuzz
 target covers both versions and the function match.

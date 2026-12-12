@@ -15,7 +15,8 @@ sentence beside it.
   bytes of `wIndex`. Version 2.0 reads with `CUR` (0x01).
 - Twelve Kani harnesses prove the audio descriptor parsers and requests total, each with a
   falsification patch, and a fourth fuzz target covers the class-specific descriptors. The fixtures
-  hold a real version 1.0 microphone and a real version 2.0 speaker.
+  hold a version 1.0 microphone read from the device and a version 2.0 digital-to-analog converter
+  transcribed from a published enumeration.
 
 ## 0.1.0 (2026-12-10)
 

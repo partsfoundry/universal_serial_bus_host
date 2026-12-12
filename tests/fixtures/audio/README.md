@@ -1,7 +1,8 @@
 # Audio fixtures
 
-Two real audio functions, one per version of the USB Audio Device Class. `tests/audio.rs` reads
-each and checks what `find_audio_function` answers.
+Two audio functions, one per version of the USB Audio Device Class: one read from a device, one
+transcribed from a published enumeration. `tests/audio.rs` reads each and checks what
+`find_audio_function` answers.
 
 ## UAC 1: a Logitech microphone, `046d:0ab7`
 
