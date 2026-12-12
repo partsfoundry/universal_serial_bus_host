@@ -100,7 +100,8 @@ or a status reply of up to 14 bytes the solver chooses.
   `IN` and a clear of bulk `OUT` in that order, then the end. A passed or failed outcome comes only right after a status reply, with
   a residue within the length.
 
-Eight are about any human interface device, in `src/human_interface_device.rs`:
+Eight are about any human interface device: seven in `src/human_interface_device.rs`, and the last,
+about the values in a report, in `src/human_interface_device/report_values.rs`:
 
 - `the_human_interface_device_match_is_total_and_accepts_only_an_interrupt_in`: for every
   34-byte configuration laid out as a configuration, an interface, a class descriptor and an

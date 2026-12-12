@@ -1,4 +1,4 @@
-Falsifies `universal_serial_bus_host::human_interface_device::verification::each_value_is_the_value_read_bit_by_bit`.
+Falsifies `universal_serial_bus_host::human_interface_device::report_values::verification::each_value_is_the_value_read_bit_by_bit`.
 
 The defect: the reader takes `size.div_ceil(8)` bytes, as if every value started at bit 0 of its
 byte, so a value that starts inside a byte and crosses into one more loses its top bits.
