@@ -529,6 +529,27 @@ fn the_parameters_reply_answers_its_limits_and_layouts() {
 }
 
 #[test]
+fn the_parameters_reply_reads_each_format_bit_and_every_byte_of_a_size() {
+    let mut both = PARAMETERS;
+    both[2] = 3;
+    // 0x0102_0304 bytes in and 0x0506_0708 out, every byte of each size distinct.
+    both[4..8].copy_from_slice(&[4, 3, 2, 1]);
+    both[16..20].copy_from_slice(&[8, 7, 6, 5]);
+    let parameters = TransferBlockParameters::parse(&both).unwrap();
+    assert!(parameters.supports_transfer_block16() && parameters.supports_transfer_block32());
+    assert_eq!(parameters.in_maximum_block_size_bytes(), 0x0102_0304);
+    assert_eq!(parameters.out_maximum_block_size_bytes(), 0x0506_0708);
+    let mut only_32 = PARAMETERS;
+    only_32[2] = 2;
+    let parameters = TransferBlockParameters::parse(&only_32).unwrap();
+    assert!(!parameters.supports_transfer_block16() && parameters.supports_transfer_block32());
+    let mut neither = PARAMETERS;
+    neither[2] = 0;
+    let parameters = TransferBlockParameters::parse(&neither).unwrap();
+    assert!(!parameters.supports_transfer_block16() && !parameters.supports_transfer_block32());
+}
+
+#[test]
 fn the_parameters_reply_refuses_other_lengths_and_unusable_layouts() {
     assert_eq!(
         TransferBlockParameters::parse(&PARAMETERS[..27]),
