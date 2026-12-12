@@ -10,8 +10,9 @@ same ports, to read the same devices a second way. Three more directories hold t
 
 ## Files
 
-- `device.bin`, `configuration.bin`: the device descriptor and the first configuration, as the
-  crate's enumeration plan read them. A device with more than one configuration also has
+- `device.bin`, `configuration.bin`: the device descriptor and the first configuration. For the
+  ten devices of 2026-12-09 these are what the crate's enumeration plan read; the three later
+  directories were read another way, which their section below names. A device with more than one configuration also has
   `configuration-1.bin` and so on, in the order the device sends them.
 - `bos.bin`: the binary object store the device answered to `GET_DESCRIPTOR` of its BOS.
 - `hub-descriptor.bin`: the class descriptor a hub returned.
@@ -50,7 +51,7 @@ one (a serial number string descriptor on the bus) reads `<serial string descrip
 | `30fa-0400` | a low speed boot mouse | `find_boot_mouse`; `find_human_interface_device`; a 64-byte report descriptor |
 | `8087-0a2b` | an Intel Bluetooth adapter | refused by every find function, which is itself a recorded answer |
 | `c0f4-08f5` | a low speed boot keyboard with a second interface | `find_boot_keyboard`; `find_human_interface_device`; a 65-byte report descriptor |
-| `46f4-0001` | QEMU's `usb-tablet` at `SuperSpeed` | two endpoint companions read and paired; `BosDescriptor` and both typed capabilities |
+| `46f4-0001` | QEMU's `usb-storage` at `SuperSpeed` | two endpoint companions read and paired; `BosDescriptor` and both typed capabilities |
 | `0525-a4a2` | QEMU's `usb-net`, two configurations | every configuration read at its own index; the two configuration headers differ |
 | `1d6b-0102` | the Linux Foundation webcam gadget | an interface association groups interfaces 0 and 1; a three-interface composite configuration |
 
@@ -87,17 +88,17 @@ These three were captured on 2026-12-11 (UTC), after the 0.1.0 release, for the 
 2026-12-09 session did not meet: either configuration beyond the first, an interface association,
 a `SuperSpeed` endpoint companion and a BOS.
 
-- `46f4-0001` is QEMU 10.2.1's `usb-tablet` on a `qemu-xhci` controller, as Linux read its
-  `descriptors` and `bos_descriptors` sysfs files. It is a `SuperSpeed` mass-storage descriptor
-  shape with two bulk endpoints and a companion after each, and its BOS holds a USB 2.0 extension
-  and a `SuperSpeed` capability.
+- `46f4-0001` is QEMU 10.2.1's `usb-storage` (`hw/usb/dev-storage.c` gives it vendor 0x46f4 and
+  product 0x0001) on a `qemu-xhci` controller, as Linux read its `descriptors` and
+  `bos_descriptors` sysfs files. It has two bulk endpoints and a companion after each, and its BOS
+  holds a USB 2.0 extension and a `SuperSpeed` capability.
 - `0525-a4a2` is QEMU 10.2.1's `usb-net`, whose device descriptor counts two configurations. The
-  test drives an enumeration plan at index 0 and at index 1 and requires each header from its own
-  bytes.
-- `1d6b-0102` is the Linux Foundation webcam gadget (`f_uvc`), a real UVC and HID composite device.
-  Its descriptor dump is the one in the UVC extension-unit sample, and its configuration is the
-  `Data (HexDump)` of that configuration, 1518 bytes, beginning with an interface association for
-  interfaces 0 and 1. Windows read its HID interface's descriptors but its report descriptor
+  capture did not record how its bytes were read (issue #98). The test drives an enumeration plan for index 0
+  and reads index 1 from the device it ends in, and requires each header from its own bytes.
+- `1d6b-0102` is a Linux webcam gadget (`f_uvc`), a UVC and HID composite device. The bytes were
+  copied from a published Windows descriptor dump, whose configuration `Data (HexDump)` is 1518
+  bytes beginning with an interface association for interfaces 0 and 1. The capture did not record
+  where that dump is published, so its source cannot be checked here; issue #98 tracks recording it or replacing the capture. Windows read its HID interface's descriptors but its report descriptor
   answered `ERROR_GEN_FAILURE`, so this directory has no report descriptor and `results.txt`
   records that find answer without the report lines.
 

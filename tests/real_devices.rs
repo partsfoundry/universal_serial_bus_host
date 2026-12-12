@@ -453,8 +453,9 @@ fn fixture(name: &str) -> PathBuf {
 }
 
 /// **The `SuperSpeed` endpoint companion descriptors a real device sent are paired with their
-/// endpoints.** The QEMU tablet's config has a companion after each of its two bulk endpoints, and
-/// the Lexar flash drive's has one after each of its two, each reading the burst it was sent with.
+/// endpoints.** QEMU's `usb-storage` configuration has a companion after each of its two bulk
+/// endpoints, and the Lexar flash drive's has one after each of its two, each reading the burst it
+/// was sent with.
 #[test]
 #[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn a_superspeed_companion_is_paired_with_the_endpoint_before_it() {
