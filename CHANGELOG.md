@@ -5,6 +5,10 @@ sentence beside it.
 
 ## Unreleased
 
+- `reference/xhci_qemu/`: a runnable reference integration with a real host controller. It drives
+  QEMU's Extensible Host Controller Interface (xHCI) controller through the enumeration plan, the
+  hub port plan and the boot keyboard module, and `scripts/reference-integration` runs it in
+  continuous integration. The adapter crate keeps the controller dependency; the published package keeps none.
 - `hub` builds the transaction translator's requests. `clear_transaction_translator_buffer` clears the buffer of one
   bulk or control endpoint after a split transaction failed, with Universal Serial Bus (USB) 2.0
   Table 11-18's fields.

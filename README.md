@@ -296,8 +296,14 @@ offers the multi-translator alternate setting, which `select_multiple_transactio
 chooses. Not shown: a device behind a USB 3 hub, `set_hub_depth` to a real hub, and a
 split-transaction failure with its recovery.
 
+## The reference integration
+
+`scripts/reference-integration` runs `reference/xhci_qemu/`, which drives QEMU's
+Extensible Host Controller Interface (xHCI); [details](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md).
+
 ## BUGS
 
+- The reference integration has [limits](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md#its-limits).
 - Six device classes: the crate has the boot keyboard, boot mouse, hub, mass storage, human
   interface device and serial port modules and no other.
 - Enumeration reads the first configuration only, and choosing among several is the caller's. It
