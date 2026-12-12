@@ -132,7 +132,7 @@ Three are about a serial port, in `src/communications_device.rs`:
 - `the_serial_state_reader_is_total_and_accepts_only_a_serial_state`: for up to 12 bytes, it
   accepts only a `SERIAL_STATE` notification with no reserved bit set.
 
-Twelve are about an audio function, in `src/audio.rs`. The first eleven prove each descriptor
+Twelve are about an audio function, in `src/audio/verification.rs`. The first eleven prove each descriptor
 parser total in both versions where the layouts differ, over a byte string of up to its bound:
 the control header, the input and output terminals, the feature, mixer and selector units, the
 clock source and selector, the streaming general descriptor, the audio format and the class-specific

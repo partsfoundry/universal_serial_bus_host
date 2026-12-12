@@ -97,9 +97,8 @@ Each device class is a module of its own:
   `AbstractControlModelError`. It builds the four class requests, reads and writes the line coding
   (`LineCoding`), and reads the `SERIAL_STATE` notification (`SerialState`), from smaller packets
   too (`SerialStateReassembler`).
-- `audio`, a USB audio function: its control and streaming interfaces, terminals, units, formats,
-  isochronous endpoints (`find_audio_function`), sampling frequency, mute and volume requests, and
-  a parser for each class-specific descriptor. Refusals are `AudioFunctionError`;
+- `audio`, a USB audio function (`find_audio_function`), its class-specific descriptors, and its
+  sampling frequency, mute and volume requests. Refusals are `AudioFunctionError`;
   [docs/audio.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/audio.md).
 
 ## EXAMPLES
@@ -273,8 +272,8 @@ the configuration walk, the boot keyboard, boot mouse, hub, mass storage, human 
 and serial port matches, the hub descriptor and status parsers and the status change bitmap reader.
 `universal_serial_bus_host_boot_report_changes` feeds two arbitrary reports to the report parser
 and `changes`; `universal_serial_bus_host_report_descriptor` feeds an arbitrary report descriptor
-to the item reader and the main item parser; and `universal_serial_bus_host_audio` feeds one string
-to every audio descriptor parser and to `find_audio_function`. They need cargo-fuzz and a nightly
+to the item reader and the main item parser; and `universal_serial_bus_host_audio` feeds the audio
+parsers and `find_audio_function`. They need cargo-fuzz and a nightly
 toolchain. From the repository root:
 
 ```sh
@@ -344,11 +343,12 @@ devices, and `tests/real_devices.rs` runs them. Not shown: a device behind a USB
   `boot_mouse::BootReport` reads the three bytes the boot protocol promises. A wheel, and buttons
   past the third, are the device's own bytes and bits, which the caller reads from the buffer
   itself.
-- `GET_MAX_LUN` sent straight after `SET_CONFIGURATION` got no answer in 5 seconds from the Ultra
-  flash drive (`0781:556c`) in each of five boots; Linux waits 1.027 seconds and the drive answers
-  in 119 microseconds. A host should wait as Linux does before a storage device's first class
-  request; the crate keeps no time. Whether the drive ignores an early request or the transfer
-  fails is not established.
+- `GET_MAX_LUN` sent straight after `SET_CONFIGURATION` got no answer in 5 seconds from one
+  device, the Ultra flash drive (`0781:556c`), in each of five boots. Linux sends it 1.027 seconds
+  after `SET_CONFIGURATION`, as its `usb_storage` driver waits one second, and the drive answers in
+  119 microseconds. A host should wait as Linux does before it sends a storage device its first
+  class request; the crate keeps no time. No run has waited, so whether the drive ignores an early
+  request or the host's control transfer fails on it is not established.
 - Bulk-only transport only: `find_mass_storage` finds an interface of class 8 and protocol 0x50
   at alternate setting 0. A device that offers only the USB Attached SCSI protocol, or the older
   control, bulk and interrupt transport, is refused as `MassStorageError::NoBulkOnlyInterface`.
@@ -364,8 +364,8 @@ devices, and `tests/real_devices.rs` runs them. Not shown: a device behind a USB
   interface. It refuses network functions and vendor serial chips. Of the notifications, it reads
   only `SERIAL_STATE`, and refuses one that sets a reserved bit, where Linux reads the bits it
   knows.
-- Audio descriptors, not audio: `find_audio_function` selects no alternate setting and reads no
-  sample. The 2.0 version takes its rates from the clock source; only a 1.0 Type I format's rates are read.
+- Audio descriptors, not audio: the module selects no alternate setting, reads no sample, and
+  reads Type I (PCM) formats only.
   [docs/audio.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/audio.md)
   has the bounds.
 - The transport, not the commands: the crate runs a command's transaction and reads no SCSI. A
