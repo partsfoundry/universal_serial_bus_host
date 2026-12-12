@@ -1,0 +1,26 @@
+#!/bin/sh
+# Run the reference integration under QEMU's Extensible Host Controller Interface (xHCI)
+# controller. The example builds a one-file initial file system from itself and starts QEMU; this
+# script only finds a Linux kernel image the current user can read.
+set -eu
+
+crate_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$crate_dir"
+
+kernel=${XHCI_QEMU_KERNEL:-}
+if [ -z "$kernel" ]; then
+	for candidate in /boot/vmlinuz /boot/vmlinuz-*; do
+		if [ -r "$candidate" ]; then
+			kernel=$candidate
+			break
+		fi
+	done
+fi
+if [ -z "$kernel" ] || [ ! -r "$kernel" ]; then
+	echo "reference-integration: set XHCI_QEMU_KERNEL to a readable Linux kernel image" >&2
+	exit 1
+fi
+
+XHCI_QEMU_KERNEL=$kernel RUSTFLAGS="-C target-feature=+crt-static" \
+	cargo run --release --manifest-path reference/xhci_qemu/Cargo.toml \
+	--target x86_64-unknown-linux-gnu -- --qemu

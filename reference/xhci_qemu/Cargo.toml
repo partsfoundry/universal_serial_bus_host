@@ -1,0 +1,25 @@
+[package]
+name = "xhci_qemu"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+description = "A runnable reference integration between universal_serial_bus_host and an Extensible Host Controller Interface controller"
+license = "MIT OR Apache-2.0"
+
+# The adapter crate, not the published crate: its dependency on the controller arithmetic stays
+# here, and the package that `universal_serial_bus_host` publishes never sees it.
+[dependencies]
+universal_serial_bus_host = { path = "../.." }
+extensible_host_controller_interface = { version = "0.1.0-pre.8", git = "https://github.com/partsfoundry/extensible_host_controller_interface", rev = "9a5245d55d7f575256b02f0576fd745a77e89a62" }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+missing_docs = "warn"
+
+[lints.clippy]
+cast_ptr_alignment = "warn"
+ptr_as_ptr = "warn"
+semicolon_if_nothing_returned = "warn"
+manual_let_else = "warn"
+doc_markdown = "warn"
