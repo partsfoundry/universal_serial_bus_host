@@ -10,7 +10,7 @@ diff --git a/src/vendor_serial/ftdi.rs b/src/vendor_serial/ftdi.rs
 index 6c9a879..f1302e7 100644
 --- a/src/vendor_serial/ftdi.rs
 +++ b/src/vendor_serial/ftdi.rs
-@@ -716,7 +716,7 @@ impl Status {
+@@ -716,7 +716,7 @@
      /// Whether clear to send was asserted.
      #[must_use]
      pub const fn has_clear_to_send(&self) -> bool {

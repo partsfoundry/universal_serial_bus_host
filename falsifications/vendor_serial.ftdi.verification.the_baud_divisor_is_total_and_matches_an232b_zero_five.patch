@@ -10,7 +10,7 @@ diff --git a/src/vendor_serial/ftdi.rs b/src/vendor_serial/ftdi.rs
 index 6c9a879..4b10d31 100644
 --- a/src/vendor_serial/ftdi.rs
 +++ b/src/vendor_serial/ftdi.rs
-@@ -548,7 +548,7 @@ pub fn divisor(chip: Chip, bits_per_second: u32) -> Result<BaudDivisor, FtdiErro
+@@ -548,7 +548,7 @@
      let speed = u64::from(bits_per_second);
      let (divisor_eighths, high_speed) = match chip {
          Chip::Ft232H if bits_per_second >= 1200 => ((960_000_000 + 5 * speed) / (10 * speed), true),
