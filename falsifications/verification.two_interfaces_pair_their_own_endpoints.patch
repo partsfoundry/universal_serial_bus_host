@@ -8,17 +8,17 @@ a second interface.
 Expected to fail: the harness's "each in its place, from its own bytes" assertion.
 
 diff --git a/src/descriptor.rs b/src/descriptor.rs
-index b3aae1d..e1effb0 100644
+index effb393..b5684b1 100644
 --- a/src/descriptor.rs
 +++ b/src/descriptor.rs
-@@ -1204,7 +1204,9 @@
-         Some(Ok(match (descriptor[1], self.interface) {
-             (INTERFACE, _) => {
+@@ -1596,7 +1596,9 @@ impl<'a> Iterator for ConfigurationWalk<'a> {
+         Some(Ok(match (descriptor[1], self.interface, self.endpoint) {
+             (INTERFACE, _, _) => {
                  let interface = InterfaceDescriptor::from_layout(descriptor);
 -                self.interface = Some(interface);
 +                if self.interface.is_none() {
 +                    self.interface = Some(interface);
 +                }
+                 self.endpoint = None;
                  WalkedDescriptor::Interface(interface)
              }
-             (ENDPOINT, Some(interface)) => WalkedDescriptor::Endpoint {

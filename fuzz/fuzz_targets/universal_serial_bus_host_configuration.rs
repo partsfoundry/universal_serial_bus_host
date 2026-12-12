@@ -21,9 +21,10 @@ use universal_serial_bus_host::communications_device::{
     MAXIMUM_SERIAL_PROTOCOL, find_abstract_control_model,
 };
 use universal_serial_bus_host::descriptor::{
-    ConfigurationHeader, ConfigurationWalk, DeviceDescriptor, EndpointDescriptor,
-    InterfaceDescriptor, Speed, WalkedDescriptor, control_maximum_packet_size_bytes,
-    control_packet_size_code,
+    BosDescriptor, ConfigurationHeader, ConfigurationWalk, DeviceDescriptor, EndpointDescriptor,
+    InterfaceAssociationDescriptor, InterfaceDescriptor, Speed,
+    SuperSpeedEndpointCompanionDescriptor, WalkedDescriptor, control_maximum_packet_size_bytes,
+    control_packet_size_code, interfaces_in_association,
 };
 use universal_serial_bus_host::hub::{
     HubDescriptor, HubStatus, PortStatus, StatusChange, find_hub,
@@ -43,8 +44,15 @@ fuzz_target!(|data: &[u8]| {
     let _ = ConfigurationHeader::parse(data);
     let _ = InterfaceDescriptor::parse(data);
     let _ = EndpointDescriptor::parse(data);
+    let _ = InterfaceAssociationDescriptor::parse(data);
+    let _ = SuperSpeedEndpointCompanionDescriptor::parse(data);
     let _ = PortStatus::parse(data);
     let _ = HubStatus::parse(data);
+    if let Ok(bos) = BosDescriptor::parse(data) {
+        for capability in bos.capabilities() {
+            let _ = capability;
+        }
+    }
     hub(data);
 
     walk(data);
@@ -72,6 +80,17 @@ fn walk(configuration: &[u8]) {
                 } => {
                     assert_eq!(last, Some(interface));
                     assert_eq!(endpoint.number_and_direction() & 0x70, 0);
+                }
+                WalkedDescriptor::InterfaceAssociation(association) => {
+                    if let Ok(grouped) = interfaces_in_association(configuration, &association) {
+                        for interface in grouped.map_while(Result::ok) {
+                            assert!(
+                                association
+                                    .interfaces()
+                                    .any(|number| number == interface.number())
+                            );
+                        }
+                    }
                 }
                 _ => {}
             }

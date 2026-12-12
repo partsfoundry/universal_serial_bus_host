@@ -33,6 +33,29 @@ pub const INTERFACE_DESCRIPTOR_BYTES: usize = 9;
 /// How many bytes an endpoint descriptor holds (Table 9-13). USB 3 appends a companion descriptor rather
 /// than lengthening this one, so 7 holds at every speed.
 pub const ENDPOINT_DESCRIPTOR_BYTES: usize = 7;
+/// `bDescriptorType` of an interface association descriptor, which groups interfaces into one
+/// function (Interface Association Descriptor Engineering Change Notification (ECN) to USB 2.0).
+pub const INTERFACE_ASSOCIATION: u8 = 0x0b;
+/// How many bytes an interface association descriptor holds (the ECN's layout).
+pub const INTERFACE_ASSOCIATION_DESCRIPTOR_BYTES: usize = 8;
+/// `bDescriptorType` of a `SuperSpeed` endpoint companion descriptor (USB 3.2 section 9.6.7).
+pub const SUPERSPEED_ENDPOINT_COMPANION: u8 = 0x30;
+/// How many bytes a `SuperSpeed` endpoint companion descriptor holds (USB 3.2 section 9.6.7).
+pub const SUPERSPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES: usize = 6;
+
+mod association;
+mod bos;
+
+pub use association::{
+    AssociationInterfaces, InterfaceAssociationDescriptor, InterfaceNumbers,
+    SuperSpeedEndpointCompanionDescriptor, interfaces_in_association,
+};
+pub use bos::{
+    BOS, BOS_HEADER_BYTES, BosDescriptor, BosError, DEVICE_CAPABILITY,
+    DEVICE_CAPABILITY_DESCRIPTOR_BYTES, DeviceCapabilities, DeviceCapability, SUPERSPEED,
+    SUPERSPEED_CAPABILITY_BYTES, SuperSpeedCapability, USB_2_0_EXTENSION,
+    USB_2_0_EXTENSION_CAPABILITY_BYTES, Usb20ExtensionCapability,
+};
 
 /// **Why a descriptor was refused.** Each names the fact a person at the bench needs, because "the
 /// device does not work" is the report a driver would otherwise produce for all of them.
@@ -49,7 +72,8 @@ pub enum DescriptorError {
     /// shorter than that type's fixed layout, or, for a string descriptor, an odd length.
     NotThatDescriptor,
     /// A descriptor inside a configuration has a length of zero or one, runs past
-    /// `wTotalLength`, is an interface or endpoint descriptor too short for its layout, or is a
+    /// `wTotalLength`, is an interface, endpoint, interface association or endpoint companion
+    /// descriptor too short for its layout, or is a
     /// lone byte left before `wTotalLength` with no room for a type. A configuration header whose
     /// own `bLength` runs past `wTotalLength` is malformed at offset 0. `offset` is the byte offset
     /// of the bad descriptor, for the bench transcript.
@@ -956,7 +980,8 @@ impl EndpointDescriptor {
 /// that holds fewer is refused before the walk begins, and bytes past `wTotalLength` are never
 /// read. Every descriptor it yields holds at least its own two bytes of length and type, and an
 /// interface or endpoint descriptor holds at least its fixed layout. A descriptor that breaks that
-/// (a length of 0 or 1, one that runs past `wTotalLength`, an interface or endpoint too short for
+/// (a length of 0 or 1, one that runs past `wTotalLength`, an interface, endpoint, interface
+/// association or endpoint companion too short for
 /// its layout, or a lone byte before `wTotalLength`) is yielded as [`DescriptorError::Malformed`]
 /// with its offset, and the walk ends there. The walk ends quietly only when the last descriptor
 /// ends exactly at `wTotalLength`.
@@ -1081,6 +1106,8 @@ impl<'a> Iterator for Descriptors<'a> {
         let layout = match configuration[at + 1] {
             INTERFACE => INTERFACE_DESCRIPTOR_BYTES,
             ENDPOINT => ENDPOINT_DESCRIPTOR_BYTES,
+            INTERFACE_ASSOCIATION => INTERFACE_ASSOCIATION_DESCRIPTOR_BYTES,
+            SUPERSPEED_ENDPOINT_COMPANION => SUPERSPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES,
             _ => 2,
         };
         if len < layout {
@@ -1110,10 +1137,28 @@ pub enum WalkedDescriptor<'a> {
         /// The endpoint itself.
         endpoint_descriptor: EndpointDescriptor,
     },
+    /// An interface association descriptor: the interfaces that follow it, in its number range,
+    /// belong to the function it names. [`interfaces_in_association`] reads those interfaces.
+    InterfaceAssociation(InterfaceAssociationDescriptor),
+    /// A `SuperSpeed` endpoint companion descriptor, with the endpoint it describes: the
+    /// endpoint descriptor immediately before it. A companion that does not immediately follow an
+    /// endpoint descriptor (one before any endpoint, a second companion, or one after a class
+    /// descriptor) belongs to no endpoint, and comes to [`WalkedDescriptor::Other`] like every
+    /// unread descriptor. This is Linux's reading (`usb_parse_ss_endpoint_companion` looks only
+    /// at the descriptor directly after the endpoint). FreeBSD's `usb_ed_comp_foreach` is looser:
+    /// it skips class-specific descriptors and takes the first companion before the next endpoint
+    /// or interface. A caller that wants FreeBSD's reading can pair an `Other` companion with the
+    /// last endpoint itself.
+    #[non_exhaustive]
+    EndpointCompanion {
+        /// The endpoint the companion describes.
+        endpoint_descriptor: EndpointDescriptor,
+        /// The companion itself.
+        companion_descriptor: SuperSpeedEndpointCompanionDescriptor,
+    },
     /// Any other descriptor, its bytes whole, length and type included: a class descriptor (a
-    /// human interface device's, a hub's), a vendor descriptor, an interface association, a
-    /// `SuperSpeed` endpoint companion. An endpoint descriptor before the first interface belongs
-    /// to no interface, and comes here too.
+    /// human interface device's, a hub's), or a vendor descriptor. An endpoint descriptor before
+    /// the first interface belongs to no interface, and comes here too.
     Other(&'a [u8]),
 }
 
@@ -1128,6 +1173,8 @@ pub struct ConfigurationWalk<'a> {
     descriptors: Descriptors<'a>,
     /// The last interface descriptor the walk read, which owns the endpoints that follow it.
     interface: Option<InterfaceDescriptor>,
+    /// The last endpoint descriptor the walk read, which a companion that follows it describes.
+    endpoint: Option<EndpointDescriptor>,
 }
 
 impl<'a> ConfigurationWalk<'a> {
@@ -1173,6 +1220,7 @@ impl<'a> ConfigurationWalk<'a> {
         Ok(ConfigurationWalk {
             descriptors: Descriptors::new(configuration)?,
             interface: None,
+            endpoint: None,
         })
     }
 
@@ -1203,18 +1251,46 @@ impl<'a> Iterator for ConfigurationWalk<'a> {
             Ok(descriptor) => descriptor,
             Err(refusal) => return Some(Err(refusal)),
         };
-        // `Descriptors` yields an interface or endpoint descriptor only when it holds its layout.
-        Some(Ok(match (descriptor[1], self.interface) {
-            (INTERFACE, _) => {
+        // `Descriptors` yields a descriptor of a layout this walk reads only when it holds that
+        // layout.
+        Some(Ok(match (descriptor[1], self.interface, self.endpoint) {
+            (INTERFACE, _, _) => {
                 let interface = InterfaceDescriptor::from_layout(descriptor);
                 self.interface = Some(interface);
+                self.endpoint = None;
                 WalkedDescriptor::Interface(interface)
             }
-            (ENDPOINT, Some(interface)) => WalkedDescriptor::Endpoint {
-                interface_descriptor: interface,
-                endpoint_descriptor: EndpointDescriptor::from_layout(descriptor),
-            },
-            _ => WalkedDescriptor::Other(descriptor),
+            (ENDPOINT, Some(interface), _) => {
+                let endpoint = EndpointDescriptor::from_layout(descriptor);
+                self.endpoint = Some(endpoint);
+                WalkedDescriptor::Endpoint {
+                    interface_descriptor: interface,
+                    endpoint_descriptor: endpoint,
+                }
+            }
+            (INTERFACE_ASSOCIATION, _, _) => {
+                self.endpoint = None;
+                WalkedDescriptor::InterfaceAssociation(InterfaceAssociationDescriptor::from_layout(
+                    descriptor,
+                ))
+            }
+            (SUPERSPEED_ENDPOINT_COMPANION, _, Some(endpoint)) => {
+                // One companion describes one endpoint; a second companion after it, with no
+                // endpoint between, belongs to no endpoint.
+                self.endpoint = None;
+                WalkedDescriptor::EndpointCompanion {
+                    endpoint_descriptor: endpoint,
+                    companion_descriptor: SuperSpeedEndpointCompanionDescriptor::from_layout(
+                        descriptor,
+                    ),
+                }
+            }
+            _ => {
+                // A companion describes only the endpoint descriptor immediately before it, so any
+                // other descriptor between the two leaves the companion with no endpoint.
+                self.endpoint = None;
+                WalkedDescriptor::Other(descriptor)
+            }
         }))
     }
 }
@@ -1415,7 +1491,7 @@ mod tests {
         let header = [9, 2, 11, 0, 1, 1, 0, 0xa0, 50];
         let mut configuration = [0u8; 11];
         configuration[..9].copy_from_slice(&header);
-        configuration[9..].copy_from_slice(&[2, 0x30]);
+        configuration[9..].copy_from_slice(&[2, 0xff]);
         let mut walk = Descriptors::new(&configuration).unwrap();
         assert_eq!(walk.next(), Some(Ok(&configuration[9..11])));
         assert_eq!(walk.next(), None);
@@ -1429,6 +1505,19 @@ mod tests {
             walk.next(),
             Some(Err(DescriptorError::Malformed { offset: 9 }))
         );
+
+        // An interface association and a companion are refused short by their own layouts too.
+        for descriptor_type in [INTERFACE_ASSOCIATION, SUPERSPEED_ENDPOINT_COMPANION] {
+            let mut configuration = [0u8; 11];
+            configuration[..9].copy_from_slice(&header);
+            configuration[9..].copy_from_slice(&[2, descriptor_type]);
+            let mut walk = Descriptors::new(&configuration).unwrap();
+            assert_eq!(
+                walk.next(),
+                Some(Err(DescriptorError::Malformed { offset: 9 })),
+                "type {descriptor_type:#04x}"
+            );
+        }
     }
 
     /// Each speed allows only its own sizes: a low-speed keyboard that declares 64, or a
@@ -1568,7 +1657,9 @@ mod tests {
                     assert_eq!(bytes, &configuration[9..16]);
                     others += 1;
                 }
-                WalkedDescriptor::Interface(_) => {}
+                WalkedDescriptor::Interface(_)
+                | WalkedDescriptor::InterfaceAssociation(_)
+                | WalkedDescriptor::EndpointCompanion { .. } => {}
             }
         }
         assert_eq!(pairs, [(0, 0x81), (1, 0x82)]);

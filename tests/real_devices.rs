@@ -15,16 +15,24 @@ use universal_serial_bus_host::boot_mouse::find_boot_mouse;
 use universal_serial_bus_host::communications_device::{
     LineCoding, Parity, StopBits, find_abstract_control_model,
 };
-use universal_serial_bus_host::descriptor::{ConfigurationWalk, DeviceDescriptor};
+use universal_serial_bus_host::descriptor::{
+    BosDescriptor, ConfigurationWalk, DeviceCapability, DeviceDescriptor, WalkedDescriptor,
+    interfaces_in_association,
+};
+use universal_serial_bus_host::descriptor::{CONFIGURATION, DEVICE, Speed};
+use universal_serial_bus_host::device_state::BusAddress;
+use universal_serial_bus_host::enumeration::{EnumeratedDevice, Enumeration, EnumerationProgress};
 use universal_serial_bus_host::hub::{HubDescriptor, HubError, find_hub};
 use universal_serial_bus_host::human_interface_device::{
     find_human_interface_device, items, main_items,
 };
 use universal_serial_bus_host::mass_storage::find_mass_storage;
+use universal_serial_bus_host::request::SET_BUS_ADDRESS;
 
-/// The number of devices the 2026-12-09 bench session met. A directory removed from the fixtures
-/// fails the test instead of passing it with one device fewer.
-const DEVICES: usize = 10;
+/// The number of devices the fixtures hold: the ten the 2026-12-09 bench session met, and the
+/// three the 2026-12-11 captures added. A directory removed from the fixtures fails the test
+/// instead of passing it with one device fewer.
+const DEVICES: usize = 13;
 
 /// Every fixture directory, in name order.
 fn directories() -> Vec<PathBuf> {
@@ -53,6 +61,33 @@ fn optional_bytes(directory: &Path, name: &str) -> Option<Vec<u8>> {
 fn text(directory: &Path, name: &str) -> String {
     fs::read_to_string(directory.join(name))
         .unwrap_or_else(|error| panic!("{}/{name}: {error}", directory.display()))
+}
+
+/// Every configuration of a device, in the order the device sends them: `configuration.bin`, then
+/// `configuration-1.bin` and so on.
+fn configuration_files(directory: &Path) -> Vec<PathBuf> {
+    let mut found: Vec<PathBuf> = fs::read_dir(directory)
+        .expect("a readable directory")
+        .map(|entry| entry.expect("a readable entry").path())
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with("configuration") && name.ends_with(".bin"))
+        })
+        .collect();
+    found.sort_by_key(|path| {
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("a name");
+        let index = name
+            .strip_prefix("configuration-")
+            .and_then(|name| name.strip_suffix(".bin"))
+            .and_then(|number| number.parse::<u8>().ok())
+            .unwrap_or(0);
+        (index != 0, index)
+    });
+    found
 }
 
 /// One find function's answer as the probe printed it: `ok` and the value, or `refused` and the
@@ -99,25 +134,29 @@ fn answers(directory: &Path) -> Vec<String> {
     }
 
     if let Ok(device) = human_interface_device {
-        let report = bytes(
+        // A fixture whose report descriptor was not captured records the match without the
+        // report lines, as the webcam gadget's does: Windows read its HID interface's
+        // descriptors but its report descriptor answered `ERROR_GEN_FAILURE`.
+        if let Some(report) = optional_bytes(
             directory,
             &format!("report-descriptor-interface-{}.bin", device.interface()),
-        );
-        assert_eq!(
-            report.len(),
-            usize::from(device.report_descriptor_length_bytes()),
-            "{}: the interface names the report descriptor's length",
-            directory.display()
-        );
-        lines.push(format!(
-            "items ok {}",
-            items(&report)
-                .collect::<Result<Vec<_>, _>>()
-                .expect("items")
-                .len()
-        ));
-        for item in main_items(&report) {
-            lines.push(format!("main_items ok {:?}", item.expect("a main item")));
+        ) {
+            assert_eq!(
+                report.len(),
+                usize::from(device.report_descriptor_length_bytes()),
+                "{}: the interface names the report descriptor's length",
+                directory.display()
+            );
+            lines.push(format!(
+                "items ok {}",
+                items(&report)
+                    .collect::<Result<Vec<_>, _>>()
+                    .expect("items")
+                    .len()
+            ));
+            for item in main_items(&report) {
+                lines.push(format!("main_items ok {:?}", item.expect("a main item")));
+            }
         }
     }
     lines
@@ -152,9 +191,9 @@ fn a_directory_is_named_for_its_devices_vendor_and_product() {
             format!("{:04x}-{:04x}", device.vendor(), device.product())
         );
         assert_eq!(
-            device.configurations(),
-            1,
-            "{name}: the fixtures hold the first configuration only"
+            usize::from(device.configurations()),
+            configuration_files(&directory).len(),
+            "{name}: the fixtures hold every configuration the device counts"
         );
     }
 }
@@ -163,16 +202,25 @@ fn a_directory_is_named_for_its_devices_vendor_and_product() {
 #[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn every_configuration_walks_to_its_end() {
     for directory in directories() {
-        let configuration = bytes(&directory, "configuration.bin");
-        let walk = ConfigurationWalk::new(&configuration).expect("a configuration header");
-        assert_eq!(
-            usize::from(walk.header().total_length()),
-            configuration.len(),
-            "{}",
+        let files = configuration_files(&directory);
+        assert!(
+            !files.is_empty(),
+            "{}: a configuration",
             directory.display()
         );
-        for descriptor in walk {
-            descriptor.expect("a descriptor of the configuration");
+        for file in files {
+            let configuration =
+                fs::read(&file).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
+            let walk = ConfigurationWalk::new(&configuration).expect("a configuration header");
+            assert_eq!(
+                usize::from(walk.header().total_length()),
+                configuration.len(),
+                "{}",
+                file.display()
+            );
+            for descriptor in walk {
+                descriptor.expect("a descriptor of the configuration");
+            }
         }
     }
 }
@@ -208,22 +256,32 @@ fn each_class_module_accepted_a_real_device() {
 #[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn the_probe_and_linux_read_the_same_bytes() {
     let mut compared = 0;
+    let with_linux = directories()
+        .iter()
+        .filter(|directory| directory.join("linux-descriptors.bin").exists())
+        .count();
     for directory in directories() {
         let Some(linux) = optional_bytes(&directory, "linux-descriptors.bin") else {
             continue;
         };
         compared += 1;
         let mut probe = bytes(&directory, "device.bin");
-        probe.extend(bytes(&directory, "configuration.bin"));
+        for file in configuration_files(&directory) {
+            let configuration =
+                fs::read(&file).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
+            probe.extend(configuration);
+        }
         assert_eq!(
             probe,
             linux,
-            "{}: device and configuration",
+            "{}: device and every configuration",
             directory.display()
         );
     }
-    // The CH343 serial adapter was not attached during the Linux boot, so it has no Linux bytes.
-    assert_eq!(compared, DEVICES - 1);
+    // The CH343 serial adapter was not attached during the Linux boot, and the three captures of
+    // 2026-12-11 are QEMU devices with no Linux reading of their own.
+    assert_eq!(compared, with_linux);
+    assert_eq!(compared, DEVICES - 4);
 }
 
 #[test]
@@ -385,4 +443,227 @@ fn the_serial_adapters_line_coding_reads_back_as_set() {
         (9600, StopBits::One, Parity::None, 8)
     );
     assert_eq!(coding.to_le_bytes().as_slice(), line_coding.as_slice());
+}
+
+/// A fixture directory by name.
+fn fixture(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name)
+}
+
+/// **The `SuperSpeed` endpoint companion descriptors a real device sent are paired with their
+/// endpoints.** QEMU's `usb-storage` configuration has a companion after each of its two bulk
+/// endpoints, and the Lexar flash drive's has one after each of its two, each reading the burst it
+/// was sent with.
+#[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
+fn a_superspeed_companion_is_paired_with_the_endpoint_before_it() {
+    for (name, burst) in [("46f4-0001", 0x0f), ("05dc-a838", 8)] {
+        let directory = fixture(name);
+        let configuration = bytes(&directory, "configuration.bin");
+        let mut pairs = Vec::new();
+        for descriptor in ConfigurationWalk::new(&configuration).expect("a configuration header") {
+            if let WalkedDescriptor::EndpointCompanion {
+                endpoint_descriptor,
+                companion_descriptor,
+                ..
+            } = descriptor.expect("a descriptor")
+            {
+                pairs.push((
+                    endpoint_descriptor.number(),
+                    companion_descriptor.maximum_burst(),
+                ));
+            }
+        }
+        assert_eq!(pairs, [(1, burst), (2, burst)], "{name}");
+    }
+}
+
+/// **A real interface association groups the interfaces it covers.** The Linux Foundation webcam
+/// gadget's configuration begins with an IAD for interfaces 0 and 1, and the grouping function
+/// yields exactly those two, each with its own video class.
+#[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
+fn an_interface_association_groups_the_interfaces_it_covers() {
+    let configuration = bytes(&fixture("1d6b-0102"), "configuration.bin");
+    let mut association = None;
+    for descriptor in ConfigurationWalk::new(&configuration).expect("a configuration header") {
+        if let WalkedDescriptor::InterfaceAssociation(found) = descriptor.expect("a descriptor") {
+            association = Some(found);
+            break;
+        }
+    }
+    let association = association.expect("the webcam's IAD");
+    assert_eq!(
+        (
+            association.first_interface(),
+            association.interface_count(),
+            association.class(),
+        ),
+        (0, 2, 0x0e),
+    );
+    let grouped: Vec<_> = interfaces_in_association(&configuration, &association)
+        .expect("a configuration header")
+        .map(|interface| interface.expect("an interface").number())
+        .collect();
+    // Interface 1 has a second alternate setting, which the grouping yields too.
+    assert_eq!(grouped, [0, 1, 1]);
+    // Interface 2 is the gadget's HID, outside the association.
+    assert!(
+        interfaces_in_association(&configuration, &association)
+            .expect("a configuration header")
+            .all(|interface| interface.expect("an interface").number() != 2)
+    );
+}
+
+/// **The BOS a real `SuperSpeed` device sent reads as its capability descriptors.** QEMU's
+/// `usb-storage` device reports a USB 2.0 extension that supports link power management (QEMU
+/// sets bit 1) and a `SuperSpeed` capability: full, high and `SuperSpeed` supported, all
+/// functions available from full speed (`bFunctionalitySupport` 1), and a 32-microsecond U2 exit
+/// latency.
+#[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
+fn the_bos_reads_its_capability_descriptors() {
+    let bos_bytes = bytes(&fixture("46f4-0001"), "bos.bin");
+    let bos = BosDescriptor::parse(&bos_bytes).expect("a BOS");
+    assert_eq!((bos.total_length(), bos.device_capabilities()), (22, 2));
+    let capabilities: Vec<_> = bos
+        .capabilities()
+        .map(|capability| capability.expect("a capability"))
+        .collect();
+    let [
+        DeviceCapability::Usb20Extension(extension),
+        DeviceCapability::SuperSpeed(superspeed),
+    ] = capabilities.as_slice()
+    else {
+        panic!("a USB 2.0 extension, then a SuperSpeed capability");
+    };
+    assert_eq!(extension.attributes(), 2);
+    assert!(extension.supports_link_power_management());
+    assert_eq!(superspeed.attributes(), 0);
+    assert_eq!(
+        (superspeed.speeds_supported(), superspeed.minimum_speed()),
+        (0x0e, Some(Speed::Full)),
+    );
+    assert!(superspeed.supports_speed(Speed::Full));
+    assert!(superspeed.supports_speed(Speed::High));
+    assert!(superspeed.supports_speed(Speed::Super));
+    assert!(!superspeed.supports_speed(Speed::Low));
+    assert_eq!(
+        (
+            superspeed.u1_exit_latency_microseconds(),
+            superspeed.u2_exit_latency_microseconds(),
+        ),
+        (10, 32),
+    );
+}
+
+/// **Every configuration the device descriptor counts is read, and the caller chooses one.** The
+/// QEMU network device counts two; the plan reads index 0, the communications function, and the
+/// device it ends in reads index 1, the RNDIS one, at its assigned address without addressing the
+/// device again. Each header matches its own bytes, and index 2 is refused by both.
+#[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
+fn every_configuration_the_device_counts_is_read_at_its_index() {
+    let directory = fixture("0525-a4a2");
+    let device = bytes(&directory, "device.bin");
+    let configurations: Vec<Vec<u8>> = configuration_files(&directory)
+        .iter()
+        .map(|file| fs::read(file).expect("a configuration"))
+        .collect();
+    assert_eq!(configurations.len(), 2);
+    let run = |mut enumeration: Enumeration, addressed: bool| {
+        let mut addressed = addressed;
+        loop {
+            let transfer = enumeration.transfer();
+            // An addressed device answers only at its address, as on a real bus.
+            if addressed {
+                assert_eq!(transfer.bus_address, 7, "an addressed device is not at 0");
+            }
+            if transfer.setup_packet.request == SET_BUS_ADDRESS {
+                addressed = true;
+            }
+            let reply: &[u8] = match (transfer.setup_packet.value >> 8) as u8 {
+                DEVICE => &device,
+                CONFIGURATION => {
+                    let index = usize::from(transfer.setup_packet.value & 0xff);
+                    configurations.get(index).map_or(&[][..], Vec::as_slice)
+                }
+                _ => &[],
+            };
+            let reply = &reply[..reply.len().min(usize::from(transfer.setup_packet.length))];
+            match enumeration.advance(reply).expect("the plan's replies") {
+                EnumerationProgress::Continue(next) => enumeration = next,
+                EnumerationProgress::Enumerated(enumerated) => return enumerated,
+            }
+        }
+    };
+    let first: EnumeratedDevice = run(
+        Enumeration::new(Speed::Full, BusAddress::new(7).unwrap()),
+        false,
+    );
+    let mut values = Vec::new();
+    for index in 0..2 {
+        let enumerated: EnumeratedDevice = if index == 0 {
+            first
+        } else {
+            run(
+                first.read_configuration(index).expect("a counted index"),
+                true,
+            )
+        };
+        assert_eq!(enumerated.configuration_index(), index);
+        let header = enumerated.configuration_header();
+        values.push(header.value());
+        assert_eq!(
+            usize::from(header.total_length()),
+            configurations[usize::from(index)].len(),
+        );
+        assert_eq!(
+            u16::from_le_bytes([
+                configurations[usize::from(index)][2],
+                configurations[usize::from(index)][3],
+            ]),
+            header.total_length(),
+        );
+    }
+    assert_eq!(values, [2, 1]);
+    assert_eq!(first.read_configuration(2), None);
+    assert_eq!(first.read_configuration(u8::MAX), None);
+    let second = run(first.read_configuration(1).unwrap(), true);
+    assert_eq!(
+        (
+            second.bus_address(),
+            second.device_descriptor(),
+            second.language()
+        ),
+        (first.bus_address(), first.device_descriptor(), None)
+    );
+    let refusal = {
+        let enumeration =
+            Enumeration::new(Speed::Full, BusAddress::new(7).unwrap()).with_configuration(2);
+        let EnumerationProgress::Continue(enumeration) = enumeration
+            .advance(&device[..8])
+            .expect("the first eight bytes")
+        else {
+            panic!("the plan continues");
+        };
+        let EnumerationProgress::Continue(enumeration) =
+            enumeration.advance(&[]).expect("SET_ADDRESS")
+        else {
+            panic!("the plan continues");
+        };
+        enumeration
+            .advance(&device)
+            .expect_err("no configuration 2")
+    };
+    assert!(matches!(
+        refusal.kind,
+        universal_serial_bus_host::enumeration::EnumerationErrorKind::NoSuchConfiguration {
+            configuration_index: 2,
+            configurations: 2,
+            ..
+        }
+    ));
 }

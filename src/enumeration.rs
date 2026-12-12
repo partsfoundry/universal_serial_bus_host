@@ -25,8 +25,9 @@
 //! module, or none, for the configuration it read ([`EnumeratedDevice`] names each module's
 //! match), and selects the configuration with [`SetupPacket::set_configuration`].
 //!
-//! The plan reads configuration index 0, the first, and goes no further: choosing among several
-//! configurations is the caller's.
+//! The plan reads one configuration, index 0 unless [`Enumeration::with_configuration`] chooses
+//! another. [`EnumeratedDevice::read_configuration`] reads each further one at the device's
+//! address, and the caller chooses the one it configures the device with.
 //!
 //! # A device behind a hub
 //!
@@ -81,9 +82,9 @@ pub enum EnumerationStep {
     SetBusAddress,
     /// `GET_DESCRIPTOR` of the whole device descriptor, at the new address.
     ReadDeviceDescriptor,
-    /// `GET_DESCRIPTOR` of configuration index 0's nine-byte header, for `wTotalLength`.
+    /// `GET_DESCRIPTOR` of the chosen configuration index's nine-byte header, for `wTotalLength`.
     ReadConfigurationHeader,
-    /// `GET_DESCRIPTOR` of configuration index 0, all `wTotalLength` bytes.
+    /// `GET_DESCRIPTOR` of the chosen configuration index, all `wTotalLength` bytes.
     ReadConfiguration,
     /// `GET_DESCRIPTOR` of string descriptor 0, the languages the device offers (USB 2.0 Table
     /// 9-15).
@@ -142,6 +143,15 @@ pub enum EnumerationErrorKind {
     },
     /// The device descriptor's `bNumConfigurations` is zero, so there is no configuration to read.
     NoConfiguration,
+    /// The plan asked for a configuration index the device descriptor does not count, so the
+    /// device would answer no descriptor at that index.
+    #[non_exhaustive]
+    NoSuchConfiguration {
+        /// The index the plan asked for, which [`Enumeration::with_configuration`] chose.
+        configuration_index: u8,
+        /// `bNumConfigurations`: how many configurations the device offers.
+        configurations: u8,
+    },
 }
 
 /// One line in lower case with no closing period. A refused descriptor prints as its
@@ -165,6 +175,14 @@ impl core::fmt::Display for EnumerationErrorKind {
                 "control packet size code changed from {first_read_code} to {whole_read_code}"
             ),
             Self::NoConfiguration => f.write_str("the device offers no configuration"),
+            Self::NoSuchConfiguration {
+                configuration_index,
+                configurations,
+            } => write!(
+                f,
+                "configuration index {configuration_index} is not one of the {configurations} the \
+                 device offers"
+            ),
         }
     }
 }
@@ -208,8 +226,9 @@ pub struct ControlTransfer {
     pub setup_packet: SetupPacket,
 }
 
-/// **An enumerated device**: its address, its device descriptor, and the header of its first
-/// configuration, whose whole bytes were the reply to [`EnumerationStep::ReadConfiguration`].
+/// **An enumerated device**: its address, its device descriptor, the index of the configuration
+/// the plan chose, and that configuration's header, whose whole bytes were the reply to
+/// [`EnumerationStep::ReadConfiguration`].
 /// The device is in the address state; [`SetupPacket::set_configuration`] with
 /// `configuration_header().value()` configures it. Only [`Enumeration::advance`] builds one, and a
 /// later release may add a field, so a pattern on it ends in `..`.
@@ -249,13 +268,17 @@ pub struct EnumeratedDevice {
     control_maximum_packet_size_bytes: u16,
     /// The whole device descriptor.
     device_descriptor: DeviceDescriptor,
-    /// The first configuration's header. The configuration's bytes, all `total_length` of them,
+    /// The configuration index the plan read, chosen by [`Enumeration::with_configuration`].
+    configuration_index: u8,
+    /// The chosen configuration's header. The configuration's bytes, all `total_length` of them,
     /// were checked to hold that length and that header; what lies beneath the header is the
     /// caller's to walk.
     configuration_header: ConfigurationHeader,
     /// The first language the device offers, when the plan read strings and the device lists
     /// one; the strings were read in it.
     language: Option<u16>,
+    /// The speed the device was enumerated at, which a further configuration's plan keeps.
+    speed: Speed,
 }
 
 impl EnumeratedDevice {
@@ -278,7 +301,13 @@ impl EnumeratedDevice {
         self.device_descriptor
     }
 
-    /// The first configuration's header. The configuration's bytes, all `total_length` of them,
+    /// The configuration index the plan read, chosen by [`Enumeration::with_configuration`].
+    #[must_use]
+    pub const fn configuration_index(&self) -> u8 {
+        self.configuration_index
+    }
+
+    /// The chosen configuration's header. The configuration's bytes, all `total_length` of them,
     /// were checked to hold that length and that header; what lies beneath the header is the
     /// caller's to walk.
     #[must_use]
@@ -291,6 +320,64 @@ impl EnumeratedDevice {
     #[must_use]
     pub const fn language(&self) -> Option<u16> {
         self.language
+    }
+
+    /// **A plan that reads configuration `configuration_index` of this device**, at the address
+    /// it already has: the header, then the whole configuration, with the first plan's checks. It
+    /// reads no device descriptor and no strings and assigns no address. Its [`EnumeratedDevice`]
+    /// keeps this one's address, descriptor and packet size, with no language. This is how a host
+    /// reads every configuration a device counts, as `FreeBSD`'s `usb_alloc_device` does.
+    ///
+    /// # Errors
+    ///
+    /// `None` when `configuration_index` is not one of the
+    /// [`DeviceDescriptor::configurations`] the device counts.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use universal_serial_bus_host::descriptor::Speed;
+    /// use universal_serial_bus_host::device_state::BusAddress;
+    /// use universal_serial_bus_host::enumeration::{
+    ///     Enumeration, EnumerationProgress, EnumerationStep,
+    /// };
+    /// # const DEVICE: [u8; 18] = [18, 1, 0, 2, 0, 0, 0, 64, 0x25, 0x05, 0xa2, 0xa4, 0, 0, 0, 0, 0, 2];
+    /// # const CONFIGURATION: [u8; 9] = [9, 2, 9, 0, 0, 1, 0, 0x80, 50];
+    /// # fn run(mut enumeration: Enumeration) -> universal_serial_bus_host::enumeration::EnumeratedDevice {
+    /// #     loop {
+    /// #         let packet = enumeration.transfer().setup_packet;
+    /// #         let all: &[u8] = if packet.value >> 8 == 1 { &DEVICE } else { &CONFIGURATION };
+    /// #         let reply = &all[..all.len().min(usize::from(packet.length))];
+    /// #         match enumeration.advance(reply).unwrap() {
+    /// #             EnumerationProgress::Continue(next) => enumeration = next,
+    /// #             EnumerationProgress::Enumerated(device) => return device,
+    /// #         }
+    /// #     }
+    /// # }
+    /// let bus_address = BusAddress::new(7).expect("7 is an address");
+    /// let first = run(Enumeration::new(Speed::High, bus_address));
+    /// let plan = first.read_configuration(1).expect("the device counts two");
+    /// assert_eq!(plan.step(), EnumerationStep::ReadConfigurationHeader);
+    /// assert_eq!(plan.transfer().bus_address, 7);
+    /// assert_eq!(run(plan).configuration_index(), 1);
+    /// assert_eq!(first.read_configuration(2), None);
+    /// ```
+    #[must_use]
+    pub const fn read_configuration(&self, configuration_index: u8) -> Option<Enumeration> {
+        if configuration_index >= self.device_descriptor.configurations() {
+            return None;
+        }
+        Some(Enumeration {
+            stage: Stage::ReadConfigurationHeader {
+                device: self.device_descriptor,
+            },
+            speed: self.speed,
+            bus_address: self.bus_address,
+            configuration_index,
+            read_strings: false,
+            control_maximum_packet_size_bytes: self.control_maximum_packet_size_bytes,
+            control_packet_size_code: self.device_descriptor.control_packet_size_code(),
+        })
     }
 }
 
@@ -410,6 +497,9 @@ pub struct Enumeration {
     stage: Stage,
     speed: Speed,
     bus_address: BusAddress,
+    /// The configuration index the plan reads, zero unless [`Enumeration::with_configuration`]
+    /// chose another.
+    configuration_index: u8,
     read_strings: bool,
     /// The control endpoint's packet size: the speed's first size until the first reply, then
     /// the device's.
@@ -445,9 +535,40 @@ impl Enumeration {
             stage: Stage::ReadControlPacketSize,
             speed,
             bus_address,
+            configuration_index: 0,
             read_strings: false,
             control_maximum_packet_size_bytes: first_control_packet_size_bytes(speed),
             control_packet_size_code: 0,
+        }
+    }
+
+    /// The same plan, which after the device descriptor reads configuration
+    /// `configuration_index` instead of the first. A device that offers fewer configurations is
+    /// refused at [`EnumerationStep::ReadDeviceDescriptor`] with
+    /// [`EnumerationErrorKind::NoSuchConfiguration`].
+    ///
+    /// This chooses the configuration the first plan reads. To read the others the device counts,
+    /// take each further index from the device the plan ends in, with
+    /// [`EnumeratedDevice::read_configuration`]. A second plan from [`Enumeration::new`] does not
+    /// work without a port reset first: it begins at address 0, where an addressed device no
+    /// longer answers.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use universal_serial_bus_host::descriptor::Speed;
+    /// use universal_serial_bus_host::device_state::BusAddress;
+    /// use universal_serial_bus_host::enumeration::Enumeration;
+    ///
+    /// let bus_address = BusAddress::new(7).expect("7 is an address");
+    /// let second = Enumeration::new(Speed::Full, bus_address).with_configuration(1);
+    /// assert_ne!(second, Enumeration::new(Speed::Full, bus_address));
+    /// ```
+    #[must_use]
+    pub const fn with_configuration(self, configuration_index: u8) -> Enumeration {
+        Enumeration {
+            configuration_index,
+            ..self
         }
     }
 
@@ -583,12 +704,20 @@ impl Enumeration {
                 0,
                 DEVICE_DESCRIPTOR_BYTES as u16,
             )),
-            Stage::ReadConfigurationHeader { .. } => at_new_bus_address(
-                SetupPacket::get_descriptor(CONFIGURATION, 0, CONFIGURATION_HEADER_BYTES as u16),
-            ),
-            Stage::ReadConfiguration { header, .. } => at_new_bus_address(
-                SetupPacket::get_descriptor(CONFIGURATION, 0, header.total_length()),
-            ),
+            Stage::ReadConfigurationHeader { .. } => {
+                at_new_bus_address(SetupPacket::get_descriptor(
+                    CONFIGURATION,
+                    self.configuration_index,
+                    CONFIGURATION_HEADER_BYTES as u16,
+                ))
+            }
+            Stage::ReadConfiguration { header, .. } => {
+                at_new_bus_address(SetupPacket::get_descriptor(
+                    CONFIGURATION,
+                    self.configuration_index,
+                    header.total_length(),
+                ))
+            }
             Stage::ReadLanguages { .. } => {
                 at_new_bus_address(SetupPacket::get_string_descriptor(0, 0, STRING_READ_BYTES))
             }
@@ -676,6 +805,12 @@ impl Enumeration {
                 if device.configurations() == 0 {
                     return Err(refuse(EnumerationErrorKind::NoConfiguration));
                 }
+                if self.configuration_index >= device.configurations() {
+                    return Err(refuse(EnumerationErrorKind::NoSuchConfiguration {
+                        configuration_index: self.configuration_index,
+                        configurations: device.configurations(),
+                    }));
+                }
                 Stage::ReadConfigurationHeader { device }
             }
             Stage::ReadConfigurationHeader { device } => {
@@ -761,8 +896,10 @@ impl Enumeration {
             bus_address: self.bus_address,
             control_maximum_packet_size_bytes: self.control_maximum_packet_size_bytes,
             device_descriptor: device,
+            configuration_index: self.configuration_index,
             configuration_header: configuration,
             language,
+            speed: self.speed,
         })
     }
 }
@@ -820,6 +957,7 @@ pub(crate) mod verification {
             stage,
             speed: any_speed(),
             bus_address: any_bus_address(),
+            configuration_index: kani::any(),
             read_strings: kani::any(),
             control_maximum_packet_size_bytes: kani::any(),
             control_packet_size_code: kani::any(),
@@ -835,6 +973,11 @@ pub(crate) mod verification {
         /// Whether the plan reads strings.
         pub(crate) fn reads_strings(&self) -> bool {
             self.read_strings
+        }
+
+        /// The configuration index the plan reads.
+        pub(crate) fn configuration_index(&self) -> u8 {
+            self.configuration_index
         }
 
         /// The speed the plan began at.
@@ -1190,6 +1333,47 @@ mod tests {
         );
     }
 
+    /// **The plan reads the configuration index it is given**, and refuses an index the device
+    /// does not count.
+    #[test]
+    fn the_plan_reads_the_configuration_it_is_given() {
+        let mut two = QEMU_KEYBOARD_DEVICE;
+        two[17] = 2;
+        let Ok(EnumerationProgress::Continue(addressing)) =
+            plan(Speed::Full).with_configuration(1).advance(&two[..8])
+        else {
+            panic!("eight bytes of a device descriptor");
+        };
+        let Ok(EnumerationProgress::Continue(reading)) = addressing.advance(&[]) else {
+            panic!("SET_ADDRESS");
+        };
+        let Ok(EnumerationProgress::Continue(header)) = reading.advance(&two) else {
+            panic!("the whole device descriptor");
+        };
+        assert_eq!(header.step(), EnumerationStep::ReadConfigurationHeader);
+        assert_eq!(header.transfer().setup_packet.value & 0xff, 1);
+        assert_eq!(header.transfer().setup_packet.length, 9);
+
+        let Ok(EnumerationProgress::Continue(addressing)) =
+            plan(Speed::Full).with_configuration(2).advance(&two[..8])
+        else {
+            panic!("eight bytes of a device descriptor");
+        };
+        let Ok(EnumerationProgress::Continue(reading)) = addressing.advance(&[]) else {
+            panic!("SET_ADDRESS");
+        };
+        assert_eq!(
+            reading.advance(&two),
+            Err(EnumerationError {
+                step: EnumerationStep::ReadDeviceDescriptor,
+                kind: EnumerationErrorKind::NoSuchConfiguration {
+                    configuration_index: 2,
+                    configurations: 2,
+                },
+            })
+        );
+    }
+
     /// A header whose `wTotalLength` is shorter than its own length is malformed at offset 0; one
     /// exactly as long as its header is a configuration with nothing beneath it.
     #[test]
@@ -1398,6 +1582,15 @@ mod tests {
                 },
                 "while reading the device descriptor: control packet size code changed from 8 \
                  to 64",
+            ),
+            (
+                EnumerationStep::ReadDeviceDescriptor,
+                EnumerationErrorKind::NoSuchConfiguration {
+                    configuration_index: 2,
+                    configurations: 1,
+                },
+                "while reading the device descriptor: configuration index 2 is not one of the 1 \
+                 the device offers",
             ),
             (
                 EnumerationStep::ReadConfigurationHeader,
@@ -1755,17 +1948,20 @@ mod accessor_tests {
                 18, 1, 0, 2, 0, 0, 0, 64, 0x27, 0x06, 1, 0, 0, 0, 1, 2, 3, 1,
             ])
             .unwrap(),
+            configuration_index: 3,
             configuration_header: crate::descriptor::ConfigurationHeader::parse(&[
                 9, 2, 34, 0, 1, 1, 0, 0xa0, 50,
             ])
             .unwrap(),
             language: Some(0x0409),
+            speed: Speed::Full,
         };
         assert_eq!(
             value.bus_address(),
             crate::device_state::BusAddress::new(9).unwrap()
         );
         assert_eq!(value.control_maximum_packet_size_bytes(), 307);
+        assert_eq!(value.configuration_index(), 3);
         assert_eq!(
             value.device_descriptor(),
             DeviceDescriptor::parse(&[

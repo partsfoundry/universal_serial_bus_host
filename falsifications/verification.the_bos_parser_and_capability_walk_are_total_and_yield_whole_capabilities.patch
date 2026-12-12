@@ -1,0 +1,21 @@
+Falsifies `universal_serial_bus_host::verification::the_bos_parser_and_capability_walk_are_total_and_yield_whole_capabilities`.
+
+The defect: the capability walk checks only that a descriptor's length is at least its type byte,
+not that the descriptor fits inside `wTotalLength`. A length byte near the end then carries the
+walk past the BOS, and the slice it hands the caller reads out of bounds.
+
+Expected to fail: the harness's "inside the total" assertion, or the slice it makes.
+
+diff --git a/src/descriptor/bos.rs b/src/descriptor/bos.rs
+index 357b945..86f025f 100644
+--- a/src/descriptor/bos.rs
++++ b/src/descriptor/bos.rs
+@@ -236,7 +236,7 @@ impl<'a> Iterator for DeviceCapabilities<'a> {
+         }
+         // `parse` refused a header whose `bLength` runs past the total, so `at` is inside it.
+         let len = usize::from(bytes[at]);
+-        if len < 2 || at + len > total {
++        if len < 2 {
+             return self.malformed(at);
+         }
+         if bytes[at + 1] != DEVICE_CAPABILITY {
