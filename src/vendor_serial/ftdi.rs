@@ -528,7 +528,7 @@ impl BaudDivisor {
 ///
 /// [`FtdiError::NoBaudRate`] for 0, for a rate above [`Chip::maximum_bits_per_second`], and for a
 /// rate below 184 bits per second, whose integer part would not fit the divisor's 14 bits
-/// (FreeBSD's `uftdi_encode_baudrate` refuses the same rates).
+/// (FreeBSD's `uftdi_encode_baudrate` refuses only below 183, and packs 183 into the fraction).
 ///
 /// # Examples
 ///
