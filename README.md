@@ -299,13 +299,10 @@ of a passing run.
 ### Fuzzing
 
 Four cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
-bound. `universal_serial_bus_host_configuration` feeds arbitrary bytes to the descriptor parsers,
-the configuration walk, the boot keyboard, boot mouse, hub, mass storage, human interface device
-and serial port matches, the hub descriptor and status parsers and the status change bitmap reader.
-`universal_serial_bus_host_boot_report_changes` feeds two arbitrary reports to the report parser
-and `changes`; `universal_serial_bus_host_report_descriptor` feeds an arbitrary report descriptor
-to the item reader and the main item parser; and `universal_serial_bus_host_audio` feeds the audio
-parsers and `find_audio_function`. They need cargo-fuzz and a nightly
+bound: the descriptor parsers and class matches, the boot report difference, the report descriptor
+parser, and the audio parsers.
+[fuzz/README.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/fuzz/README.md)
+says what each target holds. They need cargo-fuzz and a nightly
 toolchain. From the repository root:
 
 ```sh
