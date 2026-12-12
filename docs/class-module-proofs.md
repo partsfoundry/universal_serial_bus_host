@@ -1,7 +1,7 @@
 # The class modules' proofs
 
 [The chapter 9 page](chapter-9-proofs.md) lists the eleven proofs about chapter 9. These are the
-other thirty-four, about the class modules. Each holds for every input up to the bound it names.
+other thirty-eight, about the class modules. Each holds for every input up to the bound it names.
 The boot keyboard's and the hub's are in `src/verification.rs`, the bulk-only transaction's in
 `src/mass_storage/transaction/verification.rs`, and each other later module's in a `verification`
 module at the end of its own file.
@@ -100,7 +100,8 @@ or a status reply of up to 14 bytes the solver chooses.
   `IN` and a clear of bulk `OUT` in that order, then the end. A passed or failed outcome comes only right after a status reply, with
   a residue within the length.
 
-Five are about any human interface device, in `src/human_interface_device.rs`:
+Nine are about any human interface device: seven in `src/human_interface_device.rs`, and the last
+two, about the values in a report, in `src/human_interface_device/report_values.rs`:
 
 - `the_human_interface_device_match_is_total_and_accepts_only_an_interrupt_in`: for every
   34-byte configuration laid out as a configuration, an interface, a class descriptor and an
@@ -127,6 +128,28 @@ Five are about any human interface device, in `src/human_interface_device.rs`:
 - `a_field_yields_its_usages_in_item_order`: for any three such items the parser accepts, the
   usages are the model's list in order, `nth` lands on any one of them, and the count left is
   exact at every step.
+- `the_report_layout_is_total_and_packs_each_report`: from any bit offset, kind, report ID, and
+  report size and count, reading one `Input` field either yields a field of that report that
+  starts at the step's offset and moves the offset by exactly its bits, or moves it by nothing.
+  The first step starts at bit 0, so by induction every field of a report starts where the field
+  before it ended. Fields of another report or kind take no room.
+- `reading_a_field_never_leaves_the_report`: for any report of up to 12 bytes and any field of up
+  to two values of at most 32 bits within 32 bits of the start, reading either refuses or yields
+  exactly the field's count of values, after checking that the field's last bit is inside the
+  report. Every value is read, so each byte read is a bounds check.
+- `each_value_is_the_value_read_bit_by_bit`: for any six bytes of report data, after a report ID
+  byte or with none, and any one-value field of 0 to 32 bits starting at any bit of the first two
+  bytes, signed or not, the value equals the one a model reads a bit at a time, least significant
+  bit first and sign-extended when the logical minimum is negative. The value starts at every
+  shift 0 to 7 within its byte, so every width is read across every byte boundary it can cross.
+  The values after a field's first are the next harness's.
+- `every_later_value_is_the_value_read_bit_by_bit`: for any nine bytes of report data and any field
+  of one to eight values, each 0 to 32 bits, that fits in the nine bytes from a first value at any
+  bit of the first byte, signed or not, the reader yields this. At any index `i` below the count,
+  the value equals the model's at `offset_bits + i * report_size_bits`, and the step leaves the
+  reader exactly as one started at `i + 1`. At the count it yields nothing. The reader starts at
+  index 0, so by induction every value it yields is the model's, and it yields `report_count` of
+  them.
 
 Three are about a serial port, in `src/communications_device.rs`:
 
