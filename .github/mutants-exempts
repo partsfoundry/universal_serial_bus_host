@@ -7,3 +7,8 @@ src/hub.rs: replace << with >> # the mask is 1 << 0, and 1 >> 0 is the same 1
 src/communications_device.rs: replace | with ^ in ControlLines::to_bits # bit 0 and bit 1 never overlap, so | and ^ build the same word
 src/request.rs: replace | with ^ in SetupPacket::get_descriptor # the descriptor type fills the high byte and the index the low byte, so | and ^ build the same word
 src/boot_keyboard.rs: replace | with ^ in Lights::to_le_bytes (4 mutants) # the five lights' bits never overlap, so | and ^ build the same byte
+src/audio.rs: replace | with ^ in Entity::request_index # the ID fills the high byte and the interface the low byte, so | and ^ build the same word
+src/audio.rs: replace | with ^ in feature_unit_request # the control selector fills the high byte and the channel the low byte, so | and ^ build the same word
+src/audio/descriptor.rs: replace | with ^ in SampleRates<'a>::discrete (2 mutants) # the three bytes fill bits 7:0, 15:8 and 23:16, which never overlap, so | and ^ build the same rate
+src/audio/descriptor.rs: replace | with ^ in u24_at (2 mutants) # the three bytes fill bits 7:0, 15:8 and 23:16, which never overlap, so | and ^ build the same value
+src/audio/descriptor.rs: replace AudioFormat<'a>::format_type -> u8 with 1 # both parsers refuse a format other than Type I, so every parsed format answers 1

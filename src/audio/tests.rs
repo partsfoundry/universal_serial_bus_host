@@ -190,14 +190,14 @@ fn the_control_and_terminal_descriptors_read_their_own_fields() {
         (0x83, &[1, 2][..])
     );
     let header =
-        AudioControlHeader::parse(&[9, 0x24, 1, 0, 2, 8, 0x36, 0, 0], AudioVersion::Two).unwrap();
+        AudioControlHeader::parse(&[9, 0x24, 1, 0, 2, 8, 0x36, 0, 5], AudioVersion::Two).unwrap();
     assert_eq!(
         (header.category(), header.controls(), header.total_length()),
-        (Some(8), Some(0), 0x36)
+        (Some(8), Some(5), 0x36)
     );
 
     let input = InputTerminal::parse(
-        &[17, 0x24, 2, 2, 1, 1, 0, 0x28, 2, 3, 0, 0, 0, 0x0b, 5, 0, 6],
+        &[17, 0x24, 2, 2, 1, 1, 4, 0x28, 2, 3, 0, 0, 0, 0x0b, 5, 0, 6],
         AudioVersion::Two,
     )
     .unwrap();
@@ -211,12 +211,24 @@ fn the_control_and_terminal_descriptors_read_their_own_fields() {
         ),
         (2, 0x0101, Some(0x28), 2, Some(5))
     );
+    assert_eq!(
+        (input.associated_terminal(), input.channel_configuration()),
+        (4, 3)
+    );
     let output = OutputTerminal::parse(
-        &[12, 0x24, 3, 0x14, 1, 3, 0, 2, 0x28, 0, 0, 0],
+        &[12, 0x24, 3, 0x14, 1, 3, 6, 2, 0x28, 5, 0, 0],
         AudioVersion::Two,
     )
     .unwrap();
-    assert_eq!((output.source(), output.clock_source()), (2, Some(0x28)));
+    assert_eq!(
+        (
+            output.source(),
+            output.clock_source(),
+            output.associated_terminal(),
+            output.controls()
+        ),
+        (2, Some(0x28), 6, Some(5))
+    );
 }
 
 #[test]
@@ -244,16 +256,20 @@ fn the_unit_descriptors_read_their_own_fields() {
         (mixer.unit(), mixer.sources(), mixer.channels()),
         (0x24, &[0x0a, 0x23][..], 2)
     );
+    assert_eq!(mixer.channel_configuration(), 3);
     let selector = SelectorUnit::parse(&[8, 0x24, 5, 9, 1, 7, 3, 0], AudioVersion::Two).unwrap();
     assert_eq!(
         (selector.unit(), selector.sources(), selector.controls()),
         (9, &[7][..], Some(3))
     );
-    let clock = ClockSource::parse(&[8, 0x24, 0x0a, 0x29, 3, 7, 0, 9]).unwrap();
+    let clock = ClockSource::parse(&[8, 0x24, 0x0a, 0x29, 3, 7, 4, 9]).unwrap();
     assert_eq!(
         (clock.clock(), clock.attributes(), clock.controls()),
         (0x29, 3, 7)
     );
+    assert_eq!(clock.associated_terminal(), 4);
+    let other = OtherUnit::parse(&[7, 0x24, PROCESSING_UNIT, 0x33, 0, 0, 0]).unwrap();
+    assert_eq!((other.subtype(), other.unit()), (PROCESSING_UNIT, 0x33));
     let selector = ClockSelector::parse(&[8, 0x24, 0x0b, 0x28, 1, 0x29, 3, 8]).unwrap();
     assert_eq!(
         (selector.clock(), selector.sources(), selector.controls()),
@@ -263,23 +279,31 @@ fn the_unit_descriptors_read_their_own_fields() {
 
 #[test]
 fn the_streaming_descriptors_read_their_own_fields() {
-    let general = StreamingGeneral::parse(&[7, 0x24, 1, 0x0d, 1, 1, 0], AudioVersion::One).unwrap();
+    let general = StreamingGeneral::parse(&[7, 0x24, 1, 0x0d, 1, 2, 0], AudioVersion::One).unwrap();
     assert_eq!(
         (general.terminal_link(), general.format_tag()),
-        (0x0d, Some(1))
+        (0x0d, Some(2))
     );
     let general = StreamingGeneral::parse(
-        &[16, 0x24, 1, 2, 0, 1, 1, 0, 0, 0, 2, 3, 0, 0, 0, 0x0b],
+        &[16, 0x24, 1, 2, 5, 2, 3, 0, 0, 0, 2, 3, 0, 0, 0, 0x0b],
         AudioVersion::Two,
     )
     .unwrap();
+    assert_eq!(
+        (
+            general.controls(),
+            general.format_type(),
+            general.channel_configuration()
+        ),
+        (Some(5), Some(2), Some(3))
+    );
     assert_eq!(
         (
             general.terminal_link(),
             general.formats(),
             general.channels()
         ),
-        (2, Some(1), Some(2))
+        (2, Some(3), Some(2))
     );
 
     let format = AudioFormat::parse(
@@ -295,6 +319,7 @@ fn the_streaming_descriptors_read_their_own_fields() {
         ),
         (Some(2), 2, 16)
     );
+    assert_eq!(format.format_type(), FORMAT_TYPE_I);
     assert_eq!(
         format.sample_rates().discrete().collect::<Vec<_>>(),
         [44_100]
@@ -313,14 +338,22 @@ fn the_streaming_descriptors_read_their_own_fields() {
     );
 
     let endpoint =
-        StreamingEndpointDescriptor::parse(&[7, 0x25, 1, 1, 0, 0, 0], AudioVersion::One).unwrap();
-    assert_eq!((endpoint.attributes(), endpoint.lock_delay()), (1, 0));
+        StreamingEndpointDescriptor::parse(&[7, 0x25, 1, 0x81, 2, 0, 0], AudioVersion::One)
+            .unwrap();
+    assert_eq!(
+        (
+            endpoint.attributes(),
+            endpoint.lock_delay_units(),
+            endpoint.lock_delay()
+        ),
+        (0x81, 2, 0)
+    );
     let endpoint =
-        StreamingEndpointDescriptor::parse(&[8, 0x25, 1, 0, 0, 0, 2, 8], AudioVersion::Two)
+        StreamingEndpointDescriptor::parse(&[8, 0x25, 1, 0, 3, 0, 2, 8], AudioVersion::Two)
             .unwrap();
     assert_eq!(
         (endpoint.controls(), endpoint.lock_delay()),
-        (Some(0), 0x0802)
+        (Some(3), 0x0802)
     );
 }
 
@@ -637,5 +670,303 @@ fn a_format_other_than_type_one_skips_only_its_alternate_setting() {
     assert_eq!(
         AudioFormat::parse(&[6, 0x24, FORMAT_TYPE, 2, 2, 16], AudioVersion::Two),
         Err(DescriptorError::NotThatDescriptor)
+    );
+}
+
+/// A configuration of value 3 holding `descriptors`, its total length filled in.
+fn configuration_of(descriptors: &[&[u8]]) -> Vec<u8> {
+    let mut bytes = Vec::from([9, 2, 0, 0, 3, 3, 0, 0x80, 50]);
+    for descriptor in descriptors {
+        bytes.extend_from_slice(descriptor);
+    }
+    let total = u16::try_from(bytes.len()).unwrap().to_le_bytes();
+    bytes[2] = total[0];
+    bytes[3] = total[1];
+    bytes
+}
+
+/// An interface descriptor with one endpoint.
+const fn interface(number: u8, alternate_setting: u8, class: (u8, u8, u8)) -> [u8; 9] {
+    [
+        9,
+        4,
+        number,
+        alternate_setting,
+        1,
+        class.0,
+        class.1,
+        class.2,
+        0,
+    ]
+}
+
+/// A version 1.0 control header that collects no interface.
+const HEADER: [u8; 8] = [8, 0x24, AC_HEADER, 0, 1, 8, 0, 0];
+
+/// An asynchronous isochronous endpoint of 192 bytes.
+const fn isochronous_endpoint(number_and_direction: u8) -> [u8; 7] {
+    [7, 5, number_and_direction, 0x05, 0xc0, 0, 1]
+}
+
+/// A version 1.0 selector unit with ID `id` and one input pin.
+const fn selector(id: u8) -> [u8; 7] {
+    [7, 0x24, SELECTOR_UNIT, id, 1, 7, 0]
+}
+
+const CONTROL: (u8, u8, u8) = (CLASS_AUDIO, SUBCLASS_AUDIO_CONTROL, 0);
+const STREAMING: (u8, u8, u8) = (CLASS_AUDIO, SUBCLASS_AUDIO_STREAMING, 0);
+const VENDOR_STREAMING: (u8, u8, u8) = (0xff, SUBCLASS_AUDIO_STREAMING, 0);
+
+/// The interface and alternate setting of each stream of the function in `configuration`.
+fn streams_of(configuration: &[u8]) -> Vec<(u8, u8)> {
+    find_audio_function(configuration)
+        .expect("the function is found")
+        .streams()
+        .map(|stream| (stream.interface(), stream.alternate_setting()))
+        .collect()
+}
+
+/// **A stream is an audio streaming interface at a nonzero alternate setting, and it holds only
+/// isochronous endpoints**: setting 0 is the zero-bandwidth setting even with an endpoint, a
+/// vendor interface of subclass 2 is not audio, and a setting with no format descriptor is still
+/// a stream.
+#[test]
+fn a_stream_is_an_audio_streaming_interface_at_a_nonzero_setting() {
+    let configuration = configuration_of(&[
+        &interface(0, 0, CONTROL),
+        &HEADER,
+        &interface(1, 0, STREAMING),
+        &isochronous_endpoint(0x83),
+        &interface(1, 1, STREAMING),
+        &isochronous_endpoint(0x81),
+        &[7, 5, 0x82, 0x03, 8, 0, 4],
+        &[7, 5, 0x84, 0x05, 0, 0, 1],
+        &interface(2, 1, VENDOR_STREAMING),
+        &isochronous_endpoint(0x85),
+    ]);
+    let function = find_audio_function(&configuration).expect("the function is found");
+    assert_eq!(function.configuration(), 3);
+    assert_eq!(streams_of(&configuration), [(1, 1)]);
+    let stream = function.streams().next().expect("one stream");
+    assert_eq!(
+        stream
+            .endpoints()
+            .map(IsochronousEndpoint::number_and_direction)
+            .collect::<Vec<_>>(),
+        [0x81]
+    );
+}
+
+/// **The control interface is the first of class 1 and subclass 1 at setting 0, and only its
+/// setting 0 carries the topology**: a vendor interface of subclass 1 before it and a second
+/// control interface after it are not taken, and a class-specific descriptor after another
+/// interface or after setting 1 is not read.
+#[test]
+fn only_the_control_interface_at_setting_zero_carries_the_topology() {
+    let configuration = configuration_of(&[
+        &interface(0, 0, (0xff, SUBCLASS_AUDIO_CONTROL, 0)),
+        &interface(1, 0, CONTROL),
+        &HEADER,
+        &selector(9),
+        &interface(1, 1, CONTROL),
+        &selector(0x0a),
+        &interface(2, 0, (0xff, 0, 0)),
+        &selector(0x0b),
+        &interface(3, 0, CONTROL),
+        &HEADER,
+        &selector(0x0c),
+    ]);
+    let function = find_audio_function(&configuration).expect("the function is found");
+    assert_eq!(function.control_interface(), 1);
+    assert_eq!(
+        function
+            .units()
+            .filter_map(|unit| match unit {
+                AudioControlDescriptor::SelectorUnit(selector) => Some(selector.unit()),
+                _ => None,
+            })
+            .collect::<Vec<_>>(),
+        [9]
+    );
+}
+
+/// **An IAD of class 1 bounds the function, and nothing else does**: an IAD of another class, and
+/// a descriptor of another type laid out like one, leave every streaming interface in.
+#[test]
+fn only_an_audio_interface_association_bounds_the_function() {
+    let streams: [&[u8]; 4] = [
+        &interface(1, 1, STREAMING),
+        &isochronous_endpoint(0x81),
+        &interface(2, 1, STREAMING),
+        &isochronous_endpoint(0x82),
+    ];
+    let function = |first: &[u8]| {
+        let control = interface(0, 0, CONTROL);
+        let mut descriptors: Vec<&[u8]> = Vec::from([first, &control, &HEADER]);
+        descriptors.extend_from_slice(&streams);
+        configuration_of(&descriptors)
+    };
+    let association = [
+        8,
+        INTERFACE_ASSOCIATION_DESCRIPTOR_TYPE,
+        0,
+        2,
+        CLASS_AUDIO,
+        1,
+        0,
+        0,
+    ];
+    assert_eq!(streams_of(&function(&association)), [(1, 1)]);
+    let video = [
+        8,
+        INTERFACE_ASSOCIATION_DESCRIPTOR_TYPE,
+        0,
+        2,
+        0x0e,
+        1,
+        0,
+        0,
+    ];
+    assert_eq!(streams_of(&function(&video)), [(1, 1), (2, 1)]);
+    let lookalike = [8, 0x30, 1, 1, CLASS_AUDIO, 1, 0, 0];
+    assert_eq!(streams_of(&function(&lookalike)), [(1, 1), (2, 1)]);
+}
+
+/// **An association's range, else the header's collection, else everything**: the range is
+/// `first` up to but not including `first + count`, a count of 0 bounds nothing, and an empty
+/// collection bounds nothing either.
+#[test]
+fn an_interface_is_in_the_association_its_bounds_name() {
+    assert!(is_in_association(1, Some((1, 2)), &[]));
+    assert!(is_in_association(2, Some((1, 2)), &[9]));
+    assert!(!is_in_association(3, Some((1, 2)), &[]));
+    assert!(!is_in_association(0, Some((1, 2)), &[]));
+    assert!(!is_in_association(5, Some((1, 2)), &[]));
+    assert!(is_in_association(1, Some((1, 0)), &[]));
+    assert!(is_in_association(4, None, &[]));
+    assert!(is_in_association(2, None, &[1, 2]));
+    assert!(!is_in_association(3, None, &[1, 2]));
+}
+
+/// **Each accessor of an endpoint and a stream answers its own field.**
+#[test]
+fn the_endpoint_and_stream_accessors_answer_their_fields() {
+    let endpoint = IsochronousEndpoint {
+        number_and_direction: 0x85,
+        attributes: 0x25,
+        maximum_packet_size_bytes: 192,
+        interval: 4,
+        descriptor: None,
+    };
+    assert_eq!(
+        (
+            endpoint.number(),
+            endpoint.direction(),
+            endpoint.attributes(),
+            endpoint.interval(),
+            endpoint.usage_type()
+        ),
+        (5, Direction::DeviceToHost, 0x25, 4, 2)
+    );
+    assert_eq!(isochronous(0x05, 0x01).direction(), Direction::HostToDevice);
+
+    let general = StreamingGeneral::parse(
+        &[16, 0x24, 1, 2, 0, 1, 1, 0, 0, 0, 2, 3, 0, 0, 0, 0x0b],
+        AudioVersion::Two,
+    )
+    .unwrap();
+    let mut stream = alternate_with([None; MAXIMUM_ENDPOINTS]);
+    assert_eq!(
+        (stream.terminal_link(), stream.channel_configuration()),
+        (None, None)
+    );
+    stream.general = Some(general);
+    assert_eq!(
+        (
+            stream.general(),
+            stream.terminal_link(),
+            stream.channel_configuration()
+        ),
+        (Some(general), Some(2), Some(3))
+    );
+    assert_eq!(Volume::new(-300).raw(), -300);
+    assert_eq!(
+        SamplingFrequency::new(MAXIMUM_UAC1_SAMPLING_FREQUENCY).uac1_bytes(),
+        Some([0xff, 0xff, 0xff])
+    );
+}
+
+/// **Each parser refuses a descriptor one byte short of its layout, accepts one at its exact
+/// length, and reads a rate's third byte.**
+#[test]
+fn the_parsers_hold_their_layouts_to_the_byte() {
+    let refused = Some(DescriptorError::NotThatDescriptor);
+    // Version 1.0 feature units with a control size of 0 and with controls that are not whole
+    // controls, and a version 2.0 one whose controls are not whole 4-byte words.
+    assert_eq!(
+        FeatureUnit::parse(&[9, 0x24, 6, 7, 5, 0, 3, 0, 0], AudioVersion::One).err(),
+        refused
+    );
+    assert_eq!(
+        FeatureUnit::parse(&[10, 0x24, 6, 7, 5, 2, 1, 2, 3, 0], AudioVersion::One).err(),
+        refused
+    );
+    assert_eq!(
+        FeatureUnit::parse(&[12, 0x24, 6, 7, 5, 1, 2, 3, 4, 5, 6, 0], AudioVersion::Two).err(),
+        refused
+    );
+    // A version 2.0 mixer unit of 13 + p bytes, with no mixer controls.
+    let mixer = [14, 0x24, 4, 0x24, 1, 0x0a, 2, 3, 0, 0, 0, 0, 0, 0];
+    assert!(MixerUnit::parse(&mixer, AudioVersion::Two).is_ok());
+    // Selector units and a clock selector of one pin, each a byte short.
+    assert_eq!(
+        SelectorUnit::parse(&[6, 0x24, 5, 9, 1, 7], AudioVersion::One).err(),
+        refused
+    );
+    assert_eq!(
+        SelectorUnit::parse(&[7, 0x24, 5, 9, 1, 7, 0], AudioVersion::Two).err(),
+        refused
+    );
+    assert_eq!(
+        ClockSelector::parse(&[7, 0x24, 0x0b, 0x28, 1, 0x29, 3]).err(),
+        refused
+    );
+    // A continuous range a byte short, a two-rate list a byte short, and a range of one rate.
+    let short_range = [13, 0x24, 2, 1, 2, 2, 16, 0, 0x44, 0xac, 0, 0x80, 0xbb];
+    assert_eq!(
+        AudioFormat::parse(&short_range, AudioVersion::One).err(),
+        refused
+    );
+    let short_list = [13, 0x24, 2, 1, 2, 2, 16, 2, 0x44, 0xac, 0, 0x80, 0xbb];
+    assert_eq!(
+        AudioFormat::parse(&short_list, AudioVersion::One).err(),
+        refused
+    );
+    let one_rate = [14, 0x24, 2, 1, 2, 2, 16, 0, 0, 0xee, 2, 0, 0xee, 2];
+    assert_eq!(
+        AudioFormat::parse(&one_rate, AudioVersion::One).map(|format| format.sample_rates()),
+        Ok(SampleRates::Continuous {
+            minimum: 192_000,
+            maximum: 192_000
+        })
+    );
+    let high_rate = [11, 0x24, 2, 1, 2, 2, 16, 1, 0, 0xee, 2];
+    assert_eq!(
+        AudioFormat::parse(&high_rate, AudioVersion::One)
+            .unwrap()
+            .sample_rates()
+            .discrete()
+            .collect::<Vec<_>>(),
+        [192_000]
+    );
+    // Bytes past bLength are the next descriptor's, and a bLength past the bytes is truncated.
+    let clock = [8, 0x24, 0x0a, 0x29, 3, 7, 0, 9, 0xff];
+    assert_eq!(
+        ClockSource::parse(&clock).map(|clock| clock.clock()),
+        Ok(0x29)
+    );
+    assert_eq!(
+        ClockSource::parse(&clock[..7]).map(|clock| clock.clock()),
+        Err(DescriptorError::Truncated)
     );
 }
