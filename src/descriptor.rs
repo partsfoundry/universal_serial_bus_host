@@ -1141,8 +1141,10 @@ pub enum WalkedDescriptor<'a> {
     /// belong to the function it names. [`interfaces_in_association`] reads those interfaces.
     InterfaceAssociation(InterfaceAssociationDescriptor),
     /// A `SuperSpeed` endpoint companion descriptor, with the endpoint it describes: the
-    /// endpoint descriptor immediately before it. A companion before any endpoint belongs to no
-    /// endpoint, and comes to [`WalkedDescriptor::Other`] like every unread descriptor.
+    /// endpoint descriptor immediately before it. A companion that does not immediately follow an
+    /// endpoint descriptor (one before any endpoint, a second companion, or one after a class
+    /// descriptor) belongs to no endpoint, and comes to [`WalkedDescriptor::Other`] like every
+    /// unread descriptor.
     #[non_exhaustive]
     EndpointCompanion {
         /// The endpoint the companion describes.
@@ -1262,9 +1264,12 @@ impl<'a> Iterator for ConfigurationWalk<'a> {
                     endpoint_descriptor: endpoint,
                 }
             }
-            (INTERFACE_ASSOCIATION, _, _) => WalkedDescriptor::InterfaceAssociation(
-                InterfaceAssociationDescriptor::from_layout(descriptor),
-            ),
+            (INTERFACE_ASSOCIATION, _, _) => {
+                self.endpoint = None;
+                WalkedDescriptor::InterfaceAssociation(InterfaceAssociationDescriptor::from_layout(
+                    descriptor,
+                ))
+            }
             (SUPERSPEED_ENDPOINT_COMPANION, _, Some(endpoint)) => {
                 // One companion describes one endpoint; a second companion after it, with no
                 // endpoint between, belongs to no endpoint.
@@ -1276,7 +1281,12 @@ impl<'a> Iterator for ConfigurationWalk<'a> {
                     ),
                 }
             }
-            _ => WalkedDescriptor::Other(descriptor),
+            _ => {
+                // A companion describes only the endpoint descriptor immediately before it, so any
+                // other descriptor between the two leaves the companion with no endpoint.
+                self.endpoint = None;
+                WalkedDescriptor::Other(descriptor)
+            }
         }))
     }
 }

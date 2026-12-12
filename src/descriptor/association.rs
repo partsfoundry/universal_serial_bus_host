@@ -534,4 +534,37 @@ mod tests {
                 .all(|descriptor| matches!(descriptor.unwrap(), WalkedDescriptor::Other(_)))
         );
     }
+
+    /// A companion after a class-specific descriptor, or after an interface association, does
+    /// not immediately follow its endpoint, so it is paired with none and comes whole.
+    #[test]
+    fn a_companion_after_another_descriptor_is_not_paired() {
+        let after_class_descriptor = [
+            9, 2, 33, 0, 1, 1, 0, 0x80, 50, // configuration
+            9, 4, 0, 0, 1, 0xff, 0, 0, 0, // interface 0
+            7, 5, 0x81, 2, 0, 2, 0, // endpoint 1 IN
+            2, 0x25, // a class-specific endpoint descriptor
+            6, 0x30, 8, 0, 0, 0, // a companion, not immediately after the endpoint
+        ];
+        let after_association = [
+            9, 2, 39, 0, 1, 1, 0, 0x80, 50, // configuration
+            9, 4, 0, 0, 1, 0xff, 0, 0, 0, // interface 0
+            7, 5, 0x81, 2, 0, 2, 0, // endpoint 1 IN
+            8, 0x0b, 0, 1, 0, 0, 0, 0, // an interface association
+            6, 0x30, 8, 0, 0, 0, // a companion, not immediately after the endpoint
+        ];
+        for configuration in [&after_class_descriptor[..], &after_association[..]] {
+            assert_eq!(usize::from(configuration[2]), configuration.len());
+            let mut paired = 0;
+            let mut whole = 0;
+            for descriptor in ConfigurationWalk::new(configuration).unwrap() {
+                match descriptor.unwrap() {
+                    WalkedDescriptor::EndpointCompanion { .. } => paired += 1,
+                    WalkedDescriptor::Other(bytes) if bytes[1] == 0x30 => whole += 1,
+                    _ => {}
+                }
+            }
+            assert_eq!((paired, whole), (0, 1));
+        }
+    }
 }

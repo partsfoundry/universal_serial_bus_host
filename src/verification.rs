@@ -27,7 +27,7 @@ use super::request::{DeviceStatus, EndpointStatus, SET_BUS_ADDRESS, SetupPacket}
 /// descriptor is yielded as an endpoint exactly when an interface came before it, and then
 /// carries the interface the walk last yielded; an interface association and an endpoint
 /// companion are yielded as themselves exactly when they hold their layout and, for a companion,
-/// an endpoint came before it; an interface descriptor is never yielded as another kind. Every
+/// an endpoint descriptor immediately before it; an interface descriptor is never yielded as another kind. Every
 /// endpoint has its reserved address bits cleared and a packet size inside eleven bits. The
 /// bound of 25 bytes and the unwind bound of 11 are the next harness's, for the same reasons: 25
 /// bytes is the shortest configuration that holds an endpoint after an interface.
@@ -102,8 +102,10 @@ fn the_configuration_walk_is_total_and_pairs_each_endpoint_with_its_interface() 
                     other[1] != SUPERSPEED_ENDPOINT_COMPANION
                         || other.len() < 6
                         || last_endpoint.is_none(),
-                    "a companion after an endpoint is read as one"
+                    "a companion just after an endpoint is read as one"
                 );
+                // Any other descriptor stands between an endpoint and a later companion.
+                last_endpoint = None;
             }
             Err(_) => {}
         }
