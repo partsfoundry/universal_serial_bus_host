@@ -26,7 +26,11 @@ sentence beside it.
   falsification patch.
 - A Kani harness proves the value `ReportFieldLocation::values` reads for a one-value field equals
   the value read one bit at a time, at every shift and every width up to 32 bits, with or without a
-  report ID byte. It carries a falsification patch, and the crate has forty-one harnesses.
+  report ID byte. It carries a falsification patch.
+- A Kani harness proves, for a field of up to eight values in nine bytes of report data, that every
+  value equals the value read one bit at a time at `offset_bits + i * report_size_bits`. Each step
+  leaves the reader as if started at the next index, so the result holds by induction. A
+  falsification patch steps by whole bytes, and the crate has forty-two harnesses.
 
 ## 0.1.0 (2026-12-10)
 
