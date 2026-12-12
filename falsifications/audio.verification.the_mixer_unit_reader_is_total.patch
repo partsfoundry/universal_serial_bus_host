@@ -5,9 +5,10 @@ The defect: the version 1.0 mixer unit reads its channel count from a source byt
 Expected to fail: the harness's "its channel count" assertion. Kani 0.68.0 describes it with its placeholder for a message it cannot format, at the line of that assertion.
 
 diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
+index e326e6e..140a40f 100644
 --- a/src/audio/descriptor.rs
 +++ b/src/audio/descriptor.rs
-@@ -655,7 +655,7 @@
+@@ -657,7 +657,7 @@ impl<'a> MixerUnit<'a> {
                  Ok(Self {
                      unit: descriptor[3],
                      sources: &descriptor[5..5 + pins],

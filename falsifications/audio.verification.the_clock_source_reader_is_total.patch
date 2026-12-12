@@ -5,9 +5,10 @@ The defect: the clock source reads its attributes from its controls byte.
 Expected to fail: the harness's "its attributes" assertion. Kani 0.68.0 describes it with its placeholder for a message it cannot format, at the line of that assertion.
 
 diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
+index e326e6e..eef3d5c 100644
 --- a/src/audio/descriptor.rs
 +++ b/src/audio/descriptor.rs
-@@ -766,7 +766,7 @@
+@@ -798,7 +798,7 @@ impl ClockSource {
          )?;
          Ok(Self {
              clock: descriptor[3],

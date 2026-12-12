@@ -5,15 +5,15 @@ The defect: the version 1.0 format reads its channel count from its subframe siz
 Expected to fail: the harness's "its channels" assertion. Kani 0.68.0 describes it with its placeholder for a message it cannot format, at the line of that assertion.
 
 diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
-index d1170cc..6f224c8 100644
+index e326e6e..dc59e1e 100644
 --- a/src/audio/descriptor.rs
 +++ b/src/audio/descriptor.rs
-@@ -1136,7 +1136,7 @@ impl<'a> AudioFormat<'a> {
+@@ -1139,7 +1139,7 @@ impl<'a> AudioFormat<'a> {
                  };
                  Ok(Self {
                      format_type: descriptor[3],
 -                    channels: Some(descriptor[4]),
 +                    channels: Some(descriptor[5]),
                      subslot_size_bytes: descriptor[5],
-                     bit_resolution: descriptor[6],
+                     resolution_bits: descriptor[6],
                      sample_rates,

@@ -5,9 +5,10 @@ The defect: the version 1.0 feature unit reports four-byte controls, which versi
 Expected to fail: the harness's "the control size each version lays out" assertion. Kani 0.68.0 describes it with its placeholder for a message it cannot format, at the line of that assertion.
 
 diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
+index e326e6e..e3a9f9d 100644
 --- a/src/audio/descriptor.rs
 +++ b/src/audio/descriptor.rs
-@@ -561,7 +561,7 @@
+@@ -563,7 +563,7 @@ impl<'a> FeatureUnit<'a> {
                  Ok(Self {
                      unit: descriptor[3],
                      source: descriptor[4],
