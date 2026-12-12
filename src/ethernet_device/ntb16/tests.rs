@@ -105,6 +105,91 @@ fn the_datagrams_come_in_order_across_two_pointers() {
     assert_eq!(datagrams[1].bytes(), [4, 5]);
 }
 
+/// The block Linux's `f_ncm` gadget sends (`package_for_tx`): the transfer header, the frames,
+/// then the datagram pointer at the end. One 60-byte frame at 12 and the pointer at 72.
+fn gadget_block() -> [u8; 88] {
+    let mut block = [0u8; 88];
+    block[..12].copy_from_slice(&Ntb16Header::new(5, 88, 72).to_le_bytes());
+    for (byte, value) in block[12..72].iter_mut().zip(1u8..) {
+        *byte = value;
+    }
+    block[72..76].copy_from_slice(&NDP16_NO_CRC_SIGNATURE.to_le_bytes());
+    block[76..78].copy_from_slice(&16u16.to_le_bytes());
+    block[80..84].copy_from_slice(&[12, 0, 60, 0]);
+    block
+}
+
+#[test]
+fn a_frame_before_its_pointer_reads_as_the_linux_gadget_lays_it_out() {
+    let block = gadget_block();
+    let datagrams: Vec<_> = Ntb16::parse(&block).unwrap().datagrams().collect();
+    assert_eq!(datagrams.len(), 1);
+    assert_eq!(datagrams[0].offset(), 12);
+    assert_eq!(datagrams[0].bytes(), &block[12..72]);
+}
+
+#[test]
+fn a_frame_off_a_four_byte_boundary_reads() {
+    // A device whose payload remainder is 2 starts its frame at 14.
+    let mut block = gadget_block();
+    block[80..84].copy_from_slice(&[14, 0, 58, 0]);
+    let datagrams: Vec<_> = Ntb16::parse(&block).unwrap().datagrams().collect();
+    assert_eq!(datagrams[0].bytes(), &block[14..72]);
+}
+
+#[test]
+fn a_frame_in_the_header_or_over_any_pointer_is_refused() {
+    let mut block = gadget_block();
+    block[80..84].copy_from_slice(&[8, 0, 60, 0]);
+    assert_eq!(
+        Ntb16::parse(&block),
+        Err(Ntb16Error::DatagramInHeader { index: 8 })
+    );
+    // One byte too long: the frame runs into its own pointer at 72.
+    let mut block = gadget_block();
+    block[80..84].copy_from_slice(&[12, 0, 61, 0]);
+    assert_eq!(
+        Ntb16::parse(&block),
+        Err(Ntb16Error::DatagramOverlapsPointer {
+            index: 12,
+            pointer: 72
+        })
+    );
+    // A frame listed by the first pointer that runs over the second pointer of the chain.
+    let mut block = [0u8; 64];
+    block[..12].copy_from_slice(&Ntb16Header::new(1, 64, 12).to_le_bytes());
+    block[12..16].copy_from_slice(&NDP16_NO_CRC_SIGNATURE.to_le_bytes());
+    block[16..18].copy_from_slice(&16u16.to_le_bytes());
+    block[18..20].copy_from_slice(&32u16.to_le_bytes());
+    block[20..24].copy_from_slice(&[28, 0, 8, 0]);
+    block[32..36].copy_from_slice(&NDP16_NO_CRC_SIGNATURE.to_le_bytes());
+    block[36..38].copy_from_slice(&16u16.to_le_bytes());
+    block[40..44].copy_from_slice(&[48, 0, 3, 0]);
+    assert_eq!(
+        Ntb16::parse(&block),
+        Err(Ntb16Error::DatagramOverlapsPointer {
+            index: 28,
+            pointer: 32
+        })
+    );
+    block[20..24].copy_from_slice(&[28, 0, 4, 0]);
+    assert_eq!(Ntb16::parse(&block).unwrap().datagrams().count(), 2);
+}
+
+#[test]
+fn a_next_pointer_inside_the_one_naming_it_is_refused() {
+    let mut block = [0u8; 64];
+    block[..12].copy_from_slice(&Ntb16Header::new(1, 64, 12).to_le_bytes());
+    block[12..16].copy_from_slice(&NDP16_NO_CRC_SIGNATURE.to_le_bytes());
+    block[16..18].copy_from_slice(&16u16.to_le_bytes());
+    block[18..20].copy_from_slice(&24u16.to_le_bytes());
+    block[20..24].copy_from_slice(&[48, 0, 3, 0]);
+    assert_eq!(
+        Ntb16::parse(&block),
+        Err(Ntb16Error::DataPointerChain { from: 12, to: 24 })
+    );
+}
+
 #[test]
 fn the_reader_refuses_a_chain_that_does_not_move_on() {
     // The first pointer names a next pointer past the block.
@@ -198,9 +283,9 @@ fn the_reader_refuses_each_broken_field() {
     block[20..24].copy_from_slice(&[20, 0, 3, 0]);
     assert_eq!(
         Ntb16::parse(&block),
-        Err(Ntb16Error::DatagramBeforePointer {
+        Err(Ntb16Error::DatagramOverlapsPointer {
             index: 20,
-            pointer_end: 28
+            pointer: 12
         })
     );
     let mut block = ONE_FRAME;
@@ -591,12 +676,16 @@ fn the_reader_refusals_print_one_line_each() {
         "the datagram pointer at 12 does not end"
     );
     assert_eq!(
-        Ntb16Error::DatagramBeforePointer {
+        Ntb16Error::DatagramInHeader { index: 8 }.to_string(),
+        "a datagram at 8 inside the transfer header"
+    );
+    assert_eq!(
+        Ntb16Error::DatagramOverlapsPointer {
             index: 20,
-            pointer_end: 28
+            pointer: 12
         }
         .to_string(),
-        "a datagram at 20 before the pointer's end at 28"
+        "a datagram at 20 over the datagram pointer at 12"
     );
     assert_eq!(
         Ntb16Error::EmptyDatagram { index: 28 }.to_string(),

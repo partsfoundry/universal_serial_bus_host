@@ -54,6 +54,6 @@ A network control model device packs its Ethernet frames into a transfer block w
 datagram pointers are bytes it chose. The target hands one string to the transfer header parser and
 the block reader, then hands the reader the same string with `wBlockLength` set to its length, so
 that every input reaches the datagram pointers and not only those whose block length fits. It
-holds that every datagram an accepted block answers lies inside the block and names its own bytes,
-and that no input panics. The Kani harnesses prove the reader total up to 32 bytes in one shape; a
+holds that every datagram an accepted block answers lies after the header, inside the block and
+clear of every datagram pointer, and names its own bytes, and that no input panics. The Kani harnesses prove the reader total up to 32 bytes in one shape; a
 real block is as long as the device's maximum transfer, which is what the fuzzer adds.

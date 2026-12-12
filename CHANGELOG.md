@@ -9,7 +9,9 @@ sentence beside it.
   `find_ethernet_device` matches its interfaces and the alternate setting that holds the bulk pair,
   `set_ethernet_packet_filter` builds the class request, `NetworkConnection` and
   `ConnectionSpeedChange` read the notifications, and `ethernet_device::ntb16` reads and builds
-  NCM's 16-bit transfer blocks. Two captures, a Huawei E3372 in ECM mode and a Google Pixel 6a in
+  NCM's 16-bit transfer blocks. The reader takes a frame wherever the device placed it, before
+  its datagram pointer as Linux's gadget sends or after it, and refuses one in the header or over a
+  pointer. Two captures, a Huawei E3372 in ECM mode and a Google Pixel 6a in
   NCM mode, join `tests/fixtures`.
 
 ## 0.1.0 (2026-12-10)
