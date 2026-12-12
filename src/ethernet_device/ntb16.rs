@@ -600,6 +600,22 @@ fn datagram_inside(
             block_bytes: length,
         });
     }
+    clear_of_pointers(block, length, first, index, end)
+}
+
+/// Check that the datagram at `index`, which ends at `end`, shares no byte with any datagram
+/// pointer in the chain from `first`. The chain is the one [`Ntb16::parse`] has already walked, so
+/// every pointer in it lies inside `length`. Its own proof is
+/// `verification::a_datagram_is_clear_of_every_pointer_in_the_chain`, which the reader's proof
+/// relies on in place of this walk.
+fn clear_of_pointers(
+    block: &[u8],
+    length: usize,
+    first: usize,
+    index: u16,
+    end: usize,
+) -> Result<(), Ntb16Error> {
+    let start = usize::from(index);
     let mut pointer = Some(first);
     while let Some(at) = pointer {
         let pointer_end = at + usize::from(u16::from_le_bytes([block[at + 4], block[at + 5]]));
@@ -935,9 +951,11 @@ mod verification {
     /// transfer header, inside the block's own length and clear of its datagram pointer**: for
     /// every 32-byte block, whose signatures and one pointer are fixed so that the solver reaches
     /// the datagram list, with that pointer at 12 or at 16 (after a datagram, as Linux's `f_ncm`
-    /// lays a block out), and every prefix of one.
+    /// lays a block out), and every prefix of one. The overlap walk is replaced by
+    /// [`clear_of_pointers_as_proved`], which answers anything its own proof allows.
     #[kani::proof]
     #[kani::unwind(8)]
+    #[kani::stub(clear_of_pointers, clear_of_pointers_as_proved)]
     fn the_ntb16_reader_is_total_and_accepts_only_inside_the_block() {
         let mut block: [u8; 32] = kani::any();
         let pointer: usize = if kani::any() { 12 } else { 16 };
@@ -982,6 +1000,87 @@ mod verification {
                 "a datagram before its pointer"
             );
         }
+    }
+
+    /// **What [`clear_of_pointers`] is proved to answer, and nothing more**, for the reader's proof:
+    /// a refusal for a datagram that shares a byte with the first pointer of the chain, and either
+    /// answer for any other datagram. Every answer the real walk gives is one of these, by
+    /// [`a_datagram_is_clear_of_every_pointer_in_the_chain`], so the reader's proof holds of the
+    /// real walk without unwinding it once per entry. Kani's function contracts
+    /// (`kani::requires`, `kani::ensures`, `stub_verified`) would state this link in the code; the
+    /// shared lint shim the clippy `--cfg kani` pass compiles against has none of them yet.
+    #[allow(dead_code)] // Named only in `kani::stub`, which the lint shim does not read.
+    fn clear_of_pointers_as_proved(
+        block: &[u8],
+        _length: usize,
+        first: usize,
+        index: u16,
+        end: usize,
+    ) -> Result<(), Ntb16Error> {
+        let first_end =
+            first + usize::from(u16::from_le_bytes([block[first + 4], block[first + 5]]));
+        let overlaps_first = usize::from(index) < first_end && first < end;
+        if !overlaps_first && kani::any() {
+            Ok(())
+        } else {
+            Err(Ntb16Error::DatagramOverlapsPointer {
+                index,
+                pointer: first as u16,
+            })
+        }
+    }
+
+    /// Falsification: replayable `falsifications/ethernet_device.ntb16.verification.a_datagram_is_clear_of_every_pointer_in_the_chain.patch`
+    /// **The overlap check accepts a datagram exactly when it shares no byte with any datagram
+    /// pointer in the chain, and never panics**: for every 48-byte block whose chain from `first`
+    /// the reader's first walk accepts (one pointer, or two, the most 48 bytes hold), and every
+    /// datagram after the transfer header and inside the block.
+    #[kani::proof]
+    #[kani::unwind(4)]
+    fn a_datagram_is_clear_of_every_pointer_in_the_chain() {
+        let block: [u8; 48] = kani::any();
+        let length: usize = kani::any();
+        kani::assume(length <= block.len());
+        let first: usize = kani::any();
+        kani::assume(first <= length);
+        kani::assume(first >= NTB16_HEADER_BYTES && first + NDP16_HEADER_BYTES <= length);
+        // The chain as the reader's first walk leaves it: each pointer named and inside `length`,
+        // each next one past the end of the last.
+        let mut chain = [(0usize, 0usize); 2];
+        let mut links = 0;
+        let mut pointer = Some(first);
+        while let Some(at) = pointer {
+            let end = datagram_pointer_end(&block, length, at);
+            kani::assume(end.is_ok());
+            let end = end.unwrap_or(0);
+            chain[links] = (at, end);
+            links += 1;
+            let next = next_pointer(&block, length, at, end);
+            kani::assume(next.is_ok());
+            pointer = next.unwrap_or(None);
+        }
+        let index: u16 = kani::any();
+        let datagram_length: u16 = kani::any();
+        let start = usize::from(index);
+        let end = start + usize::from(datagram_length);
+        kani::assume(datagram_length != 0 && start >= NTB16_HEADER_BYTES && end <= length);
+        let overlaps = chain[..links]
+            .iter()
+            .any(|&(at, pointer_end)| start < pointer_end && at < end);
+        let verdict = clear_of_pointers(&block, length, first, index, end);
+        assert!(verdict.is_ok() == !overlaps, "accepted exactly when clear");
+        if let Err(refusal) = verdict {
+            assert!(
+                matches!(refusal, Ntb16Error::DatagramOverlapsPointer { pointer, .. }
+                    if chain[..links].iter().any(|&(at, _)| at == usize::from(pointer))),
+                "the refusal names a pointer of the chain"
+            );
+        }
+        kani::cover!(
+            links == 2 && verdict.is_err(),
+            "a two-pointer chain refuses"
+        );
+        kani::cover!(links == 2 && verdict.is_ok(), "a two-pointer chain accepts");
     }
 
     /// Falsification: replayable `falsifications/ethernet_device.ntb16.verification.the_ntb16_builder_lays_out_a_block_the_reader_accepts.patch`

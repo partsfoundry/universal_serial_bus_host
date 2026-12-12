@@ -18,6 +18,11 @@ categories = ["no-std", "embedded", "hardware-support"]
 # so it is written to refuse rather than to trust, and it is the part of a driver the model
 # checker reaches.
 
+[package.metadata.kani]
+# `kani::stub` is unstable in Kani: the transfer block reader's proof stands in for the overlap walk
+# with what that walk's own proof establishes (src/ethernet_device/ntb16.rs).
+unstable = { stubbing = true }
+
 [lints.rust]
 # `cfg(kani)` is set by the Kani model checker, which proves this crate's harnesses.
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
