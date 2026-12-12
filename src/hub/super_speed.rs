@@ -287,9 +287,9 @@ impl SuperSpeedPortStatus {
     }
 }
 
-/// **`GetHubDescriptor` of a USB 3 hub, at most `length` bytes** (USB 3.2 section 10.16.2.3): the
-/// same class request as [`get_hub_descriptor`], with the USB 3 hub descriptor's type in
-/// `wValue`. [`SUPER_SPEED_HUB_DESCRIPTOR_BYTES`] holds the descriptor of any USB 3 hub.
+/// **`GetHubDescriptor` of a USB 3 hub, at most `length_bytes` bytes** (USB 3.2 section
+/// 10.16.2.3): the same class request as [`get_hub_descriptor`], with the USB 3 hub descriptor's
+/// type in `wValue`. [`SUPER_SPEED_HUB_DESCRIPTOR_BYTES`] holds the descriptor of any USB 3 hub.
 ///
 /// # Examples
 ///
@@ -302,13 +302,13 @@ impl SuperSpeedPortStatus {
 /// );
 /// ```
 #[doc(alias = "GetHubDescriptor")]
-pub const fn get_super_speed_hub_descriptor(length: u16) -> SetupPacket {
+pub const fn get_super_speed_hub_descriptor(length_bytes: u16) -> SetupPacket {
     SetupPacket {
         request_type: to_hub(Direction::DeviceToHost),
         request: GET_DESCRIPTOR,
         value: (SUPER_SPEED_HUB_DESCRIPTOR_TYPE as u16) << 8,
         index: 0,
-        length,
+        length: length_bytes,
     }
 }
 
