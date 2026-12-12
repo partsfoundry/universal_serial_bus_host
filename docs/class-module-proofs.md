@@ -1,7 +1,7 @@
 # The class modules' proofs
 
 [The chapter 9 page](chapter-9-proofs.md) lists the eleven proofs about chapter 9. These are the
-other thirty-one, about the class modules. Each holds for every input up to the bound it names. The boot keyboard's and the hub's
+other thirty-two, about the class modules. Each holds for every input up to the bound it names. The boot keyboard's and the hub's
 are in `src/verification.rs`, the bulk-only transaction's in
 `src/mass_storage/transaction/verification.rs`, and each other later module's in a `verification`
 module at the end of its own file.
@@ -146,7 +146,7 @@ Three are about an Ethernet function, in `src/ethernet_device.rs`:
   `NetworkConnection::parse` and `ConnectionSpeedChange::parse` accepts only its own notification,
   with the value and length ECM 1.2 sets, and reads every field from its own byte.
 
-Three are about a 16-bit transfer block, in `src/ethernet_device/ntb16.rs`:
+Four are about a 16-bit transfer block, in `src/ethernet_device/ntb16.rs`:
 
 - `the_ntb16_header_round_trips`: for every sequence number, block length and pointer offset, the
   twelve bytes `Ntb16Header::to_le_bytes` writes parse back to the same header, and it refuses a
@@ -155,7 +155,12 @@ Three are about a 16-bit transfer block, in `src/ethernet_device/ntb16.rs`:
   signatures and one pointer the harness fixes at 12 or 16, and every prefix of one,
   `Ntb16::parse` never panics. Every datagram it answers starts after the transfer header, stays
   clear of its pointer, before it (as Linux's `f_ncm` lays a block out) or after, and ends inside
-  the block's own length.
+  the block's own length. The walk that keeps a datagram clear of every pointer in the chain is
+  stubbed here with what the next harness proves of it, so this proof does not unwind it.
+- `a_datagram_is_clear_of_every_pointer_in_the_chain`: for every 48-byte block whose chain of one
+  or two datagram pointers the reader's first walk accepts, and every datagram after the transfer
+  header and inside the block, `clear_of_pointers` never panics and accepts the datagram exactly
+  when it shares no byte with any pointer in the chain.
 - `the_ntb16_builder_lays_out_a_block_the_reader_accepts`: `BlockLayout::new` accepts exactly the
   divisors, remainders and pointer alignments NCM 1.0 allows. For every sequence number and layout
   up to 16, `build_ntb16` never panics on a four-byte frame in a 64-byte buffer, and the block it

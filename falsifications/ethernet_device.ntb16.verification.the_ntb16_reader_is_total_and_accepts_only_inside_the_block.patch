@@ -1,19 +1,19 @@
 Falsifies `universal_serial_bus_host::ethernet_device.ntb16.verification.the_ntb16_reader_is_total_and_accepts_only_inside_the_block`.
 
-The defect: a datagram is held clear only of a pointer that starts inside it, so a datagram that
-starts inside a datagram pointer is accepted and overlaps the structure that names it.
+The defect: a datagram is refused only when it starts in the first four bytes, so one that starts
+inside the rest of the transfer header is accepted and the header is read as frame bytes.
 
-Expected to fail: the harness's `"clear of its pointer"` assertion.
+Expected to fail: the harness's `"after the header"` assertion.
 
 diff --git a/src/ethernet_device/ntb16.rs b/src/ethernet_device/ntb16.rs
 --- a/src/ethernet_device/ntb16.rs
 +++ b/src/ethernet_device/ntb16.rs
-@@ -583,7 +583,7 @@
-     let mut pointer = Some(first);
-     while let Some(at) = pointer {
-         let pointer_end = at + usize::from(u16::from_le_bytes([block[at + 4], block[at + 5]]));
--        if start < pointer_end && at < end {
-+        if start < at && at < end {
-             return Err(Ntb16Error::DatagramOverlapsPointer {
-                 index,
-                 pointer: at as u16,
+@@ -589,7 +589,7 @@
+         return Err(Ntb16Error::EmptyDatagram { index });
+     }
+     let start = usize::from(index);
+-    if start < NTB16_HEADER_BYTES {
++    if start < 4 {
+         return Err(Ntb16Error::DatagramInHeader { index });
+     }
+     let end = start + usize::from(datagram_length);
