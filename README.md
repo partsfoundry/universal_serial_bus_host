@@ -89,8 +89,8 @@ Each device class is a module of its own:
   builds the request that fetches the report descriptor (`get_report_descriptor`) and reads the
   report descriptor one item at a time (`items`). `main_items` parses it into its main items: each
   field of a report with the global and local state in effect at it (`ReportField`), and the
-  collections around them. `report_fields` gives each field of one report its bit offset, and
-  `ReportFieldPosition::values` reads the field's values, signed or unsigned by its logical
+  collections around them. `report_field_locations` gives each field of one report its bit offset, and
+  `ReportFieldLocation::values` reads the field's values, signed or unsigned by its logical
   minimum, refusing a short report. A field's `usages` reads its usages in item order, and
   expands each range only as far as the caller reads. Refusals are `ReportDescriptorError` and
   `ReportValueError`.
@@ -213,7 +213,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 Read a human interface device's report values by the report's own ID and the field's offset:
 
 ```rust
-use universal_serial_bus_host::human_interface_device::{FieldKind, report_fields};
+use universal_serial_bus_host::human_interface_device::{FieldKind, report_field_locations};
 
 fn main() -> Result<(), Box<dyn core::error::Error>> {
     // X and Y, two 16-bit absolute positions, then a signed wheel, in report 3.
@@ -228,13 +228,13 @@ fn main() -> Result<(), Box<dyn core::error::Error>> {
     ];
     // The report a device sent: report ID 3, X 0x1234, Y 0x5678, wheel -1.
     let report = [0x03, 0x34, 0x12, 0x78, 0x56, 0xff];
-    let positions: Vec<_> = report_fields(&report_descriptor, FieldKind::Input, Some(3))
+    let locations: Vec<_> = report_field_locations(&report_descriptor, FieldKind::Input, Some(3))
         .collect::<Result<_, _>>()?;
-    assert_eq!((positions[0].offset_bits(), positions[1].offset_bits()), (0, 32));
+    assert_eq!((locations[0].offset_bits(), locations[1].offset_bits()), (0, 32));
 
-    let position: Vec<i64> = positions[0].values(&report)?.collect();
+    let position: Vec<i64> = locations[0].values(&report)?.collect();
     assert_eq!(position, [0x1234, 0x5678]);
-    let wheel: Vec<i64> = positions[1].values(&report)?.collect();
+    let wheel: Vec<i64> = locations[1].values(&report)?.collect();
     assert_eq!(wheel, [-1]);
     Ok(())
 }
@@ -385,7 +385,7 @@ split-transaction failure with its recovery.
 - Bulk-only transport only: `find_mass_storage` finds an interface of class 8 and protocol 0x50
   at alternate setting 0. A device that offers only the USB Attached SCSI protocol, or the older
   control, bulk and interrupt transport, is refused as `MassStorageError::NoBulkOnlyInterface`.
-- Report values, not their meaning: `report_fields` lays out one report at a time. `values`
+- Report values, not their meaning: `report_field_locations` lays out one report at a time. `values`
   reads up to 32 bits per value, signed by a negative logical minimum, refuses a wider field or a
   short report, and does not check the logical range: a Null State value comes back as read, for
   `flags()`. Usage, unit and physical range are the caller's. The parser

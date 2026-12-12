@@ -9,7 +9,7 @@ use super::{
     COLLECTION_APPLICATION, COLLECTION_PHYSICAL, FieldKind, HumanInterfaceDevice,
     HumanInterfaceDeviceError, ItemType, MAXIMUM_COLLECTION_DEPTH, MAXIMUM_SAVED_GLOBAL_STATES,
     MAXIMUM_VALUE_BITS, MainItem, ReportDescriptorError, ReportField, ReportValueError, Usage,
-    find_human_interface_device, get_report_descriptor, items, main_items, report_fields,
+    find_human_interface_device, get_report_descriptor, items, main_items, report_field_locations,
 };
 use crate::descriptor::DescriptorError;
 
@@ -783,17 +783,17 @@ fn refusals_print_one_line_naming_their_place() {
     }
 }
 
-/// A positioned field's values, read to the end. The length bounds the read, so a broken
+/// A located field's values, read to the end. The length bounds the read, so a broken
 /// iterator that never ends fails on a value rather than running forever.
-fn values(position: &super::ReportFieldPosition<'_>, report: &[u8]) -> Vec<i64> {
-    let mut read = position.values(report).unwrap();
+fn values(location: &super::ReportFieldLocation<'_>, report: &[u8]) -> Vec<i64> {
+    let mut read = location.values(report).unwrap();
     let count = read.len();
     (0..count).map(|_| read.next().unwrap()).collect()
 }
 
 /// The first input field of a descriptor that must parse.
-fn positioned(descriptor: &[u8]) -> super::ReportFieldPosition<'_> {
-    report_fields(descriptor, FieldKind::Input, None)
+fn located(descriptor: &[u8]) -> super::ReportFieldLocation<'_> {
+    report_field_locations(descriptor, FieldKind::Input, None)
         .next()
         .unwrap()
         .unwrap()
@@ -801,21 +801,21 @@ fn positioned(descriptor: &[u8]) -> super::ReportFieldPosition<'_> {
 
 #[test]
 fn the_mouse_report_layout_packs_buttons_padding_and_motion() {
-    let positions = report_fields(&MOUSE_REPORT_DESCRIPTOR, FieldKind::Input, None)
+    let locations = report_field_locations(&MOUSE_REPORT_DESCRIPTOR, FieldKind::Input, None)
         .collect::<Result<Vec<_>, _>>()
         .unwrap();
-    assert_eq!(positions.len(), 3);
-    assert_eq!(positions[0].offset_bits(), 0); // five buttons
-    assert_eq!(positions[1].offset_bits(), 5); // three bits of padding
-    assert_eq!(positions[2].offset_bits(), 8); // X, Y and the wheel
+    assert_eq!(locations.len(), 3);
+    assert_eq!(locations[0].offset_bits(), 0); // five buttons
+    assert_eq!(locations[1].offset_bits(), 5); // three bits of padding
+    assert_eq!(locations[2].offset_bits(), 8); // X, Y and the wheel
     assert_eq!(
-        positions[2].field().logical_minimum(),
+        locations[2].field().logical_minimum(),
         fields(&MOUSE_REPORT_DESCRIPTOR)[2].logical_minimum()
     );
-    assert_eq!(values(&positions[2], &[0x00, 0x05, 0xfd, 0x00]), [5, -3, 0]);
+    assert_eq!(values(&locations[2], &[0x00, 0x05, 0xfd, 0x00]), [5, -3, 0]);
     // The five buttons are 1-bit unsigned values, bit 0 first.
-    assert_eq!(values(&positions[0], &[0x15, 0, 0, 0]), [1, 0, 1, 0, 1]);
-    let mut buttons = positions[0].values(&[0x15, 0, 0, 0]).unwrap();
+    assert_eq!(values(&locations[0], &[0x15, 0, 0, 0]), [1, 0, 1, 0, 1]);
+    let mut buttons = locations[0].values(&[0x15, 0, 0, 0]).unwrap();
     assert_eq!(buttons.len(), 5);
     assert_eq!(buttons.next(), Some(1));
     assert_eq!(buttons.len(), 4);
@@ -829,14 +829,14 @@ fn each_report_id_has_a_layout_of_its_own_and_goes_on_from_where_it_stopped() {
         0x85, 0x01, 0x75, 0x08, 0x95, 0x01, 0x81, 0x02, // report 1: one more byte
     ];
     let offsets = |report_id| -> Vec<u64> {
-        report_fields(&report_descriptor, FieldKind::Input, Some(report_id))
-            .map(|position| position.unwrap().offset_bits())
+        report_field_locations(&report_descriptor, FieldKind::Input, Some(report_id))
+            .map(|location| location.unwrap().offset_bits())
             .collect()
     };
     assert_eq!(offsets(1), [0, 16]);
     assert_eq!(offsets(2), [0]);
 
-    let first = report_fields(&report_descriptor, FieldKind::Input, Some(1))
+    let first = report_field_locations(&report_descriptor, FieldKind::Input, Some(1))
         .next()
         .unwrap()
         .unwrap();
@@ -862,7 +862,7 @@ fn each_report_id_has_a_layout_of_its_own_and_goes_on_from_where_it_stopped() {
             received: None,
         }
     );
-    let last = report_fields(&report_descriptor, FieldKind::Input, Some(1))
+    let last = report_field_locations(&report_descriptor, FieldKind::Input, Some(1))
         .nth(1)
         .unwrap()
         .unwrap();
@@ -882,7 +882,7 @@ fn a_value_that_spans_one_byte_more_than_its_width_reads_whole() {
     let descriptor = [
         0x75, 0x04, 0x95, 0x01, 0x81, 0x01, 0x75, 0x08, 0x95, 0x01, 0x81, 0x02,
     ];
-    let byte = report_fields(&descriptor, FieldKind::Input, None)
+    let byte = report_field_locations(&descriptor, FieldKind::Input, None)
         .nth(1)
         .unwrap()
         .unwrap();
@@ -893,7 +893,7 @@ fn a_value_that_spans_one_byte_more_than_its_width_reads_whole() {
     let descriptor = [
         0x75, 0x04, 0x95, 0x01, 0x81, 0x01, 0x75, 0x20, 0x95, 0x01, 0x81, 0x02,
     ];
-    let wide = report_fields(&descriptor, FieldKind::Input, None)
+    let wide = report_field_locations(&descriptor, FieldKind::Input, None)
         .nth(1)
         .unwrap()
         .unwrap();
@@ -909,36 +909,36 @@ fn a_field_reads_signed_by_a_negative_minimum_and_unsigned_otherwise() {
     // Three signed bytes.
     let signed = [0x15, 0x81, 0x25, 0x7f, 0x75, 0x08, 0x95, 0x03, 0x81, 0x02];
     assert_eq!(
-        values(&positioned(&signed), &[0x80, 0x7f, 0xff]),
+        values(&located(&signed), &[0x80, 0x7f, 0xff]),
         [-128, 127, -1]
     );
 
     // The same bytes unsigned, because the minimum is 0.
     let unsigned = [0x15, 0x00, 0x25, 0xff, 0x75, 0x08, 0x95, 0x01, 0x81, 0x02];
-    assert_eq!(values(&positioned(&unsigned), &[0xff]), [255]);
+    assert_eq!(values(&located(&unsigned), &[0xff]), [255]);
 
     // Twelve bits across a byte boundary: the low nibble of the second byte is the top.
     let signed_twelve = [
         0x16, 0x00, 0xf8, 0x26, 0xff, 0x07, 0x75, 0x0c, 0x95, 0x01, 0x81, 0x02,
     ];
-    assert_eq!(values(&positioned(&signed_twelve), &[0xff, 0x0f]), [-1]);
-    assert_eq!(values(&positioned(&signed_twelve), &[0x00, 0x08]), [-2048]);
+    assert_eq!(values(&located(&signed_twelve), &[0xff, 0x0f]), [-1]);
+    assert_eq!(values(&located(&signed_twelve), &[0x00, 0x08]), [-2048]);
     let unsigned_twelve = [
         0x16, 0x00, 0x00, 0x26, 0xff, 0x0f, 0x75, 0x0c, 0x95, 0x01, 0x81, 0x02,
     ];
-    assert_eq!(values(&positioned(&unsigned_twelve), &[0xff, 0x0f]), [4095]);
+    assert_eq!(values(&located(&unsigned_twelve), &[0xff, 0x0f]), [4095]);
 
     // The widest value this crate reads.
     let widest = [
         0x27, 0xff, 0xff, 0xff, 0xff, 0x75, 0x20, 0x95, 0x01, 0x81, 0x02,
     ];
     assert_eq!(
-        values(&positioned(&widest), &[0xff, 0xff, 0xff, 0xff]),
+        values(&located(&widest), &[0xff, 0xff, 0xff, 0xff]),
         [i64::from(u32::MAX)]
     );
     let too_wide = [0x75, 0x21, 0x95, 0x01, 0x81, 0x02];
     assert_eq!(
-        positioned(&too_wide).values(&[]).unwrap_err(),
+        located(&too_wide).values(&[]).unwrap_err(),
         ReportValueError::ValueTooWide {
             report_size_bits: MAXIMUM_VALUE_BITS + 1,
         }
@@ -951,12 +951,12 @@ fn a_zero_width_field_reads_zero_without_a_byte_and_each_kind_has_its_own_report
         0x75, 0x00, 0x95, 0x02, 0x81, 0x02, // two zero-width input values
         0x75, 0x08, 0x95, 0x01, 0x91, 0x02, // one byte of output
     ];
-    let input = report_fields(&descriptor, FieldKind::Input, None)
+    let input = report_field_locations(&descriptor, FieldKind::Input, None)
         .next()
         .unwrap()
         .unwrap();
     assert_eq!(values(&input, &[]), [0, 0]);
-    let output = report_fields(&descriptor, FieldKind::Output, None)
+    let output = report_field_locations(&descriptor, FieldKind::Output, None)
         .next()
         .unwrap()
         .unwrap();
@@ -965,7 +965,7 @@ fn a_zero_width_field_reads_zero_without_a_byte_and_each_kind_has_its_own_report
 
     // A numbered report of another ID is refused even when the field takes no bits.
     let numbered = [0x85, 0x03, 0x75, 0x00, 0x95, 0x01, 0x81, 0x02];
-    let field = report_fields(&numbered, FieldKind::Input, Some(3))
+    let field = report_field_locations(&numbered, FieldKind::Input, Some(3))
         .next()
         .unwrap()
         .unwrap();
@@ -979,16 +979,16 @@ fn a_zero_width_field_reads_zero_without_a_byte_and_each_kind_has_its_own_report
 }
 
 #[test]
-fn the_report_fields_reader_stops_after_a_refusal() {
-    let mut positions = report_fields(&[0x81, 0x02, 0xc0], FieldKind::Input, None);
-    assert!(positions.next().unwrap().is_ok());
+fn the_report_field_locations_reader_stops_after_a_refusal() {
+    let mut locations = report_field_locations(&[0x81, 0x02, 0xc0], FieldKind::Input, None);
+    assert!(locations.next().unwrap().is_ok());
     assert_eq!(
-        positions.next(),
+        locations.next(),
         Some(Err(ReportDescriptorError::EndWithoutCollection {
             offset: 2
         }))
     );
-    assert_eq!(positions.next(), None);
+    assert_eq!(locations.next(), None);
 }
 
 #[test]

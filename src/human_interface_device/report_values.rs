@@ -1,17 +1,19 @@
 //! **Report layouts and the values in a report** (HID 1.11 section 8): where each field of a
-//! report starts, and how to read its values from the report a device sent. [`report_fields`]
-//! lays out one report of one kind at a time, and [`ReportFieldPosition::values`] reads a field's
-//! values signed or unsigned by its logical minimum, refusing a report too short for it. The
-//! parent module, [`human_interface_device`](super), parses the descriptor these read.
+//! report starts, and how to read its values from the report a device sent.
+//! [`report_field_locations`] lays out one report of one kind at a time, and
+//! [`ReportFieldLocation::values`] reads a field's values signed or unsigned by its logical
+//! minimum, refusing a report too short for it. The parent module,
+//! [`human_interface_device`](super), parses the descriptor these read.
 
 use super::{FieldKind, MainItem, MainItems, ReportDescriptorError, ReportField, main_items};
 
-/// **Where one field sits in its report**, as [`report_fields`] gives it: the field and the bit
-/// its first value starts at. Only [`report_fields`] builds one, and its fields are private, each
-/// read through a method of the same name.
+/// **Where one field sits in its report**, as [`report_field_locations`] gives it: the field and
+/// the bit its first value starts at. Only [`report_field_locations`] builds one, and its fields
+/// are private, each read through a method of the same name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct ReportFieldPosition<'a> {
+#[doc(alias = "hid_location")]
+pub struct ReportFieldLocation<'a> {
     /// The field at that place.
     pub(super) field: ReportField<'a>,
     /// The first bit of the field's first value, from the first bit after the report ID byte when
@@ -19,7 +21,7 @@ pub struct ReportFieldPosition<'a> {
     pub(super) offset_bits: u64,
 }
 
-impl<'a> ReportFieldPosition<'a> {
+impl<'a> ReportFieldLocation<'a> {
     /// The field at that place.
     #[must_use]
     pub const fn field(&self) -> ReportField<'a> {
@@ -53,7 +55,7 @@ impl<'a> ReportFieldPosition<'a> {
     ///
     /// QEMU's `usb-mouse` motion field in a report the device sent: five right, three up.
     /// ```
-    /// use universal_serial_bus_host::human_interface_device::{FieldKind, report_fields};
+    /// use universal_serial_bus_host::human_interface_device::{FieldKind, report_field_locations};
     ///
     /// # fn main() -> Result<(), Box<dyn core::error::Error>> {
     /// let report_descriptor = [
@@ -63,7 +65,7 @@ impl<'a> ReportFieldPosition<'a> {
     ///     0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x38, //
     ///     0x15, 0x81, 0x25, 0x7f, 0x75, 0x08, 0x95, 0x03, 0x81, 0x06, //
     /// ];
-    /// let motion = report_fields(&report_descriptor, FieldKind::Input, None)
+    /// let motion = report_field_locations(&report_descriptor, FieldKind::Input, None)
     ///     .filter_map(Result::ok)
     ///     .nth(2)
     ///     .expect("the third input field");
@@ -75,6 +77,7 @@ impl<'a> ReportFieldPosition<'a> {
     /// # Ok(())
     /// # }
     /// ```
+    #[doc(alias = "hid_get_data", alias = "hid_field_extract")]
     pub fn values<'r>(&self, report: &'r [u8]) -> Result<ReportValues<'r>, ReportValueError> {
         let payload = match self.field.report_id {
             Some(expected) => match report.split_first() {
@@ -125,7 +128,7 @@ impl<'a> ReportFieldPosition<'a> {
     }
 }
 
-/// **The values of one field, one at a time**, as [`ReportFieldPosition::values`] reads them.
+/// **The values of one field, one at a time**, as [`ReportFieldLocation::values`] reads them.
 /// They count exactly [`ReportField::report_count`] and are read only as the iterator advances.
 #[derive(Debug, Clone)]
 pub struct ReportValues<'a> {
@@ -200,10 +203,10 @@ fn read_value(payload: &[u8], offset_bits: u64, size: u32, signed: bool) -> i64 
     }
 }
 
-/// **One report's fields, in the order they are packed**, as [`report_fields`] reads them.
-/// After a refusal it yields nothing more.
+/// **One report's fields, in the order they are packed**, as [`report_field_locations`] reads
+/// them. After a refusal it yields nothing more.
 #[derive(Debug, Clone)]
-pub struct ReportFields<'a> {
+pub struct ReportFieldLocations<'a> {
     pub(super) items: MainItems<'a>,
     pub(super) kind: FieldKind,
     pub(super) report_id: Option<u8>,
@@ -218,7 +221,7 @@ pub struct ReportFields<'a> {
 /// another, least significant bit first, so each starts where the field before it ended; fields
 /// of another report or another kind take no room in this one.
 ///
-/// `report` is what [`ReportFieldPosition::values`] reads: the whole report, its ID byte first
+/// `report` is what [`ReportFieldLocation::values`] reads: the whole report, its ID byte first
 /// when there is one. A caller that receives a report reads its first byte as the ID when the
 /// descriptor numbers its reports, and passes that ID here.
 ///
@@ -231,28 +234,29 @@ pub struct ReportFields<'a> {
 /// A descriptor whose report 1 is two bytes and report 2 one byte, with a third byte for report 1
 /// after report 2: each report restarts at bit 0, and report 1 goes on where it stopped.
 /// ```
-/// use universal_serial_bus_host::human_interface_device::{FieldKind, report_fields};
+/// use universal_serial_bus_host::human_interface_device::{FieldKind, report_field_locations};
 ///
 /// let report_descriptor = [
 ///     0x85, 0x01, 0x75, 0x08, 0x95, 0x02, 0x81, 0x02, // report 1: two bytes
 ///     0x85, 0x02, 0x75, 0x08, 0x95, 0x01, 0x81, 0x02, // report 2: one byte
 ///     0x85, 0x01, 0x75, 0x08, 0x95, 0x01, 0x81, 0x02, // report 1: one more byte
 /// ];
-/// let offsets: Vec<u64> = report_fields(&report_descriptor, FieldKind::Input, Some(1))
-///     .map(|position| position.unwrap().offset_bits())
+/// let offsets: Vec<u64> = report_field_locations(&report_descriptor, FieldKind::Input, Some(1))
+///     .map(|location| location.unwrap().offset_bits())
 ///     .collect();
 /// assert_eq!(offsets, [0, 16]);
-/// let second: Vec<u64> = report_fields(&report_descriptor, FieldKind::Input, Some(2))
-///     .map(|position| position.unwrap().offset_bits())
+/// let second: Vec<u64> = report_field_locations(&report_descriptor, FieldKind::Input, Some(2))
+///     .map(|location| location.unwrap().offset_bits())
 ///     .collect();
 /// assert_eq!(second, [0]);
 /// ```
-pub fn report_fields(
+#[doc(alias = "hid_locate")]
+pub fn report_field_locations(
     report_descriptor: &[u8],
     kind: FieldKind,
     report_id: Option<u8>,
-) -> ReportFields<'_> {
-    ReportFields {
+) -> ReportFieldLocations<'_> {
+    ReportFieldLocations {
         items: main_items(report_descriptor),
         kind,
         report_id,
@@ -261,8 +265,8 @@ pub fn report_fields(
     }
 }
 
-impl<'a> Iterator for ReportFields<'a> {
-    type Item = Result<ReportFieldPosition<'a>, ReportDescriptorError>;
+impl<'a> Iterator for ReportFieldLocations<'a> {
+    type Item = Result<ReportFieldLocation<'a>, ReportDescriptorError>;
 
     fn next(&mut self) -> Option<Self::Item> {
         if self.finished {
@@ -286,7 +290,7 @@ impl<'a> Iterator for ReportFields<'a> {
                     let field_bits =
                         u64::from(field.report_size_bits) * u64::from(field.report_count);
                     self.offset_bits = self.offset_bits.saturating_add(field_bits);
-                    return Some(Ok(ReportFieldPosition { field, offset_bits }));
+                    return Some(Ok(ReportFieldLocation { field, offset_bits }));
                 }
                 Some(Ok(_)) => {}
             }
@@ -294,7 +298,7 @@ impl<'a> Iterator for ReportFields<'a> {
     }
 }
 
-impl core::iter::FusedIterator for ReportFields<'_> {}
+impl core::iter::FusedIterator for ReportFieldLocations<'_> {}
 
 /// **Why a report's bytes did not hold a field's values.** Each names the fact a person at the
 /// bench needs.

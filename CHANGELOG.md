@@ -5,12 +5,12 @@ sentence beside it.
 
 ## Unreleased
 
-- `human_interface_device::report_fields` gives each field of one report its bit offset, per
-  report kind and `Report ID`, from `main_items`, and `ReportFieldPosition::values` reads the
-  field's values from a report, signed or unsigned by its logical minimum. It refuses a field
-  wider than 32 bits, a report too short for the field, and a numbered report whose first byte is
-  another ID, as `ReportValueError`. `ReportFieldPosition`, `ReportFields`, `ReportValues`,
-  `ReportValueError` and `MAXIMUM_VALUE_BITS` are provisional names.
+- `human_interface_device::report_field_locations` gives each field of one report its bit
+  offset, per report kind and `Report ID`, from `main_items`, and `ReportFieldLocation::values`
+  reads the field's values from a report, signed or unsigned by its logical minimum. It refuses a
+  field wider than 32 bits, a report too short for the field, and a numbered report whose first
+  byte is another ID, as `ReportValueError`. The BSD and Linux names `hid_locate`,
+  `hid_location`, `hid_get_data` and `hid_field_extract` are documentation aliases.
 - `hub` builds the transaction translator's requests. `clear_transaction_translator_buffer` clears the buffer of one
   bulk or control endpoint after a split transaction failed, with Universal Serial Bus (USB) 2.0
   Table 11-18's fields.

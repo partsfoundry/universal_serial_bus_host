@@ -6,10 +6,10 @@ for an `Input` report is handed an `Output` field that takes room it does not ha
 Expected to fail: the harness's `"a field of the chosen kind"` assertion.
 
 diff --git a/src/human_interface_device/report_values.rs b/src/human_interface_device/report_values.rs
-index 623c614..1f17e82 100644
+index d4ec9e7..602df21 100644
 --- a/src/human_interface_device/report_values.rs
 +++ b/src/human_interface_device/report_values.rs
-@@ -277,7 +277,7 @@ impl<'a> Iterator for ReportFields<'a> {
+@@ -283,7 +283,7 @@ impl<'a> Iterator for ReportFieldLocations<'a> {
                      return Some(Err(refusal));
                  }
                  Some(Ok(MainItem::Field(field))) => {

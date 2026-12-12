@@ -7,10 +7,10 @@ Expected to fail: the harness's `"every bit is in the report"` assertion; the re
 index a byte past the report.
 
 diff --git a/src/human_interface_device/report_values.rs b/src/human_interface_device/report_values.rs
-index 623c614..44082e7 100644
+index d4ec9e7..d860bec 100644
 --- a/src/human_interface_device/report_values.rs
 +++ b/src/human_interface_device/report_values.rs
-@@ -103,7 +103,7 @@ impl<'a> ReportFieldPosition<'a> {
+@@ -106,7 +106,7 @@ impl<'a> ReportFieldLocation<'a> {
              u64::from(self.field.report_size_bits) * u64::from(self.field.report_count);
          let needed_bits = self.offset_bits.saturating_add(field_bits);
          let payload_bits = (payload.len() as u64).saturating_mul(8);

@@ -10,7 +10,8 @@
 
 use libfuzzer_sys::fuzz_target;
 use universal_serial_bus_host::human_interface_device::{
-    FieldKind, ItemType, MAXIMUM_COLLECTION_DEPTH, MainItem, items, main_items, report_fields,
+    FieldKind, ItemType, MAXIMUM_COLLECTION_DEPTH, MainItem, items, main_items,
+    report_field_locations,
 };
 
 fuzz_target!(|data: &[u8]| {
@@ -80,18 +81,18 @@ fuzz_target!(|data: &[u8]| {
         for (kind, report_id) in reports {
             let mut next = 0_u64;
             let mut found = false;
-            for position in report_fields(data, kind, report_id) {
-                let position = position.expect("the descriptor parses");
+            for location in report_field_locations(data, kind, report_id) {
+                let location = location.expect("the descriptor parses");
                 found = true;
-                assert_eq!(position.field().kind(), kind);
-                assert_eq!(position.field().report_id(), report_id);
-                assert_eq!(position.offset_bits(), next);
+                assert_eq!(location.field().kind(), kind);
+                assert_eq!(location.field().report_id(), report_id);
+                assert_eq!(location.offset_bits(), next);
                 next = next.saturating_add(
-                    u64::from(position.field().report_size_bits())
-                        * u64::from(position.field().report_count()),
+                    u64::from(location.field().report_size_bits())
+                        * u64::from(location.field().report_count()),
                 );
-                if let Ok(values) = position.values(data) {
-                    assert_eq!(values.len(), position.field().report_count() as usize);
+                if let Ok(values) = location.values(data) {
+                    assert_eq!(values.len(), location.field().report_count() as usize);
                     for _ in values.take(4096) {}
                 }
             }

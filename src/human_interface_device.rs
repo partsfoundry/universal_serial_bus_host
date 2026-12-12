@@ -1494,8 +1494,8 @@ impl core::iter::FusedIterator for MainItems<'_> {}
 mod report_values;
 
 pub use report_values::{
-    MAXIMUM_VALUE_BITS, ReportFieldPosition, ReportFields, ReportValueError, ReportValues,
-    report_fields,
+    MAXIMUM_VALUE_BITS, ReportFieldLocation, ReportFieldLocations, ReportValueError, ReportValues,
+    report_field_locations,
 };
 
 #[cfg(test)]
@@ -1506,8 +1506,8 @@ mod verification {
     use super::{
         FieldKind, ItemType, MAXIMUM_COLLECTION_DEPTH, MAXIMUM_SAVED_GLOBAL_STATES,
         MAXIMUM_VALUE_BITS, MainItem, PendingUsage, ReportDescriptorError, ReportField,
-        ReportFieldPosition, ReportFields, Usage, Usages, find_human_interface_device, items,
-        main_items,
+        ReportFieldLocation, ReportFieldLocations, Usage, Usages, find_human_interface_device,
+        items, main_items,
     };
 
     /// Falsification: replayable `falsifications/human_interface_device.verification.the_human_interface_device_match_is_total_and_accepts_only_an_interrupt_in.patch`
@@ -1811,7 +1811,7 @@ mod verification {
         let report_number: u8 = kani::any();
         kani::assume(report_number <= 2);
         let report_id = (report_number != 0).then_some(report_number);
-        let mut fields = ReportFields {
+        let mut fields = ReportFieldLocations {
             items: main_items(&descriptor),
             kind,
             report_id,
@@ -1825,24 +1825,24 @@ mod verification {
         let read = fields.next();
         let after = fields.offset_bits;
         match read {
-            Some(Ok(position)) => {
+            Some(Ok(location)) => {
                 assert!(
-                    position.field().kind() == kind,
+                    location.field().kind() == kind,
                     "a field of the chosen kind"
                 );
                 assert!(
-                    position.field().report_id() == report_id,
+                    location.field().report_id() == report_id,
                     "a field of the chosen report"
                 );
                 assert!(
-                    position.offset_bits() == before,
+                    location.offset_bits() == before,
                     "the field starts at the step's offset"
                 );
                 assert!(
                     after
                         == before.saturating_add(
-                            u64::from(position.field().report_size_bits())
-                                * u64::from(position.field().report_count())
+                            u64::from(location.field().report_size_bits())
+                                * u64::from(location.field().report_count())
                         ),
                     "the next field starts after this one"
                 );
@@ -1885,8 +1885,8 @@ mod verification {
             usage_page: 0,
             usage_count: 0,
         };
-        let position = ReportFieldPosition { field, offset_bits };
-        if let Ok(values) = position.values(&bytes[..len]) {
+        let location = ReportFieldLocation { field, offset_bits };
+        if let Ok(values) = location.values(&bytes[..len]) {
             let payload_bits = (len as u64) * 8;
             let needed = offset_bits
                 .checked_add(u64::from(report_size_bits) * u64::from(report_count))
