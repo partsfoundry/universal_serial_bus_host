@@ -9,9 +9,12 @@
 
 The host side of Universal Serial Bus (USB) chapter 9, as pure computation. It covers what a
 device says about itself, what a host asks it, and, one module per device class, what a class adds.
-Every byte it parses came from a stranger's device, so each parser bounds its walk, checks every
-length and refuses with the reason. The crate touches no hardware, allocates nothing and has no
-`unsafe` code. It is the USB half of a host driver, not the controller's.
+Every byte
+this crate parses came from a device a stranger plugged in, so each parser bounds its walk, checks
+every length before it reads through it, and answers a refusal that names what was wrong. The crate
+touches no hardware, allocates nothing and contains no `unsafe` code. It is the half of a host
+driver that is about USB and not about the host controller: it builds no device and drives no
+controller.
 
 ## What it does
 
@@ -94,10 +97,9 @@ Each device class is a module of its own:
   `AbstractControlModelError`. It builds the four class requests, reads and writes the line coding
   (`LineCoding`), and reads the `SERIAL_STATE` notification (`SerialState`), from smaller packets
   too (`SerialStateReassembler`).
-- `vendor_serial`, one module per family: `ftdi` for Future Technology Devices International
-  (FTDI) parts, `cp210x` and `ch34x`. Each finds its class `0xff` interface by vendor and product
-  id, builds the line requests and reads the status bytes; `LineSettings` holds the line.
-  `Family::of` names the family of an id pair.
+- `vendor_serial`: `ftdi` for Future Technology Devices International (FTDI) parts, `cp210x` and
+  `ch34x` each find an adapter's interface by id, build its line requests and read its status
+  bytes.
 
 ## EXAMPLES
 
@@ -211,10 +213,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ## What is proven
 
 Fifty [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
-input up to its bound. Eighteen are in `src/verification.rs`: nine about chapter 9, five about the
-boot keyboard and four about the hub. Two more about chapter 9, the device states, are in
-`src/device_state.rs`, and every other module has its harnesses in a `verification` module of its
-own. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the eleven about
+input up to its bound. Twenty (chapter 9, the boot keyboard, the hub) are in
+`src/verification.rs` and `src/device_state.rs`; every other module has a `verification` module. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the eleven about
 chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/class-module-proofs.md) the other
 thirty-nine.
 
@@ -254,10 +254,10 @@ cargo kani --harness verification::the_header_parsers_are_total --exact   # one 
 patch -p1 --no-backup-if-mismatch < falsifications/verification.the_header_parsers_are_total.patch
 cargo kani --harness verification::the_header_parsers_are_total --exact   # now fails
 git checkout -- src
-cargo kani                                                                # all thirty-six
+cargo kani                                                                # all of them
 ```
 
-All thirty-six take about 35 to 40 minutes on one core of a Linux `x86_64` host and peak near 3.5
+All of them take more than 35 minutes on one core of a Linux `x86_64` host and peak near 3.5
 gigabytes of memory, so cap them, as in `systemd-run --user --scope -p MemoryMax=8G cargo kani`.
 [docs/running-the-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/running-the-proofs.md) says how to read the warnings
 of a passing run.
@@ -266,8 +266,7 @@ of a passing run.
 
 Three cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
 bound. `universal_serial_bus_host_configuration` feeds arbitrary bytes to the descriptor parsers,
-the configuration walk, the boot keyboard, boot mouse, hub, mass storage, human interface device
-and serial port matches, the hub descriptor and status parsers and the status change bitmap reader.
+the configuration walk, every class module's match, the vendor serial status readers, the hub descriptor and status parsers and the status change bitmap reader.
 `universal_serial_bus_host_boot_report_changes` feeds two arbitrary reports to the report parser
 and `changes`, and `universal_serial_bus_host_report_descriptor` feeds an arbitrary report
 descriptor to the item reader and the main item parser. They need cargo-fuzz and a nightly
@@ -363,17 +362,16 @@ devices, and `tests/real_devices.rs` runs them. Not shown: a device behind a USB
   knows.
 - The transport, not the commands: the crate runs a command's transaction and reads no SCSI. A
   port reset after a failed recovery is the caller's.
-- Vendor serial adapters only by published id: `vendor_serial` refuses an adapter with
-  another product id, FTDI's old FT8U232AM, and 1.5 stop bits on `CH34x`, and it builds no break.
-  No adapter of the three has been on the bench; `tests/fixtures` has no capture.
+- Vendor serial: published product ids only, no FT8U232AM, no 1.5 stop bits or break on `CH34x`,
+  and no adapter yet on the bench or in `tests/fixtures`.
 
 The references are the USB 2.0 and 3.2 specifications for the descriptors and requests, and the HID
 1.11 specification and Usage Tables 1.5 for the boot keyboard, the boot mouse and any human
 interface device. The hub module follows chapter 11 of USB 2.0, and its unit tests replay a session
 captured from QEMU's `usb-hub`. Mass storage follows the Mass Storage Class Specification Overview
 1.4 and Bulk-Only Transport 1.0. The serial port follows CDC 1.2 and its subclass specification for
-public switched telephone network (PSTN) devices 1.2. The vendor serial modules follow FTDI's
-AN232B-05, Silicon Labs' AN205 and `WinChipHead`'s CH341 datasheet.
+public switched telephone network (PSTN) devices 1.2. Vendor serial follows FTDI's AN232B-05,
+Silicon Labs' AN205 and `WinChipHead`'s CH341 datasheet.
 
 ## How it differs from embassy-usb and crab-usb
 
@@ -381,16 +379,18 @@ Read on 2026-12-08, against the versions named here.
 
 `embassy-usb` 0.7.0 ships host support by default. It covers enumeration, hubs, human interface
 devices with value extraction, serial ports, mass storage, audio, musical instruments, smart card
-readers, printers, Ethernet adapters, game controllers and the vendor serial chips. `crab-usb` 0.12.1 is the full stack for
+readers, printers, Ethernet adapters, game controllers and the vendor serial chips. For an Embassy user, or anyone who wants a
+whole asynchronous stack, it is the better choice. `crab-usb` 0.12.1 is the full stack for
 programs with an allocator. It has drivers for the Extensible Host Controller Interface (xHCI), the Enhanced Host Controller Interface (EHCI) and a
-common USB 2.0 core, and it needs `alloc`. 
+common USB 2.0 core, and it needs `alloc`. It can also drive a device from user space through `libusb`.
 
 This crate is for someone who writes their own controller driver and wants only the chapter 9
 layer: `no_std`, no allocation, no `unsafe`, no input or output of its own, and proofs. It does
 less than either. Its limits are USB 2.0 hubs only, so a USB 3 device enumerates but a USB 3
 hub is refused. It reads the first configuration only, and decodes no strings during enumeration.
-It extracts no report values, skips companion descriptors and the Binary Object Store (BOS), and
-passes over Interface Association Descriptors (IAD). BUGS has the rest, and
+It extracts no values from a report, skips companion descriptors, and does not use the Binary
+Object Store (BOS). Interface Association Descriptors (IAD) are passed over, not used to group
+interfaces. BUGS has the rest, and
 [docs/compared-crates.toml](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/compared-crates.toml) dates each version read.
 
 ## Minimum Rust version

@@ -49,9 +49,10 @@ impl Family {
     /// The family `vendor_id` and `product_id` name, or `None` for any other pair.
     ///
     /// The three families share a vendor id with parts that are not serial adapters (an FTDI
-    /// parallel first in, first out (FIFO) input, a Silicon Labs microcontroller). The product ids here are the serial parts
-    /// each vendor publishes and the ones OpenBSD's `uftdi`, `uslcom` and `uchcom` match. An
-    /// adapter that reports another product id goes straight to its family's `find` function.
+    /// parallel first in, first out (FIFO) input, a Silicon Labs microcontroller). Only the product
+    /// ids each family's `is_serial_adapter` lists are accepted, here and by every `find`, which
+    /// refuses any other. They are the serial parts each vendor publishes, a subset of what
+    /// OpenBSD's `uftdi`, `uslcom` and `uchcom` match.
     ///
     /// # Examples
     ///
