@@ -25,7 +25,7 @@ jobs:
       # Empty lints with every feature, the strict default; list a feature only with the reason beside it.
       exclude-features: ''
   # The reference integration drives QEMU's xHCI controller from a Linux guest whose first process
-  # is the example. The check job builds the example; this job runs it, because the issue that asked
+  # is the example. This job builds the example and runs it, because the issue that asked
   # for it asked for a run when QEMU is the controller.
   reference:
     name: reference integration (QEMU xHCI)

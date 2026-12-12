@@ -50,7 +50,10 @@ scripts/reference-integration
 The script needs `qemu-system-x86_64`, a Linux kernel image the current user can read, and a static
 build of the example. The example's `--qemu` mode builds a one-file initial file system whose
 `/init` is the example itself, starts QEMU with the controller and the hub, and presses `a` through
-the QEMU monitor protocol when the keyboard window opens. Pass the kernel in
+the QEMU monitor protocol when the keyboard window opens. QEMU exits 0 whatever the guest did, so
+the launcher reads the guest's console and exits 1 unless it sees `usb-host: PASS`. The guest runs
+under `-cpu max`, because a static binary built for a newer processor uses instructions QEMU's
+default model lacks. Pass the kernel in
 `XHCI_QEMU_KERNEL`:
 
 ```sh
@@ -73,8 +76,8 @@ RUSTFLAGS="-C target-feature=+crt-static" \
   --target x86_64-unknown-linux-gnu -- --device 0000:00:14.0
 ```
 
-The example maps the controller's `resource0`, unbinds the kernel driver that holds it, and drives
-it. The run needs a controller whose direct memory access reaches this process's pages: a host
+The example reads the device's PCI class and refuses anything but an xHCI controller. It maps the
+controller's `resource0`, unbinds the kernel driver that holds it, and drives it. The run needs a controller whose direct memory access reaches this process's pages: a host
 without an input-output memory management unit (IOMMU) in the path, or one that maps the pages.
 The QEMU run is the one continuous integration takes; the repository has not run the hardware path.
 
@@ -93,3 +96,10 @@ keyboard and one chain of USB 2.0 hubs, and it stops at a SuperSpeed hub as the 
 4 KiB pages and a controller with 64-bit addressing or memory below 4 GiB. The QEMU run uses
 QEMU's full-speed `usb-kbd`; a high-speed or low-speed keyboard changes the endpoint's interval
 encoding, which the controller crate and this example both carry.
+The example opens one interrupt endpoint at a time, because a ring fills a page and the region's
+pages are not physically contiguous. It refuses a control request whose data stage goes to the
+device (`Fail::HostToDeviceData`); every request it sends reads from the device or has no data
+stage. Its DMA pages are anonymous memory that `mlock` keeps from swap but not from migration:
+Linux's `vm.compact_unevictable_allowed` defaults to 1, so compaction may move a page under a
+running controller. The short QEMU run is very unlikely to meet that. A long run on hardware
+should take its pages from hugetlbfs or a driver that pins them, as the Data Plane Development Kit (DPDK) and Virtual Function I/O (VFIO) do.

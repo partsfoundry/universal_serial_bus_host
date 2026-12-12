@@ -3,7 +3,8 @@
 //!
 //! The controller reaches the DMA pages by physical address, so this module reads each page's physical
 //! address from `/proc/self/pagemap`. That read needs root, and a page must be present before the
-//! read answers; [`DirectMemoryAccess::new`] touches and locks every page first.
+//! read answers; [`DirectMemoryAccess::new`] touches and locks every page first. Locking keeps a
+//! page from swap, not from migration, which docs/reference-integration.md names under its limits.
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
