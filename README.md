@@ -25,8 +25,9 @@ USB 2.0 specification, which every device speaks:
   association and `SuperSpeed` endpoint companion descriptors. `Descriptors` walks a configuration
   one descriptor at a time; `ConfigurationWalk` walks typed ones, pairing each endpoint with its
   interface and each companion with its endpoint. `interfaces_in_association` groups an
-  association's interfaces. `BosDescriptor` reads a binary object store. `control_packet_size_code`
-  reads `bMaxPacketSize0`; `StringDescriptor` reads a string descriptor as UTF-16 code units.
+  association's interfaces. `BinaryObjectStoreDescriptor` reads a binary object store.
+  `control_packet_size_code` reads `bMaxPacketSize0`; `StringDescriptor` reads a string descriptor
+  as UTF-16 code units.
 - `request` builds most of chapter 9's setup packets and reads `GET_STATUS` replies
   (`DeviceStatus`, `EndpointStatus`). A class builds its own from a typed `bmRequestType`, and each
   packet turns into its eight wire bytes and back.
@@ -241,11 +242,11 @@ fn main() -> Result<(), Box<dyn core::error::Error>> {
 ```
 
 ```rust
-use universal_serial_bus_host::descriptor::{BosDescriptor, DeviceCapability};
+use universal_serial_bus_host::descriptor::{BinaryObjectStoreDescriptor, DeviceCapability};
 use universal_serial_bus_host::enumeration::Enumeration;
-use universal_serial_bus_host::BosError;
+use universal_serial_bus_host::BinaryObjectStoreError;
 
-fn main() -> Result<(), BosError> {
+fn main() -> Result<(), BinaryObjectStoreError> {
     // The plan reads the second configuration first.
     let _second = Enumeration::new(
         universal_serial_bus_host::descriptor::Speed::High,
@@ -254,7 +255,7 @@ fn main() -> Result<(), BosError> {
     .with_configuration(1);
 
     // A BOS with a USB 2.0 extension (LPM) and a SuperSpeed capability.
-    let bos = BosDescriptor::parse(&[
+    let bos = BinaryObjectStoreDescriptor::parse(&[
         5, 0x0f, 22, 0, 2,
         7, 0x10, 2, 2, 0, 0, 0,
         10, 0x10, 3, 0, 0x0e, 0, 1, 10, 32, 0,
@@ -371,7 +372,7 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
   `read_configuration`). It checks the configuration's length and header but does not walk beneath
   it. A `find_` function stops at its match, so walk the rest with `ConfigurationWalk`. Strings are
   read in the first language and not decoded; `StringDescriptor::decode_utf16` does. The BOS is
-  never requested; `BosDescriptor::parse` reads one the caller fetched.
+  never requested; `BinaryObjectStoreDescriptor::parse` reads one the caller fetched.
 - Descriptors without a class module: no class module chooses a function by an interface
   association descriptor (IAD) or programs a burst from a companion yet. The BOS reads the USB
   2.0 extension and `SuperSpeed` capability; other capabilities arrive whole as

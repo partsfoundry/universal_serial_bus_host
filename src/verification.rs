@@ -6,11 +6,12 @@ use super::boot_keyboard::{
     PROTOCOL_KEYBOARD, SUBCLASS_BOOT, changes, find_boot_keyboard, set_lights,
 };
 use super::descriptor::{
-    BosDescriptor, CONFIGURATION, ConfigurationHeader, ConfigurationWalk, DEVICE_CAPABILITY,
-    DEVICE_CAPABILITY_DESCRIPTOR_BYTES, Descriptors, DeviceCapability, DeviceDescriptor, ENDPOINT,
-    EndpointDescriptor, INTERFACE, INTERFACE_ASSOCIATION, InterfaceAssociationDescriptor,
-    InterfaceDescriptor, SUPERSPEED_ENDPOINT_COMPANION, Speed,
-    SuperSpeedEndpointCompanionDescriptor, TransferType, WalkedDescriptor, control_packet_size_code,
+    BinaryObjectStoreDescriptor, CONFIGURATION, ConfigurationHeader, ConfigurationWalk,
+    DEVICE_CAPABILITY, DEVICE_CAPABILITY_DESCRIPTOR_BYTES, Descriptors, DeviceCapability,
+    DeviceDescriptor, ENDPOINT, EndpointDescriptor, INTERFACE, INTERFACE_ASSOCIATION,
+    InterfaceAssociationDescriptor, InterfaceDescriptor, SUPER_SPEED_ENDPOINT_COMPANION, Speed,
+    SuperSpeedEndpointCompanionDescriptor, TransferType, WalkedDescriptor,
+    control_packet_size_code,
 };
 use super::device_state::verification::any_bus_address;
 use super::device_state::{BusAddress, MAXIMUM_BUS_ADDRESS};
@@ -109,7 +110,7 @@ fn the_configuration_walk_is_total_and_pairs_each_endpoint_with_its_interface() 
                     "an interface association of its layout is read as one"
                 );
                 assert!(
-                    other[1] != SUPERSPEED_ENDPOINT_COMPANION
+                    other[1] != SUPER_SPEED_ENDPOINT_COMPANION
                         || other.len() < 6
                         || last_endpoint.is_none(),
                     "a companion just after an endpoint is read as one"
@@ -172,11 +173,11 @@ fn the_superspeed_companion_parser_is_total_and_reads_each_field_from_its_byte()
     let parsed = SuperSpeedEndpointCompanionDescriptor::parse(&bytes[..len]);
     let whole = len == bytes.len() && bytes[0] as usize >= bytes.len();
     assert!(
-        parsed.is_ok() == (whole && bytes[1] == SUPERSPEED_ENDPOINT_COMPANION),
+        parsed.is_ok() == (whole && bytes[1] == SUPER_SPEED_ENDPOINT_COMPANION),
         "a whole companion, and only one"
     );
     if let Ok(companion) = parsed {
-        assert!(companion.maximum_burst() == bytes[2], "bMaxBurst");
+        assert!(companion.maximum_burst_code() == bytes[2], "bMaxBurst");
         assert!(companion.attributes() == bytes[3], "bmAttributes");
         assert!(
             companion.bytes_per_interval() == u16::from_le_bytes([bytes[4], bytes[5]]),
@@ -207,8 +208,8 @@ fn the_bos_parser_and_capability_walk_are_total_and_yield_whole_capabilities() {
     let bytes: [u8; 25] = kani::any();
     let len: usize = kani::any();
     kani::assume(len <= bytes.len());
-    let _ = BosDescriptor::parse(&bytes[..len]);
-    let Ok(bos) = BosDescriptor::parse(&bytes[..len]) else {
+    let _ = BinaryObjectStoreDescriptor::parse(&bytes[..len]);
+    let Ok(bos) = BinaryObjectStoreDescriptor::parse(&bytes[..len]) else {
         return;
     };
     let total = usize::from(bos.total_length());
@@ -260,7 +261,8 @@ fn the_bos_parser_and_capability_walk_are_total_and_yield_whole_capabilities() {
                     "its speeds are its own bytes"
                 );
                 assert!(
-                    superspeed.supports_latency_tolerance() == (bytes[at + 3] & 0b10 != 0),
+                    superspeed.supports_latency_tolerance_messaging()
+                        == (bytes[at + 3] & 0b10 != 0),
                     "latency tolerance is bit 1"
                 );
                 let speeds = [Speed::Low, Speed::Full, Speed::High, Speed::Super];
@@ -292,7 +294,10 @@ fn the_bos_parser_and_capability_walk_are_total_and_yield_whole_capabilities() {
     if !refused {
         assert!(end == total, "a quiet end is at wTotalLength");
     }
-    kani::cover!(BosDescriptor::parse(&bytes[..len]).is_ok(), "a BOS is read");
+    kani::cover!(
+        BinaryObjectStoreDescriptor::parse(&bytes[..len]).is_ok(),
+        "a BOS is read"
+    );
     kani::cover!(saw_extension, "a USB 2.0 extension is read");
     kani::cover!(saw_superspeed, "a SuperSpeed capability is read");
 }

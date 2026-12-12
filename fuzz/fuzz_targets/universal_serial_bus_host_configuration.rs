@@ -21,8 +21,8 @@ use universal_serial_bus_host::communications_device::{
     MAXIMUM_SERIAL_PROTOCOL, find_abstract_control_model,
 };
 use universal_serial_bus_host::descriptor::{
-    BosDescriptor, ConfigurationHeader, ConfigurationWalk, DeviceDescriptor, EndpointDescriptor,
-    InterfaceAssociationDescriptor, InterfaceDescriptor, Speed,
+    BinaryObjectStoreDescriptor, ConfigurationHeader, ConfigurationWalk, DeviceDescriptor,
+    EndpointDescriptor, InterfaceAssociationDescriptor, InterfaceDescriptor, Speed,
     SuperSpeedEndpointCompanionDescriptor, WalkedDescriptor, control_maximum_packet_size_bytes,
     control_packet_size_code, interfaces_in_association,
 };
@@ -48,7 +48,7 @@ fuzz_target!(|data: &[u8]| {
     let _ = SuperSpeedEndpointCompanionDescriptor::parse(data);
     let _ = PortStatus::parse(data);
     let _ = HubStatus::parse(data);
-    if let Ok(bos) = BosDescriptor::parse(data) {
+    if let Ok(bos) = BinaryObjectStoreDescriptor::parse(data) {
         for capability in bos.capabilities() {
             let _ = capability;
         }

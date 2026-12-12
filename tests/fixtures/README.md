@@ -51,7 +51,7 @@ one (a serial number string descriptor on the bus) reads `<serial string descrip
 | `30fa-0400` | a low speed boot mouse | `find_boot_mouse`; `find_human_interface_device`; a 64-byte report descriptor |
 | `8087-0a2b` | an Intel Bluetooth adapter | refused by every find function, which is itself a recorded answer |
 | `c0f4-08f5` | a low speed boot keyboard with a second interface | `find_boot_keyboard`; `find_human_interface_device`; a 65-byte report descriptor |
-| `46f4-0001` | QEMU's `usb-storage` at `SuperSpeed` | two endpoint companions read and paired; `BosDescriptor` and both typed capabilities |
+| `46f4-0001` | QEMU's `usb-storage` at `SuperSpeed` | two endpoint companions read and paired; `BinaryObjectStoreDescriptor` and both typed capabilities |
 | `0525-a4a2` | QEMU's `usb-net`, two configurations | every configuration read at its own index; the two configuration headers differ |
 | `1d6b-0102` | the Linux Foundation webcam gadget | an interface association groups interfaces 0 and 1; a three-interface composite configuration |
 

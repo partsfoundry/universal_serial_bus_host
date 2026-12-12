@@ -7,8 +7,8 @@
 
 use super::{
     ConfigurationWalk, DescriptorError, INTERFACE_ASSOCIATION,
-    INTERFACE_ASSOCIATION_DESCRIPTOR_BYTES, InterfaceDescriptor, SUPERSPEED_ENDPOINT_COMPANION,
-    SUPERSPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES, WalkedDescriptor,
+    INTERFACE_ASSOCIATION_DESCRIPTOR_BYTES, InterfaceDescriptor, SUPER_SPEED_ENDPOINT_COMPANION,
+    SUPER_SPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES, WalkedDescriptor,
 };
 
 /// **An interface association descriptor** (Interface Association Descriptor ECN to USB 2.0):
@@ -204,7 +204,7 @@ impl core::iter::FusedIterator for InterfaceNumbers {}
 pub struct SuperSpeedEndpointCompanionDescriptor {
     /// `bMaxBurst`: how many packets beyond the first the endpoint may send in one burst.
     #[doc(alias = "bMaxBurst")]
-    maximum_burst: u8,
+    maximum_burst_code: u8,
     /// `bmAttributes`, whose layout depends on the endpoint's transfer type. For a bulk endpoint,
     /// bits 4:0 are `MaxStreams` and bits 7:5 are reserved. For an isochronous endpoint, bits 1:0
     /// are `Mult`, bit 7 says a `SuperSpeedPlus` isochronous companion follows, and bits 6:2 are
@@ -218,11 +218,12 @@ pub struct SuperSpeedEndpointCompanionDescriptor {
 }
 
 impl SuperSpeedEndpointCompanionDescriptor {
-    /// `bMaxBurst`: how many packets beyond the first the endpoint may send in one burst.
+    /// `bMaxBurst`: how many packets beyond the first the endpoint may send in one burst, so a
+    /// burst holds at most this code plus one packets.
     #[doc(alias = "bMaxBurst")]
     #[must_use]
-    pub const fn maximum_burst(&self) -> u8 {
-        self.maximum_burst
+    pub const fn maximum_burst_code(&self) -> u8 {
+        self.maximum_burst_code
     }
 
     /// `bmAttributes`, whose layout depends on the endpoint's transfer type. For a bulk endpoint,
@@ -267,14 +268,14 @@ impl SuperSpeedEndpointCompanionDescriptor {
 
 impl SuperSpeedEndpointCompanionDescriptor {
     /// Parse a `SuperSpeed` endpoint companion descriptor, all
-    /// [`SUPERSPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES`] of it.
+    /// [`SUPER_SPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES`] of it.
     ///
     /// # Errors
     ///
     /// [`DescriptorError::Truncated`] when `bytes` holds fewer than
-    /// [`SUPERSPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES`] bytes, and
+    /// [`SUPER_SPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES`] bytes, and
     /// [`DescriptorError::NotThatDescriptor`] when `bDescriptorType` is not
-    /// [`SUPERSPEED_ENDPOINT_COMPANION`] or `bLength` is shorter than the layout.
+    /// [`SUPER_SPEED_ENDPOINT_COMPANION`] or `bLength` is shorter than the layout.
     ///
     /// # Examples
     ///
@@ -286,18 +287,18 @@ impl SuperSpeedEndpointCompanionDescriptor {
     ///     // Eight packets per burst, no streams, no bytes per interval: a bulk endpoint.
     ///     let companion = SuperSpeedEndpointCompanionDescriptor::parse(&[6, 0x30, 8, 0, 0, 0])?;
     ///     assert_eq!(
-    ///         (companion.maximum_burst(), companion.maximum_streams_code()),
+    ///         (companion.maximum_burst_code(), companion.maximum_streams_code()),
     ///         (8, 0),
     ///     );
     ///     Ok(())
     /// }
     /// ```
     pub fn parse(bytes: &[u8]) -> Result<SuperSpeedEndpointCompanionDescriptor, DescriptorError> {
-        if bytes.len() < SUPERSPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES {
+        if bytes.len() < SUPER_SPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES {
             return Err(DescriptorError::Truncated);
         }
-        if (bytes[0] as usize) < SUPERSPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES
-            || bytes[1] != SUPERSPEED_ENDPOINT_COMPANION
+        if (bytes[0] as usize) < SUPER_SPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES
+            || bytes[1] != SUPER_SPEED_ENDPOINT_COMPANION
         {
             return Err(DescriptorError::NotThatDescriptor);
         }
@@ -307,7 +308,7 @@ impl SuperSpeedEndpointCompanionDescriptor {
     /// Read the fields of bytes already checked to hold the layout.
     pub(super) fn from_layout(bytes: &[u8]) -> SuperSpeedEndpointCompanionDescriptor {
         SuperSpeedEndpointCompanionDescriptor {
-            maximum_burst: bytes[2],
+            maximum_burst_code: bytes[2],
             attributes: bytes[3],
             bytes_per_interval: u16::from_le_bytes([bytes[4], bytes[5]]),
         }
@@ -438,7 +439,7 @@ mod tests {
     fn a_superspeed_companion_reads_its_fields() {
         let companion =
             SuperSpeedEndpointCompanionDescriptor::parse(&[6, 0x30, 8, 0x12, 0x34, 0x12]).unwrap();
-        assert_eq!(companion.maximum_burst(), 8);
+        assert_eq!(companion.maximum_burst_code(), 8);
         assert_eq!(companion.attributes(), 0x12);
         assert_eq!(companion.maximum_streams_code(), 0x12);
         assert_eq!(companion.isochronous_multiplier_code(), 2);
@@ -481,7 +482,7 @@ mod tests {
                     companion_descriptor,
                 } => {
                     assert_eq!(endpoint_descriptor.number(), 1);
-                    assert_eq!(companion_descriptor.maximum_burst(), 8);
+                    assert_eq!(companion_descriptor.maximum_burst_code(), 8);
                     companions += 1;
                 }
                 _ => {}
@@ -539,7 +540,7 @@ mod tests {
                     companion_descriptor,
                     ..
                 } => {
-                    assert_eq!(companion_descriptor.maximum_burst(), 8);
+                    assert_eq!(companion_descriptor.maximum_burst_code(), 8);
                     paired += 1;
                 }
                 WalkedDescriptor::Other(bytes) if bytes[1] == 0x30 => other += 1,

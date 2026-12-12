@@ -25,7 +25,7 @@ pub mod mass_storage;
 #[doc(alias = "usb")]
 pub mod request;
 
-pub use descriptor::{BosError, DescriptorError};
+pub use descriptor::{BinaryObjectStoreError, DescriptorError};
 
 #[cfg(kani)]
 mod verification;

@@ -12,7 +12,7 @@ index 602f053..41e926b 100644
 --- a/src/descriptor.rs
 +++ b/src/descriptor.rs
 @@ -1110,9 +1110,6 @@ impl<'a> Iterator for Descriptors<'a> {
-             SUPERSPEED_ENDPOINT_COMPANION => SUPERSPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES,
+             SUPER_SPEED_ENDPOINT_COMPANION => SUPER_SPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES,
              _ => 2,
          };
 -        if len < layout {

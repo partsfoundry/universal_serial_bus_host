@@ -16,8 +16,8 @@ use universal_serial_bus_host::communications_device::{
     LineCoding, Parity, StopBits, find_abstract_control_model,
 };
 use universal_serial_bus_host::descriptor::{
-    BosDescriptor, ConfigurationWalk, DeviceCapability, DeviceDescriptor, WalkedDescriptor,
-    interfaces_in_association,
+    BinaryObjectStoreDescriptor, ConfigurationWalk, DeviceCapability, DeviceDescriptor,
+    WalkedDescriptor, interfaces_in_association,
 };
 use universal_serial_bus_host::descriptor::{CONFIGURATION, DEVICE, Speed};
 use universal_serial_bus_host::device_state::BusAddress;
@@ -472,7 +472,7 @@ fn a_superspeed_companion_is_paired_with_the_endpoint_before_it() {
             {
                 pairs.push((
                     endpoint_descriptor.number(),
-                    companion_descriptor.maximum_burst(),
+                    companion_descriptor.maximum_burst_code(),
                 ));
             }
         }
@@ -526,7 +526,7 @@ fn an_interface_association_groups_the_interfaces_it_covers() {
 #[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn the_bos_reads_its_capability_descriptors() {
     let bos_bytes = bytes(&fixture("46f4-0001"), "bos.bin");
-    let bos = BosDescriptor::parse(&bos_bytes).expect("a BOS");
+    let bos = BinaryObjectStoreDescriptor::parse(&bos_bytes).expect("a BOS");
     assert_eq!((bos.total_length(), bos.device_capabilities()), (22, 2));
     let capabilities: Vec<_> = bos
         .capabilities()

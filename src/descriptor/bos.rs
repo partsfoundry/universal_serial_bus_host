@@ -4,22 +4,27 @@
 use super::Speed;
 
 /// `bDescriptorType` of a binary object store (BOS) descriptor (USB 3.2 section 9.6.2).
-pub const BOS: u8 = 0x0f;
+#[doc(alias = "BOS")]
+pub const BINARY_OBJECT_STORE: u8 = 0x0f;
 /// How many bytes a BOS descriptor's own header holds (USB 3.2 Table 9-12).
-pub const BOS_HEADER_BYTES: usize = 5;
+pub const BINARY_OBJECT_STORE_HEADER_BYTES: usize = 5;
 /// `bDescriptorType` of a BOS device capability descriptor (USB 3.2 section 9.6.2).
 pub const DEVICE_CAPABILITY: u8 = 0x10;
 /// How many bytes a device capability descriptor holds before its capability-specific fields.
 pub const DEVICE_CAPABILITY_DESCRIPTOR_BYTES: usize = 3;
 /// `bDevCapabilityType` of a USB 2.0 extension capability, whose attributes say whether the
 /// device supports Link Power Management (LPM), per the ECN.
-pub const USB_2_0_EXTENSION: u8 = 2;
+#[doc(alias = "bDevCapabilityType")]
+pub const USB_2_0_EXTENSION_CAPABILITY_TYPE: u8 = 2;
 /// How many bytes a USB 2.0 extension capability holds.
 pub const USB_2_0_EXTENSION_CAPABILITY_BYTES: usize = 7;
-/// `bDevCapabilityType` of a `SuperSpeed` capability (USB 3.2 section 9.6.2.2).
-pub const SUPERSPEED: u8 = 3;
+/// `bDevCapabilityType` of a `SuperSpeed` capability (USB 3.2 section 9.6.2.2), which Table 9-14
+/// names `SUPERSPEED_USB`.
+#[doc(alias = "SUPERSPEED_USB")]
+#[doc(alias = "bDevCapabilityType")]
+pub const SUPER_SPEED_CAPABILITY_TYPE: u8 = 3;
 /// How many bytes a `SuperSpeed` capability holds.
-pub const SUPERSPEED_CAPABILITY_BYTES: usize = 10;
+pub const SUPER_SPEED_CAPABILITY_BYTES: usize = 10;
 
 /// **Why a binary object store was refused.** It mirrors
 /// [`DescriptorError`](super::DescriptorError), because a BOS has
@@ -27,7 +32,8 @@ pub const SUPERSPEED_CAPABILITY_BYTES: usize = 10;
 /// one, so a `match` on it ends in a wildcard arm and a pattern on a variant's fields ends in `..`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum BosError {
+#[doc(alias = "BosError")]
+pub enum BinaryObjectStoreError {
     /// Fewer bytes than the BOS descriptor's fixed header needs.
     Truncated,
     /// The bytes are not a BOS descriptor, or its `bLength` is shorter than the header.
@@ -54,7 +60,7 @@ pub enum BosError {
 }
 
 /// One line in lower case with no closing period, naming the field a variant carries.
-impl core::fmt::Display for BosError {
+impl core::fmt::Display for BinaryObjectStoreError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Truncated => f.write_str("descriptor shorter than its fixed header"),
@@ -78,16 +84,18 @@ impl core::fmt::Display for BosError {
 }
 
 /// A refusal wraps no other error, so `source` is `None`.
-impl core::error::Error for BosError {}
+impl core::error::Error for BinaryObjectStoreError {}
 
 /// **A binary object store (BOS) descriptor** (USB 3.2 section 9.6.2): the device capabilities a
 /// USB 3 device reports, such as link power management and the speeds it supports. It is asked
-/// for with `GET_DESCRIPTOR` of type [`BOS`] at index 0, and its `wTotalLength` covers the header
-/// and every capability descriptor beneath it. Only [`BosDescriptor::parse`] builds one, and its
-/// fields are private, each read through a method of the same name.
+/// for with `GET_DESCRIPTOR` of type [`BINARY_OBJECT_STORE`] at index 0, and its `wTotalLength`
+/// covers the header and every capability descriptor beneath it. Only
+/// [`BinaryObjectStoreDescriptor::parse`] builds one, and its fields are private, each read through
+/// a method of the same name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct BosDescriptor<'a> {
+#[doc(alias = "BOS")]
+pub struct BinaryObjectStoreDescriptor<'a> {
     /// (`total_length`, `wTotalLength` in USB 3.2 Table 9-12): the header plus every capability
     /// descriptor.
     #[doc(alias = "wTotalLength")]
@@ -100,7 +108,7 @@ pub struct BosDescriptor<'a> {
     bytes: &'a [u8],
 }
 
-impl<'a> BosDescriptor<'a> {
+impl<'a> BinaryObjectStoreDescriptor<'a> {
     /// (`total_length`, `wTotalLength` in USB 3.2 Table 9-12): the header plus every capability
     /// descriptor.
     #[doc(alias = "wTotalLength")]
@@ -122,12 +130,12 @@ impl<'a> BosDescriptor<'a> {
     /// # Examples
     ///
     /// ```
-    /// use universal_serial_bus_host::BosError;
-    /// use universal_serial_bus_host::descriptor::{BosDescriptor, DeviceCapability};
+    /// use universal_serial_bus_host::BinaryObjectStoreError;
+    /// use universal_serial_bus_host::descriptor::{BinaryObjectStoreDescriptor, DeviceCapability};
     ///
-    /// fn main() -> Result<(), BosError> {
+    /// fn main() -> Result<(), BinaryObjectStoreError> {
     ///     // A BOS with one USB 2.0 extension capability that supports link power management.
-    ///     let bos = BosDescriptor::parse(&[
+    ///     let bos = BinaryObjectStoreDescriptor::parse(&[
     ///         5, 0x0f, 12, 0, 1, 7, 0x10, 2, 2, 0, 0, 0,
     ///     ])?;
     ///     let capabilities = bos.capabilities().collect::<Result<Vec<_>, _>>()?;
@@ -148,48 +156,54 @@ impl<'a> BosDescriptor<'a> {
     }
 }
 
-impl BosDescriptor<'_> {
+impl BinaryObjectStoreDescriptor<'_> {
     /// Parse a BOS descriptor, its header and every capability beneath it. A buffer longer than
     /// `bLength` is accepted and its tail ignored, since the caller reads it into whatever buffer
     /// it has.
     ///
     /// # Errors
     ///
-    /// [`BosError::Truncated`] when `bytes` holds fewer than [`BOS_HEADER_BYTES`] bytes,
-    /// [`BosError::NotThatDescriptor`] when `bDescriptorType` is not [`BOS`] or `bLength` is
-    /// shorter than the header, [`BosError::Malformed`] at offset 0 when `bLength` runs past
-    /// `wTotalLength`, and [`BosError::Incomplete`] when `bytes` holds fewer than `wTotalLength`.
+    /// [`BinaryObjectStoreError::Truncated`] when `bytes` holds fewer than
+    /// [`BINARY_OBJECT_STORE_HEADER_BYTES`] bytes, [`BinaryObjectStoreError::NotThatDescriptor`]
+    /// when `bDescriptorType` is not [`BINARY_OBJECT_STORE`] or `bLength` is shorter than the
+    /// header, [`BinaryObjectStoreError::Malformed`] at offset 0 when `bLength` runs past
+    /// `wTotalLength`, and [`BinaryObjectStoreError::Incomplete`] when `bytes` holds fewer than
+    /// `wTotalLength`.
     /// A capability descriptor beneath the header that is malformed is not refused here; the walk
-    /// yields it as [`BosError::Malformed`] when it reaches it.
+    /// yields it as [`BinaryObjectStoreError::Malformed`] when it reaches it.
     ///
     /// # Examples
     ///
     /// ```
-    /// use universal_serial_bus_host::descriptor::BosDescriptor;
-    /// use universal_serial_bus_host::BosError;
+    /// use universal_serial_bus_host::descriptor::BinaryObjectStoreDescriptor;
+    /// use universal_serial_bus_host::BinaryObjectStoreError;
     ///
-    /// let bos = BosDescriptor::parse(&[5, 0x0f, 5, 0, 0]).unwrap();
+    /// let bos = BinaryObjectStoreDescriptor::parse(&[5, 0x0f, 5, 0, 0]).unwrap();
     /// assert_eq!((bos.total_length(), bos.device_capabilities()), (5, 0));
-    /// assert_eq!(BosDescriptor::parse(&[5, 0x0f]), Err(BosError::Truncated));
+    /// assert_eq!(
+    ///     BinaryObjectStoreDescriptor::parse(&[5, 0x0f]),
+    ///     Err(BinaryObjectStoreError::Truncated)
+    /// );
     /// ```
-    pub fn parse(bytes: &[u8]) -> Result<BosDescriptor<'_>, BosError> {
-        if bytes.len() < BOS_HEADER_BYTES {
-            return Err(BosError::Truncated);
+    pub fn parse(bytes: &[u8]) -> Result<BinaryObjectStoreDescriptor<'_>, BinaryObjectStoreError> {
+        if bytes.len() < BINARY_OBJECT_STORE_HEADER_BYTES {
+            return Err(BinaryObjectStoreError::Truncated);
         }
-        if (bytes[0] as usize) < BOS_HEADER_BYTES || bytes[1] != BOS {
-            return Err(BosError::NotThatDescriptor);
+        if (bytes[0] as usize) < BINARY_OBJECT_STORE_HEADER_BYTES || bytes[1] != BINARY_OBJECT_STORE
+        {
+            return Err(BinaryObjectStoreError::NotThatDescriptor);
         }
         let total_length = u16::from_le_bytes([bytes[2], bytes[3]]);
         if usize::from(total_length) < usize::from(bytes[0]) {
-            return Err(BosError::Malformed { offset: 0 });
+            return Err(BinaryObjectStoreError::Malformed { offset: 0 });
         }
         if bytes.len() < usize::from(total_length) {
-            return Err(BosError::Incomplete {
+            return Err(BinaryObjectStoreError::Incomplete {
                 received_length_bytes: u16::try_from(bytes.len()).unwrap_or(u16::MAX),
                 total_length,
             });
         }
-        Ok(BosDescriptor {
+        Ok(BinaryObjectStoreDescriptor {
             total_length,
             device_capabilities: bytes[4],
             bytes: &bytes[..usize::from(total_length)],
@@ -200,8 +214,8 @@ impl BosDescriptor<'_> {
 /// **The capability descriptors beneath a BOS header, one at a time**: each descriptor's bytes,
 /// length and type included, in the order the device sent them. It covers exactly the BOS's
 /// `wTotalLength`, and refuses a descriptor of length zero or one, one that runs past the total,
-/// or a device capability too short to hold its capability type, as [`BosError::Malformed`] with
-/// its offset, ending the walk there. A walk ends quietly only when the last descriptor ends
+/// or a device capability too short to hold its capability type, as
+/// [`BinaryObjectStoreError::Malformed`] with its offset, ending the walk there. A walk ends quietly only when the last descriptor ends
 /// exactly at `wTotalLength`.
 #[derive(Debug, Clone)]
 pub struct DeviceCapabilities<'a> {
@@ -215,18 +229,21 @@ pub struct DeviceCapabilities<'a> {
 
 impl<'a> DeviceCapabilities<'a> {
     /// End the walk with a refusal naming the descriptor at `at`.
-    fn malformed(&mut self, at: usize) -> Option<Result<DeviceCapability<'a>, BosError>> {
+    fn malformed(
+        &mut self,
+        at: usize,
+    ) -> Option<Result<DeviceCapability<'a>, BinaryObjectStoreError>> {
         self.done = true;
-        Some(Err(BosError::Malformed {
+        Some(Err(BinaryObjectStoreError::Malformed {
             offset: u16::try_from(at).unwrap_or(u16::MAX),
         }))
     }
 }
 
 impl<'a> Iterator for DeviceCapabilities<'a> {
-    type Item = Result<DeviceCapability<'a>, BosError>;
+    type Item = Result<DeviceCapability<'a>, BinaryObjectStoreError>;
 
-    fn next(&mut self) -> Option<Result<DeviceCapability<'a>, BosError>> {
+    fn next(&mut self) -> Option<Result<DeviceCapability<'a>, BinaryObjectStoreError>> {
         let bytes = self.bytes;
         let at = self.at;
         let total = self.total;
@@ -249,10 +266,10 @@ impl<'a> Iterator for DeviceCapabilities<'a> {
         self.at = at + len;
         let descriptor = &bytes[at..at + len];
         Some(Ok(match descriptor[2] {
-            USB_2_0_EXTENSION if len >= USB_2_0_EXTENSION_CAPABILITY_BYTES => {
+            USB_2_0_EXTENSION_CAPABILITY_TYPE if len >= USB_2_0_EXTENSION_CAPABILITY_BYTES => {
                 DeviceCapability::Usb20Extension(Usb20ExtensionCapability::from_layout(descriptor))
             }
-            SUPERSPEED if len >= SUPERSPEED_CAPABILITY_BYTES => {
+            SUPER_SPEED_CAPABILITY_TYPE if len >= SUPER_SPEED_CAPABILITY_BYTES => {
                 DeviceCapability::SuperSpeed(SuperSpeedCapability::from_layout(descriptor))
             }
             _ => DeviceCapability::Other(descriptor),
@@ -303,6 +320,7 @@ impl Usb20ExtensionCapability {
 
     /// Whether the device supports link power management (LPM), bit 1 of `bmAttributes`. Bit 0
     /// is reserved and is not read.
+    #[doc(alias = "LPM")]
     #[must_use]
     pub const fn supports_link_power_management(&self) -> bool {
         self.attributes & 0b10 != 0
@@ -355,9 +373,11 @@ impl SuperSpeedCapability {
         self.attributes
     }
 
-    /// Whether the device supports latency tolerance messaging, bit 1 of `bmAttributes`.
+    /// Whether the device supports latency tolerance messaging (`LTM Capable`, bit 1 of
+    /// `bmAttributes`).
+    #[doc(alias = "LTM")]
     #[must_use]
-    pub const fn supports_latency_tolerance(&self) -> bool {
+    pub const fn supports_latency_tolerance_messaging(&self) -> bool {
         self.attributes & 2 != 0
     }
 
@@ -444,7 +464,7 @@ mod tests {
             10, 0x10, 3, 2, 0x0e, 0, 2, 10, 32,
             0, // SuperSpeed capability: LTM, high speed up
         ];
-        let bos = BosDescriptor::parse(&bytes).unwrap();
+        let bos = BinaryObjectStoreDescriptor::parse(&bytes).unwrap();
         assert_eq!((bos.total_length(), bos.device_capabilities()), (22, 2));
         let capabilities: Vec<_> = bos.capabilities().collect::<Result<_, _>>().unwrap();
         let DeviceCapability::Usb20Extension(extension) = capabilities[0] else {
@@ -454,7 +474,7 @@ mod tests {
         assert!(extension.supports_link_power_management());
         // Bit 0 is reserved: a device that sets only it does not support link power management.
         let reserved = [5, 0x0f, 12, 0, 1, 7, 0x10, 2, 1, 0, 0, 0];
-        let bos = BosDescriptor::parse(&reserved).unwrap();
+        let bos = BinaryObjectStoreDescriptor::parse(&reserved).unwrap();
         let Some(Ok(DeviceCapability::Usb20Extension(extension))) = bos.capabilities().next()
         else {
             panic!("a USB 2.0 extension");
@@ -464,7 +484,7 @@ mod tests {
             panic!("a SuperSpeed capability");
         };
         assert_eq!(superspeed.attributes(), 2);
-        assert!(superspeed.supports_latency_tolerance());
+        assert!(superspeed.supports_latency_tolerance_messaging());
         assert_eq!(superspeed.speeds_supported(), 0x0e);
         assert_eq!(superspeed.minimum_speed(), Some(Speed::High));
         assert!(superspeed.supports_speed(Speed::High));
@@ -482,18 +502,21 @@ mod tests {
     /// yielded whole, and the walk ends where the last capability does.
     #[test]
     fn a_bos_refuses_what_it_cannot_read() {
-        assert_eq!(BosDescriptor::parse(&[5, 0x0f]), Err(BosError::Truncated));
         assert_eq!(
-            BosDescriptor::parse(&[5, 0x10, 5, 0, 0]),
-            Err(BosError::NotThatDescriptor)
+            BinaryObjectStoreDescriptor::parse(&[5, 0x0f]),
+            Err(BinaryObjectStoreError::Truncated)
         );
         assert_eq!(
-            BosDescriptor::parse(&[5, 0x0f, 4, 0, 0]),
-            Err(BosError::Malformed { offset: 0 })
+            BinaryObjectStoreDescriptor::parse(&[5, 0x10, 5, 0, 0]),
+            Err(BinaryObjectStoreError::NotThatDescriptor)
         );
         assert_eq!(
-            BosDescriptor::parse(&[5, 0x0f, 22, 0, 2]),
-            Err(BosError::Incomplete {
+            BinaryObjectStoreDescriptor::parse(&[5, 0x0f, 4, 0, 0]),
+            Err(BinaryObjectStoreError::Malformed { offset: 0 })
+        );
+        assert_eq!(
+            BinaryObjectStoreDescriptor::parse(&[5, 0x0f, 22, 0, 2]),
+            Err(BinaryObjectStoreError::Incomplete {
                 received_length_bytes: 5,
                 total_length: 22,
             })
@@ -501,13 +524,13 @@ mod tests {
         // A capability of length 1 ends the walk with its offset, and one that is not a device
         // capability is yielded whole.
         let malformed = [5, 0x0f, 7, 0, 1, 1, 0x10];
-        let bos = BosDescriptor::parse(&malformed).unwrap();
+        let bos = BinaryObjectStoreDescriptor::parse(&malformed).unwrap();
         assert_eq!(
             bos.capabilities().next(),
-            Some(Err(BosError::Malformed { offset: 5 }))
+            Some(Err(BinaryObjectStoreError::Malformed { offset: 5 }))
         );
         let other = [5, 0x0f, 7, 0, 1, 2, 0xff];
-        let bos = BosDescriptor::parse(&other).unwrap();
+        let bos = BinaryObjectStoreDescriptor::parse(&other).unwrap();
         let mut capabilities = bos.capabilities();
         match capabilities.next() {
             Some(Ok(DeviceCapability::Other(bytes))) => assert_eq!(bytes, [2, 0xff]),
@@ -517,16 +540,16 @@ mod tests {
         assert_eq!(capabilities.next(), None);
         // A capability that runs past the total, and a device capability too short for its type.
         let overrun = [5, 0x0f, 8, 0, 1, 6, 0x10, 2];
-        let bos = BosDescriptor::parse(&overrun).unwrap();
+        let bos = BinaryObjectStoreDescriptor::parse(&overrun).unwrap();
         assert_eq!(
             bos.capabilities().next(),
-            Some(Err(BosError::Malformed { offset: 5 }))
+            Some(Err(BinaryObjectStoreError::Malformed { offset: 5 }))
         );
         let short = [5, 0x0f, 7, 0, 1, 2, 0x10];
-        let bos = BosDescriptor::parse(&short).unwrap();
+        let bos = BinaryObjectStoreDescriptor::parse(&short).unwrap();
         assert_eq!(
             bos.capabilities().next(),
-            Some(Err(BosError::Malformed { offset: 5 }))
+            Some(Err(BinaryObjectStoreError::Malformed { offset: 5 }))
         );
         // A device capability this release does not read is yielded whole, at its minimum
         // three-byte length too.
@@ -534,7 +557,7 @@ mod tests {
             &[5, 0x0f, 9, 0, 1, 4, 0x10, 9, 0][..],
             &[5, 0x0f, 8, 0, 1, 3, 0x10, 9][..],
         ] {
-            let bos = BosDescriptor::parse(unknown).unwrap();
+            let bos = BinaryObjectStoreDescriptor::parse(unknown).unwrap();
             match bos.capabilities().next() {
                 Some(Ok(DeviceCapability::Other(bytes))) => assert_eq!(bytes[1], 0x10),
                 _ => panic!("an unread capability is yielded whole"),
@@ -543,7 +566,7 @@ mod tests {
         // A typed capability shorter than its layout is yielded whole rather than read.
         for subtype in [2, 3] {
             let short = [5, 0x0f, 9, 0, 1, 4, 0x10, subtype, 0];
-            let bos = BosDescriptor::parse(&short).unwrap();
+            let bos = BinaryObjectStoreDescriptor::parse(&short).unwrap();
             match bos.capabilities().next() {
                 Some(Ok(DeviceCapability::Other(bytes))) => assert_eq!(bytes[2], subtype),
                 _ => panic!("a short typed capability is yielded whole"),
@@ -551,17 +574,23 @@ mod tests {
         }
         // A BOS header whose length is shorter than the header is refused.
         assert_eq!(
-            BosDescriptor::parse(&[4, 0x0f, 5, 0, 0]),
-            Err(BosError::NotThatDescriptor)
+            BinaryObjectStoreDescriptor::parse(&[4, 0x0f, 5, 0, 0]),
+            Err(BinaryObjectStoreError::NotThatDescriptor)
         );
+    }
+
+    /// A `SuperSpeed` capability reads each speed, the lowest fully functional speed and latency
+    /// tolerance messaging from its own bits, and no reserved bit.
+    #[test]
+    fn a_super_speed_capability_reads_its_own_bits() {
         // A SuperSpeed capability whose attributes and least speed are zero.
         let zero = [5, 0x0f, 15, 0, 1, 10, 0x10, 3, 0, 0, 0, 0, 0, 0, 0];
-        let bos = BosDescriptor::parse(&zero).unwrap();
+        let bos = BinaryObjectStoreDescriptor::parse(&zero).unwrap();
         let Some(Ok(DeviceCapability::SuperSpeed(superspeed))) = bos.capabilities().next() else {
             panic!("a SuperSpeed capability");
         };
         assert_eq!(superspeed.attributes(), 0);
-        assert!(!superspeed.supports_latency_tolerance());
+        assert!(!superspeed.supports_latency_tolerance_messaging());
         assert!(!superspeed.supports_speed(Speed::Super));
         // `bFunctionalitySupport` is the bit number of a speed in `wSpeedsSupported`, and each
         // speed reads its own bit only.
@@ -576,7 +605,7 @@ mod tests {
             let mut capability = zero;
             capability[11] = code;
             capability[9] = 1u8.checked_shl(u32::from(code)).unwrap_or(0);
-            let bos = BosDescriptor::parse(&capability).unwrap();
+            let bos = BinaryObjectStoreDescriptor::parse(&capability).unwrap();
             let Some(Ok(DeviceCapability::SuperSpeed(superspeed))) = bos.capabilities().next()
             else {
                 panic!("a SuperSpeed capability");
@@ -589,31 +618,31 @@ mod tests {
         // Bit 0 of `bmAttributes` is reserved and is not latency tolerance.
         let mut reserved = zero;
         reserved[8] = 1;
-        let bos = BosDescriptor::parse(&reserved).unwrap();
+        let bos = BinaryObjectStoreDescriptor::parse(&reserved).unwrap();
         let Some(Ok(DeviceCapability::SuperSpeed(superspeed))) = bos.capabilities().next() else {
             panic!("a SuperSpeed capability");
         };
-        assert!(!superspeed.supports_latency_tolerance());
+        assert!(!superspeed.supports_latency_tolerance_messaging());
     }
 
-    /// Each `BosError` prints one lower-case line, and is a `core::error::Error`.
+    /// Each `BinaryObjectStoreError` prints one lower-case line, and is a `core::error::Error`.
     #[test]
     fn each_bos_refusal_prints_its_line_and_is_an_error() {
         for (error, message) in [
             (
-                BosError::Truncated,
+                BinaryObjectStoreError::Truncated,
                 "descriptor shorter than its fixed header",
             ),
             (
-                BosError::NotThatDescriptor,
+                BinaryObjectStoreError::NotThatDescriptor,
                 "not the descriptor that was asked for",
             ),
             (
-                BosError::Malformed { offset: 9 },
+                BinaryObjectStoreError::Malformed { offset: 9 },
                 "malformed descriptor at byte offset 9 of the binary object store",
             ),
             (
-                BosError::Incomplete {
+                BinaryObjectStoreError::Incomplete {
                     received_length_bytes: 5,
                     total_length: 22,
                 },

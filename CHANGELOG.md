@@ -44,10 +44,10 @@ sentence beside it.
   association shorter than 8 bytes and a companion shorter than 6 as `DescriptorError::Malformed`,
   where 0.1.0 yielded them; a walk ends at the refusal.
 - `descriptor` reads a binary object store (BOS) and its device capability descriptors
-  (`BosDescriptor`, `DeviceCapabilities`). Typed readers cover the Universal Serial Bus (USB) 2.0
-  extension's link power management (bit 1) and the `SuperSpeed` capability's latency tolerance,
-  speeds (bits 0 to 3 of `wSpeedsSupported`), lowest fully functional speed and exit latencies. A
-  BOS refusal is a `BosError`.
+  (`BinaryObjectStoreDescriptor`, `DeviceCapabilities`). Typed readers cover the Universal Serial
+  Bus (USB) 2.0 extension's link power management (bit 1) and the `SuperSpeed` capability's
+  latency tolerance messaging, speeds (bits 0 to 3 of `wSpeedsSupported`), lowest fully functional
+  speed and exit latencies. A BOS refusal is a `BinaryObjectStoreError`.
 - `enumeration` reads the configuration the caller chooses first
   (`Enumeration::with_configuration`), refuses an index the device descriptor does not count, and
   reads each further configuration at the device's address with a two-transfer plan

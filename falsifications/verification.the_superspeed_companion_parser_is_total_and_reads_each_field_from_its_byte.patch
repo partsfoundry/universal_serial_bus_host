@@ -15,9 +15,9 @@ index 5b709d0..9e2a6fa 100644
      /// }
      /// ```
      pub fn parse(bytes: &[u8]) -> Result<SuperSpeedEndpointCompanionDescriptor, DescriptorError> {
--        if bytes.len() < SUPERSPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES {
+-        if bytes.len() < SUPER_SPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES {
 -            return Err(DescriptorError::Truncated);
 -        }
-         if (bytes[0] as usize) < SUPERSPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES
-             || bytes[1] != SUPERSPEED_ENDPOINT_COMPANION
+         if (bytes[0] as usize) < SUPER_SPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES
+             || bytes[1] != SUPER_SPEED_ENDPOINT_COMPANION
          {

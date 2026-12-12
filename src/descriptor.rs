@@ -39,9 +39,10 @@ pub const INTERFACE_ASSOCIATION: u8 = 0x0b;
 /// How many bytes an interface association descriptor holds (the ECN's layout).
 pub const INTERFACE_ASSOCIATION_DESCRIPTOR_BYTES: usize = 8;
 /// `bDescriptorType` of a `SuperSpeed` endpoint companion descriptor (USB 3.2 section 9.6.7).
-pub const SUPERSPEED_ENDPOINT_COMPANION: u8 = 0x30;
+#[doc(alias = "SUPERSPEED_USB_ENDPOINT_COMPANION")]
+pub const SUPER_SPEED_ENDPOINT_COMPANION: u8 = 0x30;
 /// How many bytes a `SuperSpeed` endpoint companion descriptor holds (USB 3.2 section 9.6.7).
-pub const SUPERSPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES: usize = 6;
+pub const SUPER_SPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES: usize = 6;
 
 mod association;
 mod bos;
@@ -51,10 +52,11 @@ pub use association::{
     SuperSpeedEndpointCompanionDescriptor, interfaces_in_association,
 };
 pub use bos::{
-    BOS, BOS_HEADER_BYTES, BosDescriptor, BosError, DEVICE_CAPABILITY,
-    DEVICE_CAPABILITY_DESCRIPTOR_BYTES, DeviceCapabilities, DeviceCapability, SUPERSPEED,
-    SUPERSPEED_CAPABILITY_BYTES, SuperSpeedCapability, USB_2_0_EXTENSION,
-    USB_2_0_EXTENSION_CAPABILITY_BYTES, Usb20ExtensionCapability,
+    BINARY_OBJECT_STORE, BINARY_OBJECT_STORE_HEADER_BYTES, BinaryObjectStoreDescriptor,
+    BinaryObjectStoreError, DEVICE_CAPABILITY, DEVICE_CAPABILITY_DESCRIPTOR_BYTES,
+    DeviceCapabilities, DeviceCapability, SUPER_SPEED_CAPABILITY_BYTES,
+    SUPER_SPEED_CAPABILITY_TYPE, SuperSpeedCapability, USB_2_0_EXTENSION_CAPABILITY_BYTES,
+    USB_2_0_EXTENSION_CAPABILITY_TYPE, Usb20ExtensionCapability,
 };
 
 /// **Why a descriptor was refused.** Each names the fact a person at the bench needs, because "the
@@ -1107,7 +1109,7 @@ impl<'a> Iterator for Descriptors<'a> {
             INTERFACE => INTERFACE_DESCRIPTOR_BYTES,
             ENDPOINT => ENDPOINT_DESCRIPTOR_BYTES,
             INTERFACE_ASSOCIATION => INTERFACE_ASSOCIATION_DESCRIPTOR_BYTES,
-            SUPERSPEED_ENDPOINT_COMPANION => SUPERSPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES,
+            SUPER_SPEED_ENDPOINT_COMPANION => SUPER_SPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES,
             _ => 2,
         };
         if len < layout {
@@ -1274,7 +1276,7 @@ impl<'a> Iterator for ConfigurationWalk<'a> {
                     descriptor,
                 ))
             }
-            (SUPERSPEED_ENDPOINT_COMPANION, _, Some(endpoint)) => {
+            (SUPER_SPEED_ENDPOINT_COMPANION, _, Some(endpoint)) => {
                 // One companion describes one endpoint; a second companion after it, with no
                 // endpoint between, belongs to no endpoint.
                 self.endpoint = None;
@@ -1507,7 +1509,7 @@ mod tests {
         );
 
         // An interface association and a companion are refused short by their own layouts too.
-        for descriptor_type in [INTERFACE_ASSOCIATION, SUPERSPEED_ENDPOINT_COMPANION] {
+        for descriptor_type in [INTERFACE_ASSOCIATION, SUPER_SPEED_ENDPOINT_COMPANION] {
             let mut configuration = [0u8; 11];
             configuration[..9].copy_from_slice(&header);
             configuration[9..].copy_from_slice(&[2, descriptor_type]);
