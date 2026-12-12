@@ -381,12 +381,13 @@ devices, and `tests/real_devices.rs` runs them. Not shown: a device behind a USB
 - Bulk-only transport only: `find_mass_storage` finds an interface of class 8 and protocol 0x50
   at alternate setting 0. A device that offers only the USB Attached SCSI protocol, or the older
   control, bulk and interrupt transport, is refused as `MassStorageError::NoBulkOnlyInterface`.
-- Report values, not their meaning: `report_fields` lays out one report at a time, so a caller
-  reads a numbered report's ID byte and passes it. `values` reads up to 32 bits per value, signed
-  or unsigned by the logical minimum, and refuses a wider field or a short report. Usage, unit and
-  physical range are the caller's. The parser refuses a `Delimiter`, a long item and a reserved
-  type or tag, and bounds nesting at 16 collections, saved state at 4 and each usage range to one
-  page, its minimum first.
+- Report values, not their meaning: `report_fields` lays out one report at a time. `values`
+  reads up to 32 bits per value, signed by a negative logical minimum, refuses a wider field or a
+  short report, and does not check the logical range: a Null State value comes back as read, for
+  `flags()`. Usage, unit and physical range are the caller's. The parser
+  refuses a `Delimiter`, a long item and a reserved type or tag (which OpenBSD's `hid.c` reads
+  past). It bounds nesting at 16 collections and saved state at 4. A field takes any number of
+  usages, each range ending no lower than it starts, on one page, minimum first.
 - A serial port only: `find_abstract_control_model` takes class 2, subclass 2 and protocols 0 to
   6, with the header functional descriptor first and the data interface after the communications
   interface. It refuses network functions and vendor serial chips. Of the notifications, it reads

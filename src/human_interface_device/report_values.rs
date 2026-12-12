@@ -39,9 +39,9 @@ impl<'a> ReportFieldPosition<'a> {
     /// its report ID byte first when [`ReportField::report_id`] is `Some`. Each value is read
     /// signed when [`ReportField::logical_minimum`] is negative and unsigned otherwise (HID 1.11
     /// sections 5.8 and 6.2.2.7), least significant bit first, across byte boundaries. A field
-    /// whose `report_size_bits` is zero reads as zero. The iterator counts exactly
-    /// [`ReportField::report_count`] values and reads each one only when it is asked for, so a
-    /// field of a million values costs nothing until they are read.
+    /// whose `report_size_bits` is zero reads as zero. A value is not checked against the logical
+    /// range: a Null State field's out-of-range value (a hat switch's 15, HID 1.11 section
+    /// 6.2.2.5) is returned as read, for the caller to test with [`ReportField::flags`].
     ///
     /// # Errors
     ///
@@ -170,7 +170,8 @@ impl ExactSizeIterator for ReportValues<'_> {}
 
 impl core::iter::FusedIterator for ReportValues<'_> {}
 
-/// The widest value this crate reads: OpenBSD's `hid_get_data_sub` clamps a field to it
+/// The widest value this crate reads. OpenBSD's `hid_get_data_sub` clamps a field to it, where
+/// this crate refuses one wider
 /// (`sys/dev/hid/hid.c` at `openbsd/src@67bfa48e18f3f4f81c6fac4fde6b56b5a5ffc2c1`).
 pub const MAXIMUM_VALUE_BITS: u32 = 32;
 
