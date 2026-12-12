@@ -3,9 +3,9 @@
 //! The example drives one Extensible Host Controller Interface (xHCI) controller through the host
 //! crate's enumeration plan, its hub port plan and its boot-keyboard module. It runs either as a
 //! Linux guest's first process under QEMU, or on a Linux host with a controller no kernel driver
-//! holds. Run it with `cargo run --manifest-path reference/xhci_qemu/Cargo.toml -- --qemu`; the
-//! launcher builds a one-file initial file system, starts QEMU and presses `a` when the keyboard
-//! window opens. The README says how to run it on named hardware.
+//! holds. Run it with `scripts/reference-integration`, which builds the example as a static binary;
+//! the launcher builds a one-file initial file system, starts QEMU and presses `a` when the keyboard
+//! window opens. The launcher exits 0 only when the guest printed `usb-host: PASS`. The README says how to run it on named hardware.
 //!
 //! The controller logic is `extensible_host_controller_interface`'s, and the Universal Serial Bus
 //! (USB) side is `universal_serial_bus_host`'s; this example is the adapter between them.
@@ -149,6 +149,8 @@ fn launch_qemu() {
         .args([
             "-machine",
             "q35",
+            "-cpu",
+            "max",
             "-m",
             "512",
             "-nographic",
@@ -181,16 +183,18 @@ fn launch_qemu() {
     let Some(stdout) = child.stdout.take() else {
         std::process::exit(1);
     };
+    let mut passed = false;
     for line in BufReader::new(stdout).lines() {
         let Ok(line) = line else { break };
         println!("{line}");
+        passed |= line.starts_with("usb-host: PASS");
         if line.contains("window open") {
             let _ = press_a(&socket);
         }
     }
-    let status = child.wait();
-    let code = status.ok().and_then(|status| status.code()).unwrap_or(1);
-    std::process::exit(code);
+    // QEMU exits 0 whatever the guest did, so the guest's verdict is its console line.
+    let exited_cleanly = child.wait().is_ok_and(|status| status.success());
+    std::process::exit(i32::from(!(passed && exited_cleanly)));
 }
 
 /// Press `a` through the QEMU monitor protocol, so the guest keyboard has a report to read.
@@ -217,7 +221,15 @@ fn press_a(socket: &Path) -> Result<(), String> {
         .write_all(
             b"{\"execute\":\"send-key\",\"arguments\":{\"keys\":[{\"type\":\"qcode\",\"data\":\"a\"}]}}\n",
         )
+        .and_then(|()| {
+            line.clear();
+            reader.read_line(&mut line)
+        })
         .map_err(|error| format!("{}: {error}", socket.display()))?;
+    // The reply says QEMU took the command; closing the socket first can drop it.
+    if line.contains("\"error\"") {
+        return Err(format!("send-key: {}", line.trim()));
+    }
     Ok(())
 }
 
