@@ -1467,7 +1467,7 @@ pub use port_connection::{
     RESET_RECOVERY_MILLISECONDS, RESET_TIMEOUT_MILLISECONDS, WARM_RESET_TIMEOUT_MILLISECONDS,
     power_on_all_ports,
 };
-#[cfg(any(test, kani))]
+#[cfg(kani)]
 pub(crate) use port_connection::{ObservedStatus, Phase, PortKind, Stage};
 
 mod super_speed;
