@@ -386,3 +386,184 @@ fn the_serial_adapters_line_coding_reads_back_as_set() {
     );
     assert_eq!(coding.to_le_bytes().as_slice(), line_coding.as_slice());
 }
+
+/// Every report a fixture's report descriptor lays out packs from bit 0, and a report of that
+/// layout's own size reads every field's values. The fixtures hold the report descriptors the
+/// devices sent, not the reports themselves, so the bytes here are a pattern of the size the
+/// layout needs. Which fields a device sends, and where, is the real part.
+#[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
+fn every_fixture_report_layout_packs_and_reads_a_report_of_its_shape() {
+    use universal_serial_bus_host::human_interface_device::{
+        FieldKind, MainItem, report_field_locations,
+    };
+
+    let mut reports = 0;
+    for directory in directories() {
+        let configuration = bytes(&directory, "configuration.bin");
+        let Ok(device) = find_human_interface_device(&configuration) else {
+            continue;
+        };
+        let descriptor = bytes(
+            &directory,
+            &format!("report-descriptor-interface-{}.bin", device.interface()),
+        );
+        let mut seen: Vec<(FieldKind, Option<u8>)> = Vec::new();
+        for item in main_items(&descriptor) {
+            if let Ok(MainItem::Field(field)) = item {
+                let report = (field.kind(), field.report_id());
+                if !seen.contains(&report) {
+                    seen.push(report);
+                }
+            }
+        }
+        for (kind, report_id) in seen {
+            reports += 1;
+            let mut next = 0_u64;
+            let mut locations = Vec::new();
+            for location in report_field_locations(&descriptor, kind, report_id) {
+                let location = location.expect("the descriptor parses");
+                assert_eq!(location.offset_bits(), next, "{}", directory.display());
+                assert_eq!(location.field().kind(), kind);
+                assert_eq!(location.field().report_id(), report_id);
+                next += u64::from(location.field().report_size_bits())
+                    * u64::from(location.field().report_count());
+                locations.push(location);
+            }
+            assert!(!locations.is_empty(), "{}", directory.display());
+
+            // A report of the size the layout needs, its ID byte first when it has one.
+            let payload_bytes = usize::try_from(next.div_ceil(8)).expect("a report size");
+            let mut report = Vec::new();
+            if let Some(id) = report_id {
+                report.push(id);
+            }
+            report.extend((0..payload_bytes).map(|index| (index as u8).wrapping_mul(37) ^ 0xa5));
+            for location in locations {
+                let mut values = location
+                    .values(&report)
+                    .expect("the report is exactly the layout's size");
+                let count = usize::try_from(location.field().report_count()).expect("a count");
+                assert_eq!(values.len(), count);
+                for _ in 0..count {
+                    assert!(values.next().is_some());
+                }
+                assert!(values.next().is_none());
+            }
+        }
+    }
+    // Two input reports of the microphone, the boot mouse's input report, and the boot
+    // keyboard's input and output reports.
+    assert_eq!(reports, 5);
+}
+
+/// The locations of every field of one report, as `(first bit, bits per value, count)`.
+fn layout(
+    descriptor: &[u8],
+    kind: universal_serial_bus_host::human_interface_device::FieldKind,
+    report_id: Option<u8>,
+) -> Vec<(u64, u32, u32)> {
+    universal_serial_bus_host::human_interface_device::report_field_locations(
+        descriptor, kind, report_id,
+    )
+    .map(|location| {
+        let location = location.expect("the descriptor parses");
+        (
+            location.offset_bits(),
+            location.field().report_size_bits(),
+            location.field().report_count(),
+        )
+    })
+    .collect()
+}
+
+/// The boot mouse's layout is the one its `results.txt` records (five button bits, three of
+/// padding, two 12-bit signed values, an 8-bit wheel), written here as literals and not computed
+/// the way the implementation computes them. The motion's two 12-bit values cross byte
+/// boundaries, at bits 8 and 20, and a hand-built report with known X, Y and wheel reads back.
+#[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
+fn the_boot_mouse_layout_and_values_match_the_recorded_descriptor() {
+    use universal_serial_bus_host::human_interface_device::{FieldKind, report_field_locations};
+
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/30fa-0400");
+    let descriptor = bytes(&directory, "report-descriptor-interface-0.bin");
+    assert_eq!(
+        layout(&descriptor, FieldKind::Input, None),
+        [(0, 1, 5), (5, 3, 1), (8, 12, 2), (32, 8, 1)]
+    );
+    let locations: Vec<_> = report_field_locations(&descriptor, FieldKind::Input, None)
+        .map(|location| location.expect("the descriptor parses"))
+        .collect();
+    // X = -2 and Y = 3 in twelve bits each, packed least significant bit first: 0xffe, 0x003.
+    let report = [0b0000_0101, 0xfe, 0x3f, 0x00, 0xff];
+    let read = |index: usize| -> Vec<i64> {
+        locations[index]
+            .values(&report)
+            .expect("the report holds the layout")
+            .collect()
+    };
+    assert_eq!(read(0), [1, 0, 1, 0, 0]);
+    assert_eq!(read(2), [-2, 3]);
+    assert_eq!(read(3), [-1]);
+}
+
+/// The boot keyboard's layout is fixed by HID 1.11 appendix B: the input report is eight modifier
+/// bits at bit 0, a reserved byte at 8 and six key bytes at 16; the output report is five lamp
+/// bits at 0 and three bits of padding at 5.
+#[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
+fn the_boot_keyboard_layout_is_the_one_the_specification_fixes() {
+    use universal_serial_bus_host::human_interface_device::FieldKind;
+
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/c0f4-08f5");
+    let descriptor = bytes(&directory, "report-descriptor-interface-0.bin");
+    assert_eq!(
+        layout(&descriptor, FieldKind::Input, None),
+        [(0, 1, 8), (8, 8, 1), (16, 8, 6)]
+    );
+    assert_eq!(
+        layout(&descriptor, FieldKind::Output, None),
+        [(0, 1, 5), (5, 3, 1)]
+    );
+}
+
+/// The same device's second interface numbers its reports: a 16-bit consumer usage (1), a
+/// 3-plus-5-bit system control report (2) and a keyboard report of 8, 104 and 8 bits (3), each
+/// counted from its own first bit after its ID byte.
+#[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
+fn a_real_numbered_report_descriptor_lays_out_and_reads_each_report() {
+    use universal_serial_bus_host::human_interface_device::{FieldKind, report_field_locations};
+
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/c0f4-08f5");
+    let descriptor = bytes(&directory, "linux-report-descriptor-interface-1.bin");
+    assert_eq!(layout(&descriptor, FieldKind::Input, Some(1)), [(0, 16, 1)]);
+    assert_eq!(
+        layout(&descriptor, FieldKind::Input, Some(2)),
+        [(0, 1, 3), (3, 1, 5)]
+    );
+    assert_eq!(
+        layout(&descriptor, FieldKind::Input, Some(3)),
+        [(0, 1, 8), (8, 1, 104), (112, 1, 8)]
+    );
+    assert!(layout(&descriptor, FieldKind::Input, None).is_empty());
+
+    let consumer = report_field_locations(&descriptor, FieldKind::Input, Some(1))
+        .next()
+        .expect("one field")
+        .expect("the descriptor parses");
+    let values: Vec<i64> = consumer
+        .values(&[1, 0x34, 0x02])
+        .expect("a report")
+        .collect();
+    assert_eq!(values, [0x0234]);
+    // Another report's ID byte is refused.
+    assert!(consumer.values(&[2, 0x34, 0x02]).is_err());
+    let system = report_field_locations(&descriptor, FieldKind::Input, Some(2))
+        .next()
+        .expect("one field")
+        .expect("the descriptor parses");
+    let values: Vec<i64> = system.values(&[2, 0b101]).expect("a report").collect();
+    assert_eq!(values, [1, 0, 1]);
+}

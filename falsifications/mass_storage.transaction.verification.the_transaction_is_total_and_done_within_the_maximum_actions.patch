@@ -7,10 +7,10 @@ Expected to fail: the harness's `"done within the bound"` assertion, on a run wh
 steps all fail, which Kani describes with its placeholder message for a formatted message.
 
 diff --git a/src/mass_storage/transaction.rs b/src/mass_storage/transaction.rs
-index b0132dc..5492030 100644
+index 112a56d..16bc79c 100644
 --- a/src/mass_storage/transaction.rs
 +++ b/src/mass_storage/transaction.rs
-@@ -490,6 +490,7 @@
+@@ -493,6 +493,7 @@
      let next = match step {
          ResetStep::ClassReset => ResetStep::ClearBulkIn,
          ResetStep::ClearBulkIn => ResetStep::ClearBulkOut,
