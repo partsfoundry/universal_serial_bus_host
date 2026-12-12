@@ -6,10 +6,10 @@ reserves, instead of bits 12:11. A bulk endpoint's type then reads as an interru
 Expected to fail: the endpoint type assertion and the reserved bits assertion in the harness.
 
 diff --git a/src/hub.rs b/src/hub.rs
-index 457df36..bf49274 100644
+index 61b98c2..4319694 100644
 --- a/src/hub.rs
 +++ b/src/hub.rs
-@@ -1135,7 +1135,7 @@ pub const fn clear_transaction_translator_buffer(
+@@ -1142,7 +1142,7 @@
          request: CLEAR_TRANSACTION_TRANSLATOR_BUFFER,
          value: (endpoint & 0x0f) as u16
              | ((bus_address as u16) << 4)

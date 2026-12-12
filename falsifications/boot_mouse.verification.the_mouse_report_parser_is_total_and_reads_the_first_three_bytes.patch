@@ -7,10 +7,10 @@ Expected to fail: an `index out of bounds` check at the read of `bytes[2]`, and 
 `assert!(parsed.is_some() == (len >= MINIMUM_REPORT_BYTES), "exactly three or more")`.
 
 diff --git a/src/boot_mouse.rs b/src/boot_mouse.rs
-index 6387bd9..269b447 100644
+index a95004a..523b460 100644
 --- a/src/boot_mouse.rs
 +++ b/src/boot_mouse.rs
-@@ -312,7 +312,7 @@
+@@ -313,7 +313,7 @@
      /// # }
      /// ```
      pub fn parse(bytes: &[u8]) -> Option<BootReport> {
