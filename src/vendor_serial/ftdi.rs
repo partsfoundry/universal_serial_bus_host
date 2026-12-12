@@ -526,7 +526,9 @@ impl BaudDivisor {
 ///
 /// # Errors
 ///
-/// [`FtdiError::NoBaudRate`] for 0 or a rate above [`Chip::maximum_bits_per_second`].
+/// [`FtdiError::NoBaudRate`] for 0, for a rate above [`Chip::maximum_bits_per_second`], and for a
+/// rate below 184 bits per second, whose integer part would not fit the divisor's 14 bits
+/// (FreeBSD's `uftdi_encode_baudrate` refuses the same rates).
 ///
 /// # Examples
 ///
@@ -535,6 +537,7 @@ impl BaudDivisor {
 ///
 /// let low_speed = divisor(Chip::Ft232, 115_200).unwrap();
 /// assert_eq!((low_speed.low_word(), low_speed.high_bits()), (0x001a, 0));
+/// assert!(divisor(Chip::Ft232, 183).is_err());
 /// let high_speed = divisor(Chip::Ft232H, 115_200).unwrap();
 /// assert_eq!(high_speed.value(), 0x2_c068);
 /// ```
@@ -547,8 +550,14 @@ pub fn divisor(chip: Chip, bits_per_second: u32) -> Result<BaudDivisor, FtdiErro
         Chip::Ft232H if bits_per_second >= 1200 => ((960_000_000 + 5 * speed) / (10 * speed), true),
         Chip::Ft232 | Chip::Ft232H => ((48_000_000 + speed) / (2 * speed), false),
     };
+    if divisor_eighths >> 3 > MAXIMUM_DIVISOR_INTEGER {
+        return Err(FtdiError::NoBaudRate { bits_per_second });
+    }
     Ok(BaudDivisor(pack(divisor_eighths, high_speed)))
 }
+
+/// The largest integer part the divisor's 14 bits hold.
+const MAXIMUM_DIVISOR_INTEGER: u64 = 0x3fff;
 
 /// **The port for `interface` on the part `device_release_binary_coded_decimal` names**, or `None`
 /// for interface 255 on a multi-port part, whose port would not fit a byte.
@@ -1012,6 +1021,18 @@ mod tests {
         }
         assert!(divisor(Chip::Ft232, 3_000_000).is_ok());
         assert!(divisor(Chip::Ft232H, 12_000_000).is_ok());
+        // Below 184 bits per second the integer part needs a fifteenth bit, which would land in
+        // the fraction code: 183 would pack as `0x8009`, about 324,000 bits per second.
+        for chip in [Chip::Ft232, Chip::Ft232H] {
+            for bits_per_second in [1, 100, 183] {
+                assert_eq!(
+                    divisor(chip, bits_per_second),
+                    Err(FtdiError::NoBaudRate { bits_per_second }),
+                    "{chip:?} at {bits_per_second}"
+                );
+            }
+            assert_eq!(divisor(chip, 184).unwrap().value() & 0x3fff, 16_304);
+        }
     }
 
     #[test]
@@ -1302,9 +1323,9 @@ mod verification {
 
     /// Falsification: replayable `falsifications/vendor_serial.ftdi.verification.the_baud_divisor_is_total_and_matches_an232b_zero_five.patch`
     /// **The divisor is total and matches AN232B-05's table**: for every rate and either chip, the
-    /// arithmetic never panics, refuses 0 and above the generator, and
-    /// answers the published divisor for each rate in the table. Every packed divisor keeps its
-    /// fractional code in bits 16:14 and, on the 120 MHz parts, bit 17.
+    /// arithmetic never panics, refuses 0, above the generator and below 184 bits per second, and
+    /// answers the published divisor for each rate in the table. Every packed divisor fits the
+    /// request's 18 bits.
     #[kani::proof]
     fn the_baud_divisor_is_total_and_matches_an232b_zero_five() {
         let chip = if kani::any() {
@@ -1313,13 +1334,11 @@ mod verification {
             Chip::Ft232H
         };
         let bits_per_second: u32 = kani::any();
-        let reached = (1..=chip.maximum_bits_per_second()).contains(&bits_per_second);
+        // Below 184 the integer part of the divisor needs more than its 14 bits.
+        let reached = (184..=chip.maximum_bits_per_second()).contains(&bits_per_second);
         if let Ok(divisor) = divisor(chip, bits_per_second) {
             assert!(reached, "only a rate the generator reaches");
-            assert!(
-                divisor.value() & 0x8000_0000 == 0,
-                "no bit above the request's two words"
-            );
+            assert!(divisor.value() >> 18 == 0, "no bit above the request's 18");
         } else {
             assert!(!reached, "every rate the generator reaches");
         }
