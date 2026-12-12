@@ -1,6 +1,6 @@
 # Seconds each harness of 20 seconds or more took: the hosted run at bd04ec6 for the older ones, and
-# a local run for the two bulk-only transaction harnesses. They balance the proof shards and prove
-# nothing; a harness without a line is short.
+# a local run for the two bulk-only transaction harnesses and the bit-by-bit value harness. They
+# balance the proof shards and prove nothing; a harness without a line is short.
 mass_storage::transaction::verification::every_action_is_one_the_transport_allows_at_that_point 208
 mass_storage::transaction::verification::the_transaction_is_total_and_done_within_the_maximum_actions 180
 human_interface_device::verification::the_report_layout_is_total_and_packs_each_report 179
@@ -15,5 +15,6 @@ human_interface_device::verification::a_broken_usage_range_is_refused_where_it_b
 boot_mouse::verification::the_boot_mouse_match_is_total_and_accepts_only_an_interrupt_in 41
 human_interface_device::verification::the_main_item_parser_is_total_and_accepts_only_balanced_collections 39
 verification::the_hub_match_is_total_and_accepts_only_an_interrupt_in 33
+human_interface_device::report_values::verification::each_value_is_the_value_read_bit_by_bit 33
 verification::two_boot_keyboard_interfaces_are_matched_as_two 32
 human_interface_device::verification::the_human_interface_device_match_is_total_and_accepts_only_an_interrupt_in 31

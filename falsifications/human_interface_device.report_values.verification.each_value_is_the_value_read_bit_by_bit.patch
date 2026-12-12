@@ -1,0 +1,23 @@
+Falsifies `universal_serial_bus_host::human_interface_device::report_values::verification::each_value_is_the_value_read_bit_by_bit`.
+
+The defect: the reader takes `size.div_ceil(8)` bytes, as if every value started at bit 0 of its
+byte, so a value that starts inside a byte and crosses into one more loses its top bits.
+
+Expected to fail: the harness's `"the value read bit by bit"` assertion, at a value whose shift
+plus size crosses a byte boundary that its size alone does not, such as 8 bits at bit 4, as the one
+failed check. Kani 0.68.0 describes it with its placeholder for a message it cannot format, at the
+line of that assertion.
+
+diff --git a/src/human_interface_device/report_values.rs b/src/human_interface_device/report_values.rs
+index d4ec9e7..930ec0b 100644
+--- a/src/human_interface_device/report_values.rs
++++ b/src/human_interface_device/report_values.rs
+@@ -189,7 +189,7 @@ fn read_value(payload: &[u8], offset_bits: u64, size: u32, signed: bool) -> i64
+     let first_byte = (offset_bits / 8) as usize;
+     let shift = (offset_bits % 8) as u32;
+     // At most five bytes: seven bits of shift plus the widest value plus seven to round up.
+-    let bytes = (shift + size).div_ceil(8) as usize;
++    let bytes = size.div_ceil(8) as usize;
+     let mut packed = 0_u64;
+     for index in 0..bytes {
+         packed |= u64::from(payload[first_byte + index]) << (8 * index as u32);
