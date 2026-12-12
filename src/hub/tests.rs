@@ -1545,7 +1545,7 @@ fn each_super_speed_port_status_and_change_bit_reads_alone() {
         SuperSpeedPortStatus::parse(&[0, 0, 0x04, 0]),
         Err(StatusReplyError::ReservedBits { .. })
     ));
-    for state in 12..=14u16 {
+    for state in 12..=15u16 {
         let word = state << 5;
         assert_eq!(
             SuperSpeedPortStatus::parse(&[word as u8, (word >> 8) as u8, 0, 0]),
@@ -1578,7 +1578,6 @@ fn the_super_speed_link_states_name_their_codes() {
         (9, LinkState::HotReset),
         (10, LinkState::ComplianceMode),
         (11, LinkState::Loopback),
-        (15, LinkState::Resume),
     ];
     for (code, state) in states {
         assert_eq!(state.code(), code);
@@ -1895,7 +1894,6 @@ fn every_super_speed_link_state_reads_from_its_bits() {
         (9, LinkState::HotReset),
         (10, LinkState::ComplianceMode),
         (11, LinkState::Loopback),
-        (15, LinkState::Resume),
     ];
     for (code, state) in states {
         let word = (code as u16) << 5;

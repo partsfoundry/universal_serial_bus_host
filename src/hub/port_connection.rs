@@ -110,7 +110,7 @@ pub enum PortProgress {
     /// powers, as after an over-current, has lost its device too, and the host powers it again
     /// before it starts a new plan.
     OtherChange(PortStatus),
-    /// The same for a USB 3 port: a link-state change, such as U3, resume or the inactive state, an
+    /// The same for a USB 3 port: a link-state change, such as U3, Recovery or the inactive state, an
     /// over-current or a configuration error. A USB 3 hub has no enable change, so a port it
     /// disabled shows as a link-state change to [`LinkState::Disabled`] or
     /// [`LinkState::Inactive`]. A link-state change clears the same way, and the host reads the

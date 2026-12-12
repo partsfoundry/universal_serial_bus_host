@@ -37,10 +37,6 @@ pub enum LinkState {
     ComplianceMode,
     /// Loopback: the port is in the loopback test mode.
     Loopback,
-    /// Resume: the port is driving a resume, state 15. USB 3.2 Table 10-13 marks 15 reserved, but
-    /// FreeBSD still reads it as `UPS_PORT_LS_RESUME` (`sys/dev/usb/usb.h`), so a hub that reports it
-    /// is read rather than refused.
-    Resume,
 }
 
 impl LinkState {
@@ -59,11 +55,10 @@ impl LinkState {
             LinkState::HotReset => 9,
             LinkState::ComplianceMode => 10,
             LinkState::Loopback => 11,
-            LinkState::Resume => 15,
         }
     }
 
-    /// The state a four-bit field names, or `None` for the reserved states 12, 13 and 14.
+    /// The state a four-bit field names, or `None` for the reserved states 12 to 15.
     pub(crate) const fn from_code(code: u8) -> Option<LinkState> {
         Some(match code {
             0 => LinkState::U0,
@@ -78,7 +73,6 @@ impl LinkState {
             9 => LinkState::HotReset,
             10 => LinkState::ComplianceMode,
             11 => LinkState::Loopback,
-            15 => LinkState::Resume,
             _ => return None,
         })
     }
@@ -115,7 +109,7 @@ pub enum SuperSpeedPortChange {
     /// `C_BH_PORT_RESET`, bit 5: the port finished a warm reset.
     #[doc(alias = "C_BH_PORT_RESET")]
     WarmReset,
-    /// `C_PORT_LINK_STATE`, bit 6: the link entered another state, such as U3, resume or
+    /// `C_PORT_LINK_STATE`, bit 6: the link entered another state, such as U3, Recovery or
     /// the inactive state.
     LinkState,
     /// `C_PORT_CONFIG_ERROR`, bit 7: the port met a configuration error.
@@ -181,7 +175,7 @@ impl SuperSpeedPortStatus {
     /// [`StatusReplyError::ReservedBits`] when `wPortStatus` sets the reserved bit 2 or a bit above
     /// 9 (bits 12:10, `PORT_SPEED`, have no defined value but 0, and bits 13 to 15 are reserved), or
     /// `wPortChange` sets the reserved bit 1 or 2 or a bit above 7, and
-    /// [`StatusReplyError::ReservedLinkState`] when bits 8:5 hold 12, 13 or 14.
+    /// [`StatusReplyError::ReservedLinkState`] when bits 8:5 hold 12 to 15.
     ///
     /// # Examples
     ///

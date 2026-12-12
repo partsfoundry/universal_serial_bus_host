@@ -274,7 +274,7 @@ pub enum StatusReplyError {
         /// The second word of the reply, `wHubChange` or `wPortChange`.
         change_word: u16,
     },
-    /// A USB 3 port's `wPortStatus` holds a reserved link state: 12, 13 or 14 (USB 3.2 Table 10-13).
+    /// A USB 3 port's `wPortStatus` holds a reserved link state: 12 to 15 (USB 3.2 Table 10-13).
     #[non_exhaustive]
     ReservedLinkState {
         /// The link state as the status word's bits 8:5 held it.

@@ -34,6 +34,9 @@ sentence beside it.
 - `hub` reads the USB 3 hub descriptor as `SuperSpeedHubDescriptor` and a USB 3 port's status and
   changes as `SuperSpeedPortStatus`, with its `LinkState`. It builds `SET_PORT_LINK_STATE` and the
   warm reset, and `PortConnection` brings a USB 3 port up after the warm reset a broken link needs.
+  It reads the bits by the USB 3.2 tables, so a USB 3 port has no enable or suspend change. A
+  reply that sets `wPortChange` bit 1 or 2, `wPortStatus` bit 2, a nonzero `PORT_SPEED` or a
+  reserved link state (12 to 15) is refused.
   The captured USB 3 hub descriptor is now read by its parser. No live run has used the plan. Two
   Kani harnesses, each with a falsification patch, prove the USB 3 parsers total and the USB 3 port
   step in bounds, and the crate has forty-four harnesses.
