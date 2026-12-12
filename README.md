@@ -90,9 +90,9 @@ Each device class is a module of its own:
   report descriptor one item at a time (`items`). `main_items` parses it into its main items: each
   field of a report with the global and local state in effect at it (`ReportField`), and the
   collections around them. `report_field_locations` gives each field of one report its bit
-  offset, and `ReportFieldLocation::values` reads its values from a report. A field's `usages`
-  reads its usages in item order, and expands each range only as far as the caller reads.
-  Refusals are `ReportDescriptorError` and `ReportValueError`.
+  offset, and `ReportFieldLocation::values` reads its values. A field's `usages` reads its usages
+  in item order, expanding each range only as far as the caller reads. Refusals are
+  `ReportDescriptorError` and `ReportValueError`.
 - `communications_device`, a serial port on the communications device class (CDC) abstract
   control model (ACM), such as a microcontroller's console. `find_abstract_control_model` finds its
   communications and data interfaces and their three endpoints, and refuses with
@@ -209,7 +209,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Read the values a human interface device sent in one report:
+Read the field values in a report:
 
 ```rust
 use universal_serial_bus_host::human_interface_device::{FieldKind, report_field_locations};
@@ -390,12 +390,12 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
 - Bulk-only transport only: `find_mass_storage` finds an interface of class 8 and protocol 0x50
   at alternate setting 0. A device that offers only the USB Attached SCSI protocol, or the older
   control, bulk and interrupt transport, is refused as `MassStorageError::NoBulkOnlyInterface`.
-- Report values, not their meaning: `report_field_locations` lays out one report at a time.
-  `values` reads up to 32 bits per value and does not check the logical range: a Null State value
-  comes back as read, for `flags()`. Usage, unit and physical range are the caller's. The parser
-  refuses a `Delimiter`, a long item and a reserved type or tag (which OpenBSD's `hid.c` reads
-  past). It bounds nesting at 16 collections and saved state at 4. A field takes any number of
-  usages, each range ending no lower than it starts, on one page, minimum first.
+- Report values, not their meaning: `report_field_locations` lays out one report at a time, and
+  `values` reads up to 32 bits per value without checking the logical range. Usage, unit and
+  physical range are the caller's. The parser refuses a `Delimiter`, a long item and a reserved
+  type or tag (which OpenBSD's `hid.c` reads past). It bounds nesting at 16 collections and saved
+  state at 4. A field takes any number of usages, each range on one page, minimum first, ending no
+  lower than it starts.
 - A serial port only: `find_abstract_control_model` takes class 2, subclass 2 and protocols 0 to
   6, with the header functional descriptor first and the data interface after the communications
   interface. It refuses network functions and vendor serial chips. Of the notifications, it reads
