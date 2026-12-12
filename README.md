@@ -97,9 +97,8 @@ Each device class is a module of its own:
   `AbstractControlModelError`. It builds the four class requests, reads and writes the line coding
   (`LineCoding`), and reads the `SERIAL_STATE` notification (`SerialState`), from smaller packets
   too (`SerialStateReassembler`).
-- `vendor_serial`: `ftdi` for Future Technology Devices International (FTDI) parts, `cp210x` and
-  `ch34x` each find an adapter's interface by id, build its line requests and read its status
-  bytes.
+- `vendor_serial`: the match, line requests and status bytes of `ftdi`, `cp210x` and `ch34x`
+  adapters.
 
 ## EXAMPLES
 
@@ -212,11 +211,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## What is proven
 
-Fifty [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
-input up to its bound. Twenty (chapter 9, the boot keyboard, the hub) are in
+Fifty-two [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
+input up to its bound. Twenty-two (chapter 9, the boot keyboard, the hub) are in
 `src/verification.rs` and `src/device_state.rs`; every other module has a `verification` module. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the eleven about
 chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/class-module-proofs.md) the other
-thirty-nine.
+forty-one.
 
 What lies outside the proofs is in [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md#what-lies-outside-the-proofs).
 
@@ -291,13 +290,15 @@ Extensible Host Controller Interface (xHCI) controller, on 2026-12-09 (UTC). A h
 crate's enumeration plan for every device on a root port and behind a USB 2.0 hub. Each class
 module's find function accepted a real device, and the exchanges that followed completed, except the
 one under BUGS. `tests/fixtures` holds the descriptors with the Linux kernel's reading of the same
-devices, and `tests/real_devices.rs` runs them. Not shown: a device behind a USB 3 hub, and
-`set_hub_depth` to a real hub.
+devices, and `tests/real_devices.rs` runs them. The captured configuration of the USB 2.0 hub
+offers the multi-translator alternate setting, which `select_multiple_transaction_translators`
+chooses. Not shown: a device behind a USB 3 hub, `set_hub_depth` to a real hub, and a
+split-transaction failure with its recovery.
 
 ## BUGS
 
-- Seven device classes: the crate has the boot keyboard, boot mouse, hub, mass storage, human
-  interface device, serial port and vendor serial modules and no other.
+- Seven device classes: boot keyboard, boot mouse, hub, mass storage, human interface device,
+  serial port and vendor serial, and no other.
 - Enumeration reads the first configuration only, and choosing among several is the caller's. It
   checks the configuration's length and header but does not walk the descriptors beneath it, so
   a defect there reaches the class module that walks it. A `find_` function stops at its match,
@@ -310,9 +311,11 @@ devices, and `tests/real_devices.rs` runs them. Not shown: a device behind a USB
   `SET_ADDRESS`, and models no device detached from its port: a caller drops the state then.
 - A USB 2.0 hub only: `HubDescriptor::parse` refuses the USB 3 hub descriptor as
   `HubError::SuperSpeedHub`, and nothing reads a USB 3 port's status. No test has sent
-  `set_hub_depth` to a real hub. The hub module builds no transaction translator request, so a hub with a
-  translator per port runs with one shared translator. It reads no `PortPwrCtrlMask`, builds neither
-  the port test nor the port indicator request, and leaves power budgeting to the host.
+  `set_hub_depth` to a real hub. The hub module builds the transaction translator's buffer clear,
+  reset and debug-state requests, and `select_multiple_transaction_translators` chooses one
+  translator per port, but it builds no `STOP_TT` and schedules no split transaction. It reads no
+  `PortPwrCtrlMask`, builds neither the port test nor the port indicator request, and leaves power
+  budgeting to the host.
   `PortConnection` clears every change bit it reads, but reports a change other than a connection
   change only when no connection change came with it, and only in `PortProgress::OtherChange`. It
   clears a change that comes during a debounce or reset, such as an over-current, unreported. It repowers, suspends and resumes no port. The specification sets no limit on a
@@ -362,16 +365,16 @@ devices, and `tests/real_devices.rs` runs them. Not shown: a device behind a USB
   knows.
 - The transport, not the commands: the crate runs a command's transaction and reads no SCSI. A
   port reset after a failed recovery is the caller's.
-- Vendor serial: published product ids only, no FT8U232AM, no 1.5 stop bits or break on `CH34x`,
-  and no adapter yet on the bench or in `tests/fixtures`.
+- Vendor serial: published ids only, no FT8U232AM, no `CH34x` break or 1.5 stop bits, no
+  fixture yet.
 
 The references are the USB 2.0 and 3.2 specifications for the descriptors and requests, and the HID
 1.11 specification and Usage Tables 1.5 for the boot keyboard, the boot mouse and any human
 interface device. The hub module follows chapter 11 of USB 2.0, and its unit tests replay a session
 captured from QEMU's `usb-hub`. Mass storage follows the Mass Storage Class Specification Overview
 1.4 and Bulk-Only Transport 1.0. The serial port follows CDC 1.2 and its subclass specification for
-public switched telephone network (PSTN) devices 1.2. Vendor serial follows FTDI's AN232B-05,
-Silicon Labs' AN205 and `WinChipHead`'s CH341 datasheet.
+public switched telephone network (PSTN) devices 1.2. Vendor serial follows AN232B-05 (FTDI),
+AN205 (Silicon Labs) and the CH341 datasheet.
 
 ## How it differs from embassy-usb and crab-usb
 
