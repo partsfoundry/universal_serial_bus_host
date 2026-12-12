@@ -11,6 +11,15 @@ sentence beside it.
   wider than 32 bits, a report too short for the field, and a numbered report whose first byte is
   another ID, as `ReportValueError`. `ReportFieldPosition`, `ReportFields`, `ReportValues`,
   `ReportValueError` and `MAXIMUM_VALUE_BITS` are provisional names.
+- `hub` builds the transaction translator's requests. `clear_transaction_translator_buffer` clears the buffer of one
+  bulk or control endpoint after a split transaction failed, with Universal Serial Bus (USB) 2.0
+  Table 11-18's fields.
+  `reset_transaction_translator` returns a translator to its configured state, and `get_transaction_translator_state` asks for its debug
+  state after `STOP_TT`. `select_multiple_transaction_translators` returns the `SET_INTERFACE` that
+  selects one translator per port when the hub offers it. Each doc comment says when a host sends
+  the request, and a test checks the request sequence a host sends after a failed split control transfer.
+- Two Kani harnesses prove the three builders place every field at its specified bits, each with a
+  falsification patch. The crate has forty harnesses.
 
 ## 0.1.0 (2026-12-10)
 
