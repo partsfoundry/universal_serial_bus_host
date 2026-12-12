@@ -1,0 +1,21 @@
+Falsifies `universal_serial_bus_host::human_interface_device::verification::reading_a_field_never_leaves_the_report`.
+
+The defect: the length check allows a report the field's last byte is not in, so the reader indexes
+past the end of the report.
+
+Expected to fail: the harness's `"every bit is in the report"` assertion; the read it admitted would
+index a byte past the report.
+
+diff --git a/src/human_interface_device/report_values.rs b/src/human_interface_device/report_values.rs
+index d4ec9e7..d860bec 100644
+--- a/src/human_interface_device/report_values.rs
++++ b/src/human_interface_device/report_values.rs
+@@ -106,7 +106,7 @@ impl<'a> ReportFieldLocation<'a> {
+             u64::from(self.field.report_size_bits) * u64::from(self.field.report_count);
+         let needed_bits = self.offset_bits.saturating_add(field_bits);
+         let payload_bits = (payload.len() as u64).saturating_mul(8);
+-        if needed_bits > payload_bits {
++        if needed_bits > payload_bits.saturating_add(8) {
+             let needed_payload_bytes = needed_bits.saturating_add(7) / 8;
+             let report_id_bytes = u64::from(self.field.report_id.is_some());
+             let needed_bytes =
