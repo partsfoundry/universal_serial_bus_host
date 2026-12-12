@@ -26,13 +26,26 @@ use universal_serial_bus_host::mass_storage::find_mass_storage;
 /// fails the test instead of passing it with one device fewer.
 const DEVICES: usize = 10;
 
-/// Every fixture directory, in name order.
+/// Every fixture directory, in name order. A device directory is named for its vendor and product
+/// in hexadecimal; the `audio` directory holds audio fixtures that are not from the bench session
+/// and is walked by `tests/audio.rs` instead.
 fn directories() -> Vec<PathBuf> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     let mut found: Vec<PathBuf> = fs::read_dir(&root)
         .expect("tests/fixtures exists")
         .map(|entry| entry.expect("a readable entry").path())
         .filter(|path| path.is_dir())
+        .filter(|path| {
+            let name = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or_default();
+            let (vendor, product) = name.split_once('-').unwrap_or_default();
+            vendor.len() == 4
+                && product.len() == 4
+                && vendor.bytes().all(|byte| byte.is_ascii_hexdigit())
+                && product.bytes().all(|byte| byte.is_ascii_hexdigit())
+        })
         .collect();
     found.sort();
     found
