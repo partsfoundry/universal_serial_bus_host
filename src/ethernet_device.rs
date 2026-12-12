@@ -197,10 +197,10 @@ pub struct EthernetDevice {
     /// `iMACAddress` of the Ethernet networking functional descriptor: the string index of the
     /// device's 48-bit MAC address, or 0 when the device names none.
     mac_address_string_index: u8,
-    /// (`maximum_segment_size`, `wMaxSegmentSize` in ECM 1.2 section 5.3): the largest frame the
-    /// data interface carries.
+    /// (`maximum_segment_size_bytes`, `wMaxSegmentSize` in ECM 1.2 section 5.3): the largest frame
+    /// the data interface carries, in bytes.
     #[doc(alias = "wMaxSegmentSize")]
-    maximum_segment_size: u16,
+    maximum_segment_size_bytes: u16,
     /// `bcdNcmVersion` of the NCM functional descriptor, and `None` for ECM.
     ncm_version_binary_coded_decimal: Option<u16>,
     /// `bmNetworkCapabilities` of the NCM functional descriptor, and `None` for ECM.
@@ -209,7 +209,7 @@ pub struct EthernetDevice {
     /// reserved bits 6:4 of `bEndpointAddress` cleared.
     notification_endpoint: u8,
     /// The notification endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0), at least 1.
-    notification_maximum_packet_bytes: u16,
+    notification_maximum_packet_size_bytes: u16,
     /// The notification endpoint's `bInterval`, as the device sent it.
     notification_interval: u8,
     /// The data interface's number, as the union names it.
@@ -219,11 +219,11 @@ pub struct EthernetDevice {
     /// The bulk `IN` endpoint's number and direction, with the reserved bits cleared.
     bulk_in_endpoint: u8,
     /// The bulk `IN` endpoint's packet size in bytes, at least 1.
-    bulk_in_maximum_packet_bytes: u16,
+    bulk_in_maximum_packet_size_bytes: u16,
     /// The bulk `OUT` endpoint's number and direction, with the reserved bits cleared.
     bulk_out_endpoint: u8,
     /// The bulk `OUT` endpoint's packet size in bytes, at least 1.
-    bulk_out_maximum_packet_bytes: u16,
+    bulk_out_maximum_packet_size_bytes: u16,
 }
 
 impl EthernetDevice {
@@ -253,12 +253,12 @@ impl EthernetDevice {
         self.mac_address_string_index
     }
 
-    /// (`maximum_segment_size`, `wMaxSegmentSize` in ECM 1.2 section 5.3): the largest frame the
-    /// data interface carries.
+    /// (`maximum_segment_size_bytes`, `wMaxSegmentSize` in ECM 1.2 section 5.3): the largest frame
+    /// the data interface carries, in bytes.
     #[doc(alias = "wMaxSegmentSize")]
     #[must_use]
-    pub const fn maximum_segment_size(&self) -> u16 {
-        self.maximum_segment_size
+    pub const fn maximum_segment_size_bytes(&self) -> u16 {
+        self.maximum_segment_size_bytes
     }
 
     /// `bcdNcmVersion` of the NCM functional descriptor, and `None` for ECM.
@@ -284,8 +284,8 @@ impl EthernetDevice {
 
     /// The notification endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0), at least 1.
     #[must_use]
-    pub const fn notification_maximum_packet_bytes(&self) -> u16 {
-        self.notification_maximum_packet_bytes
+    pub const fn notification_maximum_packet_size_bytes(&self) -> u16 {
+        self.notification_maximum_packet_size_bytes
     }
 
     /// The notification endpoint's `bInterval`, as the device sent it.
@@ -315,8 +315,8 @@ impl EthernetDevice {
 
     /// The bulk `IN` endpoint's packet size in bytes, at least 1.
     #[must_use]
-    pub const fn bulk_in_maximum_packet_bytes(&self) -> u16 {
-        self.bulk_in_maximum_packet_bytes
+    pub const fn bulk_in_maximum_packet_size_bytes(&self) -> u16 {
+        self.bulk_in_maximum_packet_size_bytes
     }
 
     /// The bulk `OUT` endpoint's number and direction, with the reserved bits cleared.
@@ -327,8 +327,8 @@ impl EthernetDevice {
 
     /// The bulk `OUT` endpoint's packet size in bytes, at least 1.
     #[must_use]
-    pub const fn bulk_out_maximum_packet_bytes(&self) -> u16 {
-        self.bulk_out_maximum_packet_bytes
+    pub const fn bulk_out_maximum_packet_size_bytes(&self) -> u16 {
+        self.bulk_out_maximum_packet_size_bytes
     }
 }
 
@@ -606,7 +606,7 @@ fn interface_state(
 /// ];
 /// let ethernet = find_ethernet_device(&configuration)?;
 /// assert_eq!((ethernet.model(), ethernet.control_interface()), (EthernetModel::EthernetControlModel, 0));
-/// assert_eq!((ethernet.data_interface(), ethernet.mac_address_string_index(), ethernet.maximum_segment_size(), ethernet.bulk_in_endpoint()), (1, 7, 1514, 0x82));
+/// assert_eq!((ethernet.data_interface(), ethernet.mac_address_string_index(), ethernet.maximum_segment_size_bytes(), ethernet.bulk_in_endpoint()), (1, 7, 1514, 0x82));
 /// # Ok(())
 /// # }
 /// ```
@@ -686,18 +686,18 @@ fn ethernet_device(
         model: ready.model,
         control_interface: ready.control.number(),
         mac_address_string_index: ready.mac_address_string_index,
-        maximum_segment_size: ready.maximum_segment_size_bytes,
+        maximum_segment_size_bytes: ready.maximum_segment_size_bytes,
         ncm_version_binary_coded_decimal: ready.ncm_version,
         ncm_network_capabilities: ready.ncm_capabilities,
         notification_endpoint: ready.notification.number_and_direction(),
-        notification_maximum_packet_bytes: ready.notification.maximum_packet_size_bytes(),
+        notification_maximum_packet_size_bytes: ready.notification.maximum_packet_size_bytes(),
         notification_interval: ready.notification.interval(),
         data_interface: ready.data_interface,
         data_alternate_setting: alternate_setting,
         bulk_in_endpoint: bulk_in.number_and_direction(),
-        bulk_in_maximum_packet_bytes: bulk_in.maximum_packet_size_bytes(),
+        bulk_in_maximum_packet_size_bytes: bulk_in.maximum_packet_size_bytes(),
         bulk_out_endpoint: bulk_out.number_and_direction(),
-        bulk_out_maximum_packet_bytes: bulk_out.maximum_packet_size_bytes(),
+        bulk_out_maximum_packet_size_bytes: bulk_out.maximum_packet_size_bytes(),
     }
 }
 
@@ -1077,7 +1077,7 @@ mod verification {
                 "iMACAddress"
             );
             assert!(
-                ethernet.maximum_segment_size() == u16::from_le_bytes([bytes[36], bytes[37]]),
+                ethernet.maximum_segment_size_bytes() == u16::from_le_bytes([bytes[36], bytes[37]]),
                 "wMaxSegmentSize"
             );
             assert!(
@@ -1101,9 +1101,9 @@ mod verification {
                 "the two bulk endpoints, one IN and one OUT, never endpoint zero"
             );
             assert!(
-                ethernet.notification_maximum_packet_bytes() != 0
-                    && ethernet.bulk_in_maximum_packet_bytes() != 0
-                    && ethernet.bulk_out_maximum_packet_bytes() != 0,
+                ethernet.notification_maximum_packet_size_bytes() != 0
+                    && ethernet.bulk_in_maximum_packet_size_bytes() != 0
+                    && ethernet.bulk_out_maximum_packet_size_bytes() != 0,
                 "packets of a byte or more"
             );
         }
@@ -1178,7 +1178,7 @@ mod verification {
                 "iMACAddress"
             );
             assert!(
-                ethernet.maximum_segment_size() == u16::from_le_bytes([bytes[44], bytes[45]]),
+                ethernet.maximum_segment_size_bytes() == u16::from_le_bytes([bytes[44], bytes[45]]),
                 "wMaxSegmentSize"
             );
             assert!(
@@ -1211,9 +1211,9 @@ mod verification {
                 "the two bulk endpoints, one IN and one OUT, never endpoint zero"
             );
             assert!(
-                ethernet.notification_maximum_packet_bytes() != 0
-                    && ethernet.bulk_in_maximum_packet_bytes() != 0
-                    && ethernet.bulk_out_maximum_packet_bytes() != 0,
+                ethernet.notification_maximum_packet_size_bytes() != 0
+                    && ethernet.bulk_in_maximum_packet_size_bytes() != 0
+                    && ethernet.bulk_out_maximum_packet_size_bytes() != 0,
                 "packets of a byte or more"
             );
         }

@@ -63,7 +63,7 @@ pub enum Ntb16Error {
     },
     /// `wNdpIndex` unaligned, before the end of the header, or past the block.
     #[non_exhaustive]
-    DataPointerOutsideBlock {
+    DatagramPointerOutsideBlock {
         /// `wNdpIndex`.
         offset: u16,
         /// How many bytes the block holds.
@@ -88,7 +88,7 @@ pub enum Ntb16Error {
     },
     /// A datagram pointer with no zero entry to end its list.
     #[non_exhaustive]
-    DataPointerNotTerminated {
+    DatagramPointerNotTerminated {
         /// The pointer's offset in the block.
         offset: u16,
     },
@@ -126,7 +126,7 @@ pub enum Ntb16Error {
     },
     /// A next-pointer offset that does not lie past the end of the pointer naming it.
     #[non_exhaustive]
-    DataPointerChain {
+    DatagramPointerChain {
         /// The pointer the chain came from.
         from: u16,
         /// The next pointer it names.
@@ -153,7 +153,7 @@ impl core::fmt::Display for Ntb16Error {
                 f,
                 "a block length of {length} bytes in a block of {block_bytes}"
             ),
-            Self::DataPointerOutsideBlock {
+            Self::DatagramPointerOutsideBlock {
                 offset,
                 block_bytes,
             } => write!(
@@ -169,7 +169,7 @@ impl core::fmt::Display for Ntb16Error {
             Self::DatagramPointerLength { offset, length } => {
                 write!(f, "a datagram pointer of {length} bytes at {offset}")
             }
-            Self::DataPointerNotTerminated { offset } => {
+            Self::DatagramPointerNotTerminated { offset } => {
                 write!(f, "the datagram pointer at {offset} does not end")
             }
             Self::DatagramInHeader { index } => {
@@ -190,7 +190,7 @@ impl core::fmt::Display for Ntb16Error {
                 f,
                 "a datagram at {index} of {length} bytes in a block of {block_bytes}"
             ),
-            Self::DataPointerChain { from, to } => {
+            Self::DatagramPointerChain { from, to } => {
                 write!(f, "a datagram pointer at {to} after one at {from}")
             }
         }
@@ -461,7 +461,7 @@ impl<'a> Ntb16<'a> {
             || first < NTB16_HEADER_BYTES
             || first + NDP16_HEADER_BYTES > length
         {
-            return Err(Ntb16Error::DataPointerOutsideBlock {
+            return Err(Ntb16Error::DatagramPointerOutsideBlock {
                 offset: header.ndp_index,
                 block_bytes: length,
             });
@@ -526,7 +526,7 @@ fn terminator(block: &[u8], pointer: usize, end: usize) -> Result<(), Ntb16Error
         }
         entry += NDP16_ENTRY_BYTES;
     }
-    Err(Ntb16Error::DataPointerNotTerminated {
+    Err(Ntb16Error::DatagramPointerNotTerminated {
         offset: pointer as u16,
     })
 }
@@ -546,7 +546,7 @@ fn next_pointer(
     }
     let at = usize::from(next);
     if at < end || at % NDP16_ENTRY_BYTES != 0 || at + NDP16_HEADER_BYTES > length {
-        return Err(Ntb16Error::DataPointerChain {
+        return Err(Ntb16Error::DatagramPointerChain {
             from: pointer as u16,
             to: next,
         });

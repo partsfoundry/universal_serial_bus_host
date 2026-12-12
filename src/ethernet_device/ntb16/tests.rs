@@ -186,7 +186,7 @@ fn a_next_pointer_inside_the_one_naming_it_is_refused() {
     block[20..24].copy_from_slice(&[48, 0, 3, 0]);
     assert_eq!(
         Ntb16::parse(&block),
-        Err(Ntb16Error::DataPointerChain { from: 12, to: 24 })
+        Err(Ntb16Error::DatagramPointerChain { from: 12, to: 24 })
     );
 }
 
@@ -203,7 +203,7 @@ fn the_reader_refuses_a_chain_that_does_not_move_on() {
     block[32..35].copy_from_slice(&[1, 2, 3]);
     assert_eq!(
         Ntb16::parse(&block),
-        Err(Ntb16Error::DataPointerChain { from: 12, to: 60 })
+        Err(Ntb16Error::DatagramPointerChain { from: 12, to: 60 })
     );
     // The first pointer names a next pointer whose eight bytes end exactly at the block's length.
     let mut block = [0u8; 52];
@@ -240,7 +240,7 @@ fn the_reader_refuses_each_broken_field() {
     block[10] = 11;
     assert_eq!(
         Ntb16::parse(&block),
-        Err(Ntb16Error::DataPointerOutsideBlock {
+        Err(Ntb16Error::DatagramPointerOutsideBlock {
             offset: 11,
             block_bytes: 32
         })
@@ -277,7 +277,7 @@ fn the_reader_refuses_each_broken_field() {
     block[24..28].copy_from_slice(&[28, 0, 3, 0]);
     assert_eq!(
         Ntb16::parse(&block),
-        Err(Ntb16Error::DataPointerNotTerminated { offset: 12 })
+        Err(Ntb16Error::DatagramPointerNotTerminated { offset: 12 })
     );
     let mut block = ONE_FRAME;
     block[20..24].copy_from_slice(&[20, 0, 3, 0]);
@@ -308,7 +308,7 @@ fn the_reader_refuses_each_broken_field() {
     block[18] = 12;
     assert_eq!(
         Ntb16::parse(&block),
-        Err(Ntb16Error::DataPointerChain { from: 12, to: 12 })
+        Err(Ntb16Error::DatagramPointerChain { from: 12, to: 12 })
     );
 }
 
@@ -325,7 +325,7 @@ fn a_terminator_before_the_end_of_its_pointer_is_refused() {
     block[32..35].copy_from_slice(&[1, 2, 3]);
     assert_eq!(
         Ntb16::parse(&block),
-        Err(Ntb16Error::DataPointerNotTerminated { offset: 12 })
+        Err(Ntb16Error::DatagramPointerNotTerminated { offset: 12 })
     );
 }
 
@@ -346,7 +346,7 @@ fn a_block_length_below_the_header_is_refused() {
     header_only.copy_from_slice(&Ntb16Header::new(1, 12, 12).to_le_bytes());
     assert_eq!(
         Ntb16::parse(&header_only),
-        Err(Ntb16Error::DataPointerOutsideBlock {
+        Err(Ntb16Error::DatagramPointerOutsideBlock {
             offset: 12,
             block_bytes: 12
         })
@@ -360,7 +360,7 @@ fn a_datagram_pointer_the_header_or_the_end_leaves_no_room_for_is_refused() {
     block[10] = 8;
     assert_eq!(
         Ntb16::parse(&block),
-        Err(Ntb16Error::DataPointerOutsideBlock {
+        Err(Ntb16Error::DatagramPointerOutsideBlock {
             offset: 8,
             block_bytes: 32
         })
@@ -370,7 +370,7 @@ fn a_datagram_pointer_the_header_or_the_end_leaves_no_room_for_is_refused() {
     block[10] = 28;
     assert_eq!(
         Ntb16::parse(&block),
-        Err(Ntb16Error::DataPointerOutsideBlock {
+        Err(Ntb16Error::DatagramPointerOutsideBlock {
             offset: 28,
             block_bytes: 32
         })
@@ -410,7 +410,7 @@ fn a_datagram_pointer_that_ends_at_the_block_length_lacks_its_terminator() {
     block[16..18].copy_from_slice(&16u16.to_le_bytes());
     assert_eq!(
         Ntb16::parse(&block),
-        Err(Ntb16Error::DataPointerNotTerminated { offset: 12 })
+        Err(Ntb16Error::DatagramPointerNotTerminated { offset: 12 })
     );
 }
 
@@ -648,7 +648,7 @@ fn the_reader_refusals_print_one_line_each() {
         "a block length of 40 bytes in a block of 32"
     );
     assert_eq!(
-        Ntb16Error::DataPointerOutsideBlock {
+        Ntb16Error::DatagramPointerOutsideBlock {
             offset: 11,
             block_bytes: 32
         }
@@ -672,7 +672,7 @@ fn the_reader_refusals_print_one_line_each() {
         "a datagram pointer of 12 bytes at 12"
     );
     assert_eq!(
-        Ntb16Error::DataPointerNotTerminated { offset: 12 }.to_string(),
+        Ntb16Error::DatagramPointerNotTerminated { offset: 12 }.to_string(),
         "the datagram pointer at 12 does not end"
     );
     assert_eq!(
@@ -701,7 +701,7 @@ fn the_reader_refusals_print_one_line_each() {
         "a datagram at 28 of 5 bytes in a block of 32"
     );
     assert_eq!(
-        Ntb16Error::DataPointerChain { from: 12, to: 12 }.to_string(),
+        Ntb16Error::DatagramPointerChain { from: 12, to: 12 }.to_string(),
         "a datagram pointer at 12 after one at 12"
     );
 }

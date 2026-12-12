@@ -56,18 +56,18 @@ fn the_huawei_e3372_fixture_is_an_ecm_function() {
     assert_eq!(ethernet.model(), EthernetModel::EthernetControlModel);
     assert_eq!(ethernet.control_interface(), 0);
     assert_eq!(ethernet.mac_address_string_index(), 7);
-    assert_eq!(ethernet.maximum_segment_size(), 1514);
+    assert_eq!(ethernet.maximum_segment_size_bytes(), 1514);
     assert_eq!(ethernet.ncm_version_binary_coded_decimal(), None);
     assert_eq!(ethernet.ncm_network_capabilities(), None);
     assert_eq!(ethernet.notification_endpoint(), 0x83);
-    assert_eq!(ethernet.notification_maximum_packet_bytes(), 16);
+    assert_eq!(ethernet.notification_maximum_packet_size_bytes(), 16);
     assert_eq!(ethernet.notification_interval(), 5);
     assert_eq!(ethernet.data_interface(), 1);
     assert_eq!(ethernet.data_alternate_setting(), 0);
     assert_eq!(ethernet.bulk_in_endpoint(), 0x82);
-    assert_eq!(ethernet.bulk_in_maximum_packet_bytes(), 512);
+    assert_eq!(ethernet.bulk_in_maximum_packet_size_bytes(), 512);
     assert_eq!(ethernet.bulk_out_endpoint(), 0x02);
-    assert_eq!(ethernet.bulk_out_maximum_packet_bytes(), 512);
+    assert_eq!(ethernet.bulk_out_maximum_packet_size_bytes(), 512);
 }
 
 #[test]
@@ -77,18 +77,18 @@ fn the_google_pixel_fixture_is_an_ncm_function() {
     assert_eq!(ethernet.model(), EthernetModel::NetworkControlModel);
     assert_eq!(ethernet.control_interface(), 0);
     assert_eq!(ethernet.mac_address_string_index(), 5);
-    assert_eq!(ethernet.maximum_segment_size(), 1514);
+    assert_eq!(ethernet.maximum_segment_size_bytes(), 1514);
     assert_eq!(ethernet.ncm_version_binary_coded_decimal(), Some(0x0100));
     assert_eq!(ethernet.ncm_network_capabilities(), Some(0x11));
     assert_eq!(ethernet.notification_endpoint(), 0x82);
-    assert_eq!(ethernet.notification_maximum_packet_bytes(), 16);
+    assert_eq!(ethernet.notification_maximum_packet_size_bytes(), 16);
     assert_eq!(ethernet.notification_interval(), 9);
     assert_eq!(ethernet.data_interface(), 1);
     assert_eq!(ethernet.data_alternate_setting(), 1);
     assert_eq!(ethernet.bulk_in_endpoint(), 0x81);
-    assert_eq!(ethernet.bulk_in_maximum_packet_bytes(), 512);
+    assert_eq!(ethernet.bulk_in_maximum_packet_size_bytes(), 512);
     assert_eq!(ethernet.bulk_out_endpoint(), 0x01);
-    assert_eq!(ethernet.bulk_out_maximum_packet_bytes(), 512);
+    assert_eq!(ethernet.bulk_out_maximum_packet_size_bytes(), 512);
 }
 
 #[test]
@@ -102,8 +102,8 @@ fn the_data_interface_alternate_setting_that_holds_the_pair_is_the_one_taken() {
     );
     assert_eq!(
         (
-            ethernet.bulk_in_maximum_packet_bytes(),
-            ethernet.bulk_out_maximum_packet_bytes()
+            ethernet.bulk_in_maximum_packet_size_bytes(),
+            ethernet.bulk_out_maximum_packet_size_bytes()
         ),
         (64, 64)
     );
@@ -447,33 +447,33 @@ fn the_accessors_answer_their_fields() {
         model: EthernetModel::NetworkControlModel,
         control_interface: 17,
         mac_address_string_index: 24,
-        maximum_segment_size: 335,
+        maximum_segment_size_bytes: 335,
         ncm_version_binary_coded_decimal: Some(0x0110),
         ncm_network_capabilities: Some(0x33),
         notification_endpoint: 38,
-        notification_maximum_packet_bytes: 335,
+        notification_maximum_packet_size_bytes: 335,
         notification_interval: 52,
         data_interface: 59,
         data_alternate_setting: 66,
         bulk_in_endpoint: 73,
-        bulk_in_maximum_packet_bytes: 363,
+        bulk_in_maximum_packet_size_bytes: 363,
         bulk_out_endpoint: 80,
-        bulk_out_maximum_packet_bytes: 377,
+        bulk_out_maximum_packet_size_bytes: 377,
     };
     assert_eq!(value.configuration(), 10);
     assert_eq!(value.model(), EthernetModel::NetworkControlModel);
     assert_eq!(value.control_interface(), 17);
     assert_eq!(value.mac_address_string_index(), 24);
-    assert_eq!(value.maximum_segment_size(), 335);
+    assert_eq!(value.maximum_segment_size_bytes(), 335);
     assert_eq!(value.ncm_version_binary_coded_decimal(), Some(0x0110));
     assert_eq!(value.ncm_network_capabilities(), Some(0x33));
     assert_eq!(value.notification_endpoint(), 38);
-    assert_eq!(value.notification_maximum_packet_bytes(), 335);
+    assert_eq!(value.notification_maximum_packet_size_bytes(), 335);
     assert_eq!(value.notification_interval(), 52);
     assert_eq!(value.data_interface(), 59);
     assert_eq!(value.data_alternate_setting(), 66);
     assert_eq!(value.bulk_in_endpoint(), 73);
-    assert_eq!(value.bulk_in_maximum_packet_bytes(), 363);
+    assert_eq!(value.bulk_in_maximum_packet_size_bytes(), 363);
     assert_eq!(value.bulk_out_endpoint(), 80);
-    assert_eq!(value.bulk_out_maximum_packet_bytes(), 377);
+    assert_eq!(value.bulk_out_maximum_packet_size_bytes(), 377);
 }
