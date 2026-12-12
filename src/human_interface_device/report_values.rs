@@ -388,14 +388,22 @@ mod verification {
     }
 
     /// Falsification: replayable `falsifications/human_interface_device.report_values.verification.each_value_is_the_value_read_bit_by_bit.patch`
-    /// **Each value the reader yields is the value read one bit at a time**: for any six-byte
-    /// report and any one-value field of 0 to 32 bits starting at any bit of the first two bytes,
-    /// signed or not, the value equals the bit-by-bit model's. The value starts at every shift 0
-    /// to 7 within its byte, so each width is read across every byte boundary it can cross.
+    /// **A one-value field's value is the value read one bit at a time**: for any six bytes of
+    /// report data, after a report ID byte or with none, and any one-value field of 0 to 32 bits
+    /// starting at any bit of the first two bytes, signed or not, the value equals the bit-by-bit
+    /// model's. The value starts at every shift 0 to 7 within its byte, so each width is read
+    /// across every byte boundary it can cross. The values after a field's first are outside it.
     #[kani::proof]
     #[kani::unwind(9)]
     fn each_value_is_the_value_read_bit_by_bit() {
-        let bytes: [u8; 6] = kani::any();
+        let bytes: [u8; 7] = kani::any();
+        let numbered: bool = kani::any();
+        let report_id = numbered.then_some(bytes[0]);
+        let (report, payload) = if numbered {
+            (&bytes[..], &bytes[1..])
+        } else {
+            (&bytes[..6], &bytes[..6])
+        };
         let report_size_bits: u32 = kani::any();
         kani::assume(report_size_bits <= MAXIMUM_VALUE_BITS);
         let offset_bits: u64 = kani::any();
@@ -404,7 +412,7 @@ mod verification {
         let field = ReportField {
             kind: FieldKind::Input,
             flags: 0,
-            report_id: None,
+            report_id,
             report_size_bits,
             report_count: 1,
             logical_minimum: if signed { -1 } else { 0 },
@@ -419,14 +427,15 @@ mod verification {
         };
         let location = ReportFieldLocation { field, offset_bits };
         let mut values = location
-            .values(&bytes)
-            .expect("a 32-bit value from bit 15 ends inside six bytes");
+            .values(report)
+            .expect("a 32-bit value from bit 15 ends inside six bytes after the ID");
         let value = values.next().expect("the field's one value");
-        let expected = value_read_bit_by_bit(&bytes, offset_bits, report_size_bits, signed);
+        let expected = value_read_bit_by_bit(payload, offset_bits, report_size_bits, signed);
         assert!(value == expected, "the value read bit by bit");
         assert!(values.next().is_none(), "exactly the field's count");
         // Not vacuous: a 32-bit value at the widest shift, and a negative narrow one.
         kani::cover!(report_size_bits == 32 && offset_bits == 15);
         kani::cover!(signed && report_size_bits == 5 && value < 0);
+        kani::cover!(numbered && report_size_bits == 32 && offset_bits == 15);
     }
 }

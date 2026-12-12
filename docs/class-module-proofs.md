@@ -137,11 +137,12 @@ about the values in a report, in `src/human_interface_device/report_values.rs`:
   to two values of at most 32 bits within 32 bits of the start, reading either refuses or yields
   exactly the field's count of values, after checking that the field's last bit is inside the
   report. Every value is read, so each byte read is a bounds check.
-- `each_value_is_the_value_read_bit_by_bit`: for any six-byte report and any one-value field of 0
-  to 32 bits starting at any bit of the first two bytes, signed or not, the value equals the one a
-  model reads a bit at a time, least significant bit first and sign-extended when the logical
-  minimum is negative. The value starts at every shift 0 to 7 within its byte, so every width is
-  read across every byte boundary it can cross.
+- `each_value_is_the_value_read_bit_by_bit`: for any six bytes of report data, after a report ID
+  byte or with none, and any one-value field of 0 to 32 bits starting at any bit of the first two
+  bytes, signed or not, the value equals the one a model reads a bit at a time, least significant
+  bit first and sign-extended when the logical minimum is negative. The value starts at every
+  shift 0 to 7 within its byte, so every width is read across every byte boundary it can cross.
+  The values after a field's first are outside it.
 
 Three are about a serial port, in `src/communications_device.rs`:
 
