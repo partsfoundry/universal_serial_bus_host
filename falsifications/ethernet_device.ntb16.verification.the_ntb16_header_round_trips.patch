@@ -9,7 +9,7 @@ let through.
 diff --git a/src/ethernet_device/ntb16.rs b/src/ethernet_device/ntb16.rs
 --- a/src/ethernet_device/ntb16.rs
 +++ b/src/ethernet_device/ntb16.rs
-@@ -301,7 +301,7 @@
+@@ -331,7 +331,7 @@
      /// );
      /// ```
      pub fn parse(bytes: &[u8]) -> Result<Ntb16Header, Ntb16Error> {
