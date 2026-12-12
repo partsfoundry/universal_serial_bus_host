@@ -8,10 +8,10 @@ past its end, into the next descriptor or out of the buffer.
 Expected to fail: the harness's "it holds its fixed layout" assertion.
 
 diff --git a/src/descriptor.rs b/src/descriptor.rs
-index effb393..c43463e 100644
+index 602f053..41e926b 100644
 --- a/src/descriptor.rs
 +++ b/src/descriptor.rs
-@@ -1456,9 +1456,6 @@ impl<'a> Iterator for Descriptors<'a> {
+@@ -1110,9 +1110,6 @@ impl<'a> Iterator for Descriptors<'a> {
              SUPERSPEED_ENDPOINT_COMPANION => SUPERSPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES,
              _ => 2,
          };
