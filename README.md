@@ -42,7 +42,7 @@ USB 2.0 specification, which every device speaks:
   device descriptor and the whole first configuration, and if asked the language list and three
   strings. `Enumeration` builds each control transfer (`transfer`), checks each reply (`advance`),
   and ends in an `EnumeratedDevice` or an `EnumerationError` naming the step that failed. It
-  performs no transfer and keeps no time. An
+  performs no transfer and keeps no time; the host controller driver does both. An
   `EnumeratedDevice` keeps no configuration bytes and no strings, so the caller keeps each reply.
   `Speed::Super` is a device speed enumeration handles, with a 512-byte control packet.
 
@@ -63,23 +63,26 @@ Each device class is a module of its own:
   interface.
 - `hub`, a USB 2.0 hub, from chapter 11. It parses the hub descriptor (`HubDescriptor`): the port
   count, how the hub switches power and reports over-current, how long a port takes to power up, and
-  which ports hold a fixed device. It builds the class requests
+  which ports hold a device that the user cannot remove. It builds the class requests
   as functions: `get_hub_descriptor`, `get_hub_status`, `get_port_status`, `set_hub_depth`, and
   for the features `set_port_power`, `clear_port_power`, `set_port_reset`, `clear_port_enable`,
   `set_port_suspend`, `clear_port_suspend` and `clear_port_change`. It parses the hub's and a port's status and change bits
   (`HubStatus`, `PortStatus`), and reads the status change bitmap the hub's interrupt endpoint sends
   as an iterator of the hub and the ports that changed. `find_hub` finds that endpoint on the
   configuration walk. `power_on_all_ports` powers the ports, and `PortConnection` brings one port
-  from a connection to a device the host can enumerate at address 0. It debounces, resets, waits for the
-  device to recover, and clears every change bit. Its refusals are `HubError`, `StatusReplyError`, `StatusChangeBitmapError`
+  from a connection to a device the host can enumerate at address 0. It debounces the connection,
+  resets the port, and waits for the reset to end and for the device to recover. It clears every
+  change bit on the way. Its refusals are `HubError`, `StatusReplyError`, `StatusChangeBitmapError`
   and `PortConnectionError`.
-- `mass_storage`, a storage device on the bulk-only transport. It finds the bulk pair on the
-  configuration walk (`find_mass_storage`), reports the command set, and refuses
-  with `MassStorageError`. It builds Bulk-Only Mass Storage Reset and the highest logical unit number (LUN)
-  request, Get Max LUN, the 31-byte command block wrapper that starts a command (`CommandBlockWrapper`), and checks the 13-byte
-  status that ends it (`check_status`). `BulkOnlyTransaction` runs a command from wrapper to status, with stall clears and reset
-  recovery, and asks the caller for each transfer. The commands
-  are the caller's: nearly always the Small Computer System Interface (SCSI) set.
+- `mass_storage`, a storage device on the bulk-only transport. It finds the interface's bulk `IN`
+  and bulk `OUT` endpoints on the configuration walk (`find_mass_storage`), reports the command set
+  the device names, and refuses with its own error, `MassStorageError`. It builds the transport's
+  class requests: Bulk-Only Mass Storage Reset, and the request for the highest logical unit number
+  (LUN), Get Max LUN. It builds the 31-byte command block wrapper that starts each command
+  (`CommandBlockWrapper`), and checks the 13-byte status that ends it against that command
+  (`check_status`). `BulkOnlyTransaction` runs one command from wrapper to status, with the
+  transport's stall clears and reset recovery, and asks the caller for each transfer. The commands
+  are the caller's: nearly always the Small Computer System Interface (SCSI) command set.
 - `human_interface_device`, any HID, with or without the boot protocol: a tablet, a game
   controller, a keyboard's media keys. It finds the interface of class 3, the length of its report
   descriptor and its interrupt `IN` endpoint (`find_human_interface_device`), and refuses with its own error, `HumanInterfaceDeviceError`. It
@@ -94,11 +97,8 @@ Each device class is a module of its own:
   `AbstractControlModelError`. It builds the four class requests, reads and writes the line coding
   (`LineCoding`), and reads the `SERIAL_STATE` notification (`SerialState`), from smaller packets
   too (`SerialStateReassembler`).
-- `ethernet_device`, an adapter on the communications device class Ethernet control model (ECM) or
-  network control model (NCM). `find_ethernet_device` finds its interfaces, the alternate setting
-  with the bulk pair, and its functional descriptors, and refuses with `EthernetDeviceError`. It
-  builds `SET_ETHERNET_PACKET_FILTER`, reads both notifications, and reads and builds NCM's 16-bit
-  transfer blocks (`ethernet_device::ntb16`).
+- `ethernet_device`, an Ethernet control model (ECM) or network control model (NCM) adapter,
+  with NCM's 16-bit transfer blocks (`ntb16`).
 
 ## EXAMPLES
 
@@ -221,10 +221,11 @@ twenty-five.
 
 What lies outside the proofs is in [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md#what-lies-outside-the-proofs).
 
-`evdev_code` takes its usages and names from the HID Usage Tables 1.5 and its numbers from
-`KEY_*` in FreeBSD's `input-event-codes.h`, an Application Binary Interface (ABI) header. It copies
-no driver text. A unit test compares it with Linux's `hid_keyboard[]` as a cross-check only: 140 of
-144 rows agree. `evdev_code` lists six things the sources leave open and its choice.
+The usage table of `evdev_code` takes its usages and names from the USB Implementers Forum's
+HID Usage Tables 1.5 and its numbers from the `KEY_*` names of FreeBSD's `input-event-codes.h`, an
+Application Binary Interface (ABI) header. It copies no driver text. A unit test compares the table
+with Linux's `hid_keyboard[]` as a cross-check only: the table agrees on 140 of its 144 rows. `evdev_code` lists six
+things the sources leave open and how this crate chose them.
 
 ## Building and testing
 
@@ -268,8 +269,7 @@ Four cargo-fuzz targets in `fuzz/`, which the published package leaves out, reac
 bound. `universal_serial_bus_host_configuration` feeds arbitrary bytes to the descriptor parsers,
 the configuration walk, every class match and the hub parsers. `..._boot_report_changes` feeds two
 reports to the report parser and `changes`, `..._report_descriptor` feeds a report descriptor to the
-item reader and main item parser, and `..._ntb16` feeds a block to the transfer header parser and
-block reader. They need cargo-fuzz and a nightly toolchain. From the repository root:
+item reader and main item parser, and `..._ntb16` feeds a block to the block reader. They need cargo-fuzz and a nightly toolchain. From the repository root:
 
 ```sh
 rustup toolchain install nightly --profile minimal
@@ -361,18 +361,16 @@ devices, and `tests/real_devices.rs` runs them. Not shown: a device behind a USB
   knows.
 - The transport, not the commands: the crate runs a command's transaction and reads no SCSI. A
   port reset after a failed recovery is the caller's.
-- One Ethernet function, one pointer chain: `find_ethernet_device` takes the first ECM or NCM
-  function at alternate setting 0 whose bulk pair shares one alternate setting, and reads every
-  pointer of a block but builds one. It sends no NCM command and no `SET_INTERFACE`, joins no split
-  notification, and leaves the frames to the caller.
+- One Ethernet function, at alternate setting 0, one pointer in a built block. The crate sends
+  no NCM command or `SET_INTERFACE`, joins no split notification, and reads no
+  `GET_NTB_PARAMETERS`.
 
 The references are the USB 2.0 and 3.2 specifications for the descriptors and requests, and the HID
 1.11 specification and Usage Tables 1.5 for the boot keyboard, the boot mouse and any human
 interface device. The hub module follows chapter 11 of USB 2.0, and its unit tests replay a session
 captured from QEMU's `usb-hub`. Mass storage follows the Mass Storage Class Specification Overview
 1.4 and Bulk-Only Transport 1.0. The serial port follows CDC 1.2 and its subclass specification for
-public switched telephone network (PSTN) devices 1.2. The Ethernet module follows CDC 1.2, ECM 1.2
-and NCM 1.0.
+public switched telephone network (PSTN) devices 1.2, and the Ethernet module ECM 1.2 and NCM 1.0.
 
 ## How it differs from embassy-usb and crab-usb
 

@@ -11,7 +11,8 @@ sentence beside it.
   `ConnectionSpeedChange` read the notifications, and `ethernet_device::ntb16` reads and builds
   NCM's 16-bit transfer blocks. The reader takes a frame wherever the device placed it, before
   its datagram pointer as Linux's gadget sends or after it, and refuses one in the header or over a
-  pointer. Two captures, a Huawei E3372 in ECM mode and a Google Pixel 6a in
+  pointer. `build_ntb16` places the pointer and each frame where a `BlockLayout`, the device's
+  `GET_NTB_PARAMETERS` divisor, remainder and alignment, asks. Two captures, a Huawei E3372 in ECM mode and a Google Pixel 6a in
   NCM mode, join `tests/fixtures`.
 
 ## 0.1.0 (2026-12-10)

@@ -505,44 +505,109 @@ fn a_chain_to_a_datagram_pointer_past_255_bytes_reads_it() {
 #[test]
 fn a_built_block_reads_back_with_its_frames() {
     let mut block = [0u8; 64];
-    let written = build_ntb16(&mut block, 9, &[&[1, 2, 3], &[4, 5, 6, 7, 8]]).unwrap();
-    assert_eq!(written, 44);
+    let written = build_ntb16(
+        &mut block,
+        9,
+        &[&[1, 2, 3], &[4, 5, 6, 7, 8]],
+        BlockLayout::FOUR_BYTES,
+    )
+    .unwrap();
+    assert_eq!(written, 41);
     let transfer = Ntb16::parse(&block[..written]).unwrap();
     assert_eq!(transfer.header().sequence(), 9);
-    assert_eq!(transfer.header().block_length(), 44);
+    assert_eq!(transfer.header().block_length(), 41);
     let frames: Vec<_> = transfer.datagrams().map(|d| d.bytes()).collect();
     assert_eq!(frames, [&[1, 2, 3][..], &[4, 5, 6, 7, 8][..]]);
     // Each frame starts on a four-byte boundary, and the gaps are zero.
     let offsets: Vec<_> = transfer.datagrams().map(|d| d.offset()).collect();
     assert_eq!(offsets, [32, 36]);
-    assert!(block[35] == 0 && block[41..44] == [0; 3]);
+    assert_eq!(block[35], 0);
 }
 
 #[test]
-fn the_builder_pads_the_last_frame_and_answers_the_padded_length() {
+fn the_block_ends_with_its_last_frame() {
     let mut block = [0u8; 64];
-    let written = build_ntb16(&mut block, 0, &[&[1]]).unwrap();
-    assert_eq!(written, 32);
+    let written = build_ntb16(&mut block, 0, &[&[1]], BlockLayout::FOUR_BYTES).unwrap();
+    assert_eq!(written, 29);
     assert_eq!(
         Ntb16::parse(&block[..written])
             .unwrap()
             .header()
             .block_length(),
-        32
+        29
+    );
+}
+
+#[test]
+fn the_builder_places_each_frame_and_the_pointer_as_the_layout_asks() {
+    // Divisor 16, remainder 2, pointer alignment 16: the pointer at 16, 8 + 3 * 4 = 20 bytes long,
+    // so it ends at 36; the frames at 50 (16 * 3 + 2) and 66 (16 * 4 + 2).
+    let layout = BlockLayout::new(16, 2, 16).unwrap();
+    let mut block = [0xffu8; 96];
+    let written = build_ntb16(&mut block, 1, &[&[1, 2, 3], &[4, 5]], layout).unwrap();
+    assert_eq!(written, 68);
+    let transfer = Ntb16::parse(&block[..written]).unwrap();
+    assert_eq!(transfer.header().ndp_index(), 16);
+    let offsets: Vec<_> = transfer.datagrams().map(|d| d.offset()).collect();
+    assert_eq!(offsets, [50, 66]);
+    let frames: Vec<_> = transfer.datagrams().map(|d| d.bytes()).collect();
+    assert_eq!(frames, [&[1, 2, 3][..], &[4, 5][..]]);
+    assert!(block[12..16] == [0; 4] && block[36..50].iter().all(|byte| *byte == 0));
+    assert!(block[53..66].iter().all(|byte| *byte == 0));
+}
+
+#[test]
+fn a_layout_the_specification_does_not_allow_is_refused() {
+    use std::string::ToString;
+    for (divisor, remainder, pointer_alignment) in [
+        (0, 0, 4),
+        (2, 0, 4),
+        (6, 0, 4),
+        (4, 4, 4),
+        (4, 0, 2),
+        (4, 0, 12),
+    ] {
+        assert_eq!(
+            BlockLayout::new(divisor, remainder, pointer_alignment),
+            Err(Ntb16BuildError::UnusableLayout {
+                divisor,
+                remainder,
+                pointer_alignment
+            })
+        );
+    }
+    assert_eq!(BlockLayout::new(4, 0, 4), Ok(BlockLayout::FOUR_BYTES));
+    assert_eq!(
+        Ntb16BuildError::UnusableLayout {
+            divisor: 6,
+            remainder: 0,
+            pointer_alignment: 4
+        }
+        .to_string(),
+        "divisor 6, remainder 0 and pointer alignment 4 are no transfer block layout"
     );
 }
 
 #[test]
 fn the_builder_accepts_a_buffer_of_exactly_the_block() {
-    let mut block = [0u8; 32];
-    assert_eq!(build_ntb16(&mut block, 0, &[&[1]]), Ok(32));
+    let mut block = [0u8; 29];
+    assert_eq!(
+        build_ntb16(&mut block, 0, &[&[1]], BlockLayout::FOUR_BYTES),
+        Ok(29)
+    );
 }
 
 #[test]
 fn the_builder_aligns_every_frame_but_the_last() {
     let mut block = [0u8; 64];
-    let written = build_ntb16(&mut block, 0, &[&[1, 2, 3, 4, 5], &[6, 7, 8]]).unwrap();
-    assert_eq!(written, 44);
+    let written = build_ntb16(
+        &mut block,
+        0,
+        &[&[1, 2, 3, 4, 5], &[6, 7, 8]],
+        BlockLayout::FOUR_BYTES,
+    )
+    .unwrap();
+    assert_eq!(written, 43);
     let transfer = Ntb16::parse(&block[..written]).unwrap();
     let offsets: Vec<_> = transfer
         .datagrams()
@@ -557,7 +622,7 @@ fn the_builder_refuses_a_frame_longer_than_an_offset_can_name() {
     let frame = std::vec![0u8; 65_536];
     let mut block = std::vec![0u8; 70_000];
     assert_eq!(
-        build_ntb16(&mut block, 0, &[&frame]),
+        build_ntb16(&mut block, 0, &[&frame], BlockLayout::FOUR_BYTES),
         Err(Ntb16BuildError::DatagramTooLong {
             length_bytes: 65_536
         })
@@ -567,10 +632,12 @@ fn the_builder_refuses_a_frame_longer_than_an_offset_can_name() {
 #[test]
 fn the_builder_zeroes_the_padding_over_a_dirty_buffer() {
     let mut block = [0xffu8; 64];
-    let written = build_ntb16(&mut block, 0, &[&[1, 2, 3]]).unwrap();
-    assert_eq!(written, 32);
-    // The frame sits at 28, and the builder pads it to the four-byte boundary at 31.
-    assert_eq!(block[28..32], [1, 2, 3, 0]);
+    let written = build_ntb16(&mut block, 0, &[&[1, 2, 3]], BlockLayout::FOUR_BYTES).unwrap();
+    assert_eq!(written, 31);
+    // The pointer's 16 bytes end at 28, where the frame sits; the bytes after the block are not
+    // the builder's.
+    assert_eq!(block[18..20], [0, 0]);
+    assert_eq!(block[24..32], [0, 0, 0, 0, 1, 2, 3, 0xff]);
 }
 
 #[test]
@@ -579,14 +646,14 @@ fn the_builder_refuses_a_block_past_a_16_bit_length() {
     let frame = std::vec![0u8; 40_000];
     let mut block = [0u8; 1];
     assert_eq!(
-        build_ntb16(&mut block, 0, &[&frame, &frame]),
+        build_ntb16(&mut block, 0, &[&frame, &frame], BlockLayout::FOUR_BYTES),
         Err(Ntb16BuildError::BlockTooLong)
     );
     // A frame of exactly 65535 bytes fits an offset, and the block that holds it does not fit.
     let frame = std::vec![0u8; 65_535];
     let mut block = std::vec![0u8; 70_000];
     assert_eq!(
-        build_ntb16(&mut block, 0, &[&frame]),
+        build_ntb16(&mut block, 0, &[&frame], BlockLayout::FOUR_BYTES),
         Err(Ntb16BuildError::BlockTooLong)
     );
 }
@@ -598,7 +665,7 @@ fn the_builder_refuses_more_datagrams_than_a_pointer_can_name() {
     let datagrams = std::vec![&frame[..]; 16_379];
     let mut block = [0u8; 1];
     assert_eq!(
-        build_ntb16(&mut block, 0, &datagrams),
+        build_ntb16(&mut block, 0, &datagrams, BlockLayout::FOUR_BYTES),
         Err(Ntb16BuildError::TooManyDatagrams { count: 16_379 })
     );
 }
@@ -607,17 +674,17 @@ fn the_builder_refuses_more_datagrams_than_a_pointer_can_name() {
 fn the_builder_refuses_what_a_block_cannot_hold() {
     let mut block = [0u8; 64];
     assert_eq!(
-        build_ntb16(&mut block, 0, &[]),
+        build_ntb16(&mut block, 0, &[], BlockLayout::FOUR_BYTES),
         Err(Ntb16BuildError::NoDatagrams)
     );
     assert_eq!(
-        build_ntb16(&mut block, 0, &[&[]]),
+        build_ntb16(&mut block, 0, &[&[]], BlockLayout::FOUR_BYTES),
         Err(Ntb16BuildError::EmptyDatagram { index: 0 })
     );
     assert_eq!(
-        build_ntb16(&mut block[..20], 0, &[&[1, 2, 3]]),
+        build_ntb16(&mut block[..20], 0, &[&[1, 2, 3]], BlockLayout::FOUR_BYTES),
         Err(Ntb16BuildError::BufferTooSmall {
-            required_bytes: 32,
+            required_bytes: 31,
             buffer_bytes: 20
         })
     );

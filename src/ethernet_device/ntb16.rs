@@ -234,6 +234,17 @@ pub enum Ntb16BuildError {
         /// How many the buffer holds.
         buffer_bytes: usize,
     },
+    /// A layout whose divisor or pointer alignment is not a power of two of at least 4, or whose
+    /// remainder is not below its divisor.
+    #[non_exhaustive]
+    UnusableLayout {
+        /// `wNdpOutDivisor`.
+        divisor: u16,
+        /// `wNdpOutPayloadRemainder`.
+        remainder: u16,
+        /// `wNdpOutAlignment`.
+        pointer_alignment: u16,
+    },
 }
 
 /// One line in lower case with no closing period, naming the value that did not fit.
@@ -257,6 +268,15 @@ impl core::fmt::Display for Ntb16BuildError {
             } => write!(
                 f,
                 "a block of {required_bytes} bytes in a buffer of {buffer_bytes}"
+            ),
+            Self::UnusableLayout {
+                divisor,
+                remainder,
+                pointer_alignment,
+            } => write!(
+                f,
+                "divisor {divisor}, remainder {remainder} and pointer alignment \
+                 {pointer_alignment} are no transfer block layout"
             ),
         }
     }
@@ -692,11 +712,116 @@ impl<'a> Iterator for Datagrams<'a> {
 
 impl core::iter::FusedIterator for Datagrams<'_> {}
 
-/// **Build a 16-bit transfer block** from `datagrams` in `buffer`, with sequence number
-/// `sequence`, and answer how many bytes of the buffer it fills.
+/// **Where a device asks the host to place what it sends** (NCM 1.0 section 6.2.1, the
+/// `wNdpOut...` fields of the reply to `GET_NTB_PARAMETERS`): each frame starts at an offset whose
+/// remainder by `divisor` is `remainder`, and the datagram pointer starts on a multiple of
+/// `pointer_alignment`.
 ///
-/// The block opens with the transfer header, then one datagram pointer, then the frames, each
-/// starting on a four-byte boundary and padded to one. A caller sends the answer's bytes.
+/// [`BlockLayout::FOUR_BYTES`] is the layout of a device that asks for the least, and the one a
+/// caller that has not read the device's parameters can use; a device that asks for more refuses
+/// a block laid out by less.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BlockLayout {
+    /// `wNdpOutDivisor`.
+    divisor: u16,
+    /// `wNdpOutPayloadRemainder`.
+    remainder: u16,
+    /// `wNdpOutAlignment`.
+    pointer_alignment: u16,
+}
+
+impl BlockLayout {
+    /// Every frame and the pointer on a four-byte boundary: divisor 4, remainder 0, alignment 4.
+    pub const FOUR_BYTES: BlockLayout = BlockLayout {
+        divisor: 4,
+        remainder: 0,
+        pointer_alignment: 4,
+    };
+
+    /// The layout a device's transfer block parameters ask for.
+    ///
+    /// # Errors
+    ///
+    /// [`Ntb16BuildError::UnusableLayout`] for a divisor or pointer alignment that is not a power
+    /// of two of at least 4, or a remainder not below the divisor. Linux's `cdc_ncm` replaces such
+    /// a value with 4 or 0; this refuses it, so the caller sees what the device reported.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use universal_serial_bus_host::ethernet_device::ntb16::BlockLayout;
+    ///
+    /// let layout = BlockLayout::new(16, 2, 8).unwrap();
+    /// assert_eq!((layout.divisor(), layout.remainder(), layout.pointer_alignment()), (16, 2, 8));
+    /// assert!(BlockLayout::new(6, 0, 4).is_err());
+    /// ```
+    pub const fn new(
+        divisor: u16,
+        remainder: u16,
+        pointer_alignment: u16,
+    ) -> Result<BlockLayout, Ntb16BuildError> {
+        if divisor < 4
+            || !divisor.is_power_of_two()
+            || remainder >= divisor
+            || pointer_alignment < 4
+            || !pointer_alignment.is_power_of_two()
+        {
+            return Err(Ntb16BuildError::UnusableLayout {
+                divisor,
+                remainder,
+                pointer_alignment,
+            });
+        }
+        Ok(BlockLayout {
+            divisor,
+            remainder,
+            pointer_alignment,
+        })
+    }
+
+    /// (`divisor`, `wNdpOutDivisor`): each frame's offset is `remainder` past a multiple of it.
+    #[doc(alias = "wNdpOutDivisor")]
+    #[must_use]
+    pub const fn divisor(&self) -> u16 {
+        self.divisor
+    }
+
+    /// (`remainder`, `wNdpOutPayloadRemainder`): each frame's offset modulo the divisor.
+    #[doc(alias = "wNdpOutPayloadRemainder")]
+    #[must_use]
+    pub const fn remainder(&self) -> u16 {
+        self.remainder
+    }
+
+    /// (`pointer_alignment`, `wNdpOutAlignment`): the datagram pointer's offset is a multiple of
+    /// it.
+    #[doc(alias = "wNdpOutAlignment")]
+    #[must_use]
+    pub const fn pointer_alignment(&self) -> u16 {
+        self.pointer_alignment
+    }
+
+    /// The first offset at or after `offset` where the pointer may start.
+    const fn pointer_at(&self, offset: usize) -> usize {
+        let alignment = self.pointer_alignment as usize;
+        offset.next_multiple_of(alignment)
+    }
+
+    /// The first offset at or after `offset` where a frame may start.
+    const fn frame_at(&self, offset: usize) -> usize {
+        let divisor = self.divisor as usize;
+        let remainder = self.remainder as usize;
+        offset + (remainder + divisor - offset % divisor) % divisor
+    }
+}
+
+/// **Build a 16-bit transfer block** from `datagrams` in `buffer`, with sequence number
+/// `sequence`, laid out as `layout` asks, and answer how many bytes of the buffer it fills.
+///
+/// The block opens with the transfer header, then one datagram pointer at the first offset the
+/// layout allows, then the frames, each at the first offset the layout allows after the one
+/// before. The gaps are zero, and the block ends with the last frame. A caller sends the answer's
+/// bytes.
 ///
 /// # Errors
 ///
@@ -707,11 +832,11 @@ impl core::iter::FusedIterator for Datagrams<'_> {}
 ///
 /// Two frames of three bytes each:
 /// ```
-/// use universal_serial_bus_host::ethernet_device::ntb16::{Ntb16, build_ntb16};
+/// use universal_serial_bus_host::ethernet_device::ntb16::{BlockLayout, Ntb16, build_ntb16};
 ///
 /// let mut block = [0u8; 64];
-/// let written = build_ntb16(&mut block, 9, &[&[1, 2, 3], &[4, 5, 6]]).unwrap();
-/// assert_eq!(written, 40);
+/// let written = build_ntb16(&mut block, 9, &[&[1, 2, 3], &[4, 5, 6]], BlockLayout::FOUR_BYTES).unwrap();
+/// assert_eq!(written, 39);
 /// let transfer = Ntb16::parse(&block[..written]).unwrap();
 /// assert_eq!(transfer.header().sequence(), 9);
 /// let frames: Vec<&[u8]> = transfer.datagrams().map(|datagram| datagram.bytes()).collect();
@@ -721,24 +846,23 @@ pub fn build_ntb16(
     buffer: &mut [u8],
     sequence: u16,
     datagrams: &[&[u8]],
+    layout: BlockLayout,
 ) -> Result<usize, Ntb16BuildError> {
     let count = datagrams.len();
     if count == 0 {
         return Err(Ntb16BuildError::NoDatagrams);
     }
-    let pointer_length = NDP16_HEADER_BYTES
-        .checked_add(
-            count
-                .checked_mul(NDP16_ENTRY_BYTES)
-                .ok_or(Ntb16BuildError::TooManyDatagrams { count })?,
-        )
-        .and_then(|length| length.checked_add(NDP16_ENTRY_BYTES))
+    let pointer_length = count
+        .checked_add(1)
+        .and_then(|entries| entries.checked_mul(NDP16_ENTRY_BYTES))
+        .and_then(|entries| entries.checked_add(NDP16_HEADER_BYTES))
         .ok_or(Ntb16BuildError::TooManyDatagrams { count })?;
-    let data_start = NTB16_HEADER_BYTES + pointer_length;
-    if data_start > usize::from(u16::MAX) {
-        return Err(Ntb16BuildError::TooManyDatagrams { count });
-    }
-    let mut block_length = data_start;
+    let pointer = layout.pointer_at(NTB16_HEADER_BYTES);
+    let pointer_end = pointer
+        .checked_add(pointer_length)
+        .filter(|end| *end <= usize::from(u16::MAX))
+        .ok_or(Ntb16BuildError::TooManyDatagrams { count })?;
+    let mut block_length = pointer_end;
     for (index, datagram) in datagrams.iter().enumerate() {
         if datagram.is_empty() {
             return Err(Ntb16BuildError::EmptyDatagram { index });
@@ -748,10 +872,7 @@ pub fn build_ntb16(
                 length_bytes: datagram.len(),
             });
         }
-        let padding = (NDP16_ENTRY_BYTES - datagram.len() % NDP16_ENTRY_BYTES) % NDP16_ENTRY_BYTES;
-        block_length = block_length
-            .checked_add(datagram.len() + padding)
-            .ok_or(Ntb16BuildError::BlockTooLong)?;
+        block_length = layout.frame_at(block_length) + datagram.len();
         if block_length > usize::from(u16::MAX) {
             return Err(Ntb16BuildError::BlockTooLong);
         }
@@ -762,25 +883,22 @@ pub fn build_ntb16(
             buffer_bytes: buffer.len(),
         });
     }
-    let header = Ntb16Header::new(sequence, block_length as u16, NTB16_HEADER_BYTES as u16);
+    let buffer = &mut buffer[..block_length];
+    buffer.fill(0);
+    let header = Ntb16Header::new(sequence, block_length as u16, pointer as u16);
     buffer[..NTB16_HEADER_BYTES].copy_from_slice(&header.to_le_bytes());
-    buffer[NTB16_HEADER_BYTES..NTB16_HEADER_BYTES + NDP16_ENTRY_BYTES]
-        .copy_from_slice(&NDP16_NO_CRC_SIGNATURE.to_le_bytes());
-    buffer[NTB16_HEADER_BYTES + 4..NTB16_HEADER_BYTES + 6]
-        .copy_from_slice(&(pointer_length as u16).to_le_bytes());
-    buffer[NTB16_HEADER_BYTES + 6..NTB16_HEADER_BYTES + 8].fill(0);
-    let mut entry = NTB16_HEADER_BYTES + NDP16_HEADER_BYTES;
-    let mut data = data_start;
+    buffer[pointer..pointer + 4].copy_from_slice(&NDP16_NO_CRC_SIGNATURE.to_le_bytes());
+    buffer[pointer + 4..pointer + 6].copy_from_slice(&(pointer_length as u16).to_le_bytes());
+    let mut entry = pointer + NDP16_HEADER_BYTES;
+    let mut data = pointer_end;
     for datagram in datagrams {
+        data = layout.frame_at(data);
         buffer[entry..entry + 2].copy_from_slice(&(data as u16).to_le_bytes());
         buffer[entry + 2..entry + 4].copy_from_slice(&(datagram.len() as u16).to_le_bytes());
         buffer[data..data + datagram.len()].copy_from_slice(datagram);
-        let padding = (NDP16_ENTRY_BYTES - datagram.len() % NDP16_ENTRY_BYTES) % NDP16_ENTRY_BYTES;
-        buffer[data + datagram.len()..data + datagram.len() + padding].fill(0);
         entry += NDP16_ENTRY_BYTES;
-        data += datagram.len() + padding;
+        data += datagram.len();
     }
-    buffer[entry..entry + NDP16_ENTRY_BYTES].fill(0);
     Ok(block_length)
 }
 
@@ -867,17 +985,31 @@ mod verification {
     }
 
     /// Falsification: replayable `falsifications/ethernet_device.ntb16.verification.the_ntb16_builder_lays_out_a_block_the_reader_accepts.patch`
-    /// **The builder never panics, and every block it builds parses back with the same sequence
-    /// number and the frame it was given**: for every sequence number, a four-byte frame laid out
-    /// in a 48-byte buffer.
+    /// **The layout refuses what NCM 1.0 does not allow, the builder never panics, and every block
+    /// it builds parses back with the same sequence number and the frame it was given, where the
+    /// layout asks**: for every divisor, remainder and pointer alignment, and for every sequence
+    /// number and layout up to 16, a four-byte frame laid out in a 64-byte buffer.
     #[kani::proof]
     #[kani::unwind(6)]
     fn the_ntb16_builder_lays_out_a_block_the_reader_accepts() {
+        let (divisor, remainder, pointer_alignment): (u16, u16, u16) =
+            (kani::any(), kani::any(), kani::any());
+        let allowed = divisor >= 4
+            && divisor.is_power_of_two()
+            && remainder < divisor
+            && pointer_alignment >= 4
+            && pointer_alignment.is_power_of_two();
+        let Ok(layout) = BlockLayout::new(divisor, remainder, pointer_alignment) else {
+            assert!(!allowed, "every layout NCM allows");
+            return;
+        };
+        assert!(allowed, "only a layout NCM allows");
+        kani::assume(divisor <= 16 && pointer_alignment <= 16);
         let content = [0x11, 0x22, 0x33, 0x44];
         let sequence: u16 = kani::any();
-        let mut buffer = [0u8; 48];
-        let written = build_ntb16(&mut buffer, sequence, &[&content])
-            .expect("48 bytes hold the header, pointer and frame");
+        let mut buffer = [0u8; 64];
+        let written = build_ntb16(&mut buffer, sequence, &[&content], layout)
+            .expect("64 bytes hold the header, pointer and frame");
         assert!(written <= buffer.len(), "inside the buffer");
         let transfer = Ntb16::parse(&buffer[..written]).expect("the block reads back");
         assert!(
@@ -888,9 +1020,17 @@ mod verification {
             transfer.header().block_length() as usize == written,
             "the block length"
         );
+        assert!(
+            transfer.header().ndp_index() % pointer_alignment == 0,
+            "the pointer where the layout asks"
+        );
         let mut datagrams = transfer.datagrams();
         let datagram = datagrams.next().expect("the one frame");
         assert!(datagram.bytes() == content, "the frame");
+        assert!(
+            datagram.offset() % divisor == remainder,
+            "the frame where the layout asks"
+        );
         assert!(datagrams.next().is_none(), "and no other");
         kani::cover!(true, "a block is built");
     }

@@ -156,6 +156,7 @@ Three are about a 16-bit transfer block, in `src/ethernet_device/ntb16.rs`:
   `Ntb16::parse` never panics. Every datagram it answers starts after the transfer header, stays
   clear of its pointer, before it (as Linux's `f_ncm` lays a block out) or after, and ends inside
   the block's own length.
-- `the_ntb16_builder_lays_out_a_block_the_reader_accepts`: for every sequence number, `build_ntb16`
-  never panics on a four-byte frame in a 48-byte buffer, and the block it builds parses back with
-  the same sequence number and the frame the harness gave it.
+- `the_ntb16_builder_lays_out_a_block_the_reader_accepts`: `BlockLayout::new` accepts exactly the
+  divisors, remainders and pointer alignments NCM 1.0 allows. For every sequence number and layout
+  up to 16, `build_ntb16` never panics on a four-byte frame in a 64-byte buffer, and the block it
+  builds parses back with the same sequence number and the frame, each where the layout asks.

@@ -1,19 +1,19 @@
 Falsifies `universal_serial_bus_host::ethernet_device.ntb16.verification.the_ntb16_builder_lays_out_a_block_the_reader_accepts`.
 
 The defect: the builder writes each datagram's length one byte longer than the frame it copied,
-so the block either fails to parse or answers a frame with a padding byte on its end.
+so the block either fails to parse or answers a frame with a byte past its end.
 
 Expected to fail: the harness's `"the frame"` assertion, or the parse it expects to succeed.
 
 diff --git a/src/ethernet_device/ntb16.rs b/src/ethernet_device/ntb16.rs
 --- a/src/ethernet_device/ntb16.rs
 +++ b/src/ethernet_device/ntb16.rs
-@@ -723,7 +723,7 @@
-     let mut data = data_start;
+@@ -894,7 +894,7 @@
      for datagram in datagrams {
+         data = layout.frame_at(data);
          buffer[entry..entry + 2].copy_from_slice(&(data as u16).to_le_bytes());
 -        buffer[entry + 2..entry + 4].copy_from_slice(&(datagram.len() as u16).to_le_bytes());
 +        buffer[entry + 2..entry + 4].copy_from_slice(&(datagram.len() as u16 + 1).to_le_bytes());
          buffer[data..data + datagram.len()].copy_from_slice(datagram);
-         let padding = (NDP16_ENTRY_BYTES - datagram.len() % NDP16_ENTRY_BYTES) % NDP16_ENTRY_BYTES;
-         buffer[data + datagram.len()..data + datagram.len() + padding].fill(0);
+         entry += NDP16_ENTRY_BYTES;
+         data += datagram.len();
