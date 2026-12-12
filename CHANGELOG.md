@@ -11,7 +11,8 @@ sentence beside it.
   their formats and isochronous endpoints. Each class-specific descriptor has a parser, from the
   control header to the clock selector. It builds the requests that set the sampling frequency
   (three bytes to an endpoint in version 1.0 and four to a clock source in version 2.0) and read and set mute
-  and volume.
+  and volume, each addressed to an `Entity`: its ID and its control interface, in the high and low
+  bytes of `wIndex`. Version 2.0 reads with `CUR` (0x01).
 - Twelve Kani harnesses prove the audio descriptor parsers and requests total, each with a
   falsification patch, and a fourth fuzz target covers the class-specific descriptors. The fixtures
   hold a real version 1.0 microphone and a real version 2.0 speaker.

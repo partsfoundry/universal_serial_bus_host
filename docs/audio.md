@@ -33,11 +33,18 @@ not hold the descriptor.
 The module builds the setup packet for each control and carries the data bytes separately, as the
 line coding of the serial port does:
 
-- `set_sampling_frequency` and `get_sampling_frequency` address endpoint `target` in version 1.0
-  with three bytes, and clock source `target` in version 2.0 with four bytes.
+- `set_sampling_frequency` and `get_sampling_frequency` take a `SamplingFrequencyTarget`: an
+  endpoint in version 1.0, with three bytes, or a clock source `Entity` in version 2.0, with four.
   `SamplingFrequency::uac1_bytes` and `SamplingFrequency::uac2_bytes` give the data stage.
-- `set_mute`, `get_mute`, `set_volume` and `get_volume` address feature unit `unit` and channel
-  `channel`, where 0 is the master. `mute_value` and `Volume::to_le_bytes` give the data stage.
+- `set_mute`, `get_mute`, `set_volume` and `get_volume` address a feature unit `Entity` and
+  channel `channel`, where 0 is the master. `mute_value` and `Volume::to_le_bytes` give the data
+  stage.
+- An `Entity` is a unit, terminal or clock ID and the number of the control interface it lives
+  under. A request to one carries the ID in the high byte of `wIndex` and the interface in the
+  low byte, as OpenBSD's `uaudio_req` builds it; `AudioFunction::entity` gives one for a
+  function's own interface.
+- Version 2.0 reads the current value with `CUR` (0x01), its direction in `bmRequestType`, where
+  version 1.0 uses `GET_CUR` (0x81). The read functions take the version for that reason.
 
 ## Bounds
 

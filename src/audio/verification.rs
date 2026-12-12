@@ -1,8 +1,8 @@
 use super::{
-    AudioControlHeader, AudioFormat, AudioVersion, ClockSelector, ClockSource, FeatureUnit,
-    InputTerminal, MixerUnit, OutputTerminal, SelectorUnit, StreamingEndpointDescriptor,
-    StreamingGeneral, get_mute, get_sampling_frequency, get_volume, set_mute,
-    set_sampling_frequency, set_volume,
+    AudioControlHeader, AudioFormat, AudioVersion, ClockSelector, ClockSource, Entity, FeatureUnit,
+    InputTerminal, MixerUnit, OutputTerminal, SamplingFrequencyTarget, SelectorUnit,
+    StreamingEndpointDescriptor, StreamingGeneral, get_mute, get_sampling_frequency, get_volume,
+    set_mute, set_sampling_frequency, set_volume,
 };
 
 /// Falsification: replayable `falsifications/audio.verification.the_audio_control_header_reader_is_total.patch`
@@ -317,64 +317,96 @@ fn the_streaming_endpoint_reader_is_total() {
 }
 
 /// Falsification: replayable `falsifications/audio.verification.the_audio_requests_are_laid_out.patch`
-/// **The audio requests never panic, and carry the class, recipient and lengths each version
-/// gives them**: version 1.0 sampling frequency to an endpoint in three bytes, version 2.0 sampling
-/// frequency to a clock source in four, and mute and volume to a feature unit in one and two
-/// bytes.
+/// **The audio requests never panic, and carry the class, recipient, request code, `wIndex` and
+/// lengths each version gives them**: version 1.0 sampling frequency to an endpoint in three
+/// bytes, version 2.0 sampling frequency to a clock source in four, and mute and volume to a
+/// feature unit in one and two bytes. A request to an entity carries its ID in the high byte of
+/// `wIndex` and its interface in the low byte, and version 2.0 reads with `CUR` (0x01) where
+/// version 1.0 reads with `GET_CUR` (0x81).
 #[kani::proof]
 fn the_audio_requests_are_laid_out() {
-    let target: u8 = kani::any();
-    let unit: u8 = kani::any();
+    let address: u8 = kani::any();
+    let entity = Entity::new(kani::any(), kani::any());
+    let index = (u16::from(entity.id()) << 8) | u16::from(entity.interface());
     let channel: u8 = kani::any();
 
-    let set = set_sampling_frequency(AudioVersion::One, target);
+    let endpoint = SamplingFrequencyTarget::Endpoint(address);
+    let set = set_sampling_frequency(endpoint);
     assert!(
-        set.request_type.get() == 0x22,
+        set.request_type.get() == 0x22 && set.request == 0x01,
         "version 1.0 sets to an endpoint"
     );
     assert!(
         set.value == 0x0100 && set.length == 3,
         "three bytes, frequency control"
     );
-    assert!(set.index == u16::from(target), "the endpoint address");
-    let get = get_sampling_frequency(AudioVersion::One, target);
+    assert!(set.index == u16::from(address), "the endpoint address");
+    let get = get_sampling_frequency(endpoint);
     assert!(
         get.request_type.get() == 0xa2 && get.request == 0x81,
         "version 1.0 reads from an endpoint"
     );
-
-    let set = set_sampling_frequency(AudioVersion::Two, target);
     assert!(
-        set.request_type.get() == 0x21,
+        get.index == u16::from(address) && get.length == 3,
+        "the same endpoint"
+    );
+
+    let clock = SamplingFrequencyTarget::ClockSource(entity);
+    let set = set_sampling_frequency(clock);
+    assert!(
+        set.request_type.get() == 0x21 && set.request == 0x01,
         "version 2.0 sets to an interface"
     );
     assert!(
         set.value == 0x0100 && set.length == 4,
         "four bytes, frequency control"
     );
-    assert!(set.index == u16::from(target), "the clock source");
-    let get = get_sampling_frequency(AudioVersion::Two, target);
+    assert!(set.index == index, "the clock source, then its interface");
+    let get = get_sampling_frequency(clock);
     assert!(
-        get.request_type.get() == 0xa1 && get.request == 0x81,
-        "version 2.0 reads from an interface"
+        get.request_type.get() == 0xa1 && get.request == 0x01,
+        "version 2.0 reads with CUR"
     );
+    assert!(get.index == index && get.length == 4, "the same clock");
 
-    assert!(
-        set_mute(unit, channel).request_type.get() == 0x21,
-        "sets from the host"
-    );
-    assert!(
-        set_mute(unit, channel).value == 0x0100 | u16::from(channel),
-        "the channel"
-    );
-    assert!(set_mute(unit, channel).length == 1, "one byte");
-    assert!(
-        get_mute(unit, channel).request_type.get() == 0xa1,
-        "reads to the host"
-    );
-    assert!(set_volume(unit, channel).length == 2, "two bytes");
-    assert!(
-        get_volume(unit, channel).request_type.get() == 0xa1,
-        "reads to the host"
-    );
+    let version = if kani::any() {
+        AudioVersion::One
+    } else {
+        AudioVersion::Two
+    };
+    let read = match version {
+        AudioVersion::One => 0x81,
+        AudioVersion::Two => 0x01,
+    };
+    for (set, get, control, length) in [
+        (
+            set_mute(version, entity, channel),
+            get_mute(version, entity, channel),
+            0x01,
+            1,
+        ),
+        (
+            set_volume(version, entity, channel),
+            get_volume(version, entity, channel),
+            0x02,
+            2,
+        ),
+    ] {
+        assert!(
+            set.request_type.get() == 0x21 && set.request == 0x01,
+            "sets from the host"
+        );
+        assert!(
+            get.request_type.get() == 0xa1 && get.request == read,
+            "reads to the host with this version's code"
+        );
+        for packet in [set, get] {
+            assert!(
+                packet.value == (control << 8) | u16::from(channel),
+                "the control and the channel"
+            );
+            assert!(packet.index == index, "the unit, then its interface");
+            assert!(packet.length == length, "one byte of mute, two of volume");
+        }
+    }
 }

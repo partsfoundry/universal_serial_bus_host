@@ -12,9 +12,11 @@
 //!   by its control interface and the streaming interfaces that follow it, and returns its
 //!   terminals, units and streaming alternate settings in an [`AudioFunction`].
 //! - [`set_sampling_frequency`] and [`get_sampling_frequency`] build the class requests that set and
-//!   read the rate, three bytes to an endpoint in version 1.0 and four bytes to a clock source in version 2.0.
-//! - [`set_mute`], [`get_mute`], [`set_volume`] and [`get_volume`] build the feature unit requests,
-//!   which have the same layout in both versions.
+//!   read the rate: three bytes to an endpoint in version 1.0, four bytes to a clock source
+//!   [`Entity`] in version 2.0.
+//! - [`set_mute`], [`get_mute`], [`set_volume`] and [`get_volume`] build the feature unit requests
+//!   to an [`Entity`]. Version 2.0 reads with `CUR` (0x01) where version 1.0 reads with `GET_CUR`
+//!   (0x81).
 //! - Each descriptor has its own parser: [`AudioControlHeader`], [`InputTerminal`],
 //!   [`OutputTerminal`], [`FeatureUnit`], [`MixerUnit`], [`SelectorUnit`], [`ClockSource`],
 //!   [`ClockSelector`], [`StreamingGeneral`], [`AudioFormat`] and [`StreamingEndpointDescriptor`].
@@ -103,23 +105,29 @@ pub const FORMAT_TYPE_I: u8 = 0x01;
 
 /// `bRequest` `SET_CUR` (version 1.0 section 5.2.1, version 2.0 section 5.2.1).
 pub const SET_CUR: u8 = 0x01;
-/// `bRequest` `GET_CUR`.
+/// `bRequest` `GET_CUR`, version 1.0 only.
 pub const GET_CUR: u8 = 0x81;
-/// The `bRequest` that sets the minimum of a control.
+/// `bRequest` `CUR` of version 2.0 (table A-14), which both sets and reads the current value of a
+/// control; `bmRequestType` gives the direction. It is the same code as [`SET_CUR`].
+pub const CUR: u8 = 0x01;
+/// `bRequest` `RANGE` of version 2.0 (table A-14), which reads a control's minimum, maximum and
+/// resolution in one reply. Version 2.0 has no `GET_MIN`, `GET_MAX` or `GET_RES`.
+pub const RANGE: u8 = 0x02;
+/// The `bRequest` that sets the minimum of a control, version 1.0 only.
 #[doc(alias = "SET_MIN")]
 pub const SET_MINIMUM: u8 = 0x02;
-/// The `bRequest` that reads the minimum of a control.
+/// The `bRequest` that reads the minimum of a control, version 1.0 only.
 #[doc(alias = "GET_MIN")]
 pub const GET_MINIMUM: u8 = 0x82;
-/// The `bRequest` that sets the maximum of a control.
+/// The `bRequest` that sets the maximum of a control, version 1.0 only.
 #[doc(alias = "SET_MAX")]
 pub const SET_MAXIMUM: u8 = 0x03;
-/// The `bRequest` that reads the maximum of a control.
+/// The `bRequest` that reads the maximum of a control, version 1.0 only.
 #[doc(alias = "GET_MAX")]
 pub const GET_MAXIMUM: u8 = 0x83;
-/// `bRequest` `SET_RES`.
+/// `bRequest` `SET_RES`, version 1.0 only.
 pub const SET_RES: u8 = 0x04;
-/// `bRequest` `GET_RES`.
+/// `bRequest` `GET_RES`, version 1.0 only.
 pub const GET_RES: u8 = 0x84;
 
 /// The control selector `MUTE_CONTROL` of a feature unit (version 1.0 table 5-2, version 2.0 table 5-2).
@@ -480,11 +488,18 @@ impl<'a> AudioFunction<'a> {
         self.version
     }
 
-    /// The audio control interface's number, the `wIndex` of a feature unit request in version 1.0 and
-    /// the interface the control descriptors live under.
+    /// The audio control interface's number: the interface the control descriptors live under,
+    /// and the low byte of `wIndex` in a request to one of its entities.
     #[must_use]
     pub const fn control_interface(&self) -> u8 {
         self.control_interface
+    }
+
+    /// Entity `id` of this function's control interface, to address a request to a unit, a
+    /// terminal or a clock.
+    #[must_use]
+    pub const fn entity(&self, id: u8) -> Entity {
+        Entity::new(self.control_interface, id)
     }
 
     /// Every class-specific control descriptor, in the order the device sent them.
@@ -1067,6 +1082,86 @@ pub const fn mute_value(mute: bool) -> u8 {
     mute as u8
 }
 
+/// **An entity of an audio function** (a unit, a terminal or a clock), as a class request
+/// addresses it: the entity's ID and the number of the audio control interface it lives under.
+///
+/// A request to an entity carries the ID in the high byte of `wIndex` and the interface in the low
+/// byte (version 1.0 section 5.2.1, version 2.0 section 5.2.2), as OpenBSD's `uaudio_req` builds
+/// it. [`AudioFunction::entity`] gives one for a function's own control interface.
+///
+/// # Examples
+///
+/// ```
+/// use universal_serial_bus_host::audio::Entity;
+///
+/// let unit = Entity::new(0, 7);
+/// assert_eq!(unit.request_index(), 0x0700);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Entity {
+    /// The audio control interface's number.
+    interface: u8,
+    /// The entity's ID, unique within that interface.
+    id: u8,
+}
+
+impl Entity {
+    /// Entity `id` of audio control interface `interface`.
+    #[must_use]
+    pub const fn new(interface: u8, id: u8) -> Entity {
+        Entity { interface, id }
+    }
+
+    /// The audio control interface's number.
+    #[must_use]
+    pub const fn interface(self) -> u8 {
+        self.interface
+    }
+
+    /// The entity's ID (`bUnitID`, `bTerminalID` or `bClockID`).
+    #[must_use]
+    pub const fn id(self) -> u8 {
+        self.id
+    }
+
+    /// The `wIndex` of a class request to this entity: the ID in the high byte and the interface
+    /// in the low byte.
+    #[must_use]
+    pub const fn request_index(self) -> u16 {
+        ((self.id as u16) << 8) | self.interface as u16
+    }
+}
+
+/// **Where a sampling frequency request goes**, which also fixes the version: an isochronous
+/// endpoint in version 1.0, a clock source entity in version 2.0.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SamplingFrequencyTarget {
+    /// The endpoint address of a version 1.0 streaming endpoint whose rate is programmable.
+    Endpoint(u8),
+    /// A version 2.0 clock source.
+    ClockSource(Entity),
+}
+
+impl SamplingFrequencyTarget {
+    /// The version of the audio class the target belongs to.
+    #[must_use]
+    pub const fn version(self) -> AudioVersion {
+        match self {
+            Self::Endpoint(_) => AudioVersion::One,
+            Self::ClockSource(_) => AudioVersion::Two,
+        }
+    }
+}
+
+/// The `bRequest` that reads the current value of a control in `version`: `GET_CUR` in version
+/// 1.0, `CUR` in version 2.0, whose direction is in `bmRequestType` alone.
+const fn read_current(version: AudioVersion) -> u8 {
+    match version {
+        AudioVersion::One => GET_CUR,
+        AudioVersion::Two => CUR,
+    }
+}
+
 /// A class request to an interface's entity or to an endpoint.
 const fn class_request(
     direction: Direction,
@@ -1085,145 +1180,185 @@ const fn class_request(
     }
 }
 
-/// **`SET_CUR` of the sampling frequency** (version 1.0 section 5.2.3.1, version 2.0 section 5.2.3.1): three
-/// bytes to endpoint `target` in version 1.0, or four bytes to clock source `target` in version 2.0. The data
-/// stage is [`SamplingFrequency::uac1_bytes`] or [`SamplingFrequency::uac2_bytes`].
+/// A sampling frequency request to `target`, in either direction.
+const fn sampling_frequency_request(
+    direction: Direction,
+    target: SamplingFrequencyTarget,
+) -> SetupPacket {
+    let (recipient, index) = match target {
+        SamplingFrequencyTarget::Endpoint(address) => (Recipient::Endpoint, address as u16),
+        SamplingFrequencyTarget::ClockSource(clock) => {
+            (Recipient::Interface, clock.request_index())
+        }
+    };
+    let version = target.version();
+    let request = match direction {
+        Direction::HostToDevice => SET_CUR,
+        Direction::DeviceToHost => read_current(version),
+    };
+    class_request(
+        direction,
+        recipient,
+        request,
+        SAMPLING_FREQUENCY_CONTROL << 8,
+        index,
+        version.sampling_frequency_bytes() as u16,
+    )
+}
+
+/// **Setting the sampling frequency** (the class requests of version 1.0 section 5.2 and version
+/// 2.0 section 5.2): `SET_CUR` of three bytes to a version 1.0 endpoint, or `CUR` of four bytes to a
+/// version 2.0 clock source. The data stage is [`SamplingFrequency::uac1_bytes`] or
+/// [`SamplingFrequency::uac2_bytes`].
 ///
 /// # Examples
 ///
 /// ```
-/// use universal_serial_bus_host::audio::{AudioVersion, set_sampling_frequency};
+/// use universal_serial_bus_host::audio::{Entity, SamplingFrequencyTarget, set_sampling_frequency};
 ///
-/// assert_eq!(set_sampling_frequency(AudioVersion::One, 1).to_le_bytes(), [0x22, 1, 0, 1, 1, 0, 3, 0]);
-/// assert_eq!(set_sampling_frequency(AudioVersion::Two, 0x29).to_le_bytes(), [0x21, 1, 0, 1, 0x29, 0, 4, 0]);
+/// let endpoint = SamplingFrequencyTarget::Endpoint(0x01);
+/// assert_eq!(set_sampling_frequency(endpoint).to_le_bytes(), [0x22, 1, 0, 1, 1, 0, 3, 0]);
+/// let clock = SamplingFrequencyTarget::ClockSource(Entity::new(0, 0x29));
+/// assert_eq!(set_sampling_frequency(clock).to_le_bytes(), [0x21, 1, 0, 1, 0, 0x29, 4, 0]);
 /// ```
 #[must_use]
-pub const fn set_sampling_frequency(version: AudioVersion, target: u8) -> SetupPacket {
-    let (recipient, length) = match version {
-        AudioVersion::One => (Recipient::Endpoint, SAMPLING_FREQUENCY_BYTES_UAC1 as u16),
-        AudioVersion::Two => (Recipient::Interface, SAMPLING_FREQUENCY_BYTES_UAC2 as u16),
+pub const fn set_sampling_frequency(target: SamplingFrequencyTarget) -> SetupPacket {
+    sampling_frequency_request(Direction::HostToDevice, target)
+}
+
+/// **Reading the sampling frequency back**, with the same target and length as
+/// [`set_sampling_frequency`]: `GET_CUR` (0x81) in version 1.0, `CUR` (0x01) in version 2.0.
+///
+/// # Examples
+///
+/// ```
+/// use universal_serial_bus_host::audio::{Entity, SamplingFrequencyTarget, get_sampling_frequency};
+///
+/// let endpoint = SamplingFrequencyTarget::Endpoint(0x01);
+/// assert_eq!(get_sampling_frequency(endpoint).to_le_bytes(), [0xa2, 0x81, 0, 1, 1, 0, 3, 0]);
+/// let clock = SamplingFrequencyTarget::ClockSource(Entity::new(0, 0x29));
+/// assert_eq!(get_sampling_frequency(clock).to_le_bytes(), [0xa1, 0x01, 0, 1, 0, 0x29, 4, 0]);
+/// ```
+#[must_use]
+pub const fn get_sampling_frequency(target: SamplingFrequencyTarget) -> SetupPacket {
+    sampling_frequency_request(Direction::DeviceToHost, target)
+}
+
+/// A request for the current value of feature unit control `control` of `unit`'s `channel`.
+const fn feature_unit_request(
+    direction: Direction,
+    version: AudioVersion,
+    control: u16,
+    unit: Entity,
+    channel: u8,
+    length: u16,
+) -> SetupPacket {
+    let request = match direction {
+        Direction::HostToDevice => SET_CUR,
+        Direction::DeviceToHost => read_current(version),
     };
     class_request(
-        Direction::HostToDevice,
-        recipient,
-        SET_CUR,
-        SAMPLING_FREQUENCY_CONTROL << 8,
-        target as u16,
+        direction,
+        Recipient::Interface,
+        request,
+        (control << 8) | channel as u16,
+        unit.request_index(),
         length,
     )
 }
 
-/// **`GET_CUR` of the sampling frequency**: the request that reads it back, with the same target and
-/// length as [`set_sampling_frequency`].
+/// **Setting a feature unit's mute** (the feature unit requests of version 1.0 section 5.2 and
+/// version 2.0 section 5.2): addressed to `unit` and channel `channel`, where 0 is the master. The one-byte data
+/// stage is [`mute_value`].
 ///
 /// # Examples
 ///
 /// ```
-/// use universal_serial_bus_host::audio::{AudioVersion, get_sampling_frequency};
+/// use universal_serial_bus_host::audio::{AudioVersion, Entity, set_mute};
 ///
-/// assert_eq!(get_sampling_frequency(AudioVersion::One, 1).to_le_bytes(), [0xa2, 0x81, 0, 1, 1, 0, 3, 0]);
-/// assert_eq!(get_sampling_frequency(AudioVersion::Two, 0x29).to_le_bytes(), [0xa1, 0x81, 0, 1, 0x29, 0, 4, 0]);
+/// let unit = Entity::new(0, 7);
+/// assert_eq!(set_mute(AudioVersion::One, unit, 0).to_le_bytes(), [0x21, 1, 0, 1, 0, 7, 1, 0]);
 /// ```
 #[must_use]
-pub const fn get_sampling_frequency(version: AudioVersion, target: u8) -> SetupPacket {
-    let (recipient, length) = match version {
-        AudioVersion::One => (Recipient::Endpoint, SAMPLING_FREQUENCY_BYTES_UAC1 as u16),
-        AudioVersion::Two => (Recipient::Interface, SAMPLING_FREQUENCY_BYTES_UAC2 as u16),
-    };
-    class_request(
-        Direction::DeviceToHost,
-        recipient,
-        GET_CUR,
-        SAMPLING_FREQUENCY_CONTROL << 8,
-        target as u16,
-        length,
-    )
-}
-
-/// **`SET_CUR` of a feature unit's mute** (version 1.0 section 5.2.2.3.2, version 2.0 section 5.2.2.3.2):
-/// addressed to unit `unit` and channel `channel`, where 0 is the master. The one-byte data stage
-/// is [`mute_value`].
-///
-/// # Examples
-///
-/// ```
-/// use universal_serial_bus_host::audio::set_mute;
-///
-/// assert_eq!(set_mute(7, 0).to_le_bytes(), [0x21, 1, 0, 1, 7, 0, 1, 0]);
-/// ```
-#[must_use]
-pub const fn set_mute(unit: u8, channel: u8) -> SetupPacket {
-    class_request(
+pub const fn set_mute(version: AudioVersion, unit: Entity, channel: u8) -> SetupPacket {
+    feature_unit_request(
         Direction::HostToDevice,
-        Recipient::Interface,
-        SET_CUR,
-        (MUTE_CONTROL << 8) | channel as u16,
-        unit as u16,
+        version,
+        MUTE_CONTROL,
+        unit,
+        channel,
         1,
     )
 }
 
-/// **`GET_CUR` of a feature unit's mute**: the request that reads the one byte [`mute_value`] wrote.
+/// **Reading a feature unit's mute**: the one byte [`mute_value`] wrote, by `GET_CUR` in version
+/// 1.0 and `CUR` in version 2.0.
 ///
 /// # Examples
 ///
 /// ```
-/// use universal_serial_bus_host::audio::get_mute;
+/// use universal_serial_bus_host::audio::{AudioVersion, Entity, get_mute};
 ///
-/// assert_eq!(get_mute(7, 1).to_le_bytes(), [0xa1, 0x81, 1, 1, 7, 0, 1, 0]);
+/// let unit = Entity::new(0, 7);
+/// assert_eq!(get_mute(AudioVersion::One, unit, 1).to_le_bytes(), [0xa1, 0x81, 1, 1, 0, 7, 1, 0]);
+/// assert_eq!(get_mute(AudioVersion::Two, unit, 1).to_le_bytes(), [0xa1, 0x01, 1, 1, 0, 7, 1, 0]);
 /// ```
 #[must_use]
-pub const fn get_mute(unit: u8, channel: u8) -> SetupPacket {
-    class_request(
+pub const fn get_mute(version: AudioVersion, unit: Entity, channel: u8) -> SetupPacket {
+    feature_unit_request(
         Direction::DeviceToHost,
-        Recipient::Interface,
-        GET_CUR,
-        (MUTE_CONTROL << 8) | channel as u16,
-        unit as u16,
+        version,
+        MUTE_CONTROL,
+        unit,
+        channel,
         1,
     )
 }
 
-/// **`SET_CUR` of a feature unit's volume** (version 1.0 section 5.2.2.3.3, version 2.0 section 5.2.2.3.3):
-/// addressed to unit `unit` and channel `channel`. The two-byte data stage is
+/// **Setting a feature unit's volume** (the feature unit requests of version 1.0 section 5.2 and
+/// version 2.0 section 5.2): addressed to `unit` and channel `channel`. The two-byte data stage is
 /// [`Volume::to_le_bytes`].
 ///
 /// # Examples
 ///
 /// ```
-/// use universal_serial_bus_host::audio::set_volume;
+/// use universal_serial_bus_host::audio::{AudioVersion, Entity, set_volume};
 ///
-/// assert_eq!(set_volume(7, 0).to_le_bytes(), [0x21, 0x01, 0, 2, 7, 0, 2, 0]);
+/// let unit = Entity::new(0, 7);
+/// assert_eq!(set_volume(AudioVersion::Two, unit, 0).to_le_bytes(), [0x21, 1, 0, 2, 0, 7, 2, 0]);
 /// ```
 #[must_use]
-pub const fn set_volume(unit: u8, channel: u8) -> SetupPacket {
-    class_request(
+pub const fn set_volume(version: AudioVersion, unit: Entity, channel: u8) -> SetupPacket {
+    feature_unit_request(
         Direction::HostToDevice,
-        Recipient::Interface,
-        SET_CUR,
-        (VOLUME_CONTROL << 8) | channel as u16,
-        unit as u16,
+        version,
+        VOLUME_CONTROL,
+        unit,
+        channel,
         2,
     )
 }
 
-/// **`GET_CUR` of a feature unit's volume**: the request that reads the two bytes back.
+/// **Reading a feature unit's volume**: the two bytes back, by `GET_CUR` in version 1.0 and `CUR`
+/// in version 2.0.
 ///
 /// # Examples
 ///
 /// ```
-/// use universal_serial_bus_host::audio::get_volume;
+/// use universal_serial_bus_host::audio::{AudioVersion, Entity, get_volume};
 ///
-/// assert_eq!(get_volume(7, 1).to_le_bytes(), [0xa1, 0x81, 1, 2, 7, 0, 2, 0]);
+/// let unit = Entity::new(0, 7);
+/// assert_eq!(get_volume(AudioVersion::One, unit, 2).to_le_bytes(), [0xa1, 0x81, 2, 2, 0, 7, 2, 0]);
+/// assert_eq!(get_volume(AudioVersion::Two, unit, 2).to_le_bytes(), [0xa1, 0x01, 2, 2, 0, 7, 2, 0]);
 /// ```
 #[must_use]
-pub const fn get_volume(unit: u8, channel: u8) -> SetupPacket {
-    class_request(
+pub const fn get_volume(version: AudioVersion, unit: Entity, channel: u8) -> SetupPacket {
+    feature_unit_request(
         Direction::DeviceToHost,
-        Recipient::Interface,
-        GET_CUR,
-        (VOLUME_CONTROL << 8) | channel as u16,
-        unit as u16,
+        version,
+        VOLUME_CONTROL,
+        unit,
+        channel,
         2,
     )
 }

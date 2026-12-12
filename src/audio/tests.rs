@@ -53,6 +53,7 @@ fn the_uac1_microphone_is_an_audio_function() {
     let function = find_audio_function(&UAC1_MICROPHONE).unwrap();
     assert_eq!(function.version(), AudioVersion::One);
     assert_eq!(function.control_interface(), 0);
+    assert_eq!(function.entity(5), Entity::new(0, 5));
     let terminals: Vec<Terminal> = function.terminals().copied().collect();
     assert_eq!(terminals.len(), 5);
     assert_eq!(
@@ -110,38 +111,73 @@ fn the_uac1_microphone_is_an_audio_function() {
 #[test]
 fn the_requests_are_laid_out_as_each_version_says() {
     let frequency = SamplingFrequency::new(48_000);
+    let endpoint = SamplingFrequencyTarget::Endpoint(1);
+    // Clock source 0x29 of control interface 2: the ID in the high byte of wIndex, the interface
+    // in the low byte.
+    let clock = SamplingFrequencyTarget::ClockSource(Entity::new(2, 0x29));
     assert_eq!(
-        set_sampling_frequency(AudioVersion::One, 1).to_le_bytes(),
+        set_sampling_frequency(endpoint).to_le_bytes(),
         [0x22, 0x01, 0, 1, 1, 0, 3, 0]
     );
     assert_eq!(
-        get_sampling_frequency(AudioVersion::One, 1).to_le_bytes(),
+        get_sampling_frequency(endpoint).to_le_bytes(),
         [0xa2, 0x81, 0, 1, 1, 0, 3, 0]
     );
     assert_eq!(
-        set_sampling_frequency(AudioVersion::Two, 0x29).to_le_bytes(),
-        [0x21, 0x01, 0, 1, 0x29, 0, 4, 0]
+        set_sampling_frequency(clock).to_le_bytes(),
+        [0x21, 0x01, 0, 1, 2, 0x29, 4, 0]
     );
+    // Version 2.0 reads with CUR, 0x01, not version 1.0's GET_CUR.
     assert_eq!(
-        get_sampling_frequency(AudioVersion::Two, 0x29).to_le_bytes(),
-        [0xa1, 0x81, 0, 1, 0x29, 0, 4, 0]
+        get_sampling_frequency(clock).to_le_bytes(),
+        [0xa1, 0x01, 0, 1, 2, 0x29, 4, 0]
     );
     assert_eq!(frequency.uac1_bytes(), Some([0x80, 0xbb, 0x00]));
     assert_eq!(frequency.uac2_bytes(), [0x80, 0xbb, 0x00, 0x00]);
 
-    assert_eq!(set_mute(7, 0).to_le_bytes(), [0x21, 1, 0, 1, 7, 0, 1, 0]);
-    assert_eq!(get_mute(7, 1).to_le_bytes(), [0xa1, 0x81, 1, 1, 7, 0, 1, 0]);
+    // Feature unit 7 of control interface 3.
+    let unit = Entity::new(3, 7);
+    for version in [AudioVersion::One, AudioVersion::Two] {
+        assert_eq!(
+            set_mute(version, unit, 0).to_le_bytes(),
+            [0x21, 1, 0, 1, 3, 7, 1, 0]
+        );
+        assert_eq!(
+            set_volume(version, unit, 0).to_le_bytes(),
+            [0x21, 0x01, 0, 2, 3, 7, 2, 0]
+        );
+    }
     assert_eq!(
-        set_volume(7, 0).to_le_bytes(),
-        [0x21, 0x01, 0, 2, 7, 0, 2, 0]
+        get_mute(AudioVersion::One, unit, 1).to_le_bytes(),
+        [0xa1, 0x81, 1, 1, 3, 7, 1, 0]
     );
     assert_eq!(
-        get_volume(7, 2).to_le_bytes(),
-        [0xa1, 0x81, 2, 2, 7, 0, 2, 0]
+        get_mute(AudioVersion::Two, unit, 1).to_le_bytes(),
+        [0xa1, 0x01, 1, 1, 3, 7, 1, 0]
     );
-    assert_eq!(Volume::new(-256).to_le_bytes(), [0, 0xff]);
-    assert_eq!(mute_value(true), 1);
-    assert_eq!(mute_value(false), 0);
+    assert_eq!(
+        get_volume(AudioVersion::One, unit, 2).to_le_bytes(),
+        [0xa1, 0x81, 2, 2, 3, 7, 2, 0]
+    );
+    assert_eq!(
+        get_volume(AudioVersion::Two, unit, 2).to_le_bytes(),
+        [0xa1, 0x01, 2, 2, 3, 7, 2, 0]
+    );
+}
+
+#[test]
+fn an_entity_is_addressed_by_its_id_and_its_interface() {
+    let unit = Entity::new(3, 7);
+    assert_eq!((unit.interface(), unit.id()), (3, 7));
+    assert_eq!(unit.request_index(), 0x0703);
+    assert_eq!(
+        SamplingFrequencyTarget::Endpoint(1).version(),
+        AudioVersion::One
+    );
+    assert_eq!(
+        SamplingFrequencyTarget::ClockSource(unit).version(),
+        AudioVersion::Two
+    );
 }
 
 #[test]
