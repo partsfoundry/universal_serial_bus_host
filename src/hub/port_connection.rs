@@ -377,7 +377,8 @@ pub struct PortConnection {
 
 impl PortConnection {
     /// The plan for `port` of a USB 2.0 hub just powered on: debounce whatever the port shows,
-    /// then reset it if a device holds still on it.
+    /// then reset it if a device holds still on it. It reads the USB 2.0 status layout, with power
+    /// at bit 8, so a port of a USB 3 hub takes [`PortConnection::new_super_speed`] instead.
     pub const fn new(port: NonZeroU8) -> PortConnection {
         PortConnection {
             port,
