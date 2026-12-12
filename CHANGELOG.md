@@ -23,7 +23,10 @@ sentence beside it.
   selects one translator per port when the hub offers it. Each doc comment says when a host sends
   the request, and a test checks the request sequence a host sends after a failed split control transfer.
 - Two Kani harnesses prove the three builders place every field at its specified bits, each with a
-  falsification patch. The crate has forty harnesses.
+  falsification patch.
+- A Kani harness proves each value `ReportFieldLocation::values` reads equals the value read one
+  bit at a time, at every shift and every width up to 32 bits, with a falsification patch. The
+  crate has forty-one harnesses.
 
 ## 0.1.0 (2026-12-10)
 
