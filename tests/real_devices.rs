@@ -560,9 +560,9 @@ fn the_bos_reads_its_capability_descriptors() {
 }
 
 /// **Every configuration the device descriptor counts is read, and the caller chooses one.** The
-/// QEMU network device counts two; the plan reads index 0, the communications function, and the
-/// device it ends in reads index 1, the RNDIS one, at its assigned address without addressing the
-/// device again. Each header matches its own bytes, and index 2 is refused by both.
+/// QEMU network device counts two; the plan reads index 0, the RNDIS function, and the device it
+/// ends in reads index 1, the Ethernet control model, at its assigned address without addressing
+/// the device again. Each header matches its own bytes, and index 2 is refused by both.
 #[test]
 #[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn every_configuration_the_device_counts_is_read_at_its_index() {

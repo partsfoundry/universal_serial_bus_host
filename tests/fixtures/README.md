@@ -12,8 +12,8 @@ same ports, to read the same devices a second way. Three more directories hold t
 
 - `device.bin`, `configuration.bin`: the device descriptor and the first configuration. For the
   ten devices of 2026-12-09 these are what the crate's enumeration plan read; the three later
-  directories were read another way, which their section below names. A device with more than one configuration also has
-  `configuration-1.bin` and so on, in the order the device sends them.
+  directories came another way, which their section below names. A device with more than one
+  configuration also has `configuration-1.bin` and so on, in the order the device sends them.
 - `bos.bin`: the binary object store the device answered to `GET_DESCRIPTOR` of its BOS.
 - `hub-descriptor.bin`: the class descriptor a hub returned.
 - `report-descriptor-interface-<n>.bin`: the report descriptor of human interface `<n>`, as
@@ -92,17 +92,21 @@ a `SuperSpeed` endpoint companion and a BOS.
   product 0x0001) on a `qemu-xhci` controller, as Linux read its `descriptors` and
   `bos_descriptors` sysfs files. It has two bulk endpoints and a companion after each, and its BOS
   holds a USB 2.0 extension and a `SuperSpeed` capability.
-- `0525-a4a2` is QEMU 10.2.1's `usb-net`, whose device descriptor counts two configurations. The
-  capture did not record how its bytes were read (issue #98). The test drives an enumeration plan
-  for index 0 and reads index 1 from the device it ends in, and requires each header from its own
-  bytes.
-- `1d6b-0102` is a Linux webcam gadget (`f_uvc`), a UVC and HID composite device. The bytes were
-  copied from a published Windows descriptor dump, whose configuration `Data (HexDump)` is 1518
-  bytes beginning with an interface association for interfaces 0 and 1. The capture did not record
-  where that dump is published, so its source cannot be checked here; issue #98 tracks recording it
-  or replacing the capture. Windows read its HID interface's descriptors but its report descriptor
-  answered `ERROR_GEN_FAILURE`, so this directory has no report descriptor and `results.txt` records
-  that find answer without the report lines.
+- `0525-a4a2` is QEMU 10.2.1's `usb-net`, whose device descriptor counts two configurations.
+  Index 0 is RNDIS (configuration value 2) and index 1 is the Ethernet control model (value 1).
+  How the files were read was not recorded, so they are checked against their source instead:
+  each byte, string indexes included, is what the descriptor tables in QEMU v10.2.1's
+  [`hw/usb/dev-network.c`](https://gitlab.com/qemu-project/qemu/-/blob/v10.2.1/hw/usb/dev-network.c)
+  (`desc_device_net`, `desc_iface_rndis`, `desc_iface_cdc`) lay out. The test drives an
+  enumeration plan for index 0 and reads index 1 from the device it ends in, and requires each
+  header from its own bytes.
+- `1d6b-0102` is a Linux webcam gadget (`f_uvc`), a UVC and HID composite device, transcribed by
+  hand from a published Windows descriptor dump whose location was not kept. Its source cannot be
+  checked, so the directory stands only for the shape it has: a 1518-byte configuration beginning
+  with an interface association for interfaces 0 and 1. Issue #112 asks for a capture of a
+  configfs gadget read through Linux's sysfs `descriptors` file to replace it. Windows read its HID
+  interface's descriptors but its report descriptor answered `ERROR_GEN_FAILURE`, so this directory
+  has no report descriptor and `results.txt` records that find answer without the report lines.
 
 QEMU's descriptors are what the emulated device sent, as the QEMU hub fixtures in `src/hub/tests.rs`
 are. None of the three has a `linux-descriptors.bin` comparison, so the probe-and-Linux test
