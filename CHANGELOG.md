@@ -37,9 +37,11 @@ sentence beside it.
   part, as FreeBSD and Linux do, and refuse a rate below 184 bits per second. Each builds its
   family's requests for the baud rate, data bits, parity, stop bits and flow control, and reads the
   status bytes its chip reports the modem lines in. `Family::of` names a family, and `LineSettings`
-  holds the line all three take. Fourteen Kani harnesses prove the arithmetic, the encodings, the
-  matches and the readers total, and the crate has fifty-six. No adapter of these families has been on the bench, so no fixture
-  captures one yet. All names are provisional.
+  holds the line all three take. Names spell out what the vendors abbreviate, with the vendor's
+  name as an alias: `FlowControl::RequestToSendClearToSend`, `cp210x::INTERFACE_ENABLE`,
+  `reached_bits_per_second` and `xon_limit_characters`. Fourteen Kani harnesses prove the
+  arithmetic, the encodings, the matches and the readers total, and the crate has fifty-six. No
+  adapter of these families has been on the bench, so no fixture captures one yet (#113).
 
 ## 0.1.0 (2026-12-10)
 

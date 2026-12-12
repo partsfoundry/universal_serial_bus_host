@@ -7,10 +7,10 @@ Expected to fail: the harness's data bits assertion. Kani 0.68.0 describes it at
 that assertion.
 
 diff --git a/src/vendor_serial/cp210x.rs b/src/vendor_serial/cp210x.rs
-index 2ec3628..6d48ab0 100644
+index 1000fd0..9db156b 100644
 --- a/src/vendor_serial/cp210x.rs
 +++ b/src/vendor_serial/cp210x.rs
-@@ -458,7 +458,7 @@
+@@ -461,7 +461,7 @@
          StopBits::OneAndAHalf => 0x0001,
          StopBits::Two => 0x0002,
      };

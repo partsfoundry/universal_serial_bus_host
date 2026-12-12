@@ -116,15 +116,17 @@ pub const BREAK_INTERRUPT_MASK: u8 = 0x10;
 /// The line status bits an error sets: overrun, parity, framing and the receiver queue's error.
 pub const LINE_ERROR_MASK: u8 = 0x8e;
 
-/// The `wIndex` byte that selects the RTS and clear to send (CTS) handshake in a flow control
-/// request, `FTDI_SIO_RTS_CTS_HS`.
-#[doc(alias = "FTDI_SIO_RTS_CTS_HS")]
-pub const RTS_CTS_HANDSHAKE: u16 = 0x0100;
-/// The `wIndex` byte that selects the DTR and data set ready (DSR) handshake.
-#[doc(alias = "FTDI_SIO_DTR_DSR_HS")]
-pub const DTR_DSR_HANDSHAKE: u16 = 0x0200;
-/// The `wIndex` byte that selects the XON and XOFF handshake.
-#[doc(alias = "FTDI_SIO_XON_XOFF_HS")]
+/// The `wIndex` byte that selects the request to send and clear to send (RTS/CTS) handshake in a
+/// flow control request, `FTDI_SIO_RTS_CTS_HS`.
+#[doc(alias = "FTDI_SIO_RTS_CTS_HS", alias = "RTS_CTS")]
+pub const REQUEST_TO_SEND_CLEAR_TO_SEND_HANDSHAKE: u16 = 0x0100;
+/// The `wIndex` byte that selects the data terminal ready and data set ready (DTR/DSR) handshake,
+/// `FTDI_SIO_DTR_DSR_HS`.
+#[doc(alias = "FTDI_SIO_DTR_DSR_HS", alias = "DTR_DSR")]
+pub const DATA_TERMINAL_READY_DATA_SET_READY_HANDSHAKE: u16 = 0x0200;
+/// The `wIndex` byte that selects the transmit on (XON) and transmit off (XOFF) handshake,
+/// `FTDI_SIO_XON_XOFF_HS`: software flow control.
+#[doc(alias = "FTDI_SIO_XON_XOFF_HS", alias = "software flow control")]
 pub const XON_XOFF_HANDSHAKE: u16 = 0x0400;
 
 /// **Which of FTDI's two baud generators a chip has**, from its device release.
@@ -407,8 +409,10 @@ impl Serial {
     pub fn set_flow_control(&self, flow_control: FlowControl) -> SetupPacket {
         let (value, handshake) = match flow_control {
             FlowControl::None => (0, 0),
-            FlowControl::RtsCts => (0, RTS_CTS_HANDSHAKE),
-            FlowControl::DtrDsr => (0, DTR_DSR_HANDSHAKE),
+            FlowControl::RequestToSendClearToSend => (0, REQUEST_TO_SEND_CLEAR_TO_SEND_HANDSHAKE),
+            FlowControl::DataTerminalReadyDataSetReady => {
+                (0, DATA_TERMINAL_READY_DATA_SET_READY_HANDSHAKE)
+            }
             FlowControl::XonXoff { xon, xoff } => {
                 (u16::from(xon) + (u16::from(xoff) << 8), XON_XOFF_HANDSHAKE)
             }
@@ -620,10 +624,13 @@ pub enum FlowControl {
     /// No handshake.
     None,
     /// Request to send and clear to send, the `RTS/CTS` handshake.
-    RtsCts,
+    #[doc(alias = "RtsCts")]
+    RequestToSendClearToSend,
     /// Data terminal ready and data set ready, the `DTR/DSR` handshake.
-    DtrDsr,
-    /// The XON and XOFF characters, which the request carries.
+    #[doc(alias = "DtrDsr")]
+    DataTerminalReadyDataSetReady,
+    /// The transmit on (XON) and transmit off (XOFF) characters, which the request carries:
+    /// software flow control.
     XonXoff {
         /// The character that resumes transmission.
         xon: u8,
@@ -1138,11 +1145,15 @@ mod tests {
             [0x40, 0x02, 0, 0, 0, 0, 0, 0]
         );
         assert_eq!(
-            serial.set_flow_control(FlowControl::RtsCts).to_le_bytes(),
+            serial
+                .set_flow_control(FlowControl::RequestToSendClearToSend)
+                .to_le_bytes(),
             [0x40, 0x02, 0, 0, 0, 1, 0, 0]
         );
         assert_eq!(
-            serial.set_flow_control(FlowControl::DtrDsr).to_le_bytes(),
+            serial
+                .set_flow_control(FlowControl::DataTerminalReadyDataSetReady)
+                .to_le_bytes(),
             [0x40, 0x02, 0, 0, 0, 2, 0, 0]
         );
         assert_eq!(
@@ -1180,7 +1191,9 @@ mod tests {
         // Port 1, the first interface of a multi-port part, in every request.
         let serial = find(0x0403, 0x6010, 0x0700, &SERIAL).unwrap();
         assert_eq!(
-            serial.set_flow_control(FlowControl::RtsCts).to_le_bytes(),
+            serial
+                .set_flow_control(FlowControl::RequestToSendClearToSend)
+                .to_le_bytes(),
             [0x40, 0x02, 0, 0, 1, 1, 0, 0]
         );
         assert_eq!(
@@ -1214,7 +1227,9 @@ mod tests {
             [0x40, 0x03, 0xd0, 0x00, 0x04, 0x01, 0, 0]
         );
         assert_eq!(
-            at_four.set_flow_control(FlowControl::RtsCts).to_le_bytes(),
+            at_four
+                .set_flow_control(FlowControl::RequestToSendClearToSend)
+                .to_le_bytes(),
             [0x40, 0x02, 0, 0, 0x04, 0x01, 0, 0]
         );
     }

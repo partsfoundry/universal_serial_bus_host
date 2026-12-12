@@ -39,5 +39,4 @@ src/vendor_serial/ftdi.rs FT232BM chip part number, not an abbreviation of words
 src/vendor_serial/ftdi.rs FT245 chip part number, not an abbreviation of words
 src/vendor_serial/ftdi.rs FT4232HA chip part number, not an abbreviation of words
 src/vendor_serial/ftdi.rs FT8U232AM chip part number, not an abbreviation of words
-src/vendor_serial/ftdi.rs UART chip part number, not an abbreviation of words
 tests/real_devices.rs CH343 chip part number, not an abbreviation of words

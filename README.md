@@ -244,10 +244,7 @@ fn main() -> Result<(), Box<dyn core::error::Error>> {
 ## What is proven
 
 Fifty-six [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
-input up to its bound. Twenty are in `src/verification.rs`: nine about chapter 9, five about the
-boot keyboard and six about the hub. Two more about chapter 9, the device states, are in
-`src/device_state.rs`, and every other module has its harnesses in a `verification` module of its
-own. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the eleven about
+input up to its bound. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the eleven about
 chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/class-module-proofs.md) the other
 forty-five.
 
@@ -299,7 +296,8 @@ of a passing run.
 
 Three cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
 bound. `universal_serial_bus_host_configuration` feeds arbitrary bytes to the descriptor parsers,
-the configuration walk, every class module's match, the vendor serial status readers, the hub descriptor and status parsers and the status change bitmap reader.
+the configuration walk, every class module's match, the vendor serial status readers, the hub
+descriptor and status parsers and the status change bitmap reader.
 `universal_serial_bus_host_boot_report_changes` feeds two arbitrary reports to the report parser
 and `changes`, and `universal_serial_bus_host_report_descriptor` feeds an arbitrary report
 descriptor to the item reader and the main item parser. They need cargo-fuzz and a nightly
@@ -405,15 +403,15 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
 - The transport, not the commands: the crate runs a command's transaction and reads no SCSI. A
   port reset after a failed recovery is the caller's.
 - Vendor serial: published ids only, no FT8U232AM, no `CH34x` break or 1.5 stop bits, no
-  fixture yet.
+  fixture yet ([#113](https://github.com/partsfoundry/universal_serial_bus_host/issues/113)).
 
 The references are the USB 2.0 and 3.2 specifications for the descriptors and requests, and the HID
 1.11 specification and Usage Tables 1.5 for the boot keyboard, the boot mouse and any human
 interface device. The hub module follows chapter 11 of USB 2.0, and its unit tests replay a session
 captured from QEMU's `usb-hub`. Mass storage follows the Mass Storage Class Specification Overview
 1.4 and Bulk-Only Transport 1.0. The serial port follows CDC 1.2 and its subclass specification for
-public switched telephone network (PSTN) devices 1.2. Vendor serial follows AN232B-05 (FTDI),
-AN205 (Silicon Labs) and the CH341 datasheet.
+public switched telephone network (PSTN) devices 1.2. Vendor serial follows AN232B-05 from Future
+Technology Devices International, AN205 from Silicon Labs and the CH341 datasheet.
 
 ## How it differs from embassy-usb and crab-usb
 

@@ -5,7 +5,7 @@
 //! a bulk `IN` and a bulk `OUT` endpoint. Its control requests are addressed to the interface and
 //! carry their data in the setup packet or a data stage:
 //!
-//! - [`Serial::enable_uart`] (`IFC_ENABLE`) turns the part on and off.
+//! - [`Serial::enable_uart`] (`IFC_ENABLE`, interface enable) turns the part on and off.
 //! - [`Serial::set_baud_rate`] (`SET_BAUDRATE`) carries the rate itself in a four-byte data stage, and
 //!   [`Serial::set_baud_divisor`] (`SET_BAUDDIV`) carries the 16-bit divisor
 //!   [`divisor`] computes, 3,686,400 divided by the rate.
@@ -15,8 +15,8 @@
 //! - [`Serial::get_modem_status`] (`GET_MDMSTS`) answers one byte, which [`ModemStatus::parse`] reads.
 //!
 //! The 0x1E request takes the rate because the generator's divisor is the part's business. AN205's
-//! table maps a requested rate to the rate a CP2101, CP2102 or CP2103 reaches; [`an205_rate`] holds
-//! that table. The requests are OpenBSD's `uslcom` in shape, and the arithmetic is AN205's.
+//! table maps a requested rate to the rate a CP2101, CP2102 or CP2103 reaches;
+//! [`reached_bits_per_second`] holds that table. The requests are OpenBSD's `uslcom` in shape, and the arithmetic is AN205's.
 //!
 //! [`find`] matches the interface and the part.
 
@@ -31,9 +31,10 @@ pub const PRODUCT_IDS: [u16; 7] = [0xea60, 0xea61, 0xea63, 0xea70, 0xea71, 0xea7
 /// The rate the 16-bit divisor divides, in hertz: 0x384000.
 pub const BAUD_RATE_GENERATOR_HERTZ: u32 = 3_686_400;
 
-/// The vendor request `CP210X_IFC_ENABLE` (`0x00`).
-#[doc(alias = "CP210X_IFC_ENABLE")]
-pub const IFC_ENABLE: u8 = 0x00;
+/// The vendor request `CP210X_IFC_ENABLE` (`0x00`), interface enable, which turns the
+/// universal asynchronous receiver-transmitter (UART) on or off.
+#[doc(alias = "CP210X_IFC_ENABLE", alias = "IFC_ENABLE")]
+pub const INTERFACE_ENABLE: u8 = 0x00;
 /// The vendor request `CP210X_SET_BAUDDIV` (`0x01`), which carries the 16-bit divisor.
 #[doc(alias = "CP210X_SET_BAUDDIV")]
 pub const SET_BAUD_DIVISOR: u8 = 0x01;
@@ -225,7 +226,7 @@ impl Serial {
     pub fn enable_uart(&self, enabled: bool) -> SetupPacket {
         self.request(
             Direction::HostToDevice,
-            IFC_ENABLE,
+            INTERFACE_ENABLE,
             if enabled { UART_ENABLE } else { UART_DISABLE },
             0,
         )
@@ -392,17 +393,19 @@ pub fn divisor(bits_per_second: u32) -> Result<u16, Cp210xError> {
 /// which is the rate the part's generator quantizes the request to. A request above 576,000
 /// reaches 921,600.
 ///
+/// AN205 gives no name to the lookup; the function is named for what it answers.
+///
 /// # Examples
 ///
 /// ```
-/// use universal_serial_bus_host::vendor_serial::cp210x::an205_rate;
+/// use universal_serial_bus_host::vendor_serial::cp210x::reached_bits_per_second;
 ///
-/// assert_eq!(an205_rate(9600), 9600);
-/// assert_eq!(an205_rate(9601), 9600);
-/// assert_eq!(an205_rate(1_000_000), 921_600);
+/// assert_eq!(reached_bits_per_second(9600), 9600);
+/// assert_eq!(reached_bits_per_second(9601), 9600);
+/// assert_eq!(reached_bits_per_second(1_000_000), 921_600);
 /// ```
 #[must_use]
-pub fn an205_rate(bits_per_second: u32) -> u32 {
+pub fn reached_bits_per_second(bits_per_second: u32) -> u32 {
     /// (the highest rate in a setpoint's actual range, the rate the setpoint names).
     const TABLE: [(u32, u32); 29] = [
         (300, 300),
@@ -611,15 +614,19 @@ impl FlowControl {
         self.flow_replace
     }
 
-    /// `ulXonLimit`.
+    /// `ulXonLimit`, counted in characters: in Windows' `SERIAL_HANDFLOW`, whose four words this
+    /// block carries, the receive queue level below which the sender is told to resume.
+    #[doc(alias = "ulXonLimit")]
     #[must_use]
-    pub const fn xon_limit(&self) -> u32 {
+    pub const fn xon_limit_characters(&self) -> u32 {
         self.xon_limit
     }
 
-    /// `ulXoffLimit`.
+    /// `ulXoffLimit`, counted in characters: in Windows' `SERIAL_HANDFLOW`, the receive queue
+    /// level at which the sender is told to stop.
+    #[doc(alias = "ulXoffLimit")]
     #[must_use]
-    pub const fn xoff_limit(&self) -> u32 {
+    pub const fn xoff_limit_characters(&self) -> u32 {
         self.xoff_limit
     }
 
@@ -903,7 +910,11 @@ mod tests {
             (100_000_000, 921_600),
             (1_000_000, 921_600),
         ] {
-            assert_eq!(an205_rate(bits_per_second), actual, "{bits_per_second}");
+            assert_eq!(
+                reached_bits_per_second(bits_per_second),
+                actual,
+                "{bits_per_second}"
+            );
         }
         // Every requested rate in the table answers its own rate.
         for requested in [
@@ -911,7 +922,7 @@ mod tests {
             38_400, 51_200, 56_000, 57_600, 64_000, 76_800, 115_200, 128_000, 153_600, 230_400,
             250_000, 256_000, 460_800, 500_000, 576_000, 921_600,
         ] {
-            assert_eq!(an205_rate(requested), requested);
+            assert_eq!(reached_bits_per_second(requested), requested);
         }
     }
 
@@ -1030,7 +1041,10 @@ mod tests {
         );
         let block = FlowControl::new(ControlLines::default(), false, true);
         assert_eq!(block.flow_replace(), 0x0000_0003);
-        assert_eq!((block.xon_limit(), block.xoff_limit()), (128, 128));
+        assert_eq!(
+            (block.xon_limit_characters(), block.xoff_limit_characters()),
+            (128, 128)
+        );
         assert!(block.has_software_flow_control());
         assert!(!block.has_hardware_flow_control());
         let one_direction = FlowControl {
@@ -1127,8 +1141,8 @@ mod tests {
 #[cfg(kani)]
 mod verification {
     use super::{
-        ControlLines, FlowControl, LineSettings, ModemStatus, Parity, Serial, StopBits, an205_rate,
-        divisor, find, line_control_value,
+        ControlLines, FlowControl, LineSettings, ModemStatus, Parity, Serial, StopBits, divisor,
+        find, line_control_value, reached_bits_per_second,
     };
     use crate::vendor_serial::LineSettingsError;
 
@@ -1175,7 +1189,10 @@ mod verification {
             (921_600, 921_600),
             (1_000_000, 921_600),
         ] {
-            assert!(an205_rate(requested) == actual, "the vendor's table");
+            assert!(
+                reached_bits_per_second(requested) == actual,
+                "the vendor's table"
+            );
         }
         kani::cover!(divisor(9600).is_ok());
     }
@@ -1277,8 +1294,8 @@ mod verification {
         let read = FlowControl::parse(&bytes).unwrap();
         assert!(read.control_handshake() == block.control_handshake());
         assert!(read.flow_replace() == block.flow_replace());
-        assert!(read.xon_limit() == block.xon_limit());
-        assert!(read.xoff_limit() == block.xoff_limit());
+        assert!(read.xon_limit_characters() == block.xon_limit_characters());
+        assert!(read.xoff_limit_characters() == block.xoff_limit_characters());
         assert!(read.has_hardware_flow_control() == hardware);
         assert!(read.has_software_flow_control() == software);
         if hardware {
@@ -1292,10 +1309,10 @@ mod verification {
             );
         }
         if software {
-            assert!(read.xon_limit() == 128 && read.xoff_limit() == 128);
+            assert!(read.xon_limit_characters() == 128 && read.xoff_limit_characters() == 128);
             assert!(read.flow_replace() & 0x0003 == 0x0003, "both directions");
         } else {
-            assert!(read.xon_limit() == 0 && read.xoff_limit() == 0);
+            assert!(read.xon_limit_characters() == 0 && read.xoff_limit_characters() == 0);
             assert!(read.flow_replace() & 0x0003 == 0, "no XON or XOFF");
         }
         assert!(
@@ -1397,7 +1414,7 @@ mod accessor_tests {
         };
         assert_eq!(value.control_handshake(), 0x1111_1111);
         assert_eq!(value.flow_replace(), 0x2222_2222);
-        assert_eq!(value.xon_limit(), 0x3333_3333);
-        assert_eq!(value.xoff_limit(), 0x4444_4444);
+        assert_eq!(value.xon_limit_characters(), 0x3333_3333);
+        assert_eq!(value.xoff_limit_characters(), 0x4444_4444);
     }
 }

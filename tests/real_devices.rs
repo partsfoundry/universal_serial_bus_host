@@ -420,6 +420,27 @@ fn the_vendor_serial_matches_refuse_every_fixture() {
     }
 }
 
+/// One fixture of each vendor serial family matches. No FTDI, `CP210x` or `CH34x` adapter has been on
+/// the bench yet, so no fixture holds one; the session that captures them is issue #113.
+#[test]
+#[ignore = "waits for the adapter captures of issue #113"]
+fn the_vendor_serial_adapters_match_their_captures() {
+    let mut matched = [false; 3];
+    for directory in directories() {
+        let device = DeviceDescriptor::parse(&bytes(&directory, "device.bin")).expect("a device");
+        let configuration = bytes(&directory, "configuration.bin");
+        let release = device.device_release_binary_coded_decimal();
+        matched[0] |=
+            ftdi::find(device.vendor(), device.product(), release, &configuration).is_ok();
+        matched[1] |= cp210x::find(device.vendor(), device.product(), &configuration).is_ok();
+        matched[2] |= ch34x::find(device.vendor(), device.product(), &configuration).is_ok();
+    }
+    assert_eq!(
+        matched, [true; 3],
+        "an FTDI, a CP210x and a CH34x capture each match"
+    );
+}
+
 /// Every report a fixture's report descriptor lays out packs from bit 0, and a report of that
 /// layout's own size reads every field's values. The fixtures hold the report descriptors the
 /// devices sent, not the reports themselves, so the bytes here are a pattern of the size the

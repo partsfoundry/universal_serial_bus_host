@@ -100,9 +100,10 @@ pub const DATA_BITS_MASK: u8 = 0x03;
 /// The flow control value `CH341_FLOW_CTL_NONE`.
 #[doc(alias = "CH341_FLOW_CTL_NONE")]
 pub const FLOW_CONTROL_NONE: u8 = 0x00;
-/// The flow control value `CH341_FLOW_CTL_RTSCTS`.
-#[doc(alias = "CH341_FLOW_CTL_RTSCTS")]
-pub const FLOW_CONTROL_RTS_CTS: u8 = 0x01;
+/// The flow control value `CH341_FLOW_CTL_RTSCTS`: the request to send (RTS) and clear to
+/// send (CTS) handshake.
+#[doc(alias = "CH341_FLOW_CTL_RTSCTS", alias = "RTS_CTS")]
+pub const FLOW_CONTROL_REQUEST_TO_SEND_CLEAR_TO_SEND: u8 = 0x01;
 
 /// The modem control bit `CH341_BIT_DTR` (`0x20`), which the request sends inverted.
 #[doc(alias = "CH341_BIT_DTR")]
@@ -294,7 +295,7 @@ impl Serial {
     /// a setting of one register: none or request to send and clear to send.
     pub fn set_flow_control(&self, hardware: bool) -> SetupPacket {
         let value = if hardware {
-            FLOW_CONTROL_RTS_CTS
+            FLOW_CONTROL_REQUEST_TO_SEND_CLEAR_TO_SEND
         } else {
             FLOW_CONTROL_NONE
         };
