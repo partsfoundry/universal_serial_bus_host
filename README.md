@@ -42,7 +42,8 @@ USB 2.0 specification, which every device speaks:
   endpoint's packet size, then sends `SET_ADDRESS`, or takes the address a host controller that
   sends it itself reports (`note_bus_address_assigned`). At the new address it reads the whole
   device descriptor and the whole configuration the caller chose (`with_configuration`), and if
-  asked the language list and three strings. `Enumeration` builds each control transfer (`transfer`), checks each reply (`advance`),
+  asked the language list and three strings. The device it ends in reads each further
+  configuration at its address (`read_configuration`). `Enumeration` builds each control transfer (`transfer`), checks each reply (`advance`),
   and ends in an `EnumeratedDevice` or an `EnumerationError` naming the step that failed. It
   performs no transfer and keeps no time; the host controller driver does both. An
   `EnumeratedDevice` keeps no configuration bytes and no strings, so the caller keeps each reply.
@@ -215,7 +216,8 @@ use universal_serial_bus_host::enumeration::Enumeration;
 use universal_serial_bus_host::BosError;
 
 fn main() -> Result<(), BosError> {
-    // A caller that knows the device offers a second configuration asks one plan for it.
+    // A caller that wants the second configuration first asks the plan for it; the device the
+    // plan ends in reads any other with `read_configuration`, at its address.
     let _second = Enumeration::new(
         universal_serial_bus_host::descriptor::Speed::High,
         universal_serial_bus_host::device_state::BusAddress::new(5).unwrap(),
@@ -330,7 +332,8 @@ devices, and `tests/real_devices.rs` runs them. Not shown: a device behind a USB
 - Six device classes: the crate has the boot keyboard, boot mouse, hub, mass storage, human
   interface device and serial port modules and no other.
 - Enumeration reads one configuration per run, index 0 unless the caller chooses another with
-  `with_configuration`; every configuration is one plan per index. It checks the configuration's
+  `with_configuration`; each further configuration is a two-transfer plan from
+  `EnumeratedDevice::read_configuration`. It checks the configuration's
   length and header but does not walk beneath it. A `find_` function stops at its match, so walk
   the rest with `ConfigurationWalk`. Strings are read in the first language and not decoded;
   `StringDescriptor::decode_utf16` does. The BOS is never requested; `BosDescriptor::parse` reads

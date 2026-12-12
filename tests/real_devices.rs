@@ -27,6 +27,7 @@ use universal_serial_bus_host::human_interface_device::{
     find_human_interface_device, items, main_items,
 };
 use universal_serial_bus_host::mass_storage::find_mass_storage;
+use universal_serial_bus_host::request::SET_BUS_ADDRESS;
 
 /// The number of devices the fixtures hold: the ten the 2026-12-09 bench session met, and the
 /// three the 2026-12-11 captures added. A directory removed from the fixtures fails the test
@@ -558,8 +559,9 @@ fn the_bos_reads_its_capability_descriptors() {
 }
 
 /// **Every configuration the device descriptor counts is read, and the caller chooses one.** The
-/// QEMU network device counts two; a plan at index 0 reads the communications function and a plan
-/// at index 1 the RNDIS one, each header matching its own bytes, and index 2 is refused.
+/// QEMU network device counts two; the plan reads index 0, the communications function, and the
+/// device it ends in reads index 1, the RNDIS one, at its assigned address without addressing the
+/// device again. Each header matches its own bytes, and index 2 is refused by both.
 #[test]
 #[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn every_configuration_the_device_counts_is_read_at_its_index() {
@@ -570,11 +572,17 @@ fn every_configuration_the_device_counts_is_read_at_its_index() {
         .map(|file| fs::read(file).expect("a configuration"))
         .collect();
     assert_eq!(configurations.len(), 2);
-    let plan = |index: u8| {
-        let mut enumeration =
-            Enumeration::new(Speed::Full, BusAddress::new(7).unwrap()).with_configuration(index);
+    let run = |mut enumeration: Enumeration, addressed: bool| {
+        let mut addressed = addressed;
         loop {
             let transfer = enumeration.transfer();
+            // An addressed device answers only at its address, as on a real bus.
+            if addressed {
+                assert_eq!(transfer.bus_address, 7, "an addressed device is not at 0");
+            }
+            if transfer.setup_packet.request == SET_BUS_ADDRESS {
+                addressed = true;
+            }
             let reply: &[u8] = match (transfer.setup_packet.value >> 8) as u8 {
                 DEVICE => &device,
                 CONFIGURATION => {
@@ -590,9 +598,20 @@ fn every_configuration_the_device_counts_is_read_at_its_index() {
             }
         }
     };
+    let first: EnumeratedDevice = run(
+        Enumeration::new(Speed::Full, BusAddress::new(7).unwrap()),
+        false,
+    );
     let mut values = Vec::new();
     for index in 0..2 {
-        let enumerated: EnumeratedDevice = plan(index);
+        let enumerated: EnumeratedDevice = if index == 0 {
+            first
+        } else {
+            run(
+                first.read_configuration(index).expect("a counted index"),
+                true,
+            )
+        };
         assert_eq!(enumerated.configuration_index(), index);
         let header = enumerated.configuration_header();
         values.push(header.value());
@@ -609,6 +628,7 @@ fn every_configuration_the_device_counts_is_read_at_its_index() {
         );
     }
     assert_eq!(values, [2, 1]);
+    assert_eq!(first.read_configuration(2), None);
     let refusal = {
         let enumeration =
             Enumeration::new(Speed::Full, BusAddress::new(7).unwrap()).with_configuration(2);
