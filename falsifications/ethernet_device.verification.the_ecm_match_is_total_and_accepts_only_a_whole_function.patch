@@ -8,7 +8,7 @@ Expected to fail: the harness's `"wMaxSegmentSize"` assertion.
 diff --git a/src/ethernet_device.rs b/src/ethernet_device.rs
 --- a/src/ethernet_device.rs
 +++ b/src/ethernet_device.rs
-@@ -435,7 +435,7 @@
+@@ -434,7 +434,7 @@
                  self.mac_address_string_index
                      .get_or_insert(mac_address_string_index);
                  self.maximum_segment_size_bytes

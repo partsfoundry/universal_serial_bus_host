@@ -8,7 +8,7 @@ Expected to fail: the harness's `"bcdNcmVersion"` assertion.
 diff --git a/src/ethernet_device.rs b/src/ethernet_device.rs
 --- a/src/ethernet_device.rs
 +++ b/src/ethernet_device.rs
-@@ -446,8 +446,7 @@
+@@ -445,8 +445,7 @@
                  capabilities,
                  ..,
              ] if self.header && descriptor.len() >= 6 => {

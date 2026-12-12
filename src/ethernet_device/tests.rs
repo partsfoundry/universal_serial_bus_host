@@ -305,23 +305,23 @@ fn a_serial_port_and_a_short_configuration_are_refused() {
 #[test]
 fn the_packet_filter_is_laid_out_as_section_six_two_three_says() {
     assert_eq!(
-        set_ethernet_packet_filter(0, PACKET_FILTER_PROMISCUOUS).to_le_bytes(),
+        set_ethernet_packet_filter(0, PACKET_TYPE_PROMISCUOUS).to_le_bytes(),
         [0x21, 0x43, 1, 0, 0, 0, 0, 0]
     );
     assert_eq!(
         set_ethernet_packet_filter(
             3,
-            PACKET_FILTER_DIRECTED | PACKET_FILTER_BROADCAST | PACKET_FILTER_MULTICAST
+            PACKET_TYPE_DIRECTED | PACKET_TYPE_BROADCAST | PACKET_TYPE_MULTICAST
         )
         .to_le_bytes(),
         [0x21, 0x43, 0x1c, 0, 3, 0, 0, 0]
     );
     assert_eq!(
-        PACKET_FILTER_PROMISCUOUS
-            | PACKET_FILTER_ALL_MULTICAST
-            | PACKET_FILTER_DIRECTED
-            | PACKET_FILTER_BROADCAST
-            | PACKET_FILTER_MULTICAST,
+        PACKET_TYPE_PROMISCUOUS
+            | PACKET_TYPE_ALL_MULTICAST
+            | PACKET_TYPE_DIRECTED
+            | PACKET_TYPE_BROADCAST
+            | PACKET_TYPE_MULTICAST,
         0x1f
     );
 }

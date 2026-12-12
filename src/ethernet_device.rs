@@ -32,7 +32,9 @@
 #[doc(alias = "NTB16")]
 pub mod transfer_block16;
 
-use crate::communications_device::{CLASS_COMMUNICATIONS, CLASS_DATA};
+use crate::communications_device::{
+    CLASS_COMMUNICATIONS, CLASS_DATA, CLASS_SPECIFIC_INTERFACE_DESCRIPTOR_TYPE,
+};
 use crate::descriptor::{
     ConfigurationWalk, DescriptorError, EndpointDescriptor, InterfaceDescriptor, TransferType,
     WalkedDescriptor,
@@ -50,9 +52,6 @@ pub const SUBCLASS_NETWORK_CONTROL_MODEL: u8 = 0x0d;
 /// section 4.2). ECM 1.2 defines no protocol code for its interface and reports the same 0.
 pub const PROTOCOL_NONE: u8 = 0x00;
 
-/// `bDescriptorType` of a functional descriptor in an interface (CDC 1.2 section 5.2.3, table 12).
-#[doc(alias = "CS_INTERFACE")]
-pub const CLASS_SPECIFIC_INTERFACE_DESCRIPTOR_TYPE: u8 = 0x24;
 /// `bDescriptorSubtype` of the header functional descriptor (CDC 1.2 section 5.2.3), which opens
 /// the functional descriptors.
 const HEADER: u8 = 0x00;
@@ -64,7 +63,7 @@ const ETHERNET_NETWORKING: u8 = 0x0f;
 const NCM: u8 = 0x1a;
 
 /// The class request `SET_ETHERNET_PACKET_FILTER` (ECM 1.2 section 6.2.3), whose `wValue` is a
-/// [`PACKET_FILTER_`](PACKET_FILTER_PROMISCUOUS) bitmap.
+/// [`PACKET_TYPE_`](PACKET_TYPE_PROMISCUOUS) bitmap.
 pub const SET_ETHERNET_PACKET_FILTER: u8 = 0x43;
 
 /// The class request `GET_NTB_PARAMETERS` (NCM 1.0 section 6.2.1), whose reply is the 28 bytes
@@ -75,16 +74,16 @@ pub const GET_TRANSFER_BLOCK_PARAMETERS: u8 = 0x80;
 #[doc(alias = "NTB_PARAMETERS")]
 pub const TRANSFER_BLOCK_PARAMETERS_BYTES: usize = 28;
 
-/// `PACKET_TYPE_PROMISCUOUS`, bit 0 of a packet filter (ECM 1.2 table 12): every frame.
-pub const PACKET_FILTER_PROMISCUOUS: u16 = 0x0001;
-/// `PACKET_TYPE_ALL_MULTICAST`, bit 1: every multicast frame, without the filter's list.
-pub const PACKET_FILTER_ALL_MULTICAST: u16 = 0x0002;
-/// `PACKET_TYPE_DIRECTED`, bit 2: the frames addressed to the device's MAC address.
-pub const PACKET_FILTER_DIRECTED: u16 = 0x0004;
-/// `PACKET_TYPE_BROADCAST`, bit 3: the broadcast frames.
-pub const PACKET_FILTER_BROADCAST: u16 = 0x0008;
-/// `PACKET_TYPE_MULTICAST`, bit 4: the multicast frames the device's list names.
-pub const PACKET_FILTER_MULTICAST: u16 = 0x0010;
+/// Bit 0 of a packet filter (ECM 1.2 table 12): every frame.
+pub const PACKET_TYPE_PROMISCUOUS: u16 = 0x0001;
+/// Bit 1 of a packet filter: every multicast frame, without the filter's list.
+pub const PACKET_TYPE_ALL_MULTICAST: u16 = 0x0002;
+/// Bit 2 of a packet filter: the frames addressed to the device's MAC address.
+pub const PACKET_TYPE_DIRECTED: u16 = 0x0004;
+/// Bit 3 of a packet filter: the broadcast frames.
+pub const PACKET_TYPE_BROADCAST: u16 = 0x0008;
+/// Bit 4 of a packet filter: the multicast frames the device's list names.
+pub const PACKET_TYPE_MULTICAST: u16 = 0x0010;
 
 /// The notification `NETWORK_CONNECTION` (ECM 1.2 section 6.3.1): the network is connected or
 /// disconnected.
@@ -716,7 +715,7 @@ fn ethernet_device(
 }
 
 /// **`SET_ETHERNET_PACKET_FILTER`, on the communications interface `interface`** (ECM 1.2
-/// section 6.2.3): `filter` is a bitmap of the [`PACKET_FILTER_`](PACKET_FILTER_PROMISCUOUS)
+/// section 6.2.3): `filter` is a bitmap of the [`PACKET_TYPE_`](PACKET_TYPE_PROMISCUOUS)
 /// bits, and the device accepts exactly the frames those bits name.
 ///
 /// # Examples
@@ -724,11 +723,11 @@ fn ethernet_device(
 /// A host that wants every frame sets the promiscuous bit:
 /// ```
 /// use universal_serial_bus_host::ethernet_device::{
-///     PACKET_FILTER_PROMISCUOUS, set_ethernet_packet_filter,
+///     PACKET_TYPE_PROMISCUOUS, set_ethernet_packet_filter,
 /// };
 ///
 /// assert_eq!(
-///     set_ethernet_packet_filter(0, PACKET_FILTER_PROMISCUOUS).to_le_bytes(),
+///     set_ethernet_packet_filter(0, PACKET_TYPE_PROMISCUOUS).to_le_bytes(),
 ///     [0x21, 0x43, 1, 0, 0, 0, 0, 0]
 /// );
 /// ```

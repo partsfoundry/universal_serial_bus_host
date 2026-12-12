@@ -8,7 +8,7 @@ Expected to fail: the harness's `"the out layout"` assertion.
 diff --git a/src/ethernet_device.rs b/src/ethernet_device.rs
 --- a/src/ethernet_device.rs
 +++ b/src/ethernet_device.rs
-@@ -889,7 +889,7 @@
+@@ -888,7 +888,7 @@
              in_maximum_block_size_bytes: long(4),
              in_layout: [word(8), word(10), word(12)],
              out_maximum_block_size_bytes: long(16),
