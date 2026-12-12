@@ -19,6 +19,11 @@ extend-ignore-re = ["(?m)^index [0-9a-f]+\\.\\.[0-9a-f]+( [0-7]+)?$"]
 # table's source. Its suffix reads as a misspelling of `AND`, and the name cannot change.
 [default.extend-identifiers]
 KEY_102ND = "KEY_102ND"
+# Field names of the USB Audio Device Class specifications, quoted as those documents spell them.
+# The `ba` prefix means "array of bytes", not a misspelling.
+baInterfaceNr = "baInterfaceNr"
+baSourceID = "baSourceID"
+baCSourceID = "baCSourceID"
 
 [files]
 # Generated and captured files are not prose anybody wrote.
