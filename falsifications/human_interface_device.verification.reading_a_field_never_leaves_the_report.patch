@@ -12,7 +12,7 @@ index 623c614..44082e7 100644
 +++ b/src/human_interface_device/report_values.rs
 @@ -103,7 +103,7 @@ impl<'a> ReportFieldPosition<'a> {
              u64::from(self.field.report_size_bits) * u64::from(self.field.report_count);
-         let needed_bits = self.bit_offset.saturating_add(field_bits);
+         let needed_bits = self.offset_bits.saturating_add(field_bits);
          let payload_bits = (payload.len() as u64).saturating_mul(8);
 -        if needed_bits > payload_bits {
 +        if needed_bits > payload_bits.saturating_add(8) {

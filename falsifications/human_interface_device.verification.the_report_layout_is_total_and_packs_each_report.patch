@@ -17,4 +17,4 @@ index 623c614..1f17e82 100644
 +                    if field.report_id != self.report_id {
                          continue;
                      }
-                     let bit_offset = self.bit_offset;
+                     let offset_bits = self.offset_bits;

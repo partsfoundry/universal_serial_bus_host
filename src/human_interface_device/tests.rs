@@ -805,9 +805,9 @@ fn the_mouse_report_layout_packs_buttons_padding_and_motion() {
         .collect::<Result<Vec<_>, _>>()
         .unwrap();
     assert_eq!(positions.len(), 3);
-    assert_eq!(positions[0].bit_offset(), 0); // five buttons
-    assert_eq!(positions[1].bit_offset(), 5); // three bits of padding
-    assert_eq!(positions[2].bit_offset(), 8); // X, Y and the wheel
+    assert_eq!(positions[0].offset_bits(), 0); // five buttons
+    assert_eq!(positions[1].offset_bits(), 5); // three bits of padding
+    assert_eq!(positions[2].offset_bits(), 8); // X, Y and the wheel
     assert_eq!(
         positions[2].field().logical_minimum(),
         fields(&MOUSE_REPORT_DESCRIPTOR)[2].logical_minimum()
@@ -830,7 +830,7 @@ fn each_report_id_has_a_layout_of_its_own_and_goes_on_from_where_it_stopped() {
     ];
     let offsets = |report_id| -> Vec<u64> {
         report_fields(&report_descriptor, FieldKind::Input, Some(report_id))
-            .map(|position| position.unwrap().bit_offset())
+            .map(|position| position.unwrap().offset_bits())
             .collect()
     };
     assert_eq!(offsets(1), [0, 16]);
@@ -844,7 +844,7 @@ fn each_report_id_has_a_layout_of_its_own_and_goes_on_from_where_it_stopped() {
     assert_eq!(
         first.values(&[1, 0x11]).unwrap_err(),
         ReportValueError::ReportTooShort {
-            received_bytes: 2,
+            received_length_bytes: 2,
             needed_bytes: 3,
         }
     );
@@ -869,7 +869,7 @@ fn each_report_id_has_a_layout_of_its_own_and_goes_on_from_where_it_stopped() {
     assert_eq!(
         last.values(&[1, 0x11, 0x22]).unwrap_err(),
         ReportValueError::ReportTooShort {
-            received_bytes: 3,
+            received_length_bytes: 3,
             needed_bytes: 4,
         }
     );
@@ -886,7 +886,7 @@ fn a_value_that_spans_one_byte_more_than_its_width_reads_whole() {
         .nth(1)
         .unwrap()
         .unwrap();
-    assert_eq!(byte.bit_offset(), 4);
+    assert_eq!(byte.offset_bits(), 4);
     assert_eq!(values(&byte, &[0xa0, 0x0b]), [0xba]);
 
     // A 32-bit value at a nonzero shift takes five bytes.
@@ -897,7 +897,7 @@ fn a_value_that_spans_one_byte_more_than_its_width_reads_whole() {
         .nth(1)
         .unwrap()
         .unwrap();
-    assert_eq!(wide.bit_offset(), 4);
+    assert_eq!(wide.offset_bits(), 4);
     assert_eq!(
         values(&wide, &[0x80, 0x67, 0x45, 0x23, 0x01]),
         [0x1234_5678]
@@ -960,7 +960,7 @@ fn a_zero_width_field_reads_zero_without_a_byte_and_each_kind_has_its_own_report
         .next()
         .unwrap()
         .unwrap();
-    assert_eq!(output.bit_offset(), 0);
+    assert_eq!(output.offset_bits(), 0);
     assert_eq!(values(&output, &[0x5a]), [0x5a]);
 
     // A numbered report of another ID is refused even when the field takes no bits.
@@ -1011,7 +1011,7 @@ fn the_report_value_refusals_print_one_line_naming_their_fact() {
     );
     assert_eq!(
         ReportValueError::ReportTooShort {
-            received_bytes: 2,
+            received_length_bytes: 2,
             needed_bytes: 4
         }
         .to_string(),

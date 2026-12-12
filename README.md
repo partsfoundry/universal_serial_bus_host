@@ -230,7 +230,7 @@ fn main() -> Result<(), Box<dyn core::error::Error>> {
     let report = [0x03, 0x34, 0x12, 0x78, 0x56, 0xff];
     let positions: Vec<_> = report_fields(&report_descriptor, FieldKind::Input, Some(3))
         .collect::<Result<_, _>>()?;
-    assert_eq!((positions[0].bit_offset(), positions[1].bit_offset()), (0, 32));
+    assert_eq!((positions[0].offset_bits(), positions[1].offset_bits()), (0, 32));
 
     let position: Vec<i64> = positions[0].values(&report)?.collect();
     assert_eq!(position, [0x1234, 0x5678]);

@@ -421,7 +421,7 @@ fn every_fixture_report_layout_packs_and_reads_a_report_of_its_shape() {
             let mut positions = Vec::new();
             for position in report_fields(&descriptor, kind, report_id) {
                 let position = position.expect("the descriptor parses");
-                assert_eq!(position.bit_offset(), next, "{}", directory.display());
+                assert_eq!(position.offset_bits(), next, "{}", directory.display());
                 assert_eq!(position.field().kind(), kind);
                 assert_eq!(position.field().report_id(), report_id);
                 next += u64::from(position.field().report_size_bits())
@@ -465,7 +465,7 @@ fn layout(
         .map(|position| {
             let position = position.expect("the descriptor parses");
             (
-                position.bit_offset(),
+                position.offset_bits(),
                 position.field().report_size_bits(),
                 position.field().report_count(),
             )

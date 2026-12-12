@@ -85,7 +85,7 @@ fuzz_target!(|data: &[u8]| {
                 found = true;
                 assert_eq!(position.field().kind(), kind);
                 assert_eq!(position.field().report_id(), report_id);
-                assert_eq!(position.bit_offset(), next);
+                assert_eq!(position.offset_bits(), next);
                 next = next.saturating_add(
                     u64::from(position.field().report_size_bits())
                         * u64::from(position.field().report_count()),

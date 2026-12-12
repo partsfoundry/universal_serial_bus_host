@@ -16,7 +16,7 @@ pub struct ReportFieldPosition<'a> {
     pub(super) field: ReportField<'a>,
     /// The first bit of the field's first value, from the first bit after the report ID byte when
     /// the report has one, else from the report's first bit.
-    pub(super) bit_offset: u64,
+    pub(super) offset_bits: u64,
 }
 
 impl<'a> ReportFieldPosition<'a> {
@@ -29,10 +29,10 @@ impl<'a> ReportFieldPosition<'a> {
     /// The first bit of the field's first value, from the first bit after the report ID byte when
     /// the report has one, else from the report's first bit. A field of `report_count` values of
     /// `report_size_bits` bits each takes the bits after it here one value at a time, so value
-    /// `i` starts at `bit_offset() + i * report_size_bits`.
+    /// `i` starts at `offset_bits() + i * report_size_bits`.
     #[must_use]
-    pub const fn bit_offset(&self) -> u64 {
-        self.bit_offset
+    pub const fn offset_bits(&self) -> u64 {
+        self.offset_bits
     }
 
     /// **Read the field's values from a report.** `report` is the report as the device sent it,
@@ -67,7 +67,7 @@ impl<'a> ReportFieldPosition<'a> {
     ///     .filter_map(Result::ok)
     ///     .nth(2)
     ///     .expect("the third input field");
-    /// assert_eq!(motion.bit_offset(), 8);
+    /// assert_eq!(motion.offset_bits(), 8);
     /// let motion_values = motion.values(&[0x00, 0x05, 0xfd, 0x00])?;
     /// assert_eq!(motion_values.len(), 3);
     /// let values: Vec<i64> = motion_values.take(3).collect();
@@ -101,7 +101,7 @@ impl<'a> ReportFieldPosition<'a> {
         }
         let field_bits =
             u64::from(self.field.report_size_bits) * u64::from(self.field.report_count);
-        let needed_bits = self.bit_offset.saturating_add(field_bits);
+        let needed_bits = self.offset_bits.saturating_add(field_bits);
         let payload_bits = (payload.len() as u64).saturating_mul(8);
         if needed_bits > payload_bits {
             let needed_payload_bytes = needed_bits.saturating_add(7) / 8;
@@ -110,13 +110,13 @@ impl<'a> ReportFieldPosition<'a> {
                 usize::try_from(needed_payload_bytes.saturating_add(report_id_bytes))
                     .unwrap_or(usize::MAX);
             return Err(ReportValueError::ReportTooShort {
-                received_bytes: report.len(),
+                received_length_bytes: report.len(),
                 needed_bytes,
             });
         }
         Ok(ReportValues {
             payload,
-            bit_offset: self.bit_offset,
+            offset_bits: self.offset_bits,
             report_size_bits: self.field.report_size_bits,
             report_count: self.field.report_count,
             next: 0,
@@ -132,7 +132,7 @@ pub struct ReportValues<'a> {
     /// The report's bytes after its ID, which the layout was checked against.
     payload: &'a [u8],
     /// The first bit of the first value.
-    bit_offset: u64,
+    offset_bits: u64,
     /// How many bits one value takes.
     report_size_bits: u32,
     /// How many values there are.
@@ -150,11 +150,12 @@ impl Iterator for ReportValues<'_> {
         if self.next == self.report_count {
             return None;
         }
-        let bit_offset = self.bit_offset + u64::from(self.next) * u64::from(self.report_size_bits);
+        let offset_bits =
+            self.offset_bits + u64::from(self.next) * u64::from(self.report_size_bits);
         self.next += 1;
         Some(read_value(
             self.payload,
-            bit_offset,
+            offset_bits,
             self.report_size_bits,
             self.signed,
         ))
@@ -175,15 +176,15 @@ impl core::iter::FusedIterator for ReportValues<'_> {}
 /// (`sys/dev/hid/hid.c` at `openbsd/src@67bfa48e18f3f4f81c6fac4fde6b56b5a5ffc2c1`).
 pub const MAXIMUM_VALUE_BITS: u32 = 32;
 
-/// The value at `bit_offset` of `payload`, `size` bits wide, signed or unsigned. The caller has
+/// The value at `offset_bits` of `payload`, `size` bits wide, signed or unsigned. The caller has
 /// checked that the bytes it reads are in the payload and that `size` is at most
 /// [`MAXIMUM_VALUE_BITS`], so every index here is in bounds.
-fn read_value(payload: &[u8], bit_offset: u64, size: u32, signed: bool) -> i64 {
+fn read_value(payload: &[u8], offset_bits: u64, size: u32, signed: bool) -> i64 {
     if size == 0 {
         return 0;
     }
-    let first_byte = (bit_offset / 8) as usize;
-    let shift = (bit_offset % 8) as u32;
+    let first_byte = (offset_bits / 8) as usize;
+    let shift = (offset_bits % 8) as u32;
     // At most five bytes: seven bits of shift plus the widest value plus seven to round up.
     let bytes = (shift + size).div_ceil(8) as usize;
     let mut packed = 0_u64;
@@ -206,7 +207,7 @@ pub struct ReportFields<'a> {
     pub(super) items: MainItems<'a>,
     pub(super) kind: FieldKind,
     pub(super) report_id: Option<u8>,
-    pub(super) bit_offset: u64,
+    pub(super) offset_bits: u64,
     pub(super) finished: bool,
 }
 
@@ -238,11 +239,11 @@ pub struct ReportFields<'a> {
 ///     0x85, 0x01, 0x75, 0x08, 0x95, 0x01, 0x81, 0x02, // report 1: one more byte
 /// ];
 /// let offsets: Vec<u64> = report_fields(&report_descriptor, FieldKind::Input, Some(1))
-///     .map(|position| position.unwrap().bit_offset())
+///     .map(|position| position.unwrap().offset_bits())
 ///     .collect();
 /// assert_eq!(offsets, [0, 16]);
 /// let second: Vec<u64> = report_fields(&report_descriptor, FieldKind::Input, Some(2))
-///     .map(|position| position.unwrap().bit_offset())
+///     .map(|position| position.unwrap().offset_bits())
 ///     .collect();
 /// assert_eq!(second, [0]);
 /// ```
@@ -255,7 +256,7 @@ pub fn report_fields(
         items: main_items(report_descriptor),
         kind,
         report_id,
-        bit_offset: 0,
+        offset_bits: 0,
         finished: false,
     }
 }
@@ -281,11 +282,11 @@ impl<'a> Iterator for ReportFields<'a> {
                     if field.kind != self.kind || field.report_id != self.report_id {
                         continue;
                     }
-                    let bit_offset = self.bit_offset;
+                    let offset_bits = self.offset_bits;
                     let field_bits =
                         u64::from(field.report_size_bits) * u64::from(field.report_count);
-                    self.bit_offset = self.bit_offset.saturating_add(field_bits);
-                    return Some(Ok(ReportFieldPosition { field, bit_offset }));
+                    self.offset_bits = self.offset_bits.saturating_add(field_bits);
+                    return Some(Ok(ReportFieldPosition { field, offset_bits }));
                 }
                 Some(Ok(_)) => {}
             }
@@ -316,7 +317,7 @@ pub enum ReportValueError {
     #[non_exhaustive]
     ReportTooShort {
         /// How many bytes the buffer holds.
-        received_bytes: usize,
+        received_length_bytes: usize,
         /// How many bytes the field's last bit needs, its report ID byte included.
         needed_bytes: usize,
     },
@@ -340,11 +341,11 @@ impl core::fmt::Display for ReportValueError {
                 None => write!(f, "the report holds no report id byte, not {expected}"),
             },
             Self::ReportTooShort {
-                received_bytes,
+                received_length_bytes,
                 needed_bytes,
             } => write!(
                 f,
-                "the report holds {received_bytes} bytes, and the field needs {needed_bytes}"
+                "the report holds {received_length_bytes} bytes, and the field needs {needed_bytes}"
             ),
             Self::ValueTooWide { report_size_bits } => write!(
                 f,

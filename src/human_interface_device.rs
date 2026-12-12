@@ -1815,15 +1815,15 @@ mod verification {
             items: main_items(&descriptor),
             kind,
             report_id,
-            bit_offset: u64::from(kani::any::<u8>()),
+            offset_bits: u64::from(kani::any::<u8>()),
             finished: false,
         };
         fields.items.globals.report_id = report_id;
         fields.items.globals.report_size_bits = u32::from(kani::any::<u8>());
         fields.items.globals.report_count = u32::from(kani::any::<u8>());
-        let before = fields.bit_offset;
+        let before = fields.offset_bits;
         let read = fields.next();
-        let after = fields.bit_offset;
+        let after = fields.offset_bits;
         match read {
             Some(Ok(position)) => {
                 assert!(
@@ -1835,7 +1835,7 @@ mod verification {
                     "a field of the chosen report"
                 );
                 assert!(
-                    position.bit_offset() == before,
+                    position.offset_bits() == before,
                     "the field starts at the step's offset"
                 );
                 assert!(
@@ -1866,8 +1866,8 @@ mod verification {
         kani::assume(report_size_bits <= MAXIMUM_VALUE_BITS);
         let report_count: u32 = kani::any();
         kani::assume(report_count <= 2);
-        let bit_offset: u64 = kani::any();
-        kani::assume(bit_offset <= 32);
+        let offset_bits: u64 = kani::any();
+        kani::assume(offset_bits <= 32);
         let signed: bool = kani::any();
         let field = ReportField {
             kind: FieldKind::Input,
@@ -1885,10 +1885,10 @@ mod verification {
             usage_page: 0,
             usage_count: 0,
         };
-        let position = ReportFieldPosition { field, bit_offset };
+        let position = ReportFieldPosition { field, offset_bits };
         if let Ok(values) = position.values(&bytes[..len]) {
             let payload_bits = (len as u64) * 8;
-            let needed = bit_offset
+            let needed = offset_bits
                 .checked_add(u64::from(report_size_bits) * u64::from(report_count))
                 .expect("the read checked the addition");
             assert!(needed <= payload_bits, "every bit is in the report");
