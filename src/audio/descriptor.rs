@@ -1086,7 +1086,7 @@ impl<'a> AudioFormat<'a> {
     ///
     /// [`DescriptorError::Truncated`] when `bytes` is shorter than the format or its rates, and
     /// [`DescriptorError::NotThatDescriptor`] for another descriptor type or subtype, a
-    /// `bLength` below the layout, a version 1.0 format other than Type I, or a continuous range whose
+    /// `bLength` below the layout, a format other than Type I, whose layout differs, or a continuous range whose
     /// minimum is above its maximum.
     ///
     /// # Examples
@@ -1149,6 +1149,9 @@ impl<'a> AudioFormat<'a> {
                     FORMAT_TYPE,
                     6,
                 )?;
+                if descriptor[3] != FORMAT_TYPE_I {
+                    return Err(DescriptorError::NotThatDescriptor);
+                }
                 Ok(Self {
                     format_type: descriptor[3],
                     channels: None,

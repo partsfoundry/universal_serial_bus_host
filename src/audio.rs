@@ -717,6 +717,12 @@ fn read_stream<'a>(
             AS_GENERAL => {
                 stream.general = Some(StreamingGeneral::parse(bytes, version)?);
             }
+            // A format other than Type I (PCM) is skipped, not refused, as OpenBSD's
+            // uaudio_process_as_format skips it: one compressed alternate setting must not hide
+            // the function's PCM ones.
+            FORMAT_TYPE if bytes.get(3).is_some_and(|&kind| kind != FORMAT_TYPE_I) => {
+                stream.other_format = true;
+            }
             FORMAT_TYPE => {
                 stream.formats.store(AudioFormat::parse(bytes, version)?)?;
             }
@@ -928,6 +934,8 @@ struct StreamingBuilder<'a> {
     general: Option<StreamingGeneral>,
     formats: Slots<AudioFormat<'a>, MAXIMUM_FORMATS>,
     endpoints: Slots<IsochronousEndpoint, MAXIMUM_ENDPOINTS>,
+    /// Whether the alternate setting carried a format other than Type I.
+    other_format: bool,
 }
 
 impl<'a> StreamingBuilder<'a> {
@@ -938,11 +946,15 @@ impl<'a> StreamingBuilder<'a> {
             general: None,
             formats: Slots::new(),
             endpoints: Slots::new(),
+            other_format: false,
         }
     }
 
+    /// The alternate setting, unless it has no isochronous endpoint or offers only formats other
+    /// than Type I.
     fn finish(self) -> Option<StreamingAlternate<'a>> {
-        if self.endpoints.values.iter().all(Option::is_none) {
+        let no_type_one = self.formats.values.iter().all(Option::is_none);
+        if self.endpoints.values.iter().all(Option::is_none) || (self.other_format && no_type_one) {
             return None;
         }
         Some(StreamingAlternate {

@@ -261,8 +261,8 @@ fn the_streaming_general_reader_is_total() {
 }
 
 /// Falsification: replayable `falsifications/audio.verification.the_audio_format_reader_is_total.patch`
-/// **The format reader never panics, and accepts only a whole format**: a Type I version 1.0 format
-/// with a rate list that fits, or a six-byte version 2.0 format, with the sample fields where the
+/// **The format reader never panics, and accepts only a whole Type I format**: in version 1.0 with
+/// a rate list that fits, and in version 2.0 of six bytes, with the sample fields where the
 /// descriptor puts them.
 #[kani::proof]
 #[kani::unwind(12)]
@@ -276,8 +276,8 @@ fn the_audio_format_reader_is_total() {
                 bytes[1] == 0x24 && bytes[2] == 2,
                 "a format type descriptor"
             );
+            assert!(bytes[3] == 1, "Type I in both versions");
             if version == AudioVersion::One {
-                assert!(bytes[3] == 1, "Type I");
                 assert!(format.channels() == Some(bytes[4]), "its channels");
                 assert!(format.subslot_size() == bytes[5], "its subframe size");
                 assert!(format.bit_resolution() == bytes[6], "its resolution");

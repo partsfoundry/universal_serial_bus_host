@@ -613,3 +613,29 @@ fn the_synchronization_type_tells_data_from_feedback() {
     );
     assert_eq!(lone.feedback_endpoint(), None);
 }
+
+/// **An alternate setting whose format is not Type I is left out, and the rest of the function is
+/// still found**, as OpenBSD's `uaudio` skips it. A compressed or Type II setting must not make the
+/// function's PCM settings unreachable.
+#[test]
+fn a_format_other_than_type_one_skips_only_its_alternate_setting() {
+    let mut configuration = UAC1_MICROPHONE;
+    let format = configuration
+        .windows(4)
+        .position(|window| window == [11, 0x24, FORMAT_TYPE, FORMAT_TYPE_I])
+        .expect("the first format type descriptor");
+    configuration[format + 3] = 2;
+    let function = find_audio_function(&configuration).expect("the function is still found");
+    assert_eq!(
+        function
+            .streams()
+            .map(|stream| (stream.interface(), stream.alternate_setting()))
+            .collect::<Vec<_>>(),
+        [(1, 2), (2, 1), (2, 2)]
+    );
+    // The version 2.0 parser refuses a Type II format, whose fields are not where Type I has them.
+    assert_eq!(
+        AudioFormat::parse(&[6, 0x24, FORMAT_TYPE, 2, 2, 16], AudioVersion::Two),
+        Err(DescriptorError::NotThatDescriptor)
+    );
+}
