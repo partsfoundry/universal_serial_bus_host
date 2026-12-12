@@ -4,10 +4,12 @@ The defect: the reader steps from one value to the next by whole bytes, `report_
 rounded up to a multiple of 8, so every value after the first of a field whose size is not a
 multiple of 8 is read from the wrong place.
 
-Expected to fail: the harness's `"the value read bit by bit at its own place"` assertion, at an
-index of 1 or more and a size that is not a multiple of 8, such as the second of two 5-bit values,
-as the one failed check. Kani 0.68.0 describes it with its placeholder for a message it cannot
-format, at the line of that assertion.
+Expected to fail: two checks. The harness's `"the value read bit by bit at its own place"`
+assertion fails at an index of 1 or more and a size that is not a multiple of 8, such as the
+second of two 5-bit values; Kani 0.68.0 describes it with its placeholder for a message it cannot
+format, at the line of that assertion. And the payload index in `read_value` fails its bounds
+check ("index out of bounds"), since a field that fills the nine bytes puts its later values past
+their end once each step is rounded up.
 
 diff --git a/src/human_interface_device/report_values.rs b/src/human_interface_device/report_values.rs
 index c676d59..4719835 100644

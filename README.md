@@ -241,13 +241,13 @@ fn main() -> Result<(), Box<dyn core::error::Error>> {
 
 ## What is proven
 
-Forty-one [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
+Forty-two [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
 input up to its bound. Twenty are in `src/verification.rs`: nine about chapter 9, five about the
 boot keyboard and six about the hub. Two more about chapter 9, the device states, are in
 `src/device_state.rs`, and every other module has its harnesses in a `verification` module of its
 own. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the eleven about
 chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/class-module-proofs.md) the other
-thirty.
+thirty-one.
 
 What lies outside the proofs is in [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md#what-lies-outside-the-proofs).
 
@@ -285,10 +285,10 @@ cargo kani --harness verification::the_header_parsers_are_total --exact   # one 
 patch -p1 --no-backup-if-mismatch < falsifications/verification.the_header_parsers_are_total.patch
 cargo kani --harness verification::the_header_parsers_are_total --exact   # now fails
 git checkout -- src
-cargo kani                                                                # all forty-one
+cargo kani                                                                # all forty-two
 ```
 
-All forty-one take about 40 to 45 minutes on one core of a Linux `x86_64` host and peak near 4
+All forty-two take about 40 to 45 minutes on one core of a Linux `x86_64` host and peak near 4
 gigabytes of memory, so cap them, as in `systemd-run --user --scope -p MemoryMax=8G cargo kani`.
 [docs/running-the-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/running-the-proofs.md) says how to read the warnings
 of a passing run.

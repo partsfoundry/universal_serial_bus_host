@@ -392,7 +392,8 @@ mod verification {
     /// report data, after a report ID byte or with none, and any one-value field of 0 to 32 bits
     /// starting at any bit of the first two bytes, signed or not, the value equals the bit-by-bit
     /// model's. The value starts at every shift 0 to 7 within its byte, so each width is read
-    /// across every byte boundary it can cross. The values after a field's first are outside it.
+    /// across every byte boundary it can cross. The values after a field's first are the next
+    /// harness's.
     #[kani::proof]
     #[kani::unwind(9)]
     fn each_value_is_the_value_read_bit_by_bit() {
