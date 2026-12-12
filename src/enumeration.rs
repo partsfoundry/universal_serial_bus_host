@@ -26,11 +26,8 @@
 //! match), and selects the configuration with [`SetupPacket::set_configuration`].
 //!
 //! The plan reads one configuration, index 0 unless [`Enumeration::with_configuration`] chooses
-//! another. A device that offers several has each further configuration read by
-//! [`EnumeratedDevice::read_configuration`], a short plan of two transfers at the address the
-//! device already has, and the caller chooses the one it configures the device with. A second
-//! plan from [`Enumeration::new`] would not do: it begins at address 0, where an addressed
-//! device no longer answers.
+//! another. [`EnumeratedDevice::read_configuration`] reads each further one at the device's
+//! address, and the caller chooses the one it configures the device with.
 //!
 //! # A device behind a hub
 //!
@@ -326,15 +323,10 @@ impl EnumeratedDevice {
     }
 
     /// **A plan that reads configuration `configuration_index` of this device**, at the address
-    /// it already has: the configuration's nine-byte header, then the whole configuration at its
-    /// length, with the same checks as the first plan. It reads no device descriptor and no
-    /// strings, and assigns no address, so it costs two transfers. Its [`EnumeratedDevice`]
-    /// carries the same address, device descriptor and packet size, the new index and header,
-    /// and no language.
-    ///
-    /// This is how a host reads every configuration a device counts: index 0 (or the first
-    /// plan's choice) from the first plan, then each other index from here. `FreeBSD`'s
-    /// `usb_alloc_device` reads further configurations the same way, at the assigned address.
+    /// it already has: the header, then the whole configuration, with the first plan's checks. It
+    /// reads no device descriptor and no strings and assigns no address. Its [`EnumeratedDevice`]
+    /// keeps this one's address, descriptor and packet size, with no language. This is how a host
+    /// reads every configuration a device counts, as `FreeBSD`'s `usb_alloc_device` does.
     ///
     /// # Errors
     ///
@@ -351,14 +343,12 @@ impl EnumeratedDevice {
     /// };
     /// # const DEVICE: [u8; 18] = [18, 1, 0, 2, 0, 0, 0, 64, 0x25, 0x05, 0xa2, 0xa4, 0, 0, 0, 0, 0, 2];
     /// # const CONFIGURATION: [u8; 9] = [9, 2, 9, 0, 0, 1, 0, 0x80, 50];
-    /// # fn reply(value: u16, length: u16) -> &'static [u8] {
-    /// #     let all: &[u8] = match value >> 8 { 1 => &DEVICE, 2 => &CONFIGURATION, _ => &[] };
-    /// #     &all[..all.len().min(usize::from(length))]
-    /// # }
     /// # fn run(mut enumeration: Enumeration) -> universal_serial_bus_host::enumeration::EnumeratedDevice {
     /// #     loop {
     /// #         let packet = enumeration.transfer().setup_packet;
-    /// #         match enumeration.advance(reply(packet.value, packet.length)).unwrap() {
+    /// #         let all: &[u8] = if packet.value >> 8 == 1 { &DEVICE } else { &CONFIGURATION };
+    /// #         let reply = &all[..all.len().min(usize::from(packet.length))];
+    /// #         match enumeration.advance(reply).unwrap() {
     /// #             EnumerationProgress::Continue(next) => enumeration = next,
     /// #             EnumerationProgress::Enumerated(device) => return device,
     /// #         }
@@ -1382,55 +1372,6 @@ mod tests {
                 },
             })
         );
-    }
-
-    /// **A further configuration is read at the address the device already has.** The device
-    /// the first plan ends in builds a plan for each other index it counts; that plan sends two
-    /// transfers, both to the assigned address, never to address 0 and never `SET_ADDRESS`, and
-    /// ends in a device that keeps the first one's address, descriptor and packet size. An index
-    /// the device does not count gets no plan.
-    #[test]
-    fn an_enumerated_device_reads_a_further_configuration_at_its_address() {
-        let mut two = QEMU_KEYBOARD_DEVICE;
-        two[17] = 2;
-        let device = Device {
-            device: &two,
-            ..qemu_keyboard()
-        };
-        let (first, _) = run(plan(Speed::Full), &device, &mut Vec::new()).unwrap();
-        let further = first.read_configuration(1).expect("the device counts two");
-        assert_eq!(further.step(), EnumerationStep::ReadConfigurationHeader);
-        let mut transfers = Vec::new();
-        let (second, configuration) = run(further, &device, &mut transfers).unwrap();
-        assert_eq!(transfers.len(), 2);
-        for transfer in &transfers {
-            assert_eq!(transfer.bus_address, 5);
-            assert_eq!(transfer.maximum_packet_size_bytes, 8);
-            assert_ne!(transfer.setup_packet.request, SET_BUS_ADDRESS);
-            assert_eq!(
-                transfer.setup_packet.value,
-                u16::from(CONFIGURATION) << 8 | 1
-            );
-        }
-        assert_eq!(configuration, &QEMU_KEYBOARD_CONFIGURATION[..]);
-        assert_eq!(second.configuration_index(), 1);
-        assert_eq!(
-            (
-                second.bus_address(),
-                second.device_descriptor(),
-                second.control_maximum_packet_size_bytes()
-            ),
-            (
-                first.bus_address(),
-                first.device_descriptor(),
-                first.control_maximum_packet_size_bytes()
-            )
-        );
-        assert_eq!(second.language(), None);
-        // Index 0 may be read again; an index past the count has no plan.
-        assert!(first.read_configuration(0).is_some());
-        assert_eq!(first.read_configuration(2), None);
-        assert_eq!(first.read_configuration(u8::MAX), None);
     }
 
     /// A header whose `wTotalLength` is shorter than its own length is malformed at offset 0; one

@@ -519,7 +519,7 @@ fn an_interface_association_groups_the_interfaces_it_covers() {
 
 /// **The BOS a real `SuperSpeed` device sent reads as its capability descriptors.** QEMU's
 /// `usb-storage` device reports a USB 2.0 extension that supports link power management (QEMU
-/// sets bit 1, "LPM") and a `SuperSpeed` capability: full, high and `SuperSpeed` supported, all
+/// sets bit 1) and a `SuperSpeed` capability: full, high and `SuperSpeed` supported, all
 /// functions available from full speed (`bFunctionalitySupport` 1), and a 32-microsecond U2 exit
 /// latency.
 #[test]
@@ -630,6 +630,16 @@ fn every_configuration_the_device_counts_is_read_at_its_index() {
     }
     assert_eq!(values, [2, 1]);
     assert_eq!(first.read_configuration(2), None);
+    assert_eq!(first.read_configuration(u8::MAX), None);
+    let second = run(first.read_configuration(1).unwrap(), true);
+    assert_eq!(
+        (
+            second.bus_address(),
+            second.device_descriptor(),
+            second.language()
+        ),
+        (first.bus_address(), first.device_descriptor(), None)
+    );
     let refusal = {
         let enumeration =
             Enumeration::new(Speed::Full, BusAddress::new(7).unwrap()).with_configuration(2);
