@@ -985,9 +985,10 @@ mod verification {
         }
     }
 
-    /// **What [`clear_of_pointers`] is proved to answer, and nothing more**, for the reader's proof:
-    /// a refusal for a datagram that shares a byte with the first pointer of the chain, and either
-    /// answer for any other datagram. Every answer the real walk gives is one of these, by
+    /// **What [`clear_of_pointers`] is proved to answer, and nothing more**, for the reader's and
+    /// the builder's proofs: a refusal for a datagram that shares a byte with the first pointer of
+    /// the chain, acceptance of any other datagram when that pointer is the only one, and either
+    /// answer when the chain goes on. Every answer the real walk gives is one of these, by
     /// [`a_datagram_is_clear_of_every_pointer_in_the_chain`], so the reader's proof holds of the
     /// real walk without unwinding it once per entry. Kani's function contracts
     /// (`kani::requires`, `kani::ensures`, `stub_verified`) would state this link in the code; the
@@ -1003,7 +1004,8 @@ mod verification {
         let first_end =
             first + usize::from(u16::from_le_bytes([block[first + 4], block[first + 5]]));
         let overlaps_first = usize::from(index) < first_end && first < end;
-        if !overlaps_first && kani::any() {
+        let only = block[first + 6] == 0 && block[first + 7] == 0;
+        if !overlaps_first && (only || kani::any()) {
             Ok(())
         } else {
             Err(Ntb16Error::DatagramOverlapsPointer {
@@ -1016,7 +1018,7 @@ mod verification {
     /// Falsification: replayable `falsifications/ethernet_device.ntb16.verification.a_datagram_is_clear_of_every_pointer_in_the_chain.patch`
     /// **The overlap check accepts a datagram exactly when it shares no byte with any datagram
     /// pointer in the chain, and never panics**: for every 48-byte block whose chain from `first`
-    /// the reader's first walk accepts (one pointer, or two, the most 48 bytes hold), and every
+    /// the reader accepts (one pointer, or two, the most 48 bytes hold), and every
     /// datagram after the transfer header and inside the block.
     #[kani::proof]
     #[kani::unwind(4)]
@@ -1027,7 +1029,7 @@ mod verification {
         let first: usize = kani::any();
         kani::assume(first <= length);
         kani::assume(first >= NTB16_HEADER_BYTES && first + NDP16_HEADER_BYTES <= length);
-        // The chain as the reader's first walk leaves it: each pointer named and inside `length`,
+        // The chain as the reader accepts it: each pointer named and inside `length`,
         // each next one past the end of the last.
         let mut chain = [(0usize, 0usize); 2];
         let mut links = 0;
@@ -1070,9 +1072,11 @@ mod verification {
     /// **The layout refuses what NCM 1.0 does not allow, the builder never panics, and every block
     /// it builds parses back with the same sequence number and the frame it was given, where the
     /// layout asks**: for every divisor, remainder and pointer alignment, and for every sequence
-    /// number and layout up to 16, a four-byte frame laid out in a 64-byte buffer.
+    /// number and layout up to 16, a four-byte frame laid out in a 64-byte buffer. The overlap
+    /// walk is replaced by [`clear_of_pointers_as_proved`], as in the reader's proof.
     #[kani::proof]
     #[kani::unwind(6)]
+    #[kani::stub(clear_of_pointers, clear_of_pointers_as_proved)]
     fn the_ntb16_builder_lays_out_a_block_the_reader_accepts() {
         let (divisor, remainder, pointer_alignment): (u16, u16, u16) =
             (kani::any(), kani::any(), kani::any());

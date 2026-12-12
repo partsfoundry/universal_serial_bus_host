@@ -158,7 +158,7 @@ Four are about a 16-bit transfer block, in `src/ethernet_device/ntb16.rs`:
   the block's own length. The walk that keeps a datagram clear of every pointer in the chain is
   stubbed here with what the next harness proves of it, so this proof does not unwind it.
 - `a_datagram_is_clear_of_every_pointer_in_the_chain`: for every 48-byte block whose chain of one
-  or two datagram pointers the reader's first walk accepts, and every datagram after the transfer
+  or two datagram pointers the reader accepts, and every datagram after the transfer
   header and inside the block, `clear_of_pointers` never panics and accepts the datagram exactly
   when it shares no byte with any pointer in the chain.
 - `the_ntb16_builder_lays_out_a_block_the_reader_accepts`: `BlockLayout::new` accepts exactly the
