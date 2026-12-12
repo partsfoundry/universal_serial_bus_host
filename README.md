@@ -23,12 +23,10 @@ USB 2.0 specification, which every device speaks:
 
 - `descriptor` parses the device descriptor, configuration header, interface, endpoint, interface
   association and `SuperSpeed` endpoint companion descriptors. `Descriptors` walks a configuration
-  one descriptor at a time; `ConfigurationWalk` walks typed ones, pairs each endpoint with its
-  interface and each companion with its endpoint, and `interfaces_in_association` groups an
-  association's interfaces. `BosDescriptor` and `DeviceCapabilities` read a binary object store,
-  with typed USB 2.0 and `SuperSpeed` readers.
-  `control_packet_size_code` reads `bMaxPacketSize0` from the first eight bytes;
-  `StringDescriptor` reads a string descriptor as UTF-16 code units.
+  one descriptor at a time; `ConfigurationWalk` walks typed ones, pairing each endpoint with its
+  interface and each companion with its endpoint. `interfaces_in_association` groups an
+  association's interfaces. `BosDescriptor` reads a binary object store. `control_packet_size_code`
+  reads `bMaxPacketSize0`; `StringDescriptor` reads a string descriptor as UTF-16 code units.
 - `request` builds most of chapter 9's setup packets and reads `GET_STATUS` replies
   (`DeviceStatus`, `EndpointStatus`). A class builds its own from a typed `bmRequestType`, and each
   packet turns into its eight wire bytes and back.
@@ -45,8 +43,7 @@ USB 2.0 specification, which every device speaks:
   asked the language list and three strings; the device it ends in reads any other configuration
   (`read_configuration`). `Enumeration` builds each control transfer (`transfer`), checks each
   reply (`advance`), and ends in an `EnumeratedDevice` or an `EnumerationError` naming the failed
-  step. It
-  performs no transfer and keeps no time; the host controller driver does both. An
+  step. It performs no transfer and keeps no time; the host controller driver does both. An
   `EnumeratedDevice` keeps no configuration bytes and no strings, so the caller keeps each reply.
   `Speed::Super` is a device speed enumeration handles, with a 512-byte control packet.
 
@@ -329,9 +326,8 @@ of a passing run.
 
 Three cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
 bound. `universal_serial_bus_host_configuration` feeds arbitrary bytes to the descriptor parsers,
-the configuration walk, the binary object store (BOS) parser and its capability walk, and every
-class match. It feeds
-the hub descriptor and status parsers and the status change bitmap reader.
+the configuration walk, the binary object store (BOS) parser and its capability walk, every class
+match, the hub descriptor and status parsers and the status change bitmap reader.
 `universal_serial_bus_host_boot_report_changes` feeds two arbitrary reports to the report parser
 and `changes`, and `universal_serial_bus_host_report_descriptor` feeds an arbitrary report
 descriptor to the item reader and the main item parser. They need cargo-fuzz and a nightly
@@ -461,9 +457,8 @@ common USB 2.0 core, and it needs `alloc`. It can also drive a device from user 
 This crate is for someone who writes their own controller driver and wants only the chapter 9
 layer: `no_std`, no allocation, no `unsafe`, no input or output of its own, and proofs. It does
 less than either. Its limits are USB 2.0 hubs only, so a USB 3 device enumerates but a USB 3
-hub is refused. It reads one configuration per run and decodes no strings during enumeration.
-It extracts no values from a report, and no class module uses an interface association, a
-companion or the Binary Object Store (BOS) yet. BUGS has the rest, and
+hub is refused. It decodes no strings during enumeration, and no class module uses an interface
+association, a companion or the Binary Object Store (BOS) yet. BUGS has the rest, and
 [docs/compared-crates.toml](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/compared-crates.toml) dates each version read.
 
 ## Minimum Rust version
