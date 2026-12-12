@@ -3,6 +3,13 @@
 Dates are UTC. One line per release, what changed and why, so a reader of the diff has the
 sentence beside it.
 
+## Unreleased
+
+- `mass_storage` exposes `FIRST_CLASS_REQUEST_DELAY`, one second, and its documentation and the
+  README show where a host waits it out after `SET_CONFIGURATION` before the first class request.
+  One Ultra flash drive never answered a request sent straight after configuration, and answered
+  Linux's a second later.
+
 ## 0.1.0 (2026-12-10)
 
 - First release. The host side of Universal Serial Bus (USB) chapter 9 as pure computation, with

@@ -27,6 +27,18 @@
 //!
 //! The command set (the SCSI commands, sense data and block addresses) and the transfers
 //! themselves are the caller's.
+//!
+//! # Waiting after configuration
+//!
+//! A host configures the device and then sends the first class request. Some devices need a
+//! moment: one Ultra flash drive (`0781:556c`) never answered a Get Max LUN sent straight after
+//! `SET_CONFIGURATION` in five boots, and answered Linux's request 1.027 seconds after
+//! configuration in 119 microseconds. Linux waits one second, its `usb_storage` driver's
+//! `delay_use`, before the first class request. This crate keeps no time, so the caller waits
+//! [`FIRST_CLASS_REQUEST_DELAY`] after the status stage of `SET_CONFIGURATION` before
+//! [`get_maximum_logical_unit`] or [`bulk_only_mass_storage_reset`].
+
+use core::time::Duration;
 
 use crate::descriptor::{
     ConfigurationWalk, DescriptorError, InterfaceDescriptor, TransferType, WalkedDescriptor,
@@ -55,6 +67,16 @@ pub const GET_MAXIMUM_LOGICAL_UNIT: u8 = 0xfe;
 /// The highest logical unit number the transport can address (Bulk-Only Transport 1.0 section
 /// 3.2): four bits of `bCBWLUN`.
 pub const MAXIMUM_LOGICAL_UNIT: u8 = 15;
+
+/// **How long a host waits after `SET_CONFIGURATION` before a storage device's first class
+/// request**: one second, the `delay_use` of Linux's `usb_storage` driver.
+///
+/// One Ultra flash drive (`0781:556c`) never answered a Get Max LUN sent straight after configuration
+/// in five boots, and answered Linux's request 1.027 seconds after configuration in 119
+/// microseconds (`tests/fixtures/0781-556c`). The crate keeps no time, so the caller waits this
+/// long after the status stage of `SET_CONFIGURATION` before [`get_maximum_logical_unit`] or
+/// [`bulk_only_mass_storage_reset`].
+pub const FIRST_CLASS_REQUEST_DELAY: Duration = Duration::from_secs(1);
 
 /// **A logical unit number the transport can address**, from 0 to [`MAXIMUM_LOGICAL_UNIT`]
 /// (Bulk-Only Transport 1.0 section 3.2): the `bCBWLUN` a [`CommandBlockWrapper`] carries, and
@@ -371,6 +393,9 @@ pub fn find_mass_storage(configuration: &[u8]) -> Result<MassStorage, MassStorag
 /// first step of reset recovery (section 5.3.4), after which the host clears the halt on both bulk
 /// endpoints ([`SetupPacket::clear_endpoint_halt`]). Sending them in order is the caller's.
 ///
+/// When this is the device's first class request, wait [`FIRST_CLASS_REQUEST_DELAY`] after
+/// `SET_CONFIGURATION` first.
+///
 /// # Examples
 ///
 /// ```
@@ -396,6 +421,9 @@ pub const fn bulk_only_mass_storage_reset(interface: u8) -> SetupPacket {
 /// naming the highest logical unit, which [`highest_logical_unit`] reads. A device with one
 /// logical unit may stall the request instead, and section 3.2 tells the host to take that as
 /// logical unit 0 alone.
+///
+/// Wait [`FIRST_CLASS_REQUEST_DELAY`] after `SET_CONFIGURATION`'s status stage before sending
+/// this request. A device may ignore an earlier one, and the crate keeps no time.
 ///
 /// # Examples
 ///
