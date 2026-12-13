@@ -2,6 +2,7 @@ extern crate std;
 use std::vec::Vec;
 
 use super::*;
+use crate::descriptor::INTERFACE_ASSOCIATION;
 
 /// The 373-byte configuration a Logitech microphone sent, a version 1.0 function with two input
 /// terminals and two streaming interfaces.

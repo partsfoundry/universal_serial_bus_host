@@ -1,6 +1,6 @@
 # The class modules' proofs
 
-[The chapter 9 page](chapter-9-proofs.md) lists the eleven proofs about chapter 9. These are the
+[The chapter 9 page](chapter-9-proofs.md) lists the fourteen proofs about chapter 9. These are the
 other forty-five, about the class modules. Each holds for every input up to the bound it names.
 The boot keyboard's and the hub's are in `src/verification.rs`, the bulk-only transaction's in
 `src/mass_storage/transaction/verification.rs`, the audio class's in `src/audio/verification.rs`,

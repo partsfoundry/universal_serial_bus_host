@@ -52,7 +52,31 @@ sentence beside it.
 - Twelve Kani harnesses prove the audio descriptor parsers and requests total, each with a
   falsification patch, and a fourth fuzz target covers the class-specific descriptors. The fixtures
   hold a version 1.0 microphone read from the device and a version 2.0 digital-to-analog converter
-  transcribed from a published enumeration. The crate has fifty-six harnesses.
+  transcribed from a published enumeration.
+- `descriptor` reads an interface association and groups the interfaces it covers
+  (`InterfaceAssociationDescriptor`, `interfaces_in_association`), and reads a `SuperSpeed`
+  endpoint companion (`SuperSpeedEndpointCompanionDescriptor`), with its bulk stream count and its
+  isochronous `Mult`. `ConfigurationWalk` yields both, pairing a companion only with the endpoint
+  descriptor immediately before it.
+- Changed for a 0.1.0 caller: `ConfigurationWalk` yields an interface association and a paired
+  companion as `WalkedDescriptor::InterfaceAssociation` and `WalkedDescriptor::EndpointCompanion`,
+  not as `WalkedDescriptor::Other`, so a caller that looked for them in `Other` finds them in the
+  new variants. A companion that does not immediately follow an endpoint still comes as `Other`.
+- Changed for a 0.1.0 caller: `Descriptors` and `ConfigurationWalk` refuse an interface
+  association shorter than 8 bytes and a companion shorter than 6 as `DescriptorError::Malformed`,
+  where 0.1.0 yielded them; a walk ends at the refusal.
+- `descriptor` reads a binary object store (BOS) and its device capability descriptors
+  (`BinaryObjectStoreDescriptor`, `DeviceCapabilities`). Typed readers cover the Universal Serial
+  Bus (USB) 2.0 extension's link power management (bit 1) and the `SuperSpeed` capability's
+  latency tolerance messaging, speeds (bits 0 to 3 of `wSpeedsSupported`), lowest fully functional
+  speed and exit latencies. A BOS refusal is a `BinaryObjectStoreError`.
+- `enumeration` reads the configuration the caller chooses first
+  (`Enumeration::with_configuration`), refuses an index the device descriptor does not count, and
+  reads each further configuration at the device's address with a two-transfer plan
+  (`EnumeratedDevice::read_configuration`).
+- Three Kani harnesses prove the interface association parser, the companion parser and the BOS
+  parser with its capability walk total, each with a falsification patch, and the crate has
+  fifty-nine harnesses.
 
 ## 0.1.0 (2026-12-10)
 

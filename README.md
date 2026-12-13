@@ -21,12 +21,13 @@ controller.
 The crate root, `descriptor`, `request`, `device_state` and `enumeration` hold chapter 9 of the
 USB 2.0 specification, which every device speaks:
 
-- `descriptor` parses the device descriptor, the configuration header, and the interface and
-  endpoint descriptors. It walks a configuration one descriptor at a time (`Descriptors`), and one
-  typed descriptor at a time (`ConfigurationWalk`), which reads each interface and endpoint into its
-  fields and pairs each endpoint with the interface it belongs to. `control_packet_size_code`
-  reads `bMaxPacketSize0` from the first eight bytes of a device descriptor. `StringDescriptor` reads
-  a string descriptor as UTF-16 code units.
+- `descriptor` parses the device descriptor, configuration header, interface, endpoint, interface
+  association and `SuperSpeed` endpoint companion descriptors. `Descriptors` walks a configuration
+  one descriptor at a time; `ConfigurationWalk` walks typed ones, pairing each endpoint with its
+  interface and each companion with its endpoint. `interfaces_in_association` groups an
+  association's interfaces. `BinaryObjectStoreDescriptor` reads a binary object store (BOS).
+  `control_packet_size_code` reads `bMaxPacketSize0`; `StringDescriptor` reads a string descriptor
+  as UTF-16 code units.
 - `request` builds most of chapter 9's setup packets and reads `GET_STATUS` replies
   (`DeviceStatus`, `EndpointStatus`). A class builds its own from a typed `bmRequestType`, and each
   packet turns into its eight wire bytes and back.
@@ -39,10 +40,11 @@ USB 2.0 specification, which every device speaks:
   hub. It reads the first eight bytes of the device descriptor at address 0 for the control
   endpoint's packet size, then sends `SET_ADDRESS`, or takes the address a host controller that
   sends it itself reports (`note_bus_address_assigned`). At the new address it reads the whole
-  device descriptor and the whole first configuration, and if asked the language list and three
-  strings. `Enumeration` builds each control transfer (`transfer`), checks each reply (`advance`),
-  and ends in an `EnumeratedDevice` or an `EnumerationError` naming the step that failed. It
-  performs no transfer and keeps no time; the host controller driver does both. An
+  device descriptor and the whole configuration the caller chose (`with_configuration`), and if
+  asked the language list and three strings; the device it ends in reads any other configuration
+  (`read_configuration`). `Enumeration` builds each control transfer (`transfer`), checks each
+  reply (`advance`), and ends in an `EnumeratedDevice` or an `EnumerationError` naming the failed
+  step. It performs no transfer and keeps no time; the host controller driver does both. An
   `EnumeratedDevice` keeps no configuration bytes and no strings, so the caller keeps each reply.
   `Speed::Super` is a device speed enumeration handles, with a 512-byte control packet.
 
@@ -241,13 +243,41 @@ fn main() -> Result<(), Box<dyn core::error::Error>> {
 }
 ```
 
+```rust
+use universal_serial_bus_host::descriptor::{BinaryObjectStoreDescriptor, DeviceCapability};
+use universal_serial_bus_host::enumeration::Enumeration;
+use universal_serial_bus_host::BinaryObjectStoreError;
+
+fn main() -> Result<(), BinaryObjectStoreError> {
+    // The plan reads the second configuration first.
+    let _second = Enumeration::new(
+        universal_serial_bus_host::descriptor::Speed::High,
+        universal_serial_bus_host::device_state::BusAddress::new(5).unwrap(),
+    )
+    .with_configuration(1);
+
+    // A BOS with a USB 2.0 extension (LPM) and a SuperSpeed capability.
+    let bos = BinaryObjectStoreDescriptor::parse(&[
+        5, 0x0f, 22, 0, 2,
+        7, 0x10, 2, 2, 0, 0, 0,
+        10, 0x10, 3, 0, 0x0e, 0, 1, 10, 32, 0,
+    ])?;
+    let mut capabilities = bos.capabilities();
+    let Some(Ok(DeviceCapability::Usb20Extension(extension))) = capabilities.next() else {
+        panic!("a USB 2.0 extension");
+    };
+    assert!(extension.supports_link_power_management());
+    Ok(())
+}
+```
+
 ## What is proven
 
-Fifty-six [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
-input up to its bound. Twenty-two are in `src/verification.rs`: nine about chapter 9, five about the
-boot keyboard and eight about the hub. Two more about chapter 9, the device states, are in
+Fifty-nine [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
+input up to its bound. Twenty-five are in `src/verification.rs`: twelve about chapter 9, five
+about the boot keyboard and eight about the hub. Two more about chapter 9, the device states, are in
 `src/device_state.rs`, and every other module has its harnesses in a `verification` module of its
-own. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the eleven about
+own. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the fourteen about
 chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/class-module-proofs.md) the other
 forty-five.
 
@@ -287,10 +317,10 @@ cargo kani --harness verification::the_header_parsers_are_total --exact   # one 
 patch -p1 --no-backup-if-mismatch < falsifications/verification.the_header_parsers_are_total.patch
 cargo kani --harness verification::the_header_parsers_are_total --exact   # now fails
 git checkout -- src
-cargo kani                                                                # all fifty-six
+cargo kani                                                                # all fifty-nine
 ```
 
-All fifty-six take about 45 to 50 minutes on one core of a Linux `x86_64` host and peak near 4
+All fifty-nine take about 45 to 50 minutes on one core of a Linux `x86_64` host and peak near 4
 gigabytes of memory, so cap them, as in `systemd-run --user --scope -p MemoryMax=8G cargo kani`.
 [docs/running-the-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/running-the-proofs.md) says how to read the warnings
 of a passing run.
@@ -338,12 +368,15 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
 - The reference integration has [limits](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md#its-limits).
 - Six device classes: the crate has the boot keyboard, boot mouse, hub, mass storage, human
   interface device and serial port modules and no other.
-- Enumeration reads the first configuration only, and choosing among several is the caller's. It
-  checks the configuration's length and header but does not walk the descriptors beneath it, so
-  a defect there reaches the class module that walks it. A `find_` function stops at its match,
-  so its success does not mean the rest of the configuration is well formed: walk it once with
-  `ConfigurationWalk`. Enumeration reads strings in the first language the device lists and does
-  not decode them; `StringDescriptor::decode_utf16` does.
+- Enumeration reads one configuration per plan (`with_configuration`, then
+  `read_configuration`). It checks the configuration's length and header but does not walk beneath
+  it. A `find_` function stops at its match, so walk the rest with `ConfigurationWalk`. Strings are
+  read in the first language and not decoded; `StringDescriptor::decode_utf16` does. The BOS is
+  never requested; `BinaryObjectStoreDescriptor::parse` reads one the caller fetched.
+- Descriptors without a class module: only the audio module chooses a function by its interface
+  association, and no module programs a burst from a companion. The BOS reads the USB
+  2.0 extension and `SuperSpeed` capability; other capabilities arrive whole as
+  `DeviceCapability::Other`, and `SuperSpeedPlus` has no typed reader.
 - Device states without timing: `device_state` takes a request as an event only once the device
   has acknowledged it, and does not check a `SET_CONFIGURATION` value against the device's
   configuration descriptors. It does not wait out reset recovery or the settle time after
@@ -427,13 +460,12 @@ whole asynchronous stack, it is the better choice. `crab-usb` 0.12.1 is the full
 programs with an allocator. It has drivers for the Extensible Host Controller Interface (xHCI), the Enhanced Host Controller Interface (EHCI) and a
 common USB 2.0 core, and it needs `alloc`. It can also drive a device from user space through `libusb`.
 
-This crate is for someone who writes a controller driver and wants only the chapter 9 layer:
-`no_std`, no allocation, no `unsafe`, no input or output, and proofs. It does less than either.
-Its hub plan covers USB 2.0 ports and a USB 3 port's warm reset, with no live run on a USB 3 hub.
-It reads the first configuration, decodes no strings during enumeration, reads a report's
-values (`report_field_locations`, up to 32 bits each) but not their meaning, skips companion
-descriptors, and does not use the Binary Object Store (BOS). An interface
-association groups an audio function's interfaces; elsewhere it is passed over. BUGS has the rest, and
+This crate is for someone who writes their own controller driver and wants only the chapter 9
+layer: `no_std`, no allocation, no `unsafe`, no input or output, and proofs. It does
+less than either: its hub plan covers USB 2.0 ports and a USB 3 port's warm reset, with no live
+run on a USB 3 hub. It decodes no strings during enumeration and reads a report's values
+(`report_field_locations`, up to 32 bits each) but not their meaning. BUGS has
+the rest, and
 [docs/compared-crates.toml](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/compared-crates.toml) dates each version read.
 
 ## Minimum Rust version
