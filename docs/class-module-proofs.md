@@ -37,9 +37,9 @@ Eight are about the hub:
 
 - `the_hub_parsers_are_total`: for every byte string of up to 39 bytes, the hub descriptor, port
   status and hub status parsers never panic. 39 bytes holds the descriptor of a hub of 255 ports.
-- `the_super_speed_hub_parsers_are_total`: for every byte string of up to 39 bytes, the Universal Serial Bus (USB)
-  3 hub descriptor and port status parsers never panic. 39 bytes holds the twelve-byte descriptor and a
-  tail the parser ignores, and it reads a hub of 15 ports whole.
+- `the_super_speed_hub_parsers_are_total`: for every byte string of up to 39 bytes, the Universal
+  Serial Bus (USB) 3 hub descriptor and port status parsers never panic. 39 bytes holds the
+  twelve-byte descriptor and a tail the parser ignores, and it reads a hub of 15 ports whole.
 - `the_status_change_bitmap_names_no_port_past_the_count`: for every hub of up to 15 ports and
   every bitmap of up to 3 bytes, the bitmap reader names no port past the hub's port count. It
   names the hub and the ports in ascending order, each once, and names every bit set in the bitmap.
@@ -59,11 +59,12 @@ Eight are about the hub:
   follows only a connected, powered port. By induction every run stays in bounds.
 - `the_tt_buffer_request_places_each_field_at_its_bits`: for every device address of up to 127,
   every endpoint number in either direction, both transfer types `CLEAR_TT_BUFFER` defines, and
-  every port, `clear_transaction_translator_buffer` places the endpoint number, address, type and direction where
-  USB 2.0 Table 11-18 puts them and leaves the reserved bits zero.
+  every port, `clear_transaction_translator_buffer` places the endpoint number, address, type and
+  direction where USB 2.0 Table 11-18 puts them and leaves the reserved bits zero.
 - `the_tt_reset_and_state_requests_place_their_port_and_length`: for every nonzero port and every
-  length, `reset_transaction_translator` and `get_transaction_translator_state` carry the port in `wIndex`, `RESET_TT` has zero `wValue`
-  and length, and `GET_TT_STATE` has zero flags and the length the caller asked for.
+  length, `reset_transaction_translator` and `get_transaction_translator_state` carry the port in
+  `wIndex`, `RESET_TT` has zero `wValue` and length, and `GET_TT_STATE` has zero flags and the
+  length the caller asked for.
 
 Two are about the boot mouse, in `src/boot_mouse.rs`:
 

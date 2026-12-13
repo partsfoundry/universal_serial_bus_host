@@ -38,13 +38,14 @@
 //! port offers it at an alternate setting with protocol 2, and
 //! [`select_multiple_transaction_translators`] builds the `SET_INTERFACE` that selects it.
 //!
-//! Three requests keep a translator working. [`clear_transaction_translator_buffer`] clears the buffer of one bulk or
-//! control endpoint after a split transaction failed, before the host retries it or clears the
-//! endpoint's halt (USB 2.0 section 11.17.5). [`reset_transaction_translator`] returns the whole translator to the
-//! state it had just after the hub was configured, when clearing one buffer is not enough (section
-//! 11.24.2.9). [`get_transaction_translator_state`] reads the translator's internal state for debugging, after the host
-//! stopped it with `STOP_TT` (sections 11.24.2.8 and 11.24.2.11). This module builds no `STOP_TT`,
-//! and it does not schedule split transactions; the host controller does.
+//! Three requests keep a translator working. [`clear_transaction_translator_buffer`] clears the
+//! buffer of one bulk or control endpoint after a split transaction failed, before the host retries
+//! it or clears the endpoint's halt (USB 2.0 section 11.17.5). [`reset_transaction_translator`]
+//! returns the whole translator to the state it had just after the hub was configured, when
+//! clearing one buffer is not enough (section 11.24.2.9). [`get_transaction_translator_state`]
+//! reads the translator's internal state for debugging, after the host stopped it with `STOP_TT`
+//! (sections 11.24.2.8 and 11.24.2.11). This module builds no `STOP_TT`, and it does not schedule
+//! split transactions; the host controller does.
 //!
 //! Power budgeting is the host's, and so is keeping time: [`PortConnection`] says how long to
 //! wait, and the host waits.
@@ -104,8 +105,8 @@ pub const STATUS_REPLY_BYTES: usize = 4;
 /// [`clear_transaction_translator_buffer`] builds.
 #[doc(alias = "CLEAR_TT_BUFFER")]
 pub const CLEAR_TRANSACTION_TRANSLATOR_BUFFER: u8 = 8;
-/// The class request `RESET_TT` (USB 2.0 Table 11-16, section 11.24.2.9), which [`reset_transaction_translator`]
-/// builds.
+/// The class request `RESET_TT` (USB 2.0 Table 11-16, section 11.24.2.9), which
+/// [`reset_transaction_translator`] builds.
 #[doc(alias = "RESET_TT")]
 pub const RESET_TRANSACTION_TRANSLATOR: u8 = 9;
 /// The class request `GET_TT_STATE` (USB 2.0 Table 11-16, section 11.24.2.8), which
@@ -1074,9 +1075,10 @@ pub const fn set_hub_depth(depth: u8) -> Option<SetupPacket> {
 /// that selects the hub interface's alternate setting with protocol
 /// [`PROTOCOL_MULTIPLE_TRANSACTION_TRANSLATORS`], or `None` when the configuration offers no such
 /// alternate setting. A host sends the request after `SET_CONFIGURATION`, before it drives a
-/// translator; each `wIndex` of [`clear_transaction_translator_buffer`], [`reset_transaction_translator`] and [`get_transaction_translator_state`] then names
-/// the downstream port whose translator carries the traffic. A hub of one translator or a
-/// full-speed hub needs no request, and a port number of 1 reaches its only translator.
+/// translator; each `wIndex` of [`clear_transaction_translator_buffer`],
+/// [`reset_transaction_translator`] and [`get_transaction_translator_state`] then names the
+/// downstream port whose translator carries the traffic. A hub of one translator or a full-speed
+/// hub needs no request, and a port number of 1 reaches its only translator.
 ///
 /// # Errors
 ///
@@ -1213,12 +1215,12 @@ const fn translator_endpoint_type(transfer_type: TransferType) -> Option<u16> {
 /// pipeline and state machines.
 ///
 /// **When to send it:** when the translator no longer functions correctly, or when
-/// [`clear_transaction_translator_buffer`] did not free the buffer the host needs, so the endpoint behind it cannot
-/// carry traffic. A host may also reset the translator of a device it is resetting when that
-/// device shares the translator with no other full-speed or low-speed device (FreeBSD's
-/// `usbd_req_reset_tt` does). The reset covers the translator alone: the hub's ports and the
-/// devices on them keep working, so no new enumeration follows. It is the only standardized way
-/// to restart a translator after `STOP_TT` (section 11.24.2.11).
+/// [`clear_transaction_translator_buffer`] did not free the buffer the host needs, so the endpoint
+/// behind it cannot carry traffic. A host may also reset the translator of a device it is
+/// resetting when that device shares the translator with no other full-speed or low-speed device
+/// (FreeBSD's `usbd_req_reset_tt` does). The reset covers the translator alone: the hub's ports and
+/// the devices on them keep working, so no new enumeration follows. It is the only standardized
+/// way to restart a translator after `STOP_TT` (section 11.24.2.11).
 ///
 /// `translator_port` is 1 for a hub of one translator.
 ///
@@ -1243,14 +1245,14 @@ pub const fn reset_transaction_translator(translator_port: NonZeroU8) -> SetupPa
 }
 
 /// **`GET_TT_STATE` of a translator** (USB 2.0 section 11.24.2.8): asks for the translator's
-/// internal state, at most `length` bytes. The reply's first four bytes are `TT_Return_Flags`, of
-/// which bits 15:0 are reserved and zero and bits 31:16 are vendor specific; the rest is
-/// vendor specific.
+/// internal state, at most `length_bytes` bytes. The reply's first four bytes are
+/// `TT_Return_Flags`, of which bits 15:0 are reserved and zero and bits 31:16 are vendor specific;
+/// the rest is vendor specific.
 ///
 /// **When to send it:** for debugging, and only after `STOP_TT` (section 11.24.2.11) has stopped
 /// the translator, since a translator processes this request only then. This module builds no
-/// `STOP_TT`. A host recovers a translator with [`clear_transaction_translator_buffer`] or [`reset_transaction_translator`], not with this
-/// request.
+/// `STOP_TT`. A host recovers a translator with [`clear_transaction_translator_buffer`] or
+/// [`reset_transaction_translator`], not with this request.
 ///
 /// `wValue` carries `TT_Flags`: bits 7:0 are reserved and zero, and bits 15:8 are vendor specific,
 /// which this builder sends as zero. `translator_port` is 1 for a hub of one translator.
@@ -1262,7 +1264,10 @@ pub const fn reset_transaction_translator(translator_port: NonZeroU8) -> SetupPa
 /// use universal_serial_bus_host::hub::get_transaction_translator_state;
 ///
 /// let port = NonZeroU8::new(3).unwrap();
-/// assert_eq!(get_transaction_translator_state(port, 4).to_le_bytes(), [0xa3, 0x0a, 0, 0, 3, 0, 4, 0]);
+/// assert_eq!(
+///     get_transaction_translator_state(port, 4).to_le_bytes(),
+///     [0xa3, 0x0a, 0, 0, 3, 0, 4, 0]
+/// );
 /// ```
 #[doc(alias = "GET_TT_STATE")]
 pub const fn get_transaction_translator_state(
