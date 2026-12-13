@@ -326,7 +326,7 @@ one under BUGS. `tests/fixtures` holds the descriptors with the Linux kernel's r
 devices, and `tests/real_devices.rs` runs them. The captured configuration of the USB 2.0 hub
 offers the multi-translator alternate setting, which `select_multiple_transaction_translators`
 chooses. Not shown: a device behind a USB 3 hub, `set_hub_depth` to a real hub, a
-split-transaction failure with its recovery, and a real Ethernet function.
+split-transaction failure with its recovery, and real Ethernet.
 
 ## The reference integration
 
@@ -337,7 +337,7 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
 
 - The reference integration has [limits](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md#its-limits).
 - Seven device classes: boot keyboard, boot mouse, hub, mass storage, human interface device,
-  serial port and Ethernet; no other.
+  serial port and Ethernet.
 - Enumeration reads the first configuration only, and choosing among several is the caller's. It
   checks the configuration's length and header but does not walk the descriptors beneath it, so
   a defect there reaches the class module that walks it. A `find_` function stops at its match,
@@ -408,7 +408,7 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
 - The transport, not the commands: the crate runs a command's transaction and reads no SCSI. A
   port reset after a failed recovery is the caller's.
 - Ethernet: one function, control at alternate setting 0, one pointer per built block, no NCM
-  command but `GET_NTB_PARAMETERS`, no `SET_INTERFACE`, no notification split across transfers.
+  command but `GET_NTB_PARAMETERS`, no `SET_INTERFACE`, no split notification.
 
 The references are the USB 2.0 and 3.2 specifications for the descriptors and requests, and the HID
 1.11 specification and Usage Tables 1.5 for the boot keyboard, the boot mouse and any human
