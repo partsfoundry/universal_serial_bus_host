@@ -15,13 +15,14 @@ sentence beside it.
   QEMU's Extensible Host Controller Interface (xHCI) controller through the enumeration plan, the
   hub port plan and the boot keyboard module, and `scripts/reference-integration` runs it in
   continuous integration. The adapter crate keeps the controller dependency; the published package keeps none.
-- `hub` builds the transaction translator's requests. `clear_transaction_translator_buffer` clears the buffer of one
-  bulk or control endpoint after a split transaction failed, with Universal Serial Bus (USB) 2.0
-  Table 11-18's fields.
-  `reset_transaction_translator` returns a translator to its configured state, and `get_transaction_translator_state` asks for its debug
+- `hub` builds the transaction translator's requests. `clear_transaction_translator_buffer`
+  clears the buffer of one bulk or control endpoint after a split transaction failed, with
+  Universal Serial Bus (USB) 2.0 Table 11-18's fields. `reset_transaction_translator` returns a
+  translator to its configured state, and `get_transaction_translator_state` asks for its debug
   state after `STOP_TT`. `select_multiple_transaction_translators` returns the `SET_INTERFACE` that
   selects one translator per port when the hub offers it. Each doc comment says when a host sends
-  the request, and a test checks the request sequence a host sends after a failed split control transfer.
+  the request, and a test checks the request sequence a host sends after a failed split control
+  transfer.
 - Two Kani harnesses prove the three builders place every field at its specified bits, each with a
   falsification patch.
 - A Kani harness proves the value `ReportFieldLocation::values` reads for a one-value field equals
@@ -30,7 +31,16 @@ sentence beside it.
 - A Kani harness proves, for a field of up to eight values in nine bytes of report data, that every
   value equals the value read one bit at a time at `offset_bits + i * report_size_bits`. Each step
   leaves the reader as if started at the next index, so the result holds by induction. A
-  falsification patch steps by whole bytes, and the crate has forty-two harnesses.
+  falsification patch steps by whole bytes.
+- `hub` reads the USB 3 hub descriptor as `SuperSpeedHubDescriptor` and a USB 3 port's status and
+  changes as `SuperSpeedPortStatus`, with its `LinkState`. It builds `SET_PORT_LINK_STATE` and the
+  warm reset, and `PortConnection` brings a USB 3 port up after the warm reset a broken link needs.
+  It reads the bits by the USB 3.2 tables, so a USB 3 port has no enable or suspend change. A
+  reply that sets `wPortChange` bit 1 or 2, `wPortStatus` bit 2, a nonzero `PORT_SPEED` or a
+  reserved link state (12 to 15) is refused.
+  The captured USB 3 hub descriptor is now read by its parser. No live run has used the plan. Two
+  Kani harnesses, each with a falsification patch, prove the USB 3 parsers total and the USB 3 port
+  step in bounds.
 - `ethernet_device` reads an Ethernet control model (ECM) or network control model (NCM) function.
   `find_ethernet_device` matches its interfaces and the alternate setting that holds the bulk pair,
   and `set_ethernet_packet_filter` builds the class request. `NetworkConnection` and
@@ -42,7 +52,7 @@ sentence beside it.
   over a pointer. `build_transfer_block16` places the pointer and each frame where a `BlockLayout`,
   the device's `GET_NTB_PARAMETERS` divisor, remainder and alignment, asks. Two descriptor sets
   transcribed from `lsusb -v` listings, a Huawei E3372 in ECM mode and a Google Pixel 6a in NCM
-  mode, join `tests/fixtures/transcribed` as extra tests labeled as transcribed. Neither was read
+  mode, join `tests/fixtures/transcribed` as extra tests labeled as transcribed. Neither came
   from a device, and neither counts as a real fixture.
 - Nine Kani harnesses, each with a falsification patch, prove the Ethernet match, both
   notification parsers, the walk over a transfer's notifications, the transfer block parameters
@@ -58,7 +68,7 @@ sentence beside it.
 - Twelve Kani harnesses prove the audio descriptor parsers and requests total, each with a
   falsification patch, and a fuzz target covers the class-specific descriptors. The fixtures
   hold a version 1.0 microphone read from the device and a version 2.0 digital-to-analog converter
-  transcribed from a published enumeration. The crate has sixty-three harnesses.
+  transcribed from a published enumeration. The crate has sixty-five harnesses.
 
 ## 0.1.0 (2026-12-10)
 
