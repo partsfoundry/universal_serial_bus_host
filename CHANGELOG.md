@@ -80,7 +80,6 @@ sentence beside it.
   falsification patch, and a fuzz target covers the class-specific descriptors. The fixtures
   hold a version 1.0 microphone read from the device and a version 2.0 digital-to-analog converter
   transcribed from a published enumeration.
-  transcribed from a published enumeration.
 - `descriptor` reads an interface association and groups the interfaces it covers
   (`InterfaceAssociationDescriptor`, `interfaces_in_association`), and reads a `SuperSpeed`
   endpoint companion (`SuperSpeedEndpointCompanionDescriptor`), with its bulk stream count and its
