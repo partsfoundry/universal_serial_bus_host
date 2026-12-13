@@ -369,13 +369,13 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
 - The reference integration has [limits](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md#its-limits).
 - Six device classes: the crate has the boot keyboard, boot mouse, hub, mass storage, human
   interface device and serial port modules and no other.
-- Enumeration reads one configuration per plan (`with_configuration` for the first, then
+- Enumeration reads one configuration per plan (`with_configuration`, then
   `read_configuration`). It checks the configuration's length and header but does not walk beneath
   it. A `find_` function stops at its match, so walk the rest with `ConfigurationWalk`. Strings are
   read in the first language and not decoded; `StringDescriptor::decode_utf16` does. The BOS is
   never requested; `BinaryObjectStoreDescriptor::parse` reads one the caller fetched.
 - Descriptors without a class module: only the audio module chooses a function by its interface
-  association descriptor (IAD), and no module programs a burst from a companion yet. The BOS reads the USB
+  association, and no module programs a burst from a companion. The BOS reads the USB
   2.0 extension and `SuperSpeed` capability; other capabilities arrive whole as
   `DeviceCapability::Other`, and `SuperSpeedPlus` has no typed reader.
 - Device states without timing: `device_state` takes a request as an event only once the device
@@ -462,7 +462,7 @@ programs with an allocator. It has drivers for the Extensible Host Controller In
 common USB 2.0 core, and it needs `alloc`. It can also drive a device from user space through `libusb`.
 
 This crate is for someone who writes their own controller driver and wants only the chapter 9
-layer: `no_std`, no allocation, no `unsafe`, no input or output of its own, and proofs. It does
+layer: `no_std`, no allocation, no `unsafe`, no input or output, and proofs. It does
 less than either: it takes USB 2.0 hubs only, decodes no strings during enumeration and reads a
 report's values (`report_field_locations`, up to 32 bits each) but not their meaning. BUGS has
 the rest, and
