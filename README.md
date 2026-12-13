@@ -290,7 +290,7 @@ git checkout -- src
 cargo kani                                                                # all sixty-eight
 ```
 
-All sixty-eight take more than 45 minutes on one core of a Linux `x86_64` host and peak near 4
+All sixty-eight take over 45 minutes on one core of a Linux `x86_64` host and peak near 4
 gigabytes of memory, so cap them, as in `systemd-run --user --scope -p MemoryMax=8G cargo kani`.
 [docs/running-the-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/running-the-proofs.md) says how to read the warnings
 of a passing run.
@@ -298,14 +298,9 @@ of a passing run.
 ### Fuzzing
 
 Four cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
-bound. `universal_serial_bus_host_configuration` feeds arbitrary bytes to the descriptor parsers,
-the configuration walk, every class module's match, the vendor serial status readers, the hub
-descriptor and status parsers and the status change bitmap reader.
-`universal_serial_bus_host_boot_report_changes` feeds two arbitrary reports to the report parser
-and `changes`, `universal_serial_bus_host_report_descriptor` feeds an arbitrary report
-descriptor to the item reader and the main item parser, and `universal_serial_bus_host_audio` feeds
-the audio parsers. They need cargo-fuzz and a nightly
-toolchain. From the repository root:
+bound. They cover the descriptor and hub parsers, the configuration walk, the class matches and status readers, the boot report difference, the report descriptor parser and the audio parsers.
+[fuzz/README.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/fuzz/README.md)
+says what each target holds. They need cargo-fuzz and a nightly toolchain. From the repository root:
 
 ```sh
 rustup toolchain install nightly --profile minimal
