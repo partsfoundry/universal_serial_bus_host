@@ -42,7 +42,7 @@ sentence beside it.
   over a pointer. `build_transfer_block16` places the pointer and each frame where a `BlockLayout`,
   the device's `GET_NTB_PARAMETERS` divisor, remainder and alignment, asks. Two descriptor sets
   transcribed from `lsusb -v` listings, a Huawei E3372 in ECM mode and a Google Pixel 6a in NCM
-  mode, join `tests/fixtures/transcribed` as extra tests labelled as transcribed. Neither was read
+  mode, join `tests/fixtures/transcribed` as extra tests labeled as transcribed. Neither was read
   from a device, and neither counts as a real fixture.
 - Nine Kani harnesses, each with a falsification patch, prove the Ethernet match, both
   notification parsers, the walk over a transfer's notifications, the transfer block parameters

@@ -8,7 +8,7 @@
 //! `linux-` files are what Linux read from the same device on the same machine.
 //!
 //! `tests/fixtures/transcribed` is apart: descriptor sets rebuilt by hand from `lsusb -v` listings,
-//! which no host built on this crate read. They are extra tests, labelled as transcribed, and no
+//! which no host built on this crate read. They are extra tests, labeled as transcribed, and no
 //! test here counts them as a real device.
 
 use std::fs;
