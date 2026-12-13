@@ -6,7 +6,8 @@ device's vendor and product in hexadecimal and never for the unit. The session r
 universal_serial_bus_host 0.1.0-pre.3, then booted a Linux live image on the same machine, in the
 same ports, to read the same devices a second way. Three more directories hold the captures of
 2026-12-11, described under [The QEMU and gadget captures](#the-qemu-and-gadget-captures).
-`tests/real_devices.rs` walks every directory.
+`tests/real_devices.rs` walks every directory. `transcribed/` is apart, and none of it is a real
+fixture (see the last section).
 
 ## Files
 
@@ -138,3 +139,24 @@ part. `the_vendor_serial_matches_refuse_every_fixture` holds the ten devices abo
 each of the three matches, so no other class is mistaken for one of them. A session that attaches
 an adapter of a family adds its directory: `device.bin`, `configuration.bin`, `results.txt`, the
 Linux files the session can read, and the exchanges it captured.
+
+## Transcribed descriptor sets: extra tests, not real fixtures
+
+`transcribed/` holds descriptor sets that no host read from a device. Each `device.bin` and
+`configuration.bin` was rebuilt field by field from an `lsusb -v` listing and checked against the
+listing's total length, not compared byte for byte with anything a device sent. The listings came
+from other Linux hosts, and their source is not on record. A transcription shows only that the crate
+agrees with someone's reading of the listing, so `tests/real_devices.rs` keeps these apart: they
+count toward no class module's real-device acceptance, and a separate test
+(`each_transcribed_ethernet_function_gets_its_recorded_answer`) checks them. Their `results.txt` is
+what the crate answered after the Ethernet module was added; there is no `linux-` file and no
+second reading.
+
+| directory | device | what it exercises |
+|---|---|---|
+| `transcribed/12d1-14dc` | a Huawei E3372 LTE modem in its ECM mode | `find_ethernet_device` (ECM); a data interface whose bulk pair shares alternate setting 0. The listing gives the data interface subclass 6, which the CDC data class does not define; only a capture can say whether the device reports it |
+| `transcribed/18d1-4eeb` | a Google Pixel 6a sharing its connection over NCM | `find_ethernet_device` (NCM); an interface association, an NCM functional descriptor and a pair at alternate setting 1 |
+
+The Ethernet module has no real fixture yet. A capture of a CDC-ECM and a CDC-NCM function from
+Linux's sysfs `descriptors` file, as the bench devices above were read, would be one; issue #117
+tracks it.

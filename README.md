@@ -46,17 +46,17 @@ USB 2.0 specification, which every device speaks:
   reply (`advance`), and ends in an `EnumeratedDevice` or an `EnumerationError` naming the failed
   step. It performs no transfer and keeps no time; the host controller driver does both. An
   `EnumeratedDevice` keeps no configuration bytes and no strings, so the caller keeps each reply.
-  `Speed::Super` is a device speed enumeration handles, with a 512-byte control packet.
+  `Speed::Super` is a handled device speed, with a 512-byte control packet.
 
 Each device class is a module of its own:
 
 - `boot_keyboard`, a keyboard that speaks the Human Interface Device (HID) boot protocol. It finds
-  the keyboard's interrupt endpoint, the direction `IN`, device to host, on the configuration walk
+  the keyboard's interrupt `IN` (device to host) endpoint on the configuration walk
   (`find_boot_keyboard`), and refuses with its own error, `BootKeyboardError`. It builds the class
   requests `SET_PROTOCOL` and `SET_IDLE`, and `SET_REPORT` for the lights (`set_lights`, `Lights`). It parses the eight-byte boot report and computes the
   difference of two reports as an iterator of press and release events in HID usages. `evdev_code`
-  maps a usage to an evdev key code: the `KEY_*` numbers of the evdev input interface, as FreeBSD's
-  `sys/dev/evdev/input-event-codes.h` lists them.
+  maps a usage to an evdev key code, the `KEY_*` numbers of FreeBSD's
+  `sys/dev/evdev/input-event-codes.h`.
 - `boot_mouse`, a mouse that speaks the HID boot protocol. It finds the mouse's interrupt `IN`
   endpoint on the configuration walk (`find_boot_mouse`) and refuses with its own error,
   `BootMouseError`. It parses the boot report of at least three bytes: the buttons, then the moves
@@ -102,6 +102,8 @@ Each device class is a module of its own:
   too (`SerialStateReassembler`).
 - `vendor_serial`: the match, line requests and status bytes of `ftdi`, `cp210x` and `ch34x`
   adapters.
+- `ethernet_device`, an Ethernet control model (ECM) or network control model (NCM) adapter,
+  with NCM's transfer blocks.
 - `audio`, a USB audio function (`find_audio_function`), its class-specific descriptors, and its
   sampling frequency, mute and volume requests. Refusals are `AudioFunctionError`;
   [docs/audio.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/audio.md).
@@ -275,18 +277,17 @@ fn main() -> Result<(), BinaryObjectStoreError> {
 
 ## What is proven
 
-Seventy-three [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
+Eighty-two [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
 input up to its bound. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the fourteen about
 chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/class-module-proofs.md) the other
-fifty-nine.
+sixty-eight.
 
 What lies outside the proofs is in [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md#what-lies-outside-the-proofs).
 
 The usage table of `evdev_code` takes its usages and names from the USB Implementers Forum's
-HID Usage Tables 1.5 and its numbers from the `KEY_*` names of FreeBSD's `input-event-codes.h`, an
-Application Binary Interface (ABI) header. It copies no driver text. A unit test compares the table
-with Linux's `hid_keyboard[]` as a cross-check only: the table agrees on 140 of its 144 rows. `evdev_code` lists six
-things the sources leave open and how this crate chose them.
+HID Usage Tables 1.5 and its numbers from the `KEY_*` names of FreeBSD's `input-event-codes.h`. It
+copies no driver text. A unit test cross-checks it against Linux's `hid_keyboard[]`: 140 of 144 rows
+agree. `evdev_code` lists six things the sources leave open and how this crate chose them.
 
 ## Building and testing
 
@@ -301,9 +302,9 @@ rustup target add x86_64-unknown-none aarch64-unknown-none-softfloat riscv64imac
 cargo build --lib --target x86_64-unknown-none   # also aarch64-unknown-none-softfloat, riscv64imac-unknown-none-elf
 ```
 
-A passing `cargo test` prints `test result: ok` three times: for the unit tests, for the
-real-device tests in `tests/real_devices.rs` and for the documentation tests. Without `rustup target add`, the first bare-metal build stops with `can't find
-crate for core`.
+A passing `cargo test` prints `test result: ok` three times: for the unit tests, the real-device
+tests in `tests/real_devices.rs` and documentation tests. Without `rustup target add`, the first
+bare-metal build stops with `can't find crate for core`.
 
 ### Running the proofs
 
@@ -316,19 +317,17 @@ cargo kani --harness verification::the_header_parsers_are_total --exact   # one 
 patch -p1 --no-backup-if-mismatch < falsifications/verification.the_header_parsers_are_total.patch
 cargo kani --harness verification::the_header_parsers_are_total --exact   # now fails
 git checkout -- src
-cargo kani                                                                # all seventy-three
+cargo kani                                                                # all eighty-two
 ```
 
-All seventy-three take about 45 to 50 minutes on one core of a Linux `x86_64` host and peak near 4
+All eighty-two take about 50 to 55 minutes on one core of a Linux `x86_64` host and peak near 4
 gigabytes of memory, so cap them, as in `systemd-run --user --scope -p MemoryMax=8G cargo kani`.
-[docs/running-the-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/running-the-proofs.md) says how to read the warnings
-of a passing run.
+[docs/running-the-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/running-the-proofs.md) says how to read a passing run's warnings.
 
 ### Fuzzing
 
-Four cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
-bound. They cover descriptor and hub parsers, configuration walk, class matches and status readers, boot report difference, report descriptor parser and audio parsers.
-[fuzz/README.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/fuzz/README.md)
+Five cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
+bound. [fuzz/README.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/fuzz/README.md)
 says what each target holds. They need cargo-fuzz and a nightly toolchain. From the repository root:
 
 ```sh
@@ -352,8 +351,8 @@ module's find function accepted a real device, and the exchanges that followed c
 one under BUGS. `tests/fixtures` holds the descriptors with the Linux kernel's reading of the same
 devices, and `tests/real_devices.rs` runs them. The captured configuration of the USB 2.0 hub
 offers the multi-translator alternate setting, which `select_multiple_transaction_translators`
-chooses. Not shown: a USB 3 hub in a live run, a device behind one, `set_hub_depth` to a real hub,
-and a split-transaction failure with its recovery.
+chooses. Not shown: a USB 3 hub in a live run, a device behind one, `set_hub_depth` to a real hub, a
+split-transaction failure with its recovery, and real Ethernet.
 
 ## The reference integration
 
@@ -363,8 +362,8 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
 ## BUGS
 
 - The reference integration has [limits](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md#its-limits).
-- Eight device classes: boot keyboard, boot mouse, hub, mass storage, human interface device,
-  serial port, audio and vendor serial.
+- Nine device classes: boot keyboard, boot mouse, hub, mass storage, human interface device,
+  serial port, audio, vendor serial and Ethernet.
 - Enumeration reads one configuration per plan (`with_configuration`, then
   `read_configuration`). It checks the configuration's length and header but does not walk beneath
   it. A `find_` function stops at its match, so walk the rest with `ConfigurationWalk`. Strings are
@@ -439,6 +438,8 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
   port reset after a failed recovery is the caller's.
 - Vendor serial: published ids only; no FT8U232AM, `CH34x` break or 1.5 stop bits; no
   fixture yet ([#113](https://github.com/partsfoundry/universal_serial_bus_host/issues/113)).
+- Ethernet: one function, control at alternate setting 0, one pointer per built block, no NCM
+  command but `GET_NTB_PARAMETERS`, no `SET_INTERFACE`, no split notification.
 
 References: the USB 2.0 and 3.2 specifications for descriptors and requests, and the HID
 1.11 specification and Usage Tables 1.5 for the boot keyboard, boot mouse and any human

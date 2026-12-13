@@ -52,6 +52,22 @@ sentence beside it.
   `reached_bits_per_second` and `xon_limit_characters`. Fourteen Kani harnesses prove the
   arithmetic, the encodings, the matches and the readers total. No
   adapter of these families has been on the bench, so no fixture captures one yet (#113).
+- `ethernet_device` reads an Ethernet control model (ECM) or network control model (NCM) function.
+  `find_ethernet_device` matches its interfaces and the alternate setting that holds the bulk pair,
+  and `set_ethernet_packet_filter` builds the class request. `NetworkConnection` and
+  `ConnectionSpeedChange` read the notifications, and `notifications` reads each of several in one
+  transfer. `get_transfer_block_parameters` and `TransferBlockParameters` ask for and read NCM's
+  block sizes and layouts, and `ethernet_device::transfer_block16` reads and builds NCM's 16-bit
+  transfer blocks. The reader takes a frame wherever the device placed it,
+  before its datagram pointer as Linux's gadget sends or after it, and refuses one in the header or
+  over a pointer. `build_transfer_block16` places the pointer and each frame where a `BlockLayout`,
+  the device's `GET_NTB_PARAMETERS` divisor, remainder and alignment, asks. Two descriptor sets
+  transcribed from `lsusb -v` listings, a Huawei E3372 in ECM mode and a Google Pixel 6a in NCM
+  mode, join `tests/fixtures/transcribed` as extra tests labeled as transcribed. Neither came
+  from a device, and neither counts as a real fixture.
+- Nine Kani harnesses, each with a falsification patch, prove the Ethernet match, both
+  notification parsers, the walk over a transfer's notifications, the transfer block parameters
+  reader, the transfer header, the block reader, the overlap walk and the builder.
 - `audio`: a Universal Serial Bus (USB) audio function, from the USB Audio Device Class version 1.0 and 2.0. `find_audio_function`
   matches the control interface and the streaming interfaces its header collects, or the function's
   interface association, and returns its terminals, units and streaming alternate settings with
@@ -61,9 +77,8 @@ sentence beside it.
   set mute and volume. A unit or clock request is addressed to an `Entity`: its ID and its control
   interface, in the high and low bytes of `wIndex`. Version 2.0 reads with `CUR` (0x01).
 - Twelve Kani harnesses prove the audio descriptor parsers and requests total, each with a
-  falsification patch, and a fourth fuzz target covers the class-specific descriptors. The fixtures
+  falsification patch, and a fuzz target covers the class-specific descriptors. The fixtures
   hold a version 1.0 microphone read from the device and a version 2.0 digital-to-analog converter
-  transcribed from a published enumeration.
   transcribed from a published enumeration.
 - `descriptor` reads an interface association and groups the interfaces it covers
   (`InterfaceAssociationDescriptor`, `interfaces_in_association`), and reads a `SuperSpeed`
@@ -88,7 +103,7 @@ sentence beside it.
   (`EnumeratedDevice::read_configuration`).
 - Three Kani harnesses prove the interface association parser, the companion parser and the BOS
   parser with its capability walk total, each with a falsification patch, and the crate has
-  seventy-three harnesses.
+  eighty-two harnesses.
 - `SetupPacket::get_descriptor`, `SetupPacket::get_string_descriptor`,
   `human_interface_device::get_report_descriptor` and `hub::get_hub_descriptor` call their
   `wLength` parameter `length_bytes`, as `hub::get_transaction_translator_state` does. A

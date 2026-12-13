@@ -1,0 +1,19 @@
+Falsifies `universal_serial_bus_host::ethernet_device.verification.the_notification_walk_is_total_and_reads_each_whole_notification`.
+
+The defect: the walk hands a notification that the transfer cuts short to the parser as if it
+were whole, instead of refusing the bytes left.
+
+Expected to fail: the harness's `"a whole notification"` assertion.
+
+diff --git a/src/ethernet_device.rs b/src/ethernet_device.rs
+--- a/src/ethernet_device.rs
++++ b/src/ethernet_device.rs
+@@ -1295,7 +1295,7 @@
+         };
+         let needed_bytes =
+             NOTIFICATION_HEADER_BYTES + usize::from(u16::from_le_bytes([length_0, length_1]));
+-        let Some((notification, rest)) = self.rest.split_at_checked(needed_bytes) else {
++        let Some((notification, rest)) = self.rest.split_at_checked(needed_bytes.min(self.rest.len())) else {
+             self.rest = &[];
+             return Some(Err(NotificationError::WrongLength {
+                 received_length_bytes,

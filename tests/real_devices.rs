@@ -6,6 +6,10 @@
 //! `hub-descriptor.bin`, `report-descriptor-interface-<n>.bin` and `line-coding.bin` are what the
 //! device sent to a host built on this crate. `results.txt` is what the crate answered then. The
 //! `linux-` files are what Linux read from the same device on the same machine.
+//!
+//! `tests/fixtures/transcribed` is apart: descriptor sets rebuilt by hand from `lsusb -v` listings,
+//! which no host built on this crate read. They are extra tests, labeled as transcribed, and no
+//! test here counts them as a real device.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -22,6 +26,7 @@ use universal_serial_bus_host::descriptor::{
 use universal_serial_bus_host::descriptor::{CONFIGURATION, DEVICE, Speed};
 use universal_serial_bus_host::device_state::BusAddress;
 use universal_serial_bus_host::enumeration::{EnumeratedDevice, Enumeration, EnumerationProgress};
+use universal_serial_bus_host::ethernet_device::find_ethernet_device;
 use universal_serial_bus_host::hub::{HubDescriptor, HubError, SuperSpeedHubDescriptor, find_hub};
 use universal_serial_bus_host::human_interface_device::{
     find_human_interface_device, items, main_items,
@@ -35,29 +40,51 @@ use universal_serial_bus_host::vendor_serial::{ch34x, cp210x, ftdi};
 /// instead of passing it with one device fewer.
 const DEVICES: usize = 13;
 
-/// Every fixture directory, in name order. A device directory is named for its vendor and product
-/// in hexadecimal; the `audio` directory holds audio fixtures that are not from the bench session
-/// and is walked by `tests/audio.rs` instead.
-fn directories() -> Vec<PathBuf> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+/// The directory of descriptor sets transcribed from `lsusb -v` listings, not read from a device.
+const TRANSCRIBED: &str = "transcribed";
+
+/// The number of transcribed directories: two Ethernet functions.
+const TRANSCRIBED_DEVICES: usize = 2;
+
+/// Whether a directory is named for a vendor and product in hexadecimal. The top-level fixtures
+/// directory also holds `audio` (walked by `tests/audio.rs`) and `transcribed`, which are not
+/// bench-session devices.
+fn is_device_directory(path: &Path) -> bool {
+    let name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default();
+    let (vendor, product) = name.split_once('-').unwrap_or_default();
+    vendor.len() == 4
+        && product.len() == 4
+        && vendor.bytes().all(|byte| byte.is_ascii_hexdigit())
+        && product.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+/// Every directory in `tests/fixtures/<under>`, in name order. Under the top level it keeps only
+/// device directories, which leaves out `audio` and `transcribed`.
+fn directories_in(under: &str) -> Vec<PathBuf> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(under);
     let mut found: Vec<PathBuf> = fs::read_dir(&root)
-        .expect("tests/fixtures exists")
+        .unwrap_or_else(|error| panic!("{}: {error}", root.display()))
         .map(|entry| entry.expect("a readable entry").path())
         .filter(|path| path.is_dir())
-        .filter(|path| {
-            let name = path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .unwrap_or_default();
-            let (vendor, product) = name.split_once('-').unwrap_or_default();
-            vendor.len() == 4
-                && product.len() == 4
-                && vendor.bytes().all(|byte| byte.is_ascii_hexdigit())
-                && product.bytes().all(|byte| byte.is_ascii_hexdigit())
-        })
+        .filter(|path| !under.is_empty() || is_device_directory(path))
         .collect();
     found.sort();
     found
+}
+
+/// Every directory of a device a host built on this crate read, in name order.
+fn directories() -> Vec<PathBuf> {
+    directories_in("")
+}
+
+/// Every directory of a transcribed descriptor set, in name order.
+fn transcribed_directories() -> Vec<PathBuf> {
+    directories_in(TRANSCRIBED)
 }
 
 fn bytes(directory: &Path, name: &str) -> Vec<u8> {
@@ -131,6 +158,10 @@ fn answers(directory: &Path) -> Vec<String> {
     lines.push(answer(
         "find_abstract_control_model",
         find_abstract_control_model(&configuration),
+    ));
+    lines.push(answer(
+        "find_ethernet_device",
+        find_ethernet_device(&configuration),
     ));
     let hub = find_hub(&configuration);
     lines.push(answer("find_hub", hub));
@@ -264,8 +295,51 @@ fn each_class_module_accepted_a_real_device() {
     }
 }
 
+/// The Ethernet descriptor sets transcribed from `lsusb -v` listings. They are extra tests and not
+/// real fixtures: no device was read, so they show only that the crate agrees with a reading of
+/// the listing. Each still gets the answer recorded in its `results.txt`, walks to its end, is
+/// named for the vendor and product it gives, and is an Ethernet function the match accepts.
+#[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
+fn each_transcribed_ethernet_function_gets_its_recorded_answer() {
+    let directories = transcribed_directories();
+    assert_eq!(directories.len(), TRANSCRIBED_DEVICES);
+    for directory in &directories {
+        let recorded: Vec<String> = text(directory, "results.txt")
+            .lines()
+            .map(str::to_owned)
+            .collect();
+        assert_eq!(answers(directory), recorded, "{}", directory.display());
+        let device =
+            DeviceDescriptor::parse(&bytes(directory, "device.bin")).expect("a device descriptor");
+        assert_eq!(
+            directory.file_name().and_then(|name| name.to_str()),
+            Some(format!("{:04x}-{:04x}", device.vendor(), device.product()).as_str())
+        );
+        let configuration = bytes(directory, "configuration.bin");
+        let walk = ConfigurationWalk::new(&configuration).expect("a configuration header");
+        assert_eq!(
+            usize::from(walk.header().total_length()),
+            configuration.len()
+        );
+        for descriptor in walk {
+            descriptor.expect("a descriptor of the configuration");
+        }
+        assert!(
+            find_ethernet_device(&configuration).is_ok(),
+            "{}",
+            directory.display()
+        );
+        assert!(
+            optional_bytes(directory, "linux-descriptors.bin").is_none(),
+            "{}: a transcription has no second reading",
+            directory.display()
+        );
+    }
+}
+
 /// What Linux read from the same device is what the probe read, except where `README.md` records a
-/// difference.
+/// difference. Only the bench devices have two readings to compare.
 #[test]
 #[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn the_probe_and_linux_read_the_same_bytes() {

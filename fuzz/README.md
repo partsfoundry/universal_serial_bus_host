@@ -64,3 +64,13 @@ the same string to the value reader as if it were a report: either the report is
 yields exactly the field's count of values. The Kani harnesses prove the item reader and parser up
 to 8 bytes, and the layout and value reader for one field; a real descriptor is 50 bytes to a few
 kilobytes long, which is what the fuzzer adds.
+
+## `universal_serial_bus_host_transfer_block16`
+
+A network control model device packs its Ethernet frames into a transfer block whose header and
+datagram pointers are bytes it chose. The target hands one string to the transfer header parser and
+the block reader, then hands the reader the same string with `wBlockLength` set to its length, so
+that every input reaches the datagram pointers and not only those whose block length fits. It
+holds that every datagram an accepted block answers lies after the header, inside the block and
+clear of every datagram pointer, and names its own bytes, and that no input panics. The Kani harnesses prove the reader total up to 32 bytes in one shape; a
+real block is as long as the device's maximum transfer, which is what the fuzzer adds.

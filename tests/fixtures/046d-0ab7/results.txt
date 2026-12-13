@@ -3,6 +3,7 @@ configuration 0 find_boot_mouse refused NoBootMouse
 configuration 0 find_mass_storage refused NoBulkOnlyInterface
 configuration 0 find_human_interface_device ok HumanInterfaceDevice { configuration: 1, interface: 3, subclass: 0, protocol: 0, report_descriptor_length_bytes: 50, endpoint: 136, maximum_packet_size_bytes: 16, interval: 4 }
 configuration 0 find_abstract_control_model refused NoAbstractControlModel
+configuration 0 find_ethernet_device refused NoEthernetFunction
 configuration 0 find_hub refused NoHub
 items ok 24
 main_items ok Collection { collection_type: 1, usage: Some(Usage { page: 12, id: 1 }) }
