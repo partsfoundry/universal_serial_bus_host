@@ -268,7 +268,9 @@ pub(crate) fn find_serial_interface(
                     )));
                 }
             }
-            WalkedDescriptor::Other(_) => {}
+            WalkedDescriptor::Other(_)
+            | WalkedDescriptor::InterfaceAssociation(_)
+            | WalkedDescriptor::EndpointCompanion { .. } => {}
         }
     }
     Ok(None)

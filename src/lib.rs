@@ -30,7 +30,7 @@ pub mod request;
 #[doc(alias = "usb")]
 pub mod vendor_serial;
 
-pub use descriptor::DescriptorError;
+pub use descriptor::{BinaryObjectStoreError, DescriptorError};
 
 #[cfg(kani)]
 mod verification;

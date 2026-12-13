@@ -1,7 +1,8 @@
 //! Fuzz the descriptor parsers with whatever a device chose to send.
 //!
 //! The input is one byte string, handed to the device descriptor parser, the control packet size
-//! reader, the configuration header, interface and endpoint parsers, the typed configuration walk,
+//! reader, the configuration header, interface, endpoint, interface association and endpoint
+//! companion parsers, the typed configuration walk, the BOS parser and its capability walk,
 //! the matches to a boot keyboard, a boot mouse, a hub, a mass storage interface, any human
 //! interface device, a serial port and the three vendor serial families, and to the hub
 //! descriptor and status parsers, the status change bitmap reader and each vendor's status
@@ -22,9 +23,10 @@ use universal_serial_bus_host::communications_device::{
     MAXIMUM_SERIAL_PROTOCOL, find_abstract_control_model,
 };
 use universal_serial_bus_host::descriptor::{
-    ConfigurationHeader, ConfigurationWalk, DeviceDescriptor, EndpointDescriptor,
-    InterfaceDescriptor, Speed, WalkedDescriptor, control_maximum_packet_size_bytes,
-    control_packet_size_code,
+    BinaryObjectStoreDescriptor, ConfigurationHeader, ConfigurationWalk, DeviceDescriptor,
+    EndpointDescriptor, InterfaceAssociationDescriptor, InterfaceDescriptor, Speed,
+    SuperSpeedEndpointCompanionDescriptor, WalkedDescriptor, control_maximum_packet_size_bytes,
+    control_packet_size_code, interfaces_in_association,
 };
 use universal_serial_bus_host::hub::{
     HubDescriptor, HubStatus, PortStatus, StatusChange, find_hub,
@@ -46,6 +48,8 @@ fuzz_target!(|data: &[u8]| {
     let _ = ConfigurationHeader::parse(data);
     let _ = InterfaceDescriptor::parse(data);
     let _ = EndpointDescriptor::parse(data);
+    let _ = InterfaceAssociationDescriptor::parse(data);
+    let _ = SuperSpeedEndpointCompanionDescriptor::parse(data);
     let _ = PortStatus::parse(data);
     let _ = HubStatus::parse(data);
     let _ = ftdi::Status::parse(data);
@@ -53,6 +57,11 @@ fuzz_target!(|data: &[u8]| {
     let _ = FlowControl::parse(data);
     let _ = ch34x::Status::parse_interrupt(data);
     let _ = ch34x::Status::parse_registers(data);
+    if let Ok(bos) = BinaryObjectStoreDescriptor::parse(data) {
+        for capability in bos.capabilities() {
+            let _ = capability;
+        }
+    }
     hub(data);
 
     walk(data);
@@ -80,6 +89,17 @@ fn walk(configuration: &[u8]) {
                 } => {
                     assert_eq!(last, Some(interface));
                     assert_eq!(endpoint.number_and_direction() & 0x70, 0);
+                }
+                WalkedDescriptor::InterfaceAssociation(association) => {
+                    if let Ok(grouped) = interfaces_in_association(configuration, &association) {
+                        for interface in grouped.map_while(Result::ok) {
+                            assert!(
+                                association
+                                    .interface_numbers()
+                                    .any(|number| number == interface.number())
+                            );
+                        }
+                    }
                 }
                 _ => {}
             }

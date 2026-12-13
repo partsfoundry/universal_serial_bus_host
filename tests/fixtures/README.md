@@ -4,12 +4,17 @@ One directory for each device that a bench session on an Intel 200-series Platfo
 (PCH) Extensible Host Controller Interface (xHCI) controller met on 2026-12-09 (UTC), named for the
 device's vendor and product in hexadecimal and never for the unit. The session ran
 universal_serial_bus_host 0.1.0-pre.3, then booted a Linux live image on the same machine, in the
-same ports, to read the same devices a second way. `tests/real_devices.rs` walks every directory.
+same ports, to read the same devices a second way. Three more directories hold the captures of
+2026-12-11, described under [The QEMU and gadget captures](#the-qemu-and-gadget-captures).
+`tests/real_devices.rs` walks every directory.
 
 ## Files
 
-- `device.bin`, `configuration.bin`: the device descriptor and the first configuration, as the
-  crate's enumeration plan read them. Every device here has one configuration.
+- `device.bin`, `configuration.bin`: the device descriptor and the first configuration. For the
+  ten devices of 2026-12-09 these are what the crate's enumeration plan read; the three later
+  directories came another way, which their section below names. A device with more than one
+  configuration also has `configuration-1.bin` and so on, in the order the device sends them.
+- `bos.bin`: the binary object store the device answered to `GET_DESCRIPTOR` of its BOS.
 - `hub-descriptor.bin`: the class descriptor a hub returned.
 - `report-descriptor-interface-<n>.bin`: the report descriptor of human interface `<n>`, as
   `get_report_descriptor` fetched it. The crate reads one interface per device.
@@ -46,6 +51,9 @@ one (a serial number string descriptor on the bus) reads `<serial string descrip
 | `30fa-0400` | a low speed boot mouse | `find_boot_mouse`; `find_human_interface_device`; a 64-byte report descriptor |
 | `8087-0a2b` | an Intel Bluetooth adapter | refused by every find function, which is itself a recorded answer |
 | `c0f4-08f5` | a low speed boot keyboard with a second interface | `find_boot_keyboard`; `find_human_interface_device`; a 65-byte report descriptor |
+| `46f4-0001` | QEMU's `usb-storage` at `SuperSpeed` | two endpoint companions read and paired; `BinaryObjectStoreDescriptor` and both typed capabilities |
+| `0525-a4a2` | QEMU's `usb-net`, two configurations | every configuration read at its own index; the two configuration headers differ |
+| `1d6b-0102` | the Linux Foundation webcam gadget | an interface association groups interfaces 0 and 1; a three-interface composite configuration |
 
 ## Audio fixtures
 
@@ -82,6 +90,36 @@ A difference stays here with its reason. None is erased.
   INQUIRY in any boot because the transport never started, so only Linux read its identity.
 - CH343 (`1a86-55d3`): it was not attached when Linux booted, so it has no `linux-` files and no
   comparison. The probe's bytes are its only reading.
+
+## The QEMU and gadget captures
+
+These three were captured on 2026-12-11 (UTC), after the 0.1.0 release, for the descriptors the
+2026-12-09 session did not meet: either configuration beyond the first, an interface association,
+a `SuperSpeed` endpoint companion and a BOS.
+
+- `46f4-0001` is QEMU 10.2.1's `usb-storage` (`hw/usb/dev-storage.c` gives it vendor 0x46f4 and
+  product 0x0001) on a `qemu-xhci` controller, as Linux read its `descriptors` and
+  `bos_descriptors` sysfs files. It has two bulk endpoints and a companion after each, and its BOS
+  holds a USB 2.0 extension and a `SuperSpeed` capability.
+- `0525-a4a2` is QEMU 10.2.1's `usb-net`, whose device descriptor counts two configurations.
+  Index 0 is RNDIS (configuration value 2) and index 1 is the Ethernet control model (value 1).
+  How the files were read was not recorded, so they are checked against their source instead:
+  each byte, string indexes included, is what the descriptor tables in QEMU v10.2.1's
+  [`hw/usb/dev-network.c`](https://gitlab.com/qemu-project/qemu/-/blob/v10.2.1/hw/usb/dev-network.c)
+  (`desc_device_net`, `desc_iface_rndis`, `desc_iface_cdc`) lay out. The test drives an
+  enumeration plan for index 0 and reads index 1 from the device it ends in, and requires each
+  header from its own bytes.
+- `1d6b-0102` is a Linux webcam gadget (`f_uvc`), a UVC and HID composite device, transcribed by
+  hand from a published Windows descriptor dump whose location was not kept. Its source cannot be
+  checked, so the directory stands only for the shape it has: a 1518-byte configuration beginning
+  with an interface association for interfaces 0 and 1. Issue #112 asks for a capture of a
+  configfs gadget read through Linux's sysfs `descriptors` file to replace it. Windows read its HID
+  interface's descriptors but its report descriptor answered `ERROR_GEN_FAILURE`, so this directory
+  has no report descriptor and `results.txt` records that find answer without the report lines.
+
+QEMU's descriptors are what the emulated device sent, as the QEMU hub fixtures in `src/hub/tests.rs`
+are. None of the three has a `linux-descriptors.bin` comparison, so the probe-and-Linux test
+counts only the nine directories that do.
 
 ## The vendor serial adapters
 
