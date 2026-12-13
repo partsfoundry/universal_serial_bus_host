@@ -235,10 +235,10 @@ pub struct SetupPacket {
 }
 
 impl SetupPacket {
-    /// `GET_DESCRIPTOR` of `kind` (a [`crate::descriptor`] type) number `index`, at most `length`
-    /// bytes. A device may answer fewer, and the host must accept a short answer. The parameter
-    /// `index` is the descriptor index, which goes in the low byte of `wValue`; the packet's own
-    /// [`SetupPacket::index`] field is `wIndex`, which this request leaves zero.
+    /// `GET_DESCRIPTOR` of `kind` (a [`crate::descriptor`] type) number `index`, at most
+    /// `length_bytes` bytes. A device may answer fewer, and the host must accept a short answer.
+    /// The parameter `index` is the descriptor index, which goes in the low byte of `wValue`; the
+    /// packet's own [`SetupPacket::index`] field is `wIndex`, which this request leaves zero.
     ///
     /// # Examples
     ///
@@ -251,7 +251,7 @@ impl SetupPacket {
     /// let packet = SetupPacket::get_descriptor(DEVICE, 0, 8);
     /// assert_eq!(packet.to_le_bytes(), [0x80, 6, 0, 1, 0, 0, 8, 0]);
     /// ```
-    pub const fn get_descriptor(kind: u8, index: u8, length: u16) -> SetupPacket {
+    pub const fn get_descriptor(kind: u8, index: u8, length_bytes: u16) -> SetupPacket {
         SetupPacket {
             request_type: RequestType::new(
                 Direction::DeviceToHost,
@@ -261,14 +261,14 @@ impl SetupPacket {
             request: GET_DESCRIPTOR,
             value: (kind as u16) << 8 | index as u16,
             index: 0,
-            length,
+            length: length_bytes,
         }
     }
 
-    /// `GET_DESCRIPTOR` of the string descriptor number `index` in `language`, at most `length`
-    /// bytes (USB 2.0 section 9.4.3). A string request is the one `GET_DESCRIPTOR` that carries a
-    /// `wIndex`: the language identifier, which index 0's descriptor lists and which is zero for
-    /// that list itself.
+    /// `GET_DESCRIPTOR` of the string descriptor number `index` in `language`, at most
+    /// `length_bytes` bytes (USB 2.0 section 9.4.3). A string request is the one `GET_DESCRIPTOR`
+    /// that carries a `wIndex`: the language identifier, which index 0's descriptor lists and
+    /// which is zero for that list itself.
     ///
     /// # Examples
     ///
@@ -280,10 +280,10 @@ impl SetupPacket {
     /// let packet = SetupPacket::get_string_descriptor(2, 0x0409, 255);
     /// assert_eq!(packet.to_le_bytes(), [0x80, 6, 2, 3, 0x09, 0x04, 255, 0]);
     /// ```
-    pub const fn get_string_descriptor(index: u8, language: u16, length: u16) -> SetupPacket {
+    pub const fn get_string_descriptor(index: u8, language: u16, length_bytes: u16) -> SetupPacket {
         SetupPacket {
             index: language,
-            ..SetupPacket::get_descriptor(crate::descriptor::STRING, index, length)
+            ..SetupPacket::get_descriptor(crate::descriptor::STRING, index, length_bytes)
         }
     }
 

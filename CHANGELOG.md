@@ -89,6 +89,10 @@ sentence beside it.
 - Three Kani harnesses prove the interface association parser, the companion parser and the BOS
   parser with its capability walk total, each with a falsification patch, and the crate has
   seventy-three harnesses.
+- `SetupPacket::get_descriptor`, `SetupPacket::get_string_descriptor`,
+  `human_interface_device::get_report_descriptor` and `hub::get_hub_descriptor` call their
+  `wLength` parameter `length_bytes`, as `hub::get_transaction_translator_state` does. A
+  parameter's name is not part of a Rust function's interface, so no caller changes.
 
 ## 0.1.0 (2026-12-10)
 

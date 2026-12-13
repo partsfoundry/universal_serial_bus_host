@@ -110,9 +110,17 @@ a `SuperSpeed` endpoint companion and a BOS.
   enumeration plan for index 0 and reads index 1 from the device it ends in, and requires each
   header from its own bytes.
 - `1d6b-0102` is a Linux webcam gadget (`f_uvc`), a UVC and HID composite device, transcribed by
-  hand from a published Windows descriptor dump whose location was not kept. Its source cannot be
+  hand from a published Windows descriptor dump whose location was not kept. The dump cannot be
   checked, so the directory stands only for the shape it has: a 1518-byte configuration beginning
-  with an interface association for interfaces 0 and 1. Issue #112 asks for a capture of a
+  with an interface association for interfaces 0 and 1. Its device descriptor agrees with Linux's
+  sources: vendor 0x1d6b, product 0x0102 and class 0xef, subclass 2, protocol 1 are the values of
+  the legacy webcam gadget
+  ([`drivers/usb/gadget/legacy/webcam.c`](https://github.com/torvalds/linux/blob/v4.9/drivers/usb/gadget/legacy/webcam.c)),
+  and `bcdDevice` 0x0409 is the default a configfs gadget takes on Linux 4.9
+  (`get_default_bcdDevice` in
+  [`include/linux/usb/composite.h`](https://github.com/torvalds/linux/blob/v4.9/include/linux/usb/composite.h)).
+  That gadget has no HID function, so this one was a configfs composite that reused its identifiers.
+  Issue #112 asks for a capture of a
   configfs gadget read through Linux's sysfs `descriptors` file to replace it. Windows read its HID
   interface's descriptors but its report descriptor answered `ERROR_GEN_FAILURE`, so this directory
   has no report descriptor and `results.txt` records that find answer without the report lines.
