@@ -926,9 +926,9 @@ const fn to_port(direction: Direction) -> RequestType {
     RequestType::new(direction, RequestKind::Class, Recipient::Other)
 }
 
-/// **`GetHubDescriptor`, at most `length` bytes** (USB 2.0 section 11.24.2.5): the hub class's own
-/// `GET_DESCRIPTOR`, sent to the device as a class request with the hub descriptor's type in
-/// `wValue`. A hub answers with fewer bytes when its descriptor is shorter, and
+/// **`GetHubDescriptor`, at most `length_bytes` bytes** (USB 2.0 section 11.24.2.5): the hub
+/// class's own `GET_DESCRIPTOR`, sent to the device as a class request with the hub descriptor's
+/// type in `wValue`. A hub answers with fewer bytes when its descriptor is shorter, and
 /// [`MAXIMUM_HUB_DESCRIPTOR_BYTES`] holds the descriptor of any hub.
 ///
 /// # Examples
@@ -939,13 +939,13 @@ const fn to_port(direction: Direction) -> RequestType {
 /// assert_eq!(get_hub_descriptor(15).to_le_bytes(), [0xa0, 6, 0, 0x29, 0, 0, 15, 0]);
 /// ```
 #[doc(alias = "GetHubDescriptor")]
-pub const fn get_hub_descriptor(length: u16) -> SetupPacket {
+pub const fn get_hub_descriptor(length_bytes: u16) -> SetupPacket {
     SetupPacket {
         request_type: to_hub(Direction::DeviceToHost),
         request: GET_DESCRIPTOR,
         value: (HUB_DESCRIPTOR_TYPE as u16) << 8,
         index: 0,
-        length,
+        length: length_bytes,
     }
 }
 

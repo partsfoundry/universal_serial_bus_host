@@ -429,7 +429,7 @@ pub fn find_human_interface_device(
 }
 
 /// **`GET_DESCRIPTOR` of the report descriptor, from `interface`** (HID 1.11 section 7.1.1): at
-/// most `length` bytes, which is [`HumanInterfaceDevice::report_descriptor_length_bytes`].
+/// most `length_bytes` bytes, which is [`HumanInterfaceDevice::report_descriptor_length_bytes`].
 ///
 /// # Examples
 ///
@@ -440,7 +440,7 @@ pub fn find_human_interface_device(
 /// let packet = get_report_descriptor(0, 52);
 /// assert_eq!(packet.to_le_bytes(), [0x81, 6, 0, 0x22, 0, 0, 52, 0]);
 /// ```
-pub const fn get_report_descriptor(interface: u8, length: u16) -> SetupPacket {
+pub const fn get_report_descriptor(interface: u8, length_bytes: u16) -> SetupPacket {
     SetupPacket {
         request_type: RequestType::new(
             Direction::DeviceToHost,
@@ -450,7 +450,7 @@ pub const fn get_report_descriptor(interface: u8, length: u16) -> SetupPacket {
         request: GET_DESCRIPTOR,
         value: (REPORT_DESCRIPTOR_TYPE as u16) << 8,
         index: interface as u16,
-        length,
+        length: length_bytes,
     }
 }
 

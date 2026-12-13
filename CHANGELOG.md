@@ -43,6 +43,10 @@ sentence beside it.
   falsification patch, and a fourth fuzz target covers the class-specific descriptors. The fixtures
   hold a version 1.0 microphone read from the device and a version 2.0 digital-to-analog converter
   transcribed from a published enumeration. The crate has fifty-four harnesses.
+- `SetupPacket::get_descriptor`, `SetupPacket::get_string_descriptor`,
+  `human_interface_device::get_report_descriptor` and `hub::get_hub_descriptor` call their
+  `wLength` parameter `length_bytes`, as `hub::get_transaction_translator_state` does. A
+  parameter's name is not part of a Rust function's interface, so no caller changes.
 
 ## 0.1.0 (2026-12-10)
 
