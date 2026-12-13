@@ -32,6 +32,15 @@ sentence beside it.
   value equals the value read one bit at a time at `offset_bits + i * report_size_bits`. Each step
   leaves the reader as if started at the next index, so the result holds by induction. A
   falsification patch steps by whole bytes.
+- `hub` reads the USB 3 hub descriptor as `SuperSpeedHubDescriptor` and a USB 3 port's status and
+  changes as `SuperSpeedPortStatus`, with its `LinkState`. It builds `SET_PORT_LINK_STATE` and the
+  warm reset, and `PortConnection` brings a USB 3 port up after the warm reset a broken link needs.
+  It reads the bits by the USB 3.2 tables, so a USB 3 port has no enable or suspend change. A
+  reply that sets `wPortChange` bit 1 or 2, `wPortStatus` bit 2, a nonzero `PORT_SPEED` or a
+  reserved link state (12 to 15) is refused.
+  The captured USB 3 hub descriptor is now read by its parser. No live run has used the plan. Two
+  Kani harnesses, each with a falsification patch, prove the USB 3 parsers total and the USB 3 port
+  step in bounds.
 - `vendor_serial` adds a module for each of the three vendor families most serial adapters use:
   `ftdi`, `cp210x` and `ch34x`. Each `find` matches a class `0xff` interface with a bulk pair by
   vendor and product id. The `ftdi` requests name the port and place the divisor's high bits by
@@ -54,7 +63,7 @@ sentence beside it.
 - Twelve Kani harnesses prove the audio descriptor parsers and requests total, each with a
   falsification patch, and a fourth fuzz target covers the class-specific descriptors. The fixtures
   hold a version 1.0 microphone read from the device and a version 2.0 digital-to-analog converter
-  transcribed from a published enumeration. The crate has sixty-eight harnesses.
+  transcribed from a published enumeration. The crate has seventy harnesses.
 
 ## 0.1.0 (2026-12-10)
 
