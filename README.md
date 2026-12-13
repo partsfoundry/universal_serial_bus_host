@@ -337,8 +337,8 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
 ## BUGS
 
 - The reference integration has [limits](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md#its-limits).
-- Six device classes: the crate has the boot keyboard, boot mouse, hub, mass storage, human
-  interface device and serial port modules and no other.
+- Seven device classes: boot keyboard, boot mouse, hub, mass storage, human interface device,
+  serial port and audio.
 - Enumeration reads the first configuration only, and choosing among several is the caller's. It
   checks the configuration's length and header but does not walk the descriptors beneath it, so
   a defect there reaches the class module that walks it. A `find_` function stops at its match,
