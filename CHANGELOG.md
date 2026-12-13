@@ -3,6 +3,47 @@
 Dates are UTC. One line per release, what changed and why, so a reader of the diff has the
 sentence beside it.
 
+## Unreleased
+
+- `human_interface_device::report_field_locations` gives each field of one report its bit
+  offset, per report kind and `Report ID`, from `main_items`, and `ReportFieldLocation::values`
+  reads the field's values from a report, signed or unsigned by its logical minimum. It refuses a
+  field wider than 32 bits, a report too short for the field, and a numbered report whose first
+  byte is another ID, as `ReportValueError`. The BSD and Linux names `hid_locate`,
+  `hid_location`, `hid_get_data` and `hid_field_extract` are documentation aliases.
+- `reference/xhci_qemu/`: a runnable reference integration with a real host controller. It drives
+  QEMU's Extensible Host Controller Interface (xHCI) controller through the enumeration plan, the
+  hub port plan and the boot keyboard module, and `scripts/reference-integration` runs it in
+  continuous integration. The adapter crate keeps the controller dependency; the published package keeps none.
+- `hub` builds the transaction translator's requests. `clear_transaction_translator_buffer` clears the buffer of one
+  bulk or control endpoint after a split transaction failed, with Universal Serial Bus (USB) 2.0
+  Table 11-18's fields.
+  `reset_transaction_translator` returns a translator to its configured state, and `get_transaction_translator_state` asks for its debug
+  state after `STOP_TT`. `select_multiple_transaction_translators` returns the `SET_INTERFACE` that
+  selects one translator per port when the hub offers it. Each doc comment says when a host sends
+  the request, and a test checks the request sequence a host sends after a failed split control transfer.
+- Two Kani harnesses prove the three builders place every field at its specified bits, each with a
+  falsification patch.
+- A Kani harness proves the value `ReportFieldLocation::values` reads for a one-value field equals
+  the value read one bit at a time, at every shift and every width up to 32 bits, with or without a
+  report ID byte. It carries a falsification patch.
+- A Kani harness proves, for a field of up to eight values in nine bytes of report data, that every
+  value equals the value read one bit at a time at `offset_bits + i * report_size_bits`. Each step
+  leaves the reader as if started at the next index, so the result holds by induction. A
+  falsification patch steps by whole bytes.
+- `audio`: a Universal Serial Bus (USB) audio function, from the USB Audio Device Class version 1.0 and 2.0. `find_audio_function`
+  matches the control interface and the streaming interfaces its header collects, or the function's
+  interface association, and returns its terminals, units and streaming alternate settings with
+  their formats and isochronous endpoints. Each class-specific descriptor has a parser, from the
+  control header to the clock selector. It builds the requests that set the sampling frequency
+  (three bytes to an endpoint in version 1.0, four to a clock source in version 2.0) and read and
+  set mute and volume. A unit or clock request is addressed to an `Entity`: its ID and its control
+  interface, in the high and low bytes of `wIndex`. Version 2.0 reads with `CUR` (0x01).
+- Twelve Kani harnesses prove the audio descriptor parsers and requests total, each with a
+  falsification patch, and a fourth fuzz target covers the class-specific descriptors. The fixtures
+  hold a version 1.0 microphone read from the device and a version 2.0 digital-to-analog converter
+  transcribed from a published enumeration. The crate has fifty-four harnesses.
+
 ## 0.1.0 (2026-12-10)
 
 - First release. The host side of Universal Serial Bus (USB) chapter 9 as pure computation, with

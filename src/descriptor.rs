@@ -33,6 +33,11 @@ pub const INTERFACE_DESCRIPTOR_BYTES: usize = 9;
 /// How many bytes an endpoint descriptor holds (Table 9-13). USB 3 appends a companion descriptor rather
 /// than lengthening this one, so 7 holds at every speed.
 pub const ENDPOINT_DESCRIPTOR_BYTES: usize = 7;
+/// `bDescriptorType` of an interface association descriptor, which groups interfaces into one
+/// function (Interface Association Descriptor Engineering Change Notification (ECN) to USB 2.0).
+#[doc(alias = "IAD")]
+#[doc(alias = "INTERFACE_ASSOCIATION_DESCRIPTOR_TYPE")]
+pub const INTERFACE_ASSOCIATION: u8 = 0x0b;
 
 /// **Why a descriptor was refused.** Each names the fact a person at the bench needs, because "the
 /// device does not work" is the report a driver would otherwise produce for all of them.

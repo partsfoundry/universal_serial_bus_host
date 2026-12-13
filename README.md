@@ -89,14 +89,19 @@ Each device class is a module of its own:
   builds the request that fetches the report descriptor (`get_report_descriptor`) and reads the
   report descriptor one item at a time (`items`). `main_items` parses it into its main items: each
   field of a report with the global and local state in effect at it (`ReportField`), and the
-  collections around them. A field's `usages` reads its usages in item order, and expands each
-  range only as far as the caller reads. Refusals are `ReportDescriptorError`.
+  collections around them. `report_field_locations` gives each field of one report its bit
+  offset, and `ReportFieldLocation::values` reads its values. A field's `usages` reads its usages
+  in item order, expanding each range only as far as the caller reads. Refusals are
+  `ReportDescriptorError` and `ReportValueError`.
 - `communications_device`, a serial port on the communications device class (CDC) abstract
   control model (ACM), such as a microcontroller's console. `find_abstract_control_model` finds its
   communications and data interfaces and their three endpoints, and refuses with
   `AbstractControlModelError`. It builds the four class requests, reads and writes the line coding
   (`LineCoding`), and reads the `SERIAL_STATE` notification (`SerialState`), from smaller packets
   too (`SerialStateReassembler`).
+- `audio`, a USB audio function (`find_audio_function`), its class-specific descriptors, and its
+  sampling frequency, mute and volume requests. Refusals are `AudioFunctionError`;
+  [docs/audio.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/audio.md).
 
 ## EXAMPLES
 
@@ -207,15 +212,45 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+Read the field values in a report:
+
+```rust
+use universal_serial_bus_host::human_interface_device::{FieldKind, report_field_locations};
+
+fn main() -> Result<(), Box<dyn core::error::Error>> {
+    // X and Y, two 16-bit absolute positions, then a signed wheel, in report 3.
+    let report_descriptor = [
+        0x05, 0x01, 0x85, 0x03, // Generic Desktop, report 3
+        0x09, 0x30, 0x09, 0x31, // X and Y
+        0x15, 0x00, 0x26, 0xff, 0xff, // 0 to 65535
+        0x75, 0x10, 0x95, 0x02, 0x81, 0x02, // two 16-bit values
+        0x09, 0x38, // the wheel
+        0x15, 0x81, 0x25, 0x7f, // -127 to 127
+        0x75, 0x08, 0x95, 0x01, 0x81, 0x06, // one 8-bit relative value
+    ];
+    // The report a device sent: report ID 3, X 0x1234, Y 0x5678, wheel -1.
+    let report = [0x03, 0x34, 0x12, 0x78, 0x56, 0xff];
+    let locations: Vec<_> = report_field_locations(&report_descriptor, FieldKind::Input, Some(3))
+        .collect::<Result<_, _>>()?;
+    assert_eq!((locations[0].offset_bits(), locations[1].offset_bits()), (0, 32));
+
+    let position: Vec<i64> = locations[0].values(&report)?.collect();
+    assert_eq!(position, [0x1234, 0x5678]);
+    let wheel: Vec<i64> = locations[1].values(&report)?.collect();
+    assert_eq!(wheel, [-1]);
+    Ok(())
+}
+```
+
 ## What is proven
 
-Thirty-six [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
-input up to its bound. Eighteen are in `src/verification.rs`: nine about chapter 9, five about the
-boot keyboard and four about the hub. Two more about chapter 9, the device states, are in
+Fifty-four [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
+input up to its bound. Twenty are in `src/verification.rs`: nine about chapter 9, five about the
+boot keyboard and six about the hub. Two more about chapter 9, the device states, are in
 `src/device_state.rs`, and every other module has its harnesses in a `verification` module of its
 own. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the eleven about
 chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/class-module-proofs.md) the other
-twenty-five.
+forty-three.
 
 What lies outside the proofs is in [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md#what-lies-outside-the-proofs).
 
@@ -253,23 +288,21 @@ cargo kani --harness verification::the_header_parsers_are_total --exact   # one 
 patch -p1 --no-backup-if-mismatch < falsifications/verification.the_header_parsers_are_total.patch
 cargo kani --harness verification::the_header_parsers_are_total --exact   # now fails
 git checkout -- src
-cargo kani                                                                # all thirty-six
+cargo kani                                                                # all fifty-four
 ```
 
-All thirty-six take about 35 to 40 minutes on one core of a Linux `x86_64` host and peak near 3.5
+All fifty-four take about 45 to 50 minutes on one core of a Linux `x86_64` host and peak near 4
 gigabytes of memory, so cap them, as in `systemd-run --user --scope -p MemoryMax=8G cargo kani`.
 [docs/running-the-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/running-the-proofs.md) says how to read the warnings
 of a passing run.
 
 ### Fuzzing
 
-Three cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
-bound. `universal_serial_bus_host_configuration` feeds arbitrary bytes to the descriptor parsers,
-the configuration walk, the boot keyboard, boot mouse, hub, mass storage, human interface device
-and serial port matches, the hub descriptor and status parsers and the status change bitmap reader.
-`universal_serial_bus_host_boot_report_changes` feeds two arbitrary reports to the report parser
-and `changes`, and `universal_serial_bus_host_report_descriptor` feeds an arbitrary report
-descriptor to the item reader and the main item parser. They need cargo-fuzz and a nightly
+Four cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
+bound: the descriptor parsers and class matches, the boot report difference, the report descriptor
+parser, and the audio parsers.
+[fuzz/README.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/fuzz/README.md)
+says what each target holds. They need cargo-fuzz and a nightly
 toolchain. From the repository root:
 
 ```sh
@@ -278,7 +311,7 @@ cargo install --locked cargo-fuzz
 cargo +nightly fuzz run universal_serial_bus_host_configuration -- -max_total_time=60
 ```
 
-`cargo +nightly fuzz list` names all three targets; run each the same way. The first run spends
+`cargo +nightly fuzz list` names all four targets; run each the same way. The first run spends
 about 20 seconds compiling, and each target starts from an empty corpus.
 
 Without `-max_total_time` a target runs until it finds a crash or you stop it. Inputs go in
@@ -291,11 +324,19 @@ Extensible Host Controller Interface (xHCI) controller, on 2026-12-09 (UTC). A h
 crate's enumeration plan for every device on a root port and behind a USB 2.0 hub. Each class
 module's find function accepted a real device, and the exchanges that followed completed, except the
 one under BUGS. `tests/fixtures` holds the descriptors with the Linux kernel's reading of the same
-devices, and `tests/real_devices.rs` runs them. Not shown: a device behind a USB 3 hub, and
-`set_hub_depth` to a real hub.
+devices, and `tests/real_devices.rs` runs them. The captured configuration of the USB 2.0 hub
+offers the multi-translator alternate setting, which `select_multiple_transaction_translators`
+chooses. Not shown: a device behind a USB 3 hub, `set_hub_depth` to a real hub, and a
+split-transaction failure with its recovery.
+
+## The reference integration
+
+`scripts/reference-integration` runs `reference/xhci_qemu/`, which drives QEMU's
+Extensible Host Controller Interface (xHCI); [details](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md).
 
 ## BUGS
 
+- The reference integration has [limits](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md#its-limits).
 - Six device classes: the crate has the boot keyboard, boot mouse, hub, mass storage, human
   interface device and serial port modules and no other.
 - Enumeration reads the first configuration only, and choosing among several is the caller's. It
@@ -310,9 +351,11 @@ devices, and `tests/real_devices.rs` runs them. Not shown: a device behind a USB
   `SET_ADDRESS`, and models no device detached from its port: a caller drops the state then.
 - A USB 2.0 hub only: `HubDescriptor::parse` refuses the USB 3 hub descriptor as
   `HubError::SuperSpeedHub`, and nothing reads a USB 3 port's status. No test has sent
-  `set_hub_depth` to a real hub. The hub module builds no transaction translator request, so a hub with a
-  translator per port runs with one shared translator. It reads no `PortPwrCtrlMask`, builds neither
-  the port test nor the port indicator request, and leaves power budgeting to the host.
+  `set_hub_depth` to a real hub. The hub module builds the transaction translator's buffer clear,
+  reset and debug-state requests, and `select_multiple_transaction_translators` chooses one
+  translator per port, but it builds no `STOP_TT` and schedules no split transaction. It reads no
+  `PortPwrCtrlMask`, builds neither the port test nor the port indicator request, and leaves power
+  budgeting to the host.
   `PortConnection` clears every change bit it reads, but reports a change other than a connection
   change only when no connection change came with it, and only in `PortProgress::OtherChange`. It
   clears a change that comes during a debounce or reset, such as an over-current, unreported. It repowers, suspends and resumes no port. The specification sets no limit on a
@@ -348,18 +391,21 @@ devices, and `tests/real_devices.rs` runs them. Not shown: a device behind a USB
 - Bulk-only transport only: `find_mass_storage` finds an interface of class 8 and protocol 0x50
   at alternate setting 0. A device that offers only the USB Attached SCSI protocol, or the older
   control, bulk and interrupt transport, is refused as `MassStorageError::NoBulkOnlyInterface`.
-- Report layouts, not report values: `main_items` gives each field's size, count, usages and
-  limits in order, and leaves it to the caller to add up the bit offsets within each report and to
-  read values out of a report. It refuses a `Delimiter`, which offers alternative usages, and a
-  long item, and an item of a reserved type or tag, which OpenBSD's `hid.c` reads past. It bounds what the
-  specification leaves open: 16 nested collections and 4 saved global states. A field may carry
-  any number of usages. A usage range must name its minimum first, end no lower than it starts and
-  stay on one usage page; the parser refuses any other.
+- Report values, not their meaning: `report_field_locations` lays out one report at a time, and
+  `values` reads up to 32 bits per value without checking the logical range. Usage, unit and
+  physical range are the caller's. The parser refuses a `Delimiter`, a long item and a reserved
+  type or tag (which OpenBSD's `hid.c` reads past). It bounds nesting at 16 collections and saved
+  state at 4. A field takes any number of usages, each range on one page, minimum first, ending no
+  lower than it starts.
 - A serial port only: `find_abstract_control_model` takes class 2, subclass 2 and protocols 0 to
   6, with the header functional descriptor first and the data interface after the communications
   interface. It refuses network functions and vendor serial chips. Of the notifications, it reads
   only `SERIAL_STATE`, and refuses one that sets a reserved bit, where Linux reads the bits it
   knows.
+- Audio descriptors, not audio: the module selects no alternate setting, reads no sample, and
+  reads only Type I formats, pulse-code modulation (PCM).
+  [docs/audio.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/audio.md)
+  has the bounds.
 - The transport, not the commands: the crate runs a command's transaction and reads no SCSI. A
   port reset after a failed recovery is the caller's.
 
@@ -368,7 +414,8 @@ The references are the USB 2.0 and 3.2 specifications for the descriptors and re
 interface device. The hub module follows chapter 11 of USB 2.0, and its unit tests replay a session
 captured from QEMU's `usb-hub`. Mass storage follows the Mass Storage Class Specification Overview
 1.4 and Bulk-Only Transport 1.0. The serial port follows CDC 1.2 and its subclass specification for
-public switched telephone network (PSTN) devices 1.2.
+public switched telephone network (PSTN) devices 1.2. The audio module follows the USB Audio Device
+Class 1.0 and 2.0 specifications.
 
 ## How it differs from embassy-usb and crab-usb
 
@@ -381,13 +428,11 @@ whole asynchronous stack, it is the better choice. `crab-usb` 0.12.1 is the full
 programs with an allocator. It has drivers for the Extensible Host Controller Interface (xHCI), the Enhanced Host Controller Interface (EHCI) and a
 common USB 2.0 core, and it needs `alloc`. It can also drive a device from user space through `libusb`.
 
-This crate is for someone who writes their own controller driver and wants only the chapter 9
-layer: `no_std`, no allocation, no `unsafe`, no input or output of its own, and proofs. It does
-less than either. Its limits are USB 2.0 hubs only, so a USB 3 device enumerates but a USB 3
-hub is refused. It reads the first configuration only, and decodes no strings during enumeration.
-It extracts no values from a report, skips companion descriptors, and does not use the Binary
-Object Store (BOS). Interface Association Descriptors (IAD) are passed over, not used to group
-interfaces. BUGS has the rest, and
+This crate is for someone who writes a controller driver and wants only the chapter 9 layer:
+`no_std`, no allocation, no `unsafe`, no input or output, and proofs. It does less than either.
+It reads the first configuration, decodes no strings during enumeration, extracts no report
+values, skips companion descriptors, and does not use the Binary Object Store (BOS). An interface
+association groups an audio function's interfaces; elsewhere it is passed over. BUGS has the rest, and
 [docs/compared-crates.toml](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/compared-crates.toml) dates each version read.
 
 ## Minimum Rust version

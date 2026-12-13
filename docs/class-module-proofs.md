@@ -1,10 +1,10 @@
 # The class modules' proofs
 
 [The chapter 9 page](chapter-9-proofs.md) lists the eleven proofs about chapter 9. These are the
-other twenty-five, about the class modules. Each holds for every input up to the bound it names. The boot keyboard's and the hub's
+other forty-three, about the class modules. Each holds for every input up to the bound it names. The boot keyboard's and the hub's
 are in `src/verification.rs`, the bulk-only transaction's in
-`src/mass_storage/transaction/verification.rs`, and each other later module's in a `verification`
-module at the end of its own file.
+`src/mass_storage/transaction/verification.rs`, the audio class's in `src/audio/verification.rs`,
+and each other later module's in a `verification` module at the end of its own file.
 
 Two are about the boot keyboard's interface match:
 
@@ -33,7 +33,7 @@ One is about the boot keyboard's lights:
   number, `set_lights` builds the eight bytes Human Interface Device (HID) 1.11 section 7.2.2
   gives.
 
-Four are about the hub:
+Six are about the hub:
 
 - `the_hub_parsers_are_total`: for every byte string of up to 39 bytes, the hub descriptor, port
   status and hub status parsers never panic. 39 bytes holds the descriptor of a hub of 255 ports.
@@ -50,6 +50,13 @@ Four are about the hub:
   only after a status read showed a device connected to a powered port. By induction every run of
   the plan stays in bounds. The harness does not prove that a run ends, since a hub may report a
   new connection during each reset.
+- `the_tt_buffer_request_places_each_field_at_its_bits`: for every device address of up to 127,
+  every endpoint number in either direction, both transfer types `CLEAR_TT_BUFFER` defines, and
+  every port, `clear_transaction_translator_buffer` places the endpoint number, address, type and direction where
+  Universal Serial Bus (USB) 2.0 Table 11-18 puts them and leaves the reserved bits zero.
+- `the_tt_reset_and_state_requests_place_their_port_and_length`: for every nonzero port and every
+  length, `reset_transaction_translator` and `get_transaction_translator_state` carry the port in `wIndex`, `RESET_TT` has zero `wValue`
+  and length, and `GET_TT_STATE` has zero flags and the length the caller asked for.
 
 Two are about the boot mouse, in `src/boot_mouse.rs`:
 
@@ -93,7 +100,8 @@ or a status reply of up to 14 bytes the solver chooses.
   `IN` and a clear of bulk `OUT` in that order, then the end. A passed or failed outcome comes only right after a status reply, with
   a residue within the length.
 
-Five are about any human interface device, in `src/human_interface_device.rs`:
+Nine are about any human interface device: seven in `src/human_interface_device.rs`, and the last
+two, about the values in a report, in `src/human_interface_device/report_values.rs`:
 
 - `the_human_interface_device_match_is_total_and_accepts_only_an_interrupt_in`: for every
   34-byte configuration laid out as a configuration, an interface, a class descriptor and an
@@ -120,6 +128,28 @@ Five are about any human interface device, in `src/human_interface_device.rs`:
 - `a_field_yields_its_usages_in_item_order`: for any three such items the parser accepts, the
   usages are the model's list in order, `nth` lands on any one of them, and the count left is
   exact at every step.
+- `the_report_layout_is_total_and_packs_each_report`: from any bit offset, kind, report ID, and
+  report size and count, reading one `Input` field either yields a field of that report that
+  starts at the step's offset and moves the offset by exactly its bits, or moves it by nothing.
+  The first step starts at bit 0, so by induction every field of a report starts where the field
+  before it ended. Fields of another report or kind take no room.
+- `reading_a_field_never_leaves_the_report`: for any report of up to 12 bytes and any field of up
+  to two values of at most 32 bits within 32 bits of the start, reading either refuses or yields
+  exactly the field's count of values, after checking that the field's last bit is inside the
+  report. Every value is read, so each byte read is a bounds check.
+- `each_value_is_the_value_read_bit_by_bit`: for any six bytes of report data, after a report ID
+  byte or with none, and any one-value field of 0 to 32 bits starting at any bit of the first two
+  bytes, signed or not, the value equals the one a model reads a bit at a time, least significant
+  bit first and sign-extended when the logical minimum is negative. The value starts at every
+  shift 0 to 7 within its byte, so every width is read across every byte boundary it can cross.
+  The values after a field's first are the next harness's.
+- `every_later_value_is_the_value_read_bit_by_bit`: for any nine bytes of report data and any field
+  of one to eight values, each 0 to 32 bits, that fits in the nine bytes from a first value at any
+  bit of the first byte, signed or not, the reader yields this. At any index `i` below the count,
+  the value equals the model's at `offset_bits + i * report_size_bits`, and the step leaves the
+  reader exactly as one started at `i + 1`. At the count it yields nothing. The reader starts at
+  index 0, so by induction every value it yields is the model's, and it yields `report_count` of
+  them.
 
 Three are about a serial port, in `src/communications_device.rs`:
 
@@ -131,3 +161,41 @@ Three are about a serial port, in `src/communications_device.rs`:
   bytes with defined codes and writes them back unchanged.
 - `the_serial_state_reader_is_total_and_accepts_only_a_serial_state`: for up to 12 bytes, it
   accepts only a `SERIAL_STATE` notification with no reserved bit set.
+
+Twelve are about an audio function, in `src/audio/verification.rs`. The first eleven prove each descriptor
+parser total in both versions where the layouts differ, over a byte string of up to its bound:
+the control header, the input and output terminals, the feature, mixer and selector units, the
+clock source and selector, the streaming general descriptor, the audio format and the class-specific
+streaming endpoint. Each reads its fields from the bytes its specification lays them at, and each
+accepts only its own descriptor type, subtype and a length that holds it.
+
+- `the_audio_control_header_reader_is_total`: for up to 16 bytes, a version 1.0 collection fits its
+  descriptor, and a version 2.0 header reads its category and controls.
+- `the_input_terminal_reader_is_total` and `the_output_terminal_reader_is_total`: for up to 20 and
+  16 bytes, the type, ID, channels and clock source come from their fields.
+- `the_feature_unit_reader_is_total`: for up to 40 bytes, the control size each version lays out
+  divides the fields into whole channels.
+- `the_mixer_unit_reader_is_total`: for up to 40 bytes, the sources fit the descriptor and the
+  channel count and configuration come from their fields.
+- `the_selector_unit_reader_is_total` and `the_clock_selector_reader_is_total`: for up to 32
+  bytes, each source fits and the ID and controls come from their bytes.
+- `the_clock_source_reader_is_total`: for up to 12 bytes, the clock ID, attributes and controls
+  come from their bytes.
+- `the_streaming_general_reader_is_total`: for up to 20 bytes, the terminal link comes from its
+  byte and, in version 2.0, the format type, format bits and channels do too.
+- `the_audio_format_reader_is_total`: for up to 32 bytes, a version 1.0 Type I format carries each
+  discrete rate or a continuous range whose minimum does not exceed its maximum, and a version 2.0
+  format carries its subslot size and resolution.
+- `the_streaming_endpoint_reader_is_total`: for up to 12 bytes, the attributes, controls, delay
+  units and delay come from their bytes.
+
+The twelfth is about the requests:
+
+- `the_audio_requests_are_laid_out`: for every target, unit, channel, frequency and volume, the
+  version 1.0 sampling frequency request goes to an endpoint in three bytes, the version 2.0 one to a clock
+  source in four, and the mute and volume requests go to the feature unit with the channel in
+  `wValue` and the unit in `wIndex`, in one and two bytes.
+
+The audio function match is not proven here: a shape that reaches its streaming path is too slow
+for the proof budget, so the fixtures of `tests/audio.rs` and the
+`universal_serial_bus_host_audio` fuzz target reach it instead.
