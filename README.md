@@ -463,7 +463,8 @@ common USB 2.0 core, and it needs `alloc`. It can also drive a device from user 
 
 This crate is for someone who writes their own controller driver and wants only the chapter 9
 layer: `no_std`, no allocation, no `unsafe`, no input or output of its own, and proofs. It does
-less than either: it takes USB 2.0 hubs only and decodes no strings during enumeration. BUGS has
+less than either: it takes USB 2.0 hubs only, decodes no strings during enumeration and reads a
+report's values (`report_field_locations`, up to 32 bits each) but not their meaning. BUGS has
 the rest, and
 [docs/compared-crates.toml](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/compared-crates.toml) dates each version read.
 
