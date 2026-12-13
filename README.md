@@ -100,6 +100,8 @@ Each device class is a module of its own:
   `AbstractControlModelError`. It builds the four class requests, reads and writes the line coding
   (`LineCoding`), and reads the `SERIAL_STATE` notification (`SerialState`), from smaller packets
   too (`SerialStateReassembler`).
+- `vendor_serial`: the match, line requests and status bytes of `ftdi`, `cp210x` and `ch34x`
+  adapters.
 - `audio`, a USB audio function (`find_audio_function`), its class-specific descriptors, and its
   sampling frequency, mute and volume requests. Refusals are `AudioFunctionError`;
   [docs/audio.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/audio.md).
@@ -273,13 +275,10 @@ fn main() -> Result<(), BinaryObjectStoreError> {
 
 ## What is proven
 
-Fifty-nine [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
-input up to its bound. Twenty-five are in `src/verification.rs`: twelve about chapter 9, five
-about the boot keyboard and eight about the hub. Two more about chapter 9, the device states, are in
-`src/device_state.rs`, and every other module has its harnesses in a `verification` module of its
-own. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the fourteen about
+Seventy-three [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
+input up to its bound. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the fourteen about
 chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/class-module-proofs.md) the other
-forty-five.
+fifty-nine.
 
 What lies outside the proofs is in [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md#what-lies-outside-the-proofs).
 
@@ -317,10 +316,10 @@ cargo kani --harness verification::the_header_parsers_are_total --exact   # one 
 patch -p1 --no-backup-if-mismatch < falsifications/verification.the_header_parsers_are_total.patch
 cargo kani --harness verification::the_header_parsers_are_total --exact   # now fails
 git checkout -- src
-cargo kani                                                                # all fifty-nine
+cargo kani                                                                # all seventy-three
 ```
 
-All fifty-nine take about 45 to 50 minutes on one core of a Linux `x86_64` host and peak near 4
+All seventy-three take about 45 to 50 minutes on one core of a Linux `x86_64` host and peak near 4
 gigabytes of memory, so cap them, as in `systemd-run --user --scope -p MemoryMax=8G cargo kani`.
 [docs/running-the-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/running-the-proofs.md) says how to read the warnings
 of a passing run.
@@ -328,11 +327,9 @@ of a passing run.
 ### Fuzzing
 
 Four cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
-bound: the descriptor parsers and class matches, the boot report difference, the report descriptor
-parser, and the audio parsers.
+bound. They cover descriptor and hub parsers, configuration walk, class matches and status readers, boot report difference, report descriptor parser and audio parsers.
 [fuzz/README.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/fuzz/README.md)
-says what each target holds. They need cargo-fuzz and a nightly
-toolchain. From the repository root:
+says what each target holds. They need cargo-fuzz and a nightly toolchain. From the repository root:
 
 ```sh
 rustup toolchain install nightly --profile minimal
@@ -366,8 +363,8 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
 ## BUGS
 
 - The reference integration has [limits](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md#its-limits).
-- Seven device classes: boot keyboard, boot mouse, hub, mass storage, human interface device,
-  serial port and audio.
+- Eight device classes: boot keyboard, boot mouse, hub, mass storage, human interface device,
+  serial port, audio and vendor serial.
 - Enumeration reads one configuration per plan (`with_configuration`, then
   `read_configuration`). It checks the configuration's length and header but does not walk beneath
   it. A `find_` function stops at its match, so walk the rest with `ConfigurationWalk`. Strings are
@@ -440,14 +437,17 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
   has the bounds.
 - The transport, not the commands: the crate runs a command's transaction and reads no SCSI. A
   port reset after a failed recovery is the caller's.
+- Vendor serial: published ids only; no FT8U232AM, `CH34x` break or 1.5 stop bits; no
+  fixture yet ([#113](https://github.com/partsfoundry/universal_serial_bus_host/issues/113)).
 
-The references are the USB 2.0 and 3.2 specifications for the descriptors and requests, and the HID
-1.11 specification and Usage Tables 1.5 for the boot keyboard, the boot mouse and any human
-interface device. The hub module follows chapter 11 of USB 2.0, and its unit tests replay a session
+References: the USB 2.0 and 3.2 specifications for descriptors and requests, and the HID
+1.11 specification and Usage Tables 1.5 for the boot keyboard, boot mouse and any human
+interface device. The hub module follows chapter 11 of USB 2.0; its unit tests replay a session
 captured from QEMU's `usb-hub`. Mass storage follows the Mass Storage Class Specification Overview
 1.4 and Bulk-Only Transport 1.0. The serial port follows CDC 1.2 and its subclass specification for
-public switched telephone network (PSTN) devices 1.2. The audio module follows the USB Audio Device
-Class 1.0 and 2.0 specifications.
+public switched telephone network (PSTN) devices 1.2. Audio follows USB Audio Device
+Class 1.0 and 2.0. Vendor serial follows Future Technology Devices International (FTDI)
+AN232B-05, Silicon Labs AN205 and the CH341 datasheet.
 
 ## How it differs from embassy-usb and crab-usb
 

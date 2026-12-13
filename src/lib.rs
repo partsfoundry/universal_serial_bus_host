@@ -27,6 +27,8 @@ pub mod human_interface_device;
 pub mod mass_storage;
 #[doc(alias = "usb")]
 pub mod request;
+#[doc(alias = "usb")]
+pub mod vendor_serial;
 
 pub use descriptor::{BinaryObjectStoreError, DescriptorError};
 

@@ -41,6 +41,17 @@ sentence beside it.
   The captured USB 3 hub descriptor is now read by its parser. No live run has used the plan. Two
   Kani harnesses, each with a falsification patch, prove the USB 3 parsers total and the USB 3 port
   step in bounds.
+- `vendor_serial` adds a module for each of the three vendor families most serial adapters use:
+  `ftdi`, `cp210x` and `ch34x`. Each `find` matches a class `0xff` interface with a bulk pair by
+  vendor and product id. The `ftdi` requests name the port and place the divisor's high bits by
+  part, as FreeBSD and Linux do, and refuse a rate below 184 bits per second. Each builds its
+  family's requests for the baud rate, data bits, parity, stop bits and flow control, and reads the
+  status bytes its chip reports the modem lines in. `Family::of` names a family, and `LineSettings`
+  holds the line all three take. Names spell out what the vendors abbreviate, with the vendor's
+  name as an alias: `FlowControl::RequestToSendClearToSend`, `cp210x::INTERFACE_ENABLE`,
+  `reached_bits_per_second` and `xon_limit_characters`. Fourteen Kani harnesses prove the
+  arithmetic, the encodings, the matches and the readers total. No
+  adapter of these families has been on the bench, so no fixture captures one yet (#113).
 - `audio`: a Universal Serial Bus (USB) audio function, from the USB Audio Device Class version 1.0 and 2.0. `find_audio_function`
   matches the control interface and the streaming interfaces its header collects, or the function's
   interface association, and returns its terminals, units and streaming alternate settings with
@@ -52,6 +63,7 @@ sentence beside it.
 - Twelve Kani harnesses prove the audio descriptor parsers and requests total, each with a
   falsification patch, and a fourth fuzz target covers the class-specific descriptors. The fixtures
   hold a version 1.0 microphone read from the device and a version 2.0 digital-to-analog converter
+  transcribed from a published enumeration.
   transcribed from a published enumeration.
 - `descriptor` reads an interface association and groups the interfaces it covers
   (`InterfaceAssociationDescriptor`, `interfaces_in_association`), and reads a `SuperSpeed`
@@ -76,7 +88,7 @@ sentence beside it.
   (`EnumeratedDevice::read_configuration`).
 - Three Kani harnesses prove the interface association parser, the companion parser and the BOS
   parser with its capability walk total, each with a falsification patch, and the crate has
-  fifty-nine harnesses.
+  seventy-three harnesses.
 - `SetupPacket::get_descriptor`, `SetupPacket::get_string_descriptor`,
   `human_interface_device::get_report_descriptor` and `hub::get_hub_descriptor` call their
   `wLength` parameter `length_bytes`, as `hub::get_transaction_translator_state` does. A
