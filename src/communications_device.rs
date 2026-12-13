@@ -494,6 +494,11 @@ pub fn find_abstract_control_model(
                     control.read(bytes);
                 }
             }
+            // An interface association groups the pair this module already finds by its class
+            // triples, and a companion describes a `SuperSpeed` endpoint's bursts, which this
+            // module's matches do not read.
+            WalkedDescriptor::InterfaceAssociation(_)
+            | WalkedDescriptor::EndpointCompanion { .. } => {}
             WalkedDescriptor::Endpoint {
                 endpoint_descriptor: endpoint,
                 ..

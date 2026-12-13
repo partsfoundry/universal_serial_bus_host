@@ -8,7 +8,7 @@ Expected to fail: the harness's `"a whole notification"` assertion.
 diff --git a/src/ethernet_device.rs b/src/ethernet_device.rs
 --- a/src/ethernet_device.rs
 +++ b/src/ethernet_device.rs
-@@ -1293,7 +1293,7 @@
+@@ -1295,7 +1295,7 @@
          };
          let needed_bytes =
              NOTIFICATION_HEADER_BYTES + usize::from(u16::from_le_bytes([length_0, length_1]));

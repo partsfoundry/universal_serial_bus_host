@@ -673,6 +673,8 @@ pub fn find_ethernet_device(configuration: &[u8]) -> Result<EthernetDevice, Ethe
                 }
                 _ => {}
             },
+            WalkedDescriptor::InterfaceAssociation(_)
+            | WalkedDescriptor::EndpointCompanion { .. } => {}
         }
     }
     let (left, incomplete) = state.leave();
