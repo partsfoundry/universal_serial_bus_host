@@ -22,9 +22,9 @@ The crate root, `descriptor`, `request`, `device_state` and `enumeration` hold c
 USB 2.0 specification, which every device speaks:
 
 - `descriptor` parses the device descriptor, the configuration header, and the interface and
-  endpoint descriptors. It walks a configuration one descriptor at a time (`Descriptors`), and one
+  endpoint descriptors. It walks a configuration one descriptor at a time (`Descriptors`) or one
   typed descriptor at a time (`ConfigurationWalk`), which reads each interface and endpoint into its
-  fields and pairs each endpoint with the interface it belongs to. `control_packet_size_code`
+  fields and pairs each endpoint with its interface. `control_packet_size_code`
   reads `bMaxPacketSize0` from the first eight bytes of a device descriptor. `StringDescriptor` reads
   a string descriptor as UTF-16 code units.
 - `request` builds most of chapter 9's setup packets and reads `GET_STATUS` replies
@@ -44,17 +44,17 @@ USB 2.0 specification, which every device speaks:
   and ends in an `EnumeratedDevice` or an `EnumerationError` naming the step that failed. It
   performs no transfer and keeps no time; the host controller driver does both. An
   `EnumeratedDevice` keeps no configuration bytes and no strings, so the caller keeps each reply.
-  `Speed::Super` is a device speed enumeration handles, with a 512-byte control packet.
+  `Speed::Super` is a handled device speed, with a 512-byte control packet.
 
 Each device class is a module of its own:
 
 - `boot_keyboard`, a keyboard that speaks the Human Interface Device (HID) boot protocol. It finds
-  the keyboard's interrupt endpoint, the direction `IN`, device to host, on the configuration walk
+  the keyboard's interrupt `IN` (device to host) endpoint on the configuration walk
   (`find_boot_keyboard`), and refuses with its own error, `BootKeyboardError`. It builds the class
   requests `SET_PROTOCOL` and `SET_IDLE`, and `SET_REPORT` for the lights (`set_lights`, `Lights`). It parses the eight-byte boot report and computes the
   difference of two reports as an iterator of press and release events in HID usages. `evdev_code`
-  maps a usage to an evdev key code: the `KEY_*` numbers of the evdev input interface, as FreeBSD's
-  `sys/dev/evdev/input-event-codes.h` lists them.
+  maps a usage to an evdev key code, the `KEY_*` numbers of FreeBSD's
+  `sys/dev/evdev/input-event-codes.h`.
 - `boot_mouse`, a mouse that speaks the HID boot protocol. It finds the mouse's interrupt `IN`
   endpoint on the configuration walk (`find_boot_mouse`) and refuses with its own error,
   `BootMouseError`. It parses the boot report of at least three bytes: the buttons, then the moves
@@ -257,15 +257,14 @@ fifty-two.
 What lies outside the proofs is in [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md#what-lies-outside-the-proofs).
 
 The usage table of `evdev_code` takes its usages and names from the USB Implementers Forum's
-HID Usage Tables 1.5 and its numbers from the `KEY_*` names of FreeBSD's `input-event-codes.h`, an
-Application Binary Interface (ABI) header. It copies no driver text. A unit test compares the table
-with Linux's `hid_keyboard[]` as a cross-check only: the table agrees on 140 of its 144 rows. `evdev_code` lists six
-things the sources leave open and how this crate chose them.
+HID Usage Tables 1.5 and its numbers from the `KEY_*` names of FreeBSD's `input-event-codes.h`. It
+copies no driver text. A unit test cross-checks it against Linux's `hid_keyboard[]`: 140 of 144 rows
+agree. `evdev_code` lists six things the sources leave open and how this crate chose them.
 
 ## Building and testing
 
-You need a Rust toolchain with `rustup` and a C linker (`cc`). Fuzzing also needs a C++ compiler, and
-replaying a falsification patch needs `patch`.
+You need a Rust toolchain with `rustup` and a C linker (`cc`). Fuzzing also needs a C++ compiler and
+falsification replay needs `patch`.
 
 ```sh
 cargo build
@@ -275,9 +274,9 @@ rustup target add x86_64-unknown-none aarch64-unknown-none-softfloat riscv64imac
 cargo build --lib --target x86_64-unknown-none   # also aarch64-unknown-none-softfloat, riscv64imac-unknown-none-elf
 ```
 
-A passing `cargo test` prints `test result: ok` three times: for the unit tests, for the
-real-device tests in `tests/real_devices.rs` and for the documentation tests. Without `rustup target add`, the first bare-metal build stops with `can't find
-crate for core`.
+A passing `cargo test` prints `test result: ok` three times: for the unit tests, the real-device
+tests in `tests/real_devices.rs` and the documentation tests. Without `rustup target add`, the first
+bare-metal build stops with `can't find crate for core`.
 
 ### Running the proofs
 
@@ -295,19 +294,15 @@ cargo kani                                                                # all 
 
 All sixty-three take about 50 to 55 minutes on one core of a Linux `x86_64` host and peak near 4
 gigabytes of memory, so cap them, as in `systemd-run --user --scope -p MemoryMax=8G cargo kani`.
-[docs/running-the-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/running-the-proofs.md) says how to read the warnings
-of a passing run.
+[docs/running-the-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/running-the-proofs.md) says how to read a passing run's warnings.
 
 ### Fuzzing
 
 Five cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
-bound. `universal_serial_bus_host_configuration` feeds arbitrary bytes to the descriptor parsers,
-the configuration walk, every class match and the hub parsers. `..._boot_report_changes` reaches
-the report parser and `changes`, `..._report_descriptor` the item reader and main item parser,
-`..._transfer_block16` the block reader, and `..._audio` the audio parsers.
+bound. They cover the descriptor, hub, report and audio parsers, the configuration walk, every
+class match, the boot report difference and the block reader.
 [fuzz/README.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/fuzz/README.md)
-says what each target holds. They need cargo-fuzz and a nightly
-toolchain. From the repository root:
+says what each target holds. They need cargo-fuzz and a nightly toolchain. From the repository root:
 
 ```sh
 rustup toolchain install nightly --profile minimal
