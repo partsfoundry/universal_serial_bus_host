@@ -431,8 +431,9 @@ common USB 2.0 core, and it needs `alloc`. It can also drive a device from user 
 
 This crate is for someone who writes a controller driver and wants only the chapter 9 layer:
 `no_std`, no allocation, no `unsafe`, no input or output, and proofs. It does less than either.
-It reads the first configuration, decodes no strings during enumeration, extracts no report
-values, skips companion descriptors, and does not use the Binary Object Store (BOS). An interface
+It reads the first configuration, decodes no strings during enumeration, reads a report's
+values (`report_field_locations`, up to 32 bits each) but not their meaning, skips companion
+descriptors, and does not use the Binary Object Store (BOS). An interface
 association groups an audio function's interfaces; elsewhere it is passed over. BUGS has the rest, and
 [docs/compared-crates.toml](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/compared-crates.toml) dates each version read.
 
