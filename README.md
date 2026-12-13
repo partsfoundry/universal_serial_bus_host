@@ -405,7 +405,7 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
   has the bounds.
 - The transport, not the commands: the crate runs a command's transaction and reads no SCSI. A
   port reset after a failed recovery is the caller's.
-- Vendor serial: published ids only, no FT8U232AM, no `CH34x` break or 1.5 stop bits, no
+- Vendor serial: published ids only; no FT8U232AM, `CH34x` break or 1.5 stop bits; no
   fixture yet ([#113](https://github.com/partsfoundry/universal_serial_bus_host/issues/113)).
 
 The references are the USB 2.0 and 3.2 specifications for the descriptors and requests, and the HID
@@ -413,9 +413,8 @@ The references are the USB 2.0 and 3.2 specifications for the descriptors and re
 interface device. The hub module follows chapter 11 of USB 2.0, and its unit tests replay a session
 captured from QEMU's `usb-hub`. Mass storage follows the Mass Storage Class Specification Overview
 1.4 and Bulk-Only Transport 1.0. The serial port follows CDC 1.2 and its subclass specification for
-public switched telephone network (PSTN) devices 1.2. The audio module follows the USB Audio Device
-Class 1.0 and 2.0 specifications. Vendor serial follows AN232B-05 from Future
-Technology Devices International, AN205 from Silicon Labs and the CH341 datasheet.
+public switched telephone network (PSTN) devices 1.2. Audio follows USB Audio Device
+Class 1.0 and 2.0. Vendor serial follows FTDI AN232B-05, Silicon Labs AN205 and the CH341 datasheet.
 
 ## How it differs from embassy-usb and crab-usb
 
