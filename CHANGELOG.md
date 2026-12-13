@@ -15,13 +15,14 @@ sentence beside it.
   QEMU's Extensible Host Controller Interface (xHCI) controller through the enumeration plan, the
   hub port plan and the boot keyboard module, and `scripts/reference-integration` runs it in
   continuous integration. The adapter crate keeps the controller dependency; the published package keeps none.
-- `hub` builds the transaction translator's requests. `clear_transaction_translator_buffer` clears the buffer of one
-  bulk or control endpoint after a split transaction failed, with Universal Serial Bus (USB) 2.0
-  Table 11-18's fields.
-  `reset_transaction_translator` returns a translator to its configured state, and `get_transaction_translator_state` asks for its debug
+- `hub` builds the transaction translator's requests. `clear_transaction_translator_buffer`
+  clears the buffer of one bulk or control endpoint after a split transaction failed, with
+  Universal Serial Bus (USB) 2.0 Table 11-18's fields. `reset_transaction_translator` returns a
+  translator to its configured state, and `get_transaction_translator_state` asks for its debug
   state after `STOP_TT`. `select_multiple_transaction_translators` returns the `SET_INTERFACE` that
   selects one translator per port when the hub offers it. Each doc comment says when a host sends
-  the request, and a test checks the request sequence a host sends after a failed split control transfer.
+  the request, and a test checks the request sequence a host sends after a failed split control
+  transfer.
 - Two Kani harnesses prove the three builders place every field at its specified bits, each with a
   falsification patch.
 - A Kani harness proves the value `ReportFieldLocation::values` reads for a one-value field equals
@@ -31,6 +32,15 @@ sentence beside it.
   value equals the value read one bit at a time at `offset_bits + i * report_size_bits`. Each step
   leaves the reader as if started at the next index, so the result holds by induction. A
   falsification patch steps by whole bytes.
+- `hub` reads the USB 3 hub descriptor as `SuperSpeedHubDescriptor` and a USB 3 port's status and
+  changes as `SuperSpeedPortStatus`, with its `LinkState`. It builds `SET_PORT_LINK_STATE` and the
+  warm reset, and `PortConnection` brings a USB 3 port up after the warm reset a broken link needs.
+  It reads the bits by the USB 3.2 tables, so a USB 3 port has no enable or suspend change. A
+  reply that sets `wPortChange` bit 1 or 2, `wPortStatus` bit 2, a nonzero `PORT_SPEED` or a
+  reserved link state (12 to 15) is refused.
+  The captured USB 3 hub descriptor is now read by its parser. No live run has used the plan. Two
+  Kani harnesses, each with a falsification patch, prove the USB 3 parsers total and the USB 3 port
+  step in bounds.
 - `audio`: a Universal Serial Bus (USB) audio function, from the USB Audio Device Class version 1.0 and 2.0. `find_audio_function`
   matches the control interface and the streaming interfaces its header collects, or the function's
   interface association, and returns its terminals, units and streaming alternate settings with
@@ -42,7 +52,31 @@ sentence beside it.
 - Twelve Kani harnesses prove the audio descriptor parsers and requests total, each with a
   falsification patch, and a fourth fuzz target covers the class-specific descriptors. The fixtures
   hold a version 1.0 microphone read from the device and a version 2.0 digital-to-analog converter
-  transcribed from a published enumeration. The crate has fifty-four harnesses.
+  transcribed from a published enumeration.
+- `descriptor` reads an interface association and groups the interfaces it covers
+  (`InterfaceAssociationDescriptor`, `interfaces_in_association`), and reads a `SuperSpeed`
+  endpoint companion (`SuperSpeedEndpointCompanionDescriptor`), with its bulk stream count and its
+  isochronous `Mult`. `ConfigurationWalk` yields both, pairing a companion only with the endpoint
+  descriptor immediately before it.
+- Changed for a 0.1.0 caller: `ConfigurationWalk` yields an interface association and a paired
+  companion as `WalkedDescriptor::InterfaceAssociation` and `WalkedDescriptor::EndpointCompanion`,
+  not as `WalkedDescriptor::Other`, so a caller that looked for them in `Other` finds them in the
+  new variants. A companion that does not immediately follow an endpoint still comes as `Other`.
+- Changed for a 0.1.0 caller: `Descriptors` and `ConfigurationWalk` refuse an interface
+  association shorter than 8 bytes and a companion shorter than 6 as `DescriptorError::Malformed`,
+  where 0.1.0 yielded them; a walk ends at the refusal.
+- `descriptor` reads a binary object store (BOS) and its device capability descriptors
+  (`BinaryObjectStoreDescriptor`, `DeviceCapabilities`). Typed readers cover the Universal Serial
+  Bus (USB) 2.0 extension's link power management (bit 1) and the `SuperSpeed` capability's
+  latency tolerance messaging, speeds (bits 0 to 3 of `wSpeedsSupported`), lowest fully functional
+  speed and exit latencies. A BOS refusal is a `BinaryObjectStoreError`.
+- `enumeration` reads the configuration the caller chooses first
+  (`Enumeration::with_configuration`), refuses an index the device descriptor does not count, and
+  reads each further configuration at the device's address with a two-transfer plan
+  (`EnumeratedDevice::read_configuration`).
+- Three Kani harnesses prove the interface association parser, the companion parser and the BOS
+  parser with its capability walk total, each with a falsification patch, and the crate has
+  fifty-nine harnesses.
 - `SetupPacket::get_descriptor`, `SetupPacket::get_string_descriptor`,
   `human_interface_device::get_report_descriptor` and `hub::get_hub_descriptor` call their
   `wLength` parameter `length_bytes`, as `hub::get_transaction_translator_state` does. A

@@ -33,7 +33,7 @@
 //! a larger function is refused rather than silently truncated.
 
 use crate::descriptor::{
-    ConfigurationWalk, DescriptorError, EndpointDescriptor, INTERFACE_ASSOCIATION,
+    ConfigurationWalk, DescriptorError, EndpointDescriptor, InterfaceAssociationDescriptor,
     InterfaceDescriptor, TransferType, WalkedDescriptor,
 };
 use crate::request::{Direction, Recipient, RequestKind, RequestType, SetupPacket};
@@ -786,6 +786,23 @@ impl<'a> Finder<'a> {
                 endpoint_descriptor,
                 ..
             } => self.endpoint(&endpoint_descriptor),
+            WalkedDescriptor::InterfaceAssociation(association) => {
+                self.association(&association);
+                Ok(())
+            }
+            // A companion adds burst and stream limits to its endpoint, which an audio stream does
+            // not read.
+            WalkedDescriptor::EndpointCompanion { .. } => Ok(()),
+        }
+    }
+
+    fn association(&mut self, association: &InterfaceAssociationDescriptor) {
+        if association.class() == CLASS_AUDIO && self.association.is_none() {
+            self.association = Some((
+                association.first_interface(),
+                association.interfaces(),
+                association.protocol(),
+            ));
         }
     }
 
@@ -841,13 +858,6 @@ impl<'a> Finder<'a> {
     }
 
     fn other(&mut self, bytes: &'a [u8]) -> Result<(), AudioFunctionError> {
-        if bytes[1] == INTERFACE_ASSOCIATION
-            && bytes.len() >= 8
-            && bytes[4] == CLASS_AUDIO
-            && self.association.is_none()
-        {
-            self.association = Some((bytes[2], bytes[3], bytes[6]));
-        }
         let Some(version) = self.version else {
             return Ok(());
         };
