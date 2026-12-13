@@ -1,8 +1,8 @@
 # Seconds each harness of 20 seconds or more took: the hosted run at bd04ec6 for the older ones, and
 # a local run for the two bulk-only transaction harnesses, the two bit-by-bit value harnesses, the
-# binary object store, configuration walk and enumeration step harnesses, the USB 3 port step, and the
-# Ethernet and transfer block harnesses. They balance the proof shards and prove nothing; a harness
-# without a line is short.
+# three vendor serial matches, the binary object store, configuration walk and enumeration step
+# harnesses, the USB 3 port step, and the Ethernet and transfer block harnesses. They balance the
+# proof shards and prove nothing; a harness without a line is short.
 ethernet_device::transfer_block16::verification::the_block_reader_is_total_and_accepts_only_inside_the_block 369
 ethernet_device::verification::the_ncm_match_is_total_and_accepts_only_a_whole_function 356
 ethernet_device::verification::the_ecm_match_is_total_and_accepts_only_a_whole_function 345
@@ -25,9 +25,12 @@ verification::a_super_speed_port_step_is_total_and_stays_in_bounds 43
 boot_mouse::verification::the_boot_mouse_match_is_total_and_accepts_only_an_interrupt_in 41
 human_interface_device::verification::the_main_item_parser_is_total_and_accepts_only_balanced_collections 39
 ethernet_device::verification::the_notification_walk_is_total_and_reads_each_whole_notification 39
+vendor_serial::ftdi::verification::the_match_is_total_and_accepts_only_a_bulk_pair 38
 verification::the_hub_match_is_total_and_accepts_only_an_interrupt_in 33
 human_interface_device::report_values::verification::each_value_is_the_value_read_bit_by_bit 33
 ethernet_device::transfer_block16::verification::a_datagram_is_clear_of_every_pointer_in_the_chain 33
+vendor_serial::ch34x::verification::the_match_is_total_and_accepts_only_a_bulk_pair 33
+vendor_serial::cp210x::verification::the_match_is_total_and_accepts_only_a_bulk_pair 33
 verification::two_boot_keyboard_interfaces_are_matched_as_two 32
 human_interface_device::verification::the_human_interface_device_match_is_total_and_accepts_only_an_interrupt_in 31
 verification::the_enumeration_step_is_total 26

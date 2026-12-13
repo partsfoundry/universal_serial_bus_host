@@ -122,6 +122,16 @@ QEMU's descriptors are what the emulated device sent, as the QEMU hub fixtures i
 are. None of the three has a `linux-descriptors.bin` comparison, so the probe-and-Linux test
 counts only the nine directories that do.
 
+## The vendor serial adapters
+
+No Future Technology Devices International (FTDI), Silicon Labs CP210x or WinChipHead CH34x adapter
+has been on the bench, so no directory captures one and the three matches have no real descriptor
+or exchange to read. The CH343 is a CDC abstract control model device, not a CH34x vendor-class
+part. `the_vendor_serial_matches_refuse_every_fixture` holds the ten devices above to a refusal by
+each of the three matches, so no other class is mistaken for one of them. A session that attaches
+an adapter of a family adds its directory: `device.bin`, `configuration.bin`, `results.txt`, the
+Linux files the session can read, and the exchanges it captured.
+
 ## Transcribed descriptor sets: extra tests, not real fixtures
 
 `transcribed/` holds descriptor sets that no host read from a device. Each `device.bin` and

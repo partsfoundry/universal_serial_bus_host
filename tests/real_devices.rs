@@ -33,6 +33,7 @@ use universal_serial_bus_host::human_interface_device::{
 };
 use universal_serial_bus_host::mass_storage::find_mass_storage;
 use universal_serial_bus_host::request::SET_BUS_ADDRESS;
+use universal_serial_bus_host::vendor_serial::{ch34x, cp210x, ftdi};
 
 /// The number of devices the fixtures hold: the ten the 2026-12-09 bench session met, and the
 /// three the 2026-12-11 captures added. A directory removed from the fixtures fails the test
@@ -552,6 +553,59 @@ fn the_serial_adapters_line_coding_reads_back_as_set() {
         (9600, StopBits::One, Parity::None, 8)
     );
     assert_eq!(coding.to_le_bytes().as_slice(), line_coding.as_slice());
+}
+
+/// No fixture is a vendor serial adapter. The bench session met a CH343, which is a CDC abstract
+/// control model device, and nine devices of other classes; each of the three vendor matches
+/// refuses every one by its vendor and product id, so none is mistaken for an FTDI, `CP210x` or `CH34x`
+/// part. The families have no fixture of their own yet: none has been on the bench.
+#[test]
+#[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
+fn the_vendor_serial_matches_refuse_every_fixture() {
+    for directory in directories() {
+        let device = DeviceDescriptor::parse(&bytes(&directory, "device.bin")).expect("a device");
+        let configuration = bytes(&directory, "configuration.bin");
+        let release = device.device_release_binary_coded_decimal();
+        assert_eq!(
+            ftdi::find(device.vendor(), device.product(), release, &configuration),
+            Err(ftdi::FtdiError::NotFtdi),
+            "{}",
+            directory.display()
+        );
+        assert_eq!(
+            cp210x::find(device.vendor(), device.product(), &configuration),
+            Err(cp210x::Cp210xError::NotCp210x),
+            "{}",
+            directory.display()
+        );
+        assert_eq!(
+            ch34x::find(device.vendor(), device.product(), &configuration),
+            Err(ch34x::Ch34xError::NotCh34x),
+            "{}",
+            directory.display()
+        );
+    }
+}
+
+/// One fixture of each vendor serial family matches. No FTDI, `CP210x` or `CH34x` adapter has been on
+/// the bench yet, so no fixture holds one; the session that captures them is issue #113.
+#[test]
+#[ignore = "waits for the adapter captures of issue #113"]
+fn the_vendor_serial_adapters_match_their_captures() {
+    let mut matched = [false; 3];
+    for directory in directories() {
+        let device = DeviceDescriptor::parse(&bytes(&directory, "device.bin")).expect("a device");
+        let configuration = bytes(&directory, "configuration.bin");
+        let release = device.device_release_binary_coded_decimal();
+        matched[0] |=
+            ftdi::find(device.vendor(), device.product(), release, &configuration).is_ok();
+        matched[1] |= cp210x::find(device.vendor(), device.product(), &configuration).is_ok();
+        matched[2] |= ch34x::find(device.vendor(), device.product(), &configuration).is_ok();
+    }
+    assert_eq!(
+        matched, [true; 3],
+        "an FTDI, a CP210x and a CH34x capture each match"
+    );
 }
 
 /// A fixture directory by name.
