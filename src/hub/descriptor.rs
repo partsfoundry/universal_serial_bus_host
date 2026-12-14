@@ -451,7 +451,8 @@ impl SuperSpeedHubDescriptor {
         if ports > MAXIMUM_SUPER_SPEED_PORTS {
             return Err(HubError::SuperSpeedPortsPastMaximum { ports });
         }
-        if usize::from(bytes[0]) < SUPER_SPEED_HUB_DESCRIPTOR_BYTES {
+        let declared_length = usize::from(bytes[0]);
+        if declared_length < SUPER_SPEED_HUB_DESCRIPTOR_BYTES || declared_length > bytes.len() {
             return Err(DescriptorError::NotThatDescriptor.into());
         }
         Ok(SuperSpeedHubDescriptor {
