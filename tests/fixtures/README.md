@@ -33,7 +33,7 @@ fixture (see the last section).
 - `linux-hub.txt`: the hub section of `lsusb -v` and the hub's port status.
 - `linux-scsi.txt`: the vendor, model and revision Linux read from a storage device.
 - `linux-usbmon.txt`: Linux's `usbmon` capture of the requests described under the SanDisk Ultra
-  below.
+  and the CH343 below.
 - `linux-stty.txt`, `linux-set-line-coding.bin`, `linux-get-line-coding.bin`: the line coding of a
   serial adapter, from a session that set a coding other than 9600 8N1. `stty -a` after the set,
   the seven data bytes of the `SET_LINE_CODING` that `usbmon` captured, and the seven bytes
@@ -95,12 +95,15 @@ A difference stays here with its reason. None is erased.
   transfer path fails on this device. A run with a one-second wait would. The device passed no
   INQUIRY in any boot because the transport never started, so only Linux read its identity.
 - CH343 (`1a86-55d3`): it was not attached when Linux booted on 2026-12-09, so that boot left no
-  reading of it. A later Linux session recorded `linux-descriptors.bin`, equal to `device.bin`
-  followed by `configuration.bin`, and the three line coding files above, taken after
-  `stty -F /dev/ttyACM0 115200 cs7 parenb parodd cstopb`: the `SET_LINE_CODING` bytes `usbmon`
-  captured and the `GET_LINE_CODING` reply `libusb` read back are the same seven bytes, 115200
-  baud with two stop bits, odd parity and seven data bits, which the crate encodes identically.
-  No difference remains to record.
+  reading of it. A Linux session on 2026-12-13 (UTC) recorded `linux-descriptors.bin`, equal to
+  `device.bin` followed by `configuration.bin`, and the three line coding files above, taken after
+  `stty -F /dev/ttyACM0 115200 cs7 parenb parodd cstopb`. `linux-usbmon.txt` holds the session's
+  class requests to the adapter: the `SET_LINE_CODING` whose data is `linux-set-line-coding.bin`,
+  the `GET_LINE_CODING` that libusb sent with cdc-acm unbound, whose reply is
+  `linux-get-line-coding.bin`, and the `SET_CONTROL_LINE_STATE` requests around them. Its last
+  request sets 9600 8N1 again, when libusb gave the interface back to cdc-acm. The set and the
+  reply are the same seven bytes, 115200 baud with two stop bits, odd parity and seven data bits,
+  which the crate encodes identically. No difference remains to record.
 
 ## The QEMU and gadget captures
 
