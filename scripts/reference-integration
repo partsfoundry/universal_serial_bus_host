@@ -4,7 +4,7 @@
 # user can read and, when a controller family is named, selects it.
 #
 # Usage: scripts/reference-integration [xhci|ehci]
-# The default is xHCI, the run the reference has always done. EHCI selects QEMU's ich9 EHCI model.
+# The default is xHCI. EHCI selects QEMU's ich9 EHCI model.
 set -eu
 
 controller=${1:-xhci}
