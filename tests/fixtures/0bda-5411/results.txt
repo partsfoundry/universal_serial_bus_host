@@ -3,5 +3,6 @@ configuration 0 find_boot_mouse refused NoBootMouse
 configuration 0 find_mass_storage refused NoBulkOnlyInterface
 configuration 0 find_human_interface_device refused NoHumanInterfaceDevice
 configuration 0 find_abstract_control_model refused NoAbstractControlModel
+configuration 0 find_ethernet_device refused NoEthernetFunction
 configuration 0 find_hub ok Hub { configuration: 1, interface: 0, protocol: 1, endpoint: 129, maximum_packet_size_bytes: 1, interval: 12 }
 HubDescriptor ok ports 5 power-good-milliseconds 100 think-time-bit-times 16
