@@ -7,10 +7,10 @@ Expected to fail: the harness's `"the byte read"` assertion, for a reply byte ab
 describes with its placeholder message for a message formatted at run time.
 
 diff --git a/src/mass_storage.rs b/src/mass_storage.rs
-index 3191bfb..76cb33a 100644
+index 8f88395..b9637f9 100644
 --- a/src/mass_storage.rs
 +++ b/src/mass_storage.rs
-@@ -465,7 +465,7 @@ pub fn highest_logical_unit(reply: &[u8]) -> Result<LogicalUnit, MaximumLogicalU
+@@ -469,7 +469,7 @@ pub fn highest_logical_unit(reply: &[u8]) -> Result<LogicalUnit, MaximumLogicalU
              received_length_bytes: reply.len(),
          });
      };
