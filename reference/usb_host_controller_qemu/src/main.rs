@@ -152,24 +152,25 @@ fn launch_qemu() {
     let executable = match std::fs::read(std::env::current_exe().unwrap_or_default()) {
         Ok(executable) => executable,
         Err(error) => {
-            eprintln!("xhci_qemu: cannot read this executable: {error}");
+            eprintln!("usb_host_controller_qemu: cannot read this executable: {error}");
             std::process::exit(1);
         }
     };
-    let directory = std::env::temp_dir().join(format!("xhci-qemu-{}", std::process::id()));
+    let directory =
+        std::env::temp_dir().join(format!("usb-host-controller-qemu-{}", std::process::id()));
     if let Err(error) = std::fs::create_dir_all(&directory) {
-        eprintln!("xhci_qemu: {}: {error}", directory.display());
+        eprintln!("usb_host_controller_qemu: {}: {error}", directory.display());
         std::process::exit(1);
     }
     let initramfs = directory.join("initramfs.cpio");
     if let Err(error) = std::fs::write(&initramfs, initial_file_system(&executable)) {
-        eprintln!("xhci_qemu: {}: {error}", initramfs.display());
+        eprintln!("usb_host_controller_qemu: {}: {error}", initramfs.display());
         std::process::exit(1);
     }
     let kernel = match find_kernel() {
         Ok(kernel) => kernel,
         Err(reason) => {
-            eprintln!("xhci_qemu: {reason}");
+            eprintln!("usb_host_controller_qemu: {reason}");
             std::process::exit(1);
         }
     };
@@ -226,7 +227,7 @@ fn launch_qemu() {
     {
         Ok(child) => child,
         Err(error) => {
-            eprintln!("xhci_qemu: qemu-system-x86_64: {error}");
+            eprintln!("usb_host_controller_qemu: qemu-system-x86_64: {error}");
             std::process::exit(1);
         }
     };
@@ -320,18 +321,19 @@ fn cpio_entry(archive: &mut Vec<u8>, name: &str, data: &[u8], mode: u32) {
     }
 }
 
-/// The kernel image a guest boots: `XHCI_QEMU_KERNEL`, `/boot/vmlinuz`, or the first
+/// The kernel image a guest boots: `USB_HOST_CONTROLLER_QEMU_KERNEL`, `/boot/vmlinuz`, or the first
 /// `/boot/vmlinuz-*`.
 fn find_kernel() -> Result<PathBuf, String> {
-    if let Ok(kernel) = std::env::var("XHCI_QEMU_KERNEL") {
+    if let Ok(kernel) = std::env::var("USB_HOST_CONTROLLER_QEMU_KERNEL") {
         return Ok(PathBuf::from(kernel));
     }
     let default = PathBuf::from("/boot/vmlinuz");
     if std::fs::File::open(&default).is_ok() {
         return Ok(default);
     }
-    let entries = std::fs::read_dir("/boot")
-        .map_err(|error| format!("no kernel: XHCI_QEMU_KERNEL is unset and /boot: {error}"))?;
+    let entries = std::fs::read_dir("/boot").map_err(|error| {
+        format!("no kernel: USB_HOST_CONTROLLER_QEMU_KERNEL is unset and /boot: {error}")
+    })?;
     for entry in entries.flatten() {
         let name = entry.file_name();
         let path = entry.path();
@@ -339,5 +341,5 @@ fn find_kernel() -> Result<PathBuf, String> {
             return Ok(path);
         }
     }
-    Err("no kernel: set XHCI_QEMU_KERNEL to a Linux kernel image".into())
+    Err("no kernel: set USB_HOST_CONTROLLER_QEMU_KERNEL to a Linux kernel image".into())
 }

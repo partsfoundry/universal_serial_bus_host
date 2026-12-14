@@ -1,9 +1,9 @@
 # The reference integration
 
-`reference/xhci_qemu/` is worked code for the joins this crate leaves to its caller: where an
-`Enumeration` step becomes a controller transfer, when a controller's own address step replaces
-`SET_ADDRESS`, how a hub's port plan feeds a new `Enumeration`, and what a class module needs
-before it reads a device.
+`reference/usb_host_controller_qemu/` is worked code for the joins this crate leaves to its caller:
+where an `Enumeration` step becomes a controller transfer, when a controller's own address step
+replaces `SET_ADDRESS`, how a hub's port plan feeds a new `Enumeration`, and what a class module
+needs before it reads a device.
 
 The example drives two controller families through one walk. `host.rs` holds the
 `ControllerHost` trait, the steps the crate's plans leave to a controller; `walk.rs` and
@@ -75,10 +75,10 @@ as the launcher put on the bus: one on xHCI and none on EHCI. The launcher tells
 count in `USB_HOST_EXPECTED_HUBS` on the kernel command line, which Linux hands to the first
 process as an environment variable; without it the guest expects one hub. The guest runs under
 `-cpu max`, because a static binary built for a newer processor uses instructions QEMU's default
-model lacks. Pass the kernel in `XHCI_QEMU_KERNEL`:
+model lacks. Pass the kernel in `USB_HOST_CONTROLLER_QEMU_KERNEL`:
 
 ```sh
-XHCI_QEMU_KERNEL=/boot/vmlinuz scripts/reference-integration
+USB_HOST_CONTROLLER_QEMU_KERNEL=/boot/vmlinuz scripts/reference-integration
 ```
 
 The guest kernel needs the Peripheral Component Interconnect (PCI) bus, the 8250 serial console,
@@ -93,7 +93,7 @@ run the example as root with the controller's PCI address:
 
 ```sh
 RUSTFLAGS="-C target-feature=+crt-static" \
-  cargo run --release --manifest-path reference/xhci_qemu/Cargo.toml \
+  cargo run --release --manifest-path reference/usb_host_controller_qemu/Cargo.toml \
   --target x86_64-unknown-linux-gnu -- --device 0000:00:14.0
 ```
 
