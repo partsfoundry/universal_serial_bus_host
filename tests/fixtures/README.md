@@ -33,7 +33,7 @@ fixture (see the last section).
 - `linux-hub.txt`: the hub section of `lsusb -v` and the hub's port status.
 - `linux-scsi.txt`: the vendor, model and revision Linux read from a storage device.
 - `linux-usbmon.txt`: Linux's `usbmon` capture of the requests described under the SanDisk Ultra
-  below.
+  below. `linux-usbmon-delay-use-0.txt` is the same capture with `delay_use` set to 0.
 
 Serial numbers are withheld. The probe printed none, and the one place where a Linux capture held
 one (a serial number string descriptor on the bus) reads `<serial string descriptor withheld>`.
@@ -85,10 +85,17 @@ A difference stays here with its reason. None is erased.
   the device never answered, in five boots. Linux sent the same eight setup bytes
   (`a1 fe 0000 0000 0001`) 1.027 seconds after `SET_CONFIGURATION`, and the device answered one
   byte, `00`, 119 microseconds later (`linux-usbmon.txt`). Linux waits because its `usb_storage`
-  driver's `delay_use` is one second; no quirk applies to the device. The capture cannot say whether
-  the device ignores a request that comes too soon after configuration or whether the host's control
-  transfer path fails on this device. A run with a one-second wait would. The device passed no
-  INQUIRY in any boot because the transport never started, so only Linux read its identity.
+  driver's `delay_use` is one second; no quirk applies to the device. The 2026-12-09 capture cannot
+  say whether the device ignores a request that comes too soon after configuration or whether the
+  host control transfer path fails on this device. A waited run answers the practical half: on
+  2026-12-13 the probe waited 1000 ms after `SET_CONFIGURATION`, `GET_MAX_LUN` answered
+  `Ok(LogicalUnit(0))`, and INQUIRY passed with the identity Linux read, so waiting one second fixes
+  this drive. `exchanges.txt` keeps both records, the five timeouts under their run tags and the
+  waited run under `w1`. With `delay_use` set to 0, Linux sent `GET_MAX_LUN` 2348 microseconds after
+  `SET_CONFIGURATION` completed and the device answered in 70 microseconds
+  (`linux-usbmon-delay-use-0.txt`), so the settle the device needs is at most a few milliseconds;
+  what lies between a back-to-back request and 2.3 ms, and whether the failure sits in the device or
+  in the probe control path, is not established.
 - CH343 (`1a86-55d3`): it was not attached when Linux booted, so it has no `linux-` files and no
   comparison. The probe's bytes are its only reading.
 
