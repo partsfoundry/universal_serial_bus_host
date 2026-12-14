@@ -427,7 +427,7 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
   itself.
 - `GET_MAX_LUN` straight after `SET_CONFIGURATION` timed out in 5 seconds on the Ultra flash
   drive (`0781:556c`) in five boots. A one-second wait fixed it: the drive answered
-  `Ok(LogicalUnit(0))` and passed INQUIRY. Linux's `usb_storage` waits one second (`delay_use`).
+  `Ok(LogicalUnit(0))` and passed the inquiry. Linux's `usb_storage` waits one second (`delay_use`).
   With `delay_use` at 0 Linux sent it 2.3 ms after `SET_CONFIGURATION` completed, answered in 70
   microseconds, so the settle needed is short. Whether back-to-back fails in the device or the
   host path, and what suffices below 2.3 ms, is not established.

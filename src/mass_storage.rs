@@ -35,7 +35,7 @@
 //! its `delay_use` parameter, one second by default. OpenBSD's `umass_attach` sends Get Max LUN
 //! at once and takes logical unit 0 if the request fails. One Ultra flash drive (`0781:556c`)
 //! gave no answer to a Get Max LUN sent straight after `SET_CONFIGURATION`, in five boots. After a
-//! one-second wait it answered `Ok(LogicalUnit(0))` and passed INQUIRY, so the wait fixes this
+//! one-second wait it answered `Ok(LogicalUnit(0))` and passed the inquiry, so the wait fixes this
 //! drive. Linux sent the same request 1.027 seconds after configuration, and the drive answered
 //! in 119 microseconds; with `delay_use` set to 0 Linux sent it 2348 microseconds after
 //! `SET_CONFIGURATION` completed and the drive answered in 70 microseconds
