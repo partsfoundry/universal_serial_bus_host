@@ -359,36 +359,27 @@ Without `-max_total_time` a target runs until it finds a crash or you stop it. I
 
 ## Hardware evidence
 
-Version 0.1.0-pre.3 ran on a machine with an Intel 200-series Platform Controller Hub (PCH)
-Extensible Host Controller Interface (xHCI) controller, on 2026-12-09 (UTC). A host followed this
-crate's enumeration plan for every device on a root port and behind a USB 2.0 hub. Each class
-module's find function accepted a real device, and the exchanges that followed completed, except the
-one under BUGS. `tests/fixtures` holds the descriptors with the Linux kernel's reading of the same
-devices, and `tests/real_devices.rs` runs them. The captured configuration of the USB 2.0 hub
-offers the multi-translator alternate setting, which `select_multiple_transaction_translators`
-chooses. Not shown: a USB 3 hub in a live run, a device behind one, `set_hub_depth` to a real hub, a
-split-transaction failure with its recovery, and real Ethernet.
+0.1.0-pre.3 ran on an Intel 200-series Platform Controller Hub (PCH) Extensible Host Controller
+Interface (xHCI) controller, 2026-12-09. A host followed this crate's plan for every root-port
+and USB 2.0 hub device; each find accepted a device and exchanges completed, except BUGS.
+`tests/fixtures` holds the descriptors with Linux's reading; `tests/real_devices.rs` runs them.
+The hub's captured configuration offers the multi-translator alternate
+`select_multiple_transaction_translators` chooses. Not shown: a USB 3 hub live, a device behind
+one, `set_hub_depth` to a real hub, a split failure with recovery, Ethernet.
 
-**Emulated (QEMU).** The reference integration also runs under QEMU's controllers in continuous
-integration: `qemu-xhci` with a hub and the keyboard behind it, and `ich9-usb-ehci1` with a
-high-speed keyboard on the root port (2026-12-14, commit `14473c4` claiming the lane; the EHCI
-run's evidence is in that lane's pull request). Stock QEMU has no high-speed hub, so the EHCI run
-exercises the shared walk, enumeration and keyboard path on a second controller family but not the
-hub or split-transaction path; see BUGS.
+**Emulated (QEMU).** Since 2026-12-14: `ich9-usb-ehci1`, high-speed keyboard on the root port
+(commit `14473c4`). No hub or split path runs (QEMU has no high-speed hub; BUGS).
 
 ## The reference integration
 
-`scripts/reference-integration` runs `reference/xhci_qemu/`, which drives QEMU's
-Extensible Host Controller Interface (xHCI) or Enhanced Host Controller Interface (EHCI);
+`scripts/reference-integration` runs `reference/xhci_qemu/`, which drives QEMU's xHCI or
+Enhanced Host Controller Interface (EHCI);
 [details](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md).
 
 ## BUGS
 
 - The reference integration has [limits](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md#its-limits).
-  The EHCI run under QEMU attaches a high-speed keyboard directly to the root port: stock QEMU's
-  `usb-hub` is full-speed only and cannot attach to an EHCI port, and upstream's high-speed hub
-  patch was never merged, so the EHCI run does not exercise hub traversal or split transactions.
-  The adapter programs both; proving them needs a high-speed hub QEMU does not ship.
+  QEMU's `usb-hub` is full-speed only, so the EHCI run has no hub or split path to exercise.
 - Nine device classes: boot keyboard, boot mouse, hub, mass storage, human interface device,
   serial port, audio, vendor serial and Ethernet.
 - Enumeration reads one configuration per plan (`with_configuration`, then
