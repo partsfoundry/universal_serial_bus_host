@@ -1,20 +1,19 @@
 Falsifies `universal_serial_bus_host::ethernet_device.verification.the_ncm_match_is_total_and_accepts_only_a_whole_function`.
 
-The defect: the NCM functional descriptor's `bcdNcmVersion` is read from its high byte alone, so
-every accepted function reports version 0.0 or 0.x whatever the device sent.
+The defect: the NCM functional descriptor's `bcdNcmVersion` is read with its two bytes swapped, so
+every accepted function reports a version other than the one the device sent.
 
 Expected to fail: the harness's `"bcdNcmVersion"` assertion.
 
 diff --git a/src/ethernet_device.rs b/src/ethernet_device.rs
 --- a/src/ethernet_device.rs
 +++ b/src/ethernet_device.rs
-@@ -445,8 +445,7 @@
-                 capabilities,
-                 ..,
-             ] if self.header && descriptor.len() >= 6 => {
--                self.ncm_version
--                    .get_or_insert(u16::from_le_bytes([version_0, version_1]));
-+                self.ncm_version.get_or_insert(u16::from(version_1));
-                 self.ncm_capabilities.get_or_insert(capabilities);
-             }
-             _ => {}
+@@ -856,6 +856,7 @@
+             mac_address_string_index: ethernet.mac_address_string_index(),
+             maximum_segment_size_bytes: ethernet.maximum_segment_size_bytes(),
+-            ncm_version: network_control_model.map(|ncm| ncm.version_binary_coded_decimal()),
++            ncm_version: network_control_model
++                .map(|ncm| ncm.version_binary_coded_decimal().swap_bytes()),
+             ncm_capabilities: network_control_model.map(|ncm| ncm.capabilities()),
+             notification,
+         })

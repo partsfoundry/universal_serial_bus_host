@@ -225,7 +225,7 @@ Four are about CH34x:
   and the register reader accepts two bytes or more and inverts the first.
 - `the_match_is_total_and_accepts_only_a_bulk_pair`: the same shape as FTDI's, on `find`.
 
-Five are about an Ethernet function, in `src/ethernet_device.rs`:
+Eight are about an Ethernet function, in `src/ethernet_device.rs`:
 
 - `the_ecm_match_is_total_and_accepts_only_a_whole_function`: for the 94-byte shape of the Huawei
   E3372 in its Ethernet control model (ECM) mode, cut at every length, `find_ethernet_device` never panics. It accepts only
@@ -244,7 +244,16 @@ Five are about an Ethernet function, in `src/ethernet_device.rs`:
   transfer cuts short.
 - `the_parameters_reader_is_total_and_reads_each_field`: for up to 28 bytes,
   `TransferBlockParameters::parse` accepts only 28 bytes that state 28, reads every field where
-  NCM 1.0 table 6-3 puts it, and yields the layouts `BlockLayout::new` answers.
+  NCM 1.0 table 7-3 puts it, and yields the layouts `BlockLayout::new` answers.
+- `the_ethernet_networking_descriptor_reads_each_field`: for up to sixteen bytes whose type,
+  subtype and declared length are the descriptor's, `EthernetNetworkingDescriptor::parse` never
+  panics, reads every field from the offset ECM 1.2 table 3 gives it, and refuses only a buffer
+  shorter than the declared length.
+- `the_network_control_model_descriptor_reads_each_field`: the same contract over up to eight
+  bytes, for the release and capabilities of NCM 1.0 table 6-2.
+- `the_named_requests_are_laid_out_with_their_fields`: for every interface, statistic selector and
+  transfer block format, each named request places its request type, request code, value, index and
+  length where ECM 1.2 table 6 and NCM 1.0 table 7-2 put them.
 
 Four are about a 16-bit transfer block, in `src/ethernet_device/transfer_block16.rs`:
 

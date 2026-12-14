@@ -68,9 +68,20 @@ sentence beside it.
   transcribed from `lsusb -v` listings, a Huawei E3372 in ECM mode and a Google Pixel 6a in NCM
   mode, join `tests/fixtures/transcribed` as extra tests labeled as transcribed. Neither came
   from a device, and neither counts as a real fixture.
-- Nine Kani harnesses, each with a falsification patch, prove the Ethernet match, both
-  notification parsers, the walk over a transfer's notifications, the transfer block parameters
-  reader, the transfer header, the block reader, the overlap walk and the builder.
+- `ethernet_device` reads every field of the Ethernet networking and NCM functional descriptors as
+  `EthernetNetworkingDescriptor` and `NetworkControlModelDescriptor`. The fields are the media
+  access control (MAC) address string index, the statistics bitmap, `wMaxSegmentSize`, the
+  multicast filter count and hashing bit, the power management filter count, and the NCM release
+  and capabilities. A descriptor shorter than its declared length is refused. The module names
+  every class request of ECM 1.2 table 6 and NCM 1.0 table 7-2, and the 29 statistic selectors of
+  ECM 1.2 table 9. It builds the requests whose value fits the setup packet. They are
+  `GET_ETHERNET_STATISTIC` and the NCM network address, transfer block format, input size,
+  maximum datagram size and cyclic redundancy check (CRC) mode requests. No device has answered
+  any of them.
+- Twelve Kani harnesses, each with a falsification patch, prove the Ethernet match, both
+  notification parsers, and the walk over a transfer's notifications. They also prove the transfer
+  block parameters reader, both functional descriptor readers, the named requests' layout, the
+  transfer header, the block reader, the overlap walk and the builder.
 - `audio`: a Universal Serial Bus (USB) audio function, from the USB Audio Device Class version 1.0 and 2.0. `find_audio_function`
   matches the control interface and the streaming interfaces its header collects, or the function's
   interface association, and returns its terminals, units and streaming alternate settings with

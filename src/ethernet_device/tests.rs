@@ -670,3 +670,184 @@ fn the_accessors_answer_their_fields() {
     assert_eq!(value.bulk_out_endpoint(), 80);
     assert_eq!(value.bulk_out_maximum_packet_size_bytes(), 377);
 }
+
+#[test]
+fn the_ethernet_networking_descriptor_reads_every_field() {
+    let descriptor = EthernetNetworkingDescriptor::parse(&[
+        13, 0x24, 0x0f, 9, 0x0f, 0x00, 0x00, 0x40, 0xea, 0x05, 0x03, 0x80, 2,
+    ])
+    .unwrap();
+    assert_eq!(descriptor.length_bytes(), 13);
+    assert_eq!(descriptor.mac_address_string_index(), 9);
+    assert_eq!(descriptor.ethernet_statistics(), 0x4000_000f);
+    assert_eq!(descriptor.maximum_segment_size_bytes(), 1514);
+    assert_eq!(descriptor.number_of_multicast_filters(), 3);
+    assert!(descriptor.uses_multicast_filter_hashing());
+    assert_eq!(descriptor.number_of_power_filters(), 2);
+}
+
+#[test]
+fn the_network_control_model_descriptor_reads_every_field() {
+    let descriptor =
+        NetworkControlModelDescriptor::parse(&[6, 0x24, 0x1a, 0x00, 0x01, 0xbf]).unwrap();
+    assert_eq!(descriptor.length_bytes(), 6);
+    assert_eq!(descriptor.version_binary_coded_decimal(), 0x0100);
+    assert_eq!(descriptor.capabilities(), 0xbf);
+}
+
+#[test]
+fn a_functional_descriptor_shorter_than_it_declares_is_refused() {
+    assert_eq!(
+        EthernetNetworkingDescriptor::parse(&[13, 0x24, 0x0f, 9, 0, 0, 0, 0, 0xea, 0x05, 0, 0,]),
+        Err(DescriptorError::Truncated)
+    );
+    assert_eq!(
+        EthernetNetworkingDescriptor::parse(&[14, 0x24, 0x0f, 9, 0, 0, 0, 0, 0xea, 0x05, 0, 0, 0,]),
+        Err(DescriptorError::Truncated)
+    );
+    assert_eq!(
+        NetworkControlModelDescriptor::parse(&[6, 0x24, 0x1a, 0x00, 0x01]),
+        Err(DescriptorError::Truncated)
+    );
+    assert_eq!(
+        NetworkControlModelDescriptor::parse(&[7, 0x24, 0x1a, 0x00, 0x01, 0x03]),
+        Err(DescriptorError::Truncated)
+    );
+}
+
+#[test]
+fn a_functional_descriptor_shorter_than_its_layout_is_refused() {
+    assert_eq!(
+        EthernetNetworkingDescriptor::parse(&[12, 0x24, 0x0f, 9, 0, 0, 0, 0, 0xea, 0x05, 0, 0, 0,]),
+        Err(DescriptorError::NotThatDescriptor)
+    );
+    assert_eq!(
+        EthernetNetworkingDescriptor::parse(&[13, 0x24, 0x1a, 9, 0, 0, 0, 0, 0xea, 0x05, 0, 0, 0,]),
+        Err(DescriptorError::NotThatDescriptor)
+    );
+    assert_eq!(
+        NetworkControlModelDescriptor::parse(&[5, 0x24, 0x1a, 0x00, 0x01, 0x03]),
+        Err(DescriptorError::NotThatDescriptor)
+    );
+    assert_eq!(
+        NetworkControlModelDescriptor::parse(&[6, 0x24, 0x0f, 0x00, 0x01, 0x03]),
+        Err(DescriptorError::NotThatDescriptor)
+    );
+}
+
+#[test]
+fn a_value_at_the_document_maximum_is_read() {
+    let ethernet = EthernetNetworkingDescriptor::parse(&[
+        13, 0x24, 0x0f, 255, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 255,
+    ])
+    .unwrap();
+    assert_eq!(ethernet.mac_address_string_index(), 255);
+    assert_eq!(ethernet.ethernet_statistics(), u32::MAX);
+    assert_eq!(ethernet.maximum_segment_size_bytes(), u16::MAX);
+    assert_eq!(ethernet.number_of_multicast_filters(), 0x7fff);
+    assert!(ethernet.uses_multicast_filter_hashing());
+    assert_eq!(ethernet.number_of_power_filters(), u8::MAX);
+
+    let network_control_model =
+        NetworkControlModelDescriptor::parse(&[6, 0x24, 0x1a, 0xff, 0xff, 0xff]).unwrap();
+    assert_eq!(
+        network_control_model.version_binary_coded_decimal(),
+        u16::MAX
+    );
+    assert_eq!(network_control_model.capabilities(), u8::MAX);
+}
+
+#[test]
+fn the_ethernet_statistic_request_and_selectors_are_laid_out_as_table_nine_says() {
+    assert_eq!(
+        get_ethernet_statistic(3, ETHERNET_STATISTIC_TRANSMIT_OK).to_le_bytes(),
+        [0xa1, 0x44, 1, 0, 3, 0, 4, 0]
+    );
+    assert_eq!(ETHERNET_STATISTIC_TRANSMIT_OK, 0x01);
+    assert_eq!(ETHERNET_STATISTIC_RECEIVE_OK, 0x02);
+    assert_eq!(ETHERNET_STATISTIC_TRANSMIT_MAXIMUM_COLLISIONS, 0x18);
+    assert_eq!(ETHERNET_STATISTIC_TRANSMIT_TIMES_CARRIER_SENSE_LOST, 0x1c);
+    assert_eq!(ETHERNET_STATISTIC_TRANSMIT_LATE_COLLISIONS, 0x1d);
+}
+
+#[test]
+fn the_request_codes_are_tables_six_and_seven_two() {
+    assert_eq!(
+        [
+            SET_ETHERNET_MULTICAST_FILTERS,
+            SET_ETHERNET_POWER_MANAGEMENT_PATTERN_FILTER,
+            GET_ETHERNET_POWER_MANAGEMENT_PATTERN_FILTER,
+            SET_ETHERNET_PACKET_FILTER,
+            GET_ETHERNET_STATISTIC,
+        ],
+        [0x40, 0x41, 0x42, 0x43, 0x44]
+    );
+    assert_eq!(
+        [
+            GET_TRANSFER_BLOCK_PARAMETERS,
+            GET_NETWORK_ADDRESS,
+            SET_NETWORK_ADDRESS,
+            GET_TRANSFER_BLOCK_FORMAT,
+            SET_TRANSFER_BLOCK_FORMAT,
+            GET_TRANSFER_BLOCK_INPUT_SIZE,
+            SET_TRANSFER_BLOCK_INPUT_SIZE,
+            GET_MAXIMUM_DATAGRAM_SIZE,
+            SET_MAXIMUM_DATAGRAM_SIZE,
+            GET_CRC_MODE,
+            SET_CRC_MODE,
+        ],
+        [
+            0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8a
+        ]
+    );
+    assert_eq!(TRANSFER_BLOCK_FORMAT_16, 0);
+    assert_eq!(TRANSFER_BLOCK_FORMAT_32, 1);
+}
+
+#[test]
+fn the_network_control_model_requests_are_laid_out_with_their_fields() {
+    assert_eq!(
+        get_network_address(2).to_le_bytes(),
+        [0xa1, 0x81, 0, 0, 2, 0, 6, 0]
+    );
+    assert_eq!(
+        set_network_address(2).to_le_bytes(),
+        [0x21, 0x82, 0, 0, 2, 0, 6, 0]
+    );
+    assert_eq!(
+        get_transfer_block_format(1).to_le_bytes(),
+        [0xa1, 0x83, 0, 0, 1, 0, 2, 0]
+    );
+    assert_eq!(
+        set_transfer_block_format(1, TRANSFER_BLOCK_FORMAT_32).to_le_bytes(),
+        [0x21, 0x84, 1, 0, 1, 0, 0, 0]
+    );
+    assert_eq!(
+        get_transfer_block_input_size(1).to_le_bytes(),
+        [0xa1, 0x85, 0, 0, 1, 0, 8, 0]
+    );
+    assert_eq!(
+        set_transfer_block_input_size(1).to_le_bytes(),
+        [0x21, 0x86, 0, 0, 1, 0, 4, 0]
+    );
+    assert_eq!(
+        get_maximum_datagram_size(1).to_le_bytes(),
+        [0xa1, 0x87, 0, 0, 1, 0, 2, 0]
+    );
+    assert_eq!(
+        set_maximum_datagram_size(1).to_le_bytes(),
+        [0x21, 0x88, 0, 0, 1, 0, 2, 0]
+    );
+    assert_eq!(
+        get_crc_mode(1).to_le_bytes(),
+        [0xa1, 0x89, 0, 0, 1, 0, 2, 0]
+    );
+    assert_eq!(
+        set_crc_mode(1, true).to_le_bytes(),
+        [0x21, 0x8a, 1, 0, 1, 0, 0, 0]
+    );
+    assert_eq!(
+        set_crc_mode(1, false).to_le_bytes(),
+        [0x21, 0x8a, 0, 0, 1, 0, 0, 0]
+    );
+}

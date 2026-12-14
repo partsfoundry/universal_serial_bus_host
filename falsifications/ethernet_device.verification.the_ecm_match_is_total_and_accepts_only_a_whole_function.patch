@@ -8,12 +8,14 @@ Expected to fail: the harness's `"wMaxSegmentSize"` assertion.
 diff --git a/src/ethernet_device.rs b/src/ethernet_device.rs
 --- a/src/ethernet_device.rs
 +++ b/src/ethernet_device.rs
-@@ -434,7 +434,7 @@
-                 self.mac_address_string_index
-                     .get_or_insert(mac_address_string_index);
-                 self.maximum_segment_size_bytes
--                    .get_or_insert(u16::from_le_bytes([segment_0, segment_1]));
-+                    .get_or_insert(u16::from_le_bytes([segment_1, segment_0]));
-             }
-             [
-                 _,
+@@ -853,8 +853,8 @@
+         Ok(Ready {
+             control: self.interface,
+             model: self.model,
+             data_interface,
+             mac_address_string_index: ethernet.mac_address_string_index(),
+-            maximum_segment_size_bytes: ethernet.maximum_segment_size_bytes(),
++            maximum_segment_size_bytes: ethernet.maximum_segment_size_bytes().swap_bytes(),
+             ncm_version: network_control_model.map(|ncm| ncm.version_binary_coded_decimal()),
+             ncm_capabilities: network_control_model.map(|ncm| ncm.capabilities()),
+         })

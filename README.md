@@ -458,8 +458,8 @@ or, given `ehci`, its EHCI model; [details](https://github.com/partsfoundry/univ
   port reset after a failed recovery is the caller's.
 - Vendor serial: published ids only; no FT8U232AM, `CH34x` break or 1.5 stop bits; no
   fixture yet ([#113](https://github.com/partsfoundry/universal_serial_bus_host/issues/113)).
-- Ethernet: one function, control at alternate setting 0, one pointer per built block, no NCM
-  command but `GET_NTB_PARAMETERS`, no `SET_INTERFACE`, no split notification.
+- Ethernet: one function, control at setting 0, no `SET_INTERFACE`, no split notification, no
+  request sent.
 
 References: the USB 2.0 and 3.2 specifications for descriptors and requests, and the HID
 1.11 specification and Usage Tables 1.5 for the boot keyboard, boot mouse and any human
