@@ -156,12 +156,15 @@ pub struct Registers {
 }
 
 impl Registers {
+    /// Map one Base Address Register from the device's `resource<bar>` file: BAR 0 for an
+    /// Extensible Host Controller Interface (xHCI) controller, BAR 4 for an Enhanced Host
+    /// Controller Interface (EHCI) one.
     #[expect(
         clippy::cast_ptr_alignment,
         reason = "mmap returns a page-aligned address, so a pointer to a 4-byte word is aligned"
     )]
-    pub fn map(device: &std::path::Path) -> Result<Registers, String> {
-        let path = device.join("resource0");
+    pub fn map_resource(device: &std::path::Path, resource: &str) -> Result<Registers, String> {
+        let path = device.join(resource);
         let file = std::fs::OpenOptions::new()
             .read(true)
             .write(true)

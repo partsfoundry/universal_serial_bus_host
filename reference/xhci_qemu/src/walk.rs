@@ -2,21 +2,17 @@
 
 use core::num::NonZeroU8;
 
-use extensible_host_controller_interface::context::SlotContext;
-use extensible_host_controller_interface::{PortNumber, PortSpeed, context, port};
 use universal_serial_bus_host::descriptor::Speed;
 use universal_serial_bus_host::hub::{
     HubDescriptor, PortAction, PortConnection, PortProgress, clear_port_enable,
 };
 
-use crate::controller::{CONTROL_BUFFER, Host, deadline, is_past, ports, sleep_milliseconds};
-use crate::device::{DEVICES, Visit, visit};
+use crate::controller::{deadline, is_past, sleep_milliseconds};
+use crate::device::{Visit, visit};
+use crate::host::{ControllerHost, DEVICES};
 
 /// How long a hub port may take to settle, reset and recover.
 const HUB_PORT_TIMEOUT_MILLISECONDS: u64 = 4000;
-
-/// USB 2.0 section 7.1.7.5's reset recovery time, for a root port.
-const RESET_RECOVERY_MILLISECONDS: u64 = 10;
 
 /// What the walk found.
 #[derive(Debug, Clone, Copy, Default)]
@@ -38,14 +34,14 @@ impl Found {
     }
 }
 
-/// Walk every connected root port.
-pub fn walk_controller(host: &mut Host) -> Found {
+/// Walk every connected root port of the controller behind `host`.
+pub fn walk_controller<H: ControllerHost>(host: &mut H) -> Found {
     let settled = host.settle_ports();
-    let maximum = host.capabilities.maximum_ports();
+    let maximum = host.maximum_ports();
     println!("usb-host: controller ports {maximum} settled {settled}");
     let mut found = Found::default();
-    for port in ports(maximum) {
-        if host.port_status(port) & port::CONNECTED != 0 {
+    for port in 1..=maximum {
+        if host.port_connected(port) {
             walk(host, port, &mut found);
         }
     }
@@ -62,21 +58,22 @@ struct Walk {
 }
 
 /// Walk the tree below root port `port`, one device at a time at each depth.
-fn walk(host: &mut Host, port: PortNumber, found: &mut Found) {
-    let status = host.port_status(port);
-    println!("usb-host: root-port {} status {status:#010x}", port.get());
+fn walk<H: ControllerHost>(host: &mut H, port: u8, found: &mut Found) {
+    println!("usb-host: root-port {port} connected");
     let Some(speed) = enable_root_port(host, port) else {
         return;
     };
     let mut walks: [Option<Walk>; DEVICES] = [None; DEVICES];
-    let root = SlotContext::on_root_port(speed, port, context::endpoint_index(0));
+    let root = host.root_location(port, speed);
     let mut depth = 0;
-    let first = visit(host, 0, root);
+    let first = visit(host, 0, &root);
     found.add(first);
     walks[0] = first.hub.map(|hub| Walk { hub, next_port: 1 });
     while let Some(Walk { hub, next_port }) = walks[depth] {
-        let here = host.devices[depth];
-        let Some(here) = here.filter(|_| next_port <= hub.ports()) else {
+        let Some(here) = host
+            .device_location(depth)
+            .filter(|_| next_port <= hub.ports())
+        else {
             walks[depth] = None;
             host.release(depth);
             if depth == 0 {
@@ -93,18 +90,15 @@ fn walk(host: &mut Host, port: PortNumber, found: &mut Found) {
         let Some(speed) = enable_hub_port(host, depth, next_port) else {
             continue;
         };
-        let Some(at) =
-            here.context
-                .behind_hub(here.slot, next_port, speed, context::endpoint_index(0))
-        else {
+        let Some(at) = host.child_location(depth, next_port, speed) else {
             println!(
                 "usb-host: device {}.{next_port} refused: too deep",
-                here.path()
+                here.path
             );
             finish_hub_port(host, depth, walks[depth]);
             continue;
         };
-        let next = visit(host, depth + 1, at);
+        let next = visit(host, depth + 1, &at);
         found.add(next);
         walks[depth + 1] = next.hub.map(|hub| Walk { hub, next_port: 1 });
         if walks[depth + 1].is_some() {
@@ -115,52 +109,30 @@ fn walk(host: &mut Host, port: PortNumber, found: &mut Found) {
         }
     }
     host.release(0);
-    // The controller may give a later device this one's address, so a USB 2 device stops listening.
-    if !context::is_superspeed(speed) {
-        host.set_port(port, port::ENABLED);
-    }
+    host.disable_root_port(port);
 }
 
 /// Disable the hub port last looked at, so its device's address can be given to another.
-fn finish_hub_port(host: &mut Host, depth: usize, walk: Option<Walk>) {
+fn finish_hub_port<H: ControllerHost>(host: &mut H, depth: usize, walk: Option<Walk>) {
     if let Some(port) = walk.and_then(|w| NonZeroU8::new(w.next_port - 1)) {
         let _ = host.transfer(depth, clear_port_enable(port));
     }
 }
 
 /// Reset root port `port` unless it is enabled already, as a `SuperSpeed` one is.
-fn enable_root_port(host: &Host, port: PortNumber) -> Option<PortSpeed> {
-    host.set_port(port, host.port_status(port) & port::CHANGES);
-    if host.port_status(port) & port::ENABLED == 0 {
-        host.set_port(port, port::RESET);
-        let end = deadline(port::RESET_TIMEOUT_MILLISECONDS);
-        while host.port_status(port) & port::RESET_CHANGE == 0 {
-            if is_past(end) {
-                println!(
-                    "usb-host: root-port {} refused: reset timed out",
-                    port.get()
-                );
-                return None;
-            }
-            core::hint::spin_loop();
+fn enable_root_port<H: ControllerHost>(host: &H, port: u8) -> Option<Speed> {
+    match host.reset_root_port(port) {
+        Ok(speed) => Some(speed),
+        Err(failure) => {
+            println!("usb-host: root-port {port} refused: {failure:?}");
+            None
         }
-        host.set_port(port, port::RESET_CHANGE);
-        sleep_milliseconds(RESET_RECOVERY_MILLISECONDS);
     }
-    let status = host.port_status(port);
-    if status & port::ENABLED == 0 {
-        println!(
-            "usb-host: root-port {} refused: not enabled {status:#010x}",
-            port.get()
-        );
-        return None;
-    }
-    port::speed_of(status)
 }
 
 /// Run the host crate's port plan on port `number` of the hub at `depth`.
-fn enable_hub_port(host: &mut Host, depth: usize, number: u8) -> Option<PortSpeed> {
-    let path = host.devices[depth]?.path();
+fn enable_hub_port<H: ControllerHost>(host: &mut H, depth: usize, number: u8) -> Option<Speed> {
+    let path = host.device_location(depth)?.path;
     let mut plan = PortConnection::new(NonZeroU8::new(number)?);
     let end = deadline(HUB_PORT_TIMEOUT_MILLISECONDS);
     let mut last = [0u8; 4];
@@ -182,7 +154,7 @@ fn enable_hub_port(host: &mut Host, depth: usize, number: u8) -> Option<PortSpee
                 }
             },
         };
-        let reply = host.buffer(CONTROL_BUFFER * crate::memory::PAGE_BYTES, moved);
+        let reply = host.control_buffer(moved);
         if let Ok(status) = <[u8; 4]>::try_from(reply)
             && status != last
         {
@@ -193,12 +165,7 @@ fn enable_hub_port(host: &mut Host, depth: usize, number: u8) -> Option<PortSpee
             Ok(PortProgress::Continue(next)) => plan = next,
             Ok(PortProgress::Enabled { speed }) => {
                 println!("usb-host: hub-port {path} port {number} enabled {speed:?}");
-                return match speed {
-                    Speed::Full => Some(PortSpeed::FULL),
-                    Speed::Low => Some(PortSpeed::LOW),
-                    Speed::High => Some(PortSpeed::HIGH),
-                    _ => None,
-                };
+                return Some(speed);
             }
             Ok(other) => {
                 println!("usb-host: hub-port {path} port {number} {other:?}");

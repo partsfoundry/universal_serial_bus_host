@@ -12,6 +12,8 @@
 
 mod controller;
 mod device;
+mod ehci;
+mod host;
 mod memory;
 mod pci;
 mod walk;
@@ -61,17 +63,28 @@ fn run(device: Option<&str>) -> i32 {
         }
     };
     println!(
-        "usb-host: controller {} registers at resource0",
-        controller.name
+        "usb-host: controller {} ({}) registers at {}",
+        controller.name,
+        controller.kind.name(),
+        controller.kind.resource()
     );
-    let mut host = match controller::Host::bring_up(controller.registers) {
-        Ok(host) => host,
-        Err(reason) => {
-            println!("usb-host: FAIL: {reason}");
-            return 1;
-        }
+    // One walk drives either family; the adapter supplies the controller-specific steps.
+    let found = match controller.kind {
+        pci::Kind::Xhci => match controller::Host::bring_up(controller.registers) {
+            Ok(mut host) => walk::walk_controller(&mut host),
+            Err(reason) => {
+                println!("usb-host: FAIL: {reason}");
+                return 1;
+            }
+        },
+        pci::Kind::Ehci => match ehci::Host::bring_up(controller.registers) {
+            Ok(mut host) => walk::walk_controller(&mut host),
+            Err(reason) => {
+                println!("usb-host: FAIL: {reason}");
+                return 1;
+            }
+        },
     };
-    let found = walk::walk_controller(&mut host);
     let passed = found.hubs > 0 && found.keyboards > 0 && found.reports > 0;
     println!(
         "usb-host: {} hubs {} keyboards {} reports {}",
@@ -145,31 +158,46 @@ fn launch_qemu() {
     };
     let socket = directory.join("qmp.sock");
     let qmp = format!("unix:{},server=on,wait=off", socket.display());
-    let mut child = match Command::new("qemu-system-x86_64")
-        .args([
-            "-machine",
-            "q35",
-            "-cpu",
-            "max",
-            "-m",
-            "512",
-            "-nographic",
-            "-no-reboot",
-            "-kernel",
-            kernel.to_str().unwrap_or("/boot/vmlinuz"),
-            "-initrd",
-            initramfs.to_str().unwrap_or("initramfs.cpio"),
-            "-append",
-            "console=ttyS0 panic=-1 quiet",
-            "-qmp",
-            &qmp,
-            "-device",
+    // Which controller family the run drives, chosen by the caller: `scripts/reference-integration`
+    // sets it for the EHCI run. The guest discovers its controller by sysfs presence, so only this
+    // launcher needs the selection. The xHCI set is the run the reference has always done.
+    let ehci = std::env::var("USB_HOST_QEMU_CONTROLLER").is_ok_and(|value| value == "ehci");
+    let controller_devices: Vec<&str> = if ehci {
+        vec![
+            "ich9-usb-ehci1,id=ehci",
+            "usb-kbd,bus=ehci.0,port=1.1,usb_version=2",
+        ]
+    } else {
+        vec![
             "qemu-xhci,id=xhci",
-            "-device",
             "usb-hub,bus=xhci.0,port=1",
-            "-device",
             "usb-kbd,bus=xhci.0,port=1.1,usb_version=1",
-        ])
+        ]
+    };
+    let mut arguments: Vec<String> = vec![
+        "-machine".into(),
+        "q35".into(),
+        "-cpu".into(),
+        "max".into(),
+        "-m".into(),
+        "512".into(),
+        "-nographic".into(),
+        "-no-reboot".into(),
+        "-kernel".into(),
+        kernel.to_str().unwrap_or("/boot/vmlinuz").into(),
+        "-initrd".into(),
+        initramfs.to_str().unwrap_or("initramfs.cpio").into(),
+        "-append".into(),
+        "console=ttyS0 panic=-1 quiet".into(),
+        "-qmp".into(),
+        qmp,
+    ];
+    for device in controller_devices {
+        arguments.push("-device".into());
+        arguments.push(device.into());
+    }
+    let mut child = match Command::new("qemu-system-x86_64")
+        .args(&arguments)
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
         .spawn()
