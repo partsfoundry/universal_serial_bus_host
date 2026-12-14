@@ -19,30 +19,25 @@
 //!   `IN` endpoint after the data stage, and accepts them only when they are valid and meaningful
 //!   in the sense of section 6.3: the right length, the right signature, the tag of the command
 //!   they answer, a status the transport defines, and a residue no larger than the data asked for.
-//!
 //! - [`BulkOnlyTransaction`] runs one command from its wrapper to its status as a state machine
 //!   that performs no input or output: it asks for each transfer as an [`Action`], learns how it
 //!   went from a [`Completion`], clears a stalled endpoint and reads the status again where figure
 //!   2 says to, and runs the reset recovery of section 5.3.4 when the transport breaks.
 //!
-//! The command set (the SCSI commands, sense data and block addresses) and the transfers
-//! themselves are the caller's.
+//! The SCSI commands, sense data, block addresses and the transfers themselves are the caller's.
 //!
 //! # Waiting after configuration
 //!
-//! A host configures the device and then sends the first class request. A host should wait one
-//! second after `SET_CONFIGURATION` before that request. Linux's `usb_storage` driver does, as
-//! its `delay_use` parameter, one second by default. OpenBSD's `umass_attach` sends Get Max LUN
-//! at once and takes logical unit 0 if the request fails. One Ultra flash drive (`0781:556c`)
-//! gave no answer to a Get Max LUN sent straight after `SET_CONFIGURATION`, in five boots. After a
-//! one-second wait it answered `Ok(LogicalUnit(0))` and passed the inquiry, so the wait fixes this
-//! drive. Linux sent the same request 1.027 seconds after configuration, and the drive answered
-//! in 119 microseconds; with `delay_use` set to 0 Linux sent it 2348 microseconds after
-//! `SET_CONFIGURATION` completed and the drive answered in 70 microseconds
-//! (`tests/fixtures/0781-556c`), so the settle the device needs is short. Whether a back-to-back
-//! request fails in the device or in the host control transfer path, and what wait below 2.3 ms
-//! suffices, is not established. This crate keeps no time and exports no delay, so the caller
-//! waits before [`get_maximum_logical_unit`] or [`bulk_only_mass_storage_reset`].
+//! A host should wait one second after `SET_CONFIGURATION` before the first class request, as
+//! Linux's `usb_storage` driver does (its `delay_use` parameter, one second by default). OpenBSD's
+//! `umass_attach` sends Get Max LUN at once and takes logical unit 0 if it fails. One Ultra flash
+//! drive (`0781:556c`) never answered a Get Max LUN sent straight after `SET_CONFIGURATION` in five
+//! boots, and answered after a one-second wait. Linux with `delay_use` at 0 sent it 2.3 ms after
+//! `SET_CONFIGURATION` completed, and the drive answered in 70 microseconds
+//! (`tests/fixtures/0781-556c`). Whether a back-to-back request fails in the device or in the
+//! host's control path, and what wait below 2.3 ms suffices, is not established. The crate keeps no
+//! time and exports no delay: the caller waits before [`get_maximum_logical_unit`] or
+//! [`bulk_only_mass_storage_reset`].
 
 use crate::descriptor::{
     ConfigurationWalk, DescriptorError, InterfaceDescriptor, TransferType, WalkedDescriptor,
