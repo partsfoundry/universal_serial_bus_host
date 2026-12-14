@@ -76,6 +76,7 @@ const PORT_CONNECT: u32 = 1 << 0;
 const PORT_ENABLED: u32 = 1 << 2;
 const PORT_RESET: u32 = 1 << 8;
 const PORT_LINE_STATUS: u32 = 3 << 10;
+/// The line status, bits 11:10: 01b is the K state, which only a low-speed device shows (table 2-16).
 const PORT_LINE_STATUS_K: u32 = 1 << 10;
 const PORT_POWER: u32 = 1 << 12;
 const PORT_OWNER: u32 = 1 << 13;
@@ -166,7 +167,6 @@ impl Host {
         host.stop()?;
         host.reset()?;
         host.lay_out();
-        // Interrupt threshold 1 is the only value below 8 that is not reserved (section 2.3.1).
         host.write_operational(0x00, USBCMD_INTERRUPT_THRESHOLD_1 | USBCMD_RUN);
         let end = deadline(RESET_TIMEOUT_MILLISECONDS);
         while host.read_operational(0x04) & USBSTS_HALTED != 0 {
@@ -574,13 +574,15 @@ impl Host {
         qtds.push(status_qtd);
         self.arm(device.control_qh, setup_qtd);
         self.schedule(USBCMD_ASYNC, USBSTS_ASYNC, true)?;
-        let outcome = match self.wait_for_chain(&qtds, CONTROL_TIMEOUT_MILLISECONDS) {
-            // A completion may land while the schedule stops, and its toggle matters; read the
-            // tokens once more before deciding the transfer timed out (Linux and FreeBSD both do).
+        let waited = self.wait_for_chain(&qtds, CONTROL_TIMEOUT_MILLISECONDS);
+        let _ = self.schedule(USBCMD_ASYNC, USBSTS_ASYNC, false);
+        // A completion may land while the schedule stops, and its toggle matters; read the tokens
+        // once more now that the controller has stopped before calling the transfer a timeout
+        // (Linux and FreeBSD both do).
+        let outcome = match waited {
             Err(Fail::Timeout) => self.chain_outcome(&qtds).unwrap_or(Err(Fail::Timeout)),
             other => other,
         };
-        let _ = self.schedule(USBCMD_ASYNC, USBSTS_ASYNC, false);
         for qtd in &qtds {
             let token = self.read32(qtd + 8);
             self.write32(qtd + 8, token & !TOKEN_ACTIVE);
@@ -880,13 +882,14 @@ impl ControllerHost for Host {
         );
         self.arm(pipe.qh, pipe.qtd);
         self.schedule(USBCMD_PERIODIC, USBSTS_PERIODIC, true)?;
-        let outcome = match self.wait_for_chain(&[pipe.qtd], milliseconds) {
+        let waited = self.wait_for_chain(&[pipe.qtd], milliseconds);
+        let _ = self.schedule(USBCMD_PERIODIC, USBSTS_PERIODIC, false);
+        let outcome = match waited {
             Err(Fail::Timeout) => self
                 .chain_outcome(&[pipe.qtd])
                 .unwrap_or(Err(Fail::Timeout)),
             other => other,
         };
-        let _ = self.schedule(USBCMD_PERIODIC, USBSTS_PERIODIC, false);
         let token = self.read32(pipe.qtd + 8);
         self.write32(pipe.qtd + 8, token & !TOKEN_ACTIVE);
         self.idle(pipe.qh);

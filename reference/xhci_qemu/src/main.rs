@@ -177,7 +177,7 @@ fn launch_qemu() {
     let qmp = format!("unix:{},server=on,wait=off", socket.display());
     // Which controller family the run drives, chosen by the caller: `scripts/reference-integration`
     // sets it for the EHCI run. The guest discovers its controller by sysfs presence, so only this
-    // launcher needs the selection. The xHCI set is the run the reference has always done.
+    // launcher needs the selection.
     let ehci = std::env::var("USB_HOST_QEMU_CONTROLLER").is_ok_and(|value| value == "ehci");
     let controller_devices: Vec<&str> = if ehci {
         // QEMU has no high-speed hub, so the EHCI run attaches the keyboard to a root port.
