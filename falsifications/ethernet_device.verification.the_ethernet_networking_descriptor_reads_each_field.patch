@@ -1,0 +1,19 @@
+Falsifies `universal_serial_bus_host::ethernet_device.verification.the_ethernet_networking_descriptor_reads_each_field`.
+
+The defect: `iMACAddress` is read from the first statistics byte, so every descriptor reports the
+wrong string index.
+
+Expected to fail: the harness's `"iMACAddress"` assertion.
+
+diff --git a/src/ethernet_device/descriptors.rs b/src/ethernet_device/descriptors.rs
+--- a/src/ethernet_device/descriptors.rs
++++ b/src/ethernet_device/descriptors.rs
+@@ -91,7 +91,7 @@
+         }
+         Ok(EthernetNetworkingDescriptor {
+             length_bytes,
+-            mac_address_string_index: bytes[3],
++            mac_address_string_index: bytes[4],
+             ethernet_statistics: u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]),
+             maximum_segment_size_bytes: u16::from_le_bytes([bytes[8], bytes[9]]),
+             multicast_filters: u16::from_le_bytes([bytes[10], bytes[11]]),
