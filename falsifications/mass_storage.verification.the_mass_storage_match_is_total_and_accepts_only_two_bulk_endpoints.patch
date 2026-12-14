@@ -8,10 +8,10 @@ Expected to fail: the harness's two `"never endpoint zero"` assertions, which Ka
 with its placeholder message for a message formatted at run time.
 
 diff --git a/src/mass_storage.rs b/src/mass_storage.rs
-index 8f88395..b5c8c16 100644
+index 3792be9..7a48807 100644
 --- a/src/mass_storage.rs
 +++ b/src/mass_storage.rs
-@@ -346,7 +346,6 @@ pub fn find_mass_storage(configuration: &[u8]) -> Result<MassStorage, MassStorag
+@@ -341,7 +341,6 @@ pub fn find_mass_storage(configuration: &[u8]) -> Result<MassStorage, MassStorag
                  endpoint_descriptor: endpoint,
                  ..
              } if endpoint.transfer_type() == TransferType::Bulk
