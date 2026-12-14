@@ -366,10 +366,10 @@ fn the_probe_and_linux_read_the_same_bytes() {
             directory.display()
         );
     }
-    // The CH343 serial adapter was not attached during the Linux boot, and the three captures of
-    // 2026-12-11 are QEMU devices with no Linux reading of their own.
+    // The three captures of 2026-12-11 are QEMU devices with no Linux reading of their own,
+    // so only the ten bench devices are compared, the CH343 included.
     assert_eq!(compared, with_linux);
-    assert_eq!(compared, DEVICES - 4);
+    assert_eq!(compared, DEVICES - 3);
 }
 
 #[test]
@@ -594,14 +594,10 @@ fn stty_stop_bits(description: &str) -> StopBits {
 /// `linux-get-line-coding.bin` (the seven bytes `GET_LINE_CODING` returned after it, read with
 /// libusb while cdc-acm was unbound). The `stty` values must parse from the captured bytes, the
 /// crate must encode them to the same bytes, and the device must have kept them. The descriptors
-/// are compared by `the_probe_and_linux_read_the_same_bytes`, which reads `linux-descriptors.bin`
-/// once the session records it. The 2026-12-09 session moved the adapter back to the bench host
-/// before Linux booted, so none of these files exist yet.
+/// are compared by `the_probe_and_linux_read_the_same_bytes` against `linux-descriptors.bin`.
+/// The session that recorded these files set 115200 baud, seven data bits, odd parity and two
+/// stop bits, not the 9600 8N1 default the probe fixture holds.
 #[test]
-#[cfg_attr(
-    not(miri),
-    ignore = "waits on a Linux boot with the CH343 attached, which records the line coding bytes"
-)]
 #[cfg_attr(miri, ignore = "reads fixture files, which Miri's isolation refuses")]
 fn the_serial_adapters_line_coding_bytes_are_the_ones_linux_sent_and_read() {
     let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/1a86-55d3");

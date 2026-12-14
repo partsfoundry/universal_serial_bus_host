@@ -53,7 +53,7 @@ one (a serial number string descriptor on the bus) reads `<serial string descrip
 | `0781-556c` | SanDisk Ultra, a flash drive | `find_mass_storage`; see the difference below |
 | `0bda-0411` | a SuperSpeed hub | `find_hub` accepts it; `SuperSpeedHubDescriptor::parse` reads its descriptor |
 | `0bda-5411` | a USB 2.0 hub, five ports | `find_hub`; `HubDescriptor::parse`; the devices behind it enumerated through it |
-| `1a86-55d3` | a CH343 serial adapter | `find_abstract_control_model`; the line coding read, set and read back unchanged; the Linux reading of both waits on the next session |
+| `1a86-55d3` | a CH343 serial adapter | `find_abstract_control_model`; the line coding read, set and read back unchanged, and the coding Linux set and read back, checked against `stty` |
 | `30fa-0400` | a low speed boot mouse | `find_boot_mouse`; `find_human_interface_device`; a 64-byte report descriptor |
 | `8087-0a2b` | an Intel Bluetooth adapter | refused by every find function, which is itself a recorded answer |
 | `c0f4-08f5` | a low speed boot keyboard with a second interface | `find_boot_keyboard`; `find_human_interface_device`; a 65-byte report descriptor |
@@ -73,7 +73,7 @@ to `tests/audio.rs`.
 
 A difference stays here with its reason. None is erased.
 
-- Device and configuration bytes: no difference for the nine devices Linux read. Each device's
+- Device and configuration bytes: no difference for the ten devices Linux read. Each device's
   descriptors are byte for byte what sysfs holds.
 - Report descriptors: no difference where both read one (the microphone, the mouse and the
   keyboard's first interface). Linux also read the keyboard's second interface, 115 bytes, which
@@ -94,8 +94,13 @@ A difference stays here with its reason. None is erased.
   the device ignores a request that comes too soon after configuration or whether the host's control
   transfer path fails on this device. A run with a one-second wait would. The device passed no
   INQUIRY in any boot because the transport never started, so only Linux read its identity.
-- CH343 (`1a86-55d3`): it was not attached when Linux booted, so it has no `linux-` files and no
-  comparison. The probe's bytes are its only reading.
+- CH343 (`1a86-55d3`): it was not attached when Linux booted on 2026-12-09, so that boot left no
+  reading of it. A later Linux session recorded `linux-descriptors.bin`, equal to `device.bin`
+  followed by `configuration.bin`, and the three line coding files above, taken after
+  `stty -F /dev/ttyACM0 115200 cs7 parenb parodd cstopb`: the `SET_LINE_CODING` bytes `usbmon`
+  captured and the `GET_LINE_CODING` reply `libusb` read back are the same seven bytes, 115200
+  baud with two stop bits, odd parity and seven data bits, which the crate encodes identically.
+  No difference remains to record.
 
 ## The QEMU and gadget captures
 
@@ -133,7 +138,7 @@ a `SuperSpeed` endpoint companion and a BOS.
 
 QEMU's descriptors are what the emulated device sent, as the QEMU hub fixtures in `src/hub/tests.rs`
 are. None of the three has a `linux-descriptors.bin` comparison, so the probe-and-Linux test
-counts only the nine directories that do.
+counts only the ten directories that do.
 
 ## The vendor serial adapters
 
