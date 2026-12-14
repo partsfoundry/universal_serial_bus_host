@@ -68,7 +68,8 @@ pub const ETHERNET_STATISTIC_BROADCAST_FRAMES_RECEIVE: u8 = 0x11;
 /// frame check sequence (FCS) error.
 #[doc(alias = "RCV_CRC_ERROR")]
 pub const ETHERNET_STATISTIC_RECEIVE_CRC_ERROR: u8 = 0x12;
-/// Feature selector `TRANSMIT_QUEUE_LENGTH`: how many frames are waiting to be transmitted.
+/// Feature selector `TRANSMIT_QUEUE_LENGTH`: the depth of the transmit queue. ECM 1.2 does not fix
+/// the unit of the count.
 #[doc(alias = "TRANSMIT_QUEUE_LENGTH")]
 pub const ETHERNET_STATISTIC_TRANSMIT_QUEUE_DEPTH: u8 = 0x13;
 /// Feature selector `RCV_ERROR_ALIGNMENT`: frames received with alignment error.
