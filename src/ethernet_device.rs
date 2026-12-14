@@ -34,7 +34,7 @@
 //!
 //! The frames on the data interface and the transfers themselves are the caller's. The class
 //! requests are named and built here, but none is sent and no device has confirmed the transfer
-//! behaviour.
+//! behavior.
 
 #[doc(alias = "NTB16")]
 pub mod transfer_block16;
