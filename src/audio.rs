@@ -121,6 +121,10 @@ pub const CURRENT: u8 = 0x01;
 /// `bRequest` `RANGE` of version 2.0 (table A-14), which reads a control's minimum, maximum and
 /// resolution in one reply. Version 2.0 has no `GET_MIN`, `GET_MAX` or `GET_RES`.
 pub const RANGE: u8 = 0x02;
+/// The version 2.0 `bRequest` that writes and reads a control's memory space (table A-14);
+/// `bmRequestType` gives the direction, so the code carries no direction bit of its own.
+#[doc(alias = "MEM")]
+pub const MEMORY: u8 = 0x03;
 /// The `bRequest` that sets the minimum of a control, version 1.0 only.
 #[doc(alias = "SET_MIN")]
 pub const SET_MINIMUM: u8 = 0x02;
@@ -139,6 +143,14 @@ pub const SET_RESOLUTION: u8 = 0x04;
 /// The `bRequest` that reads the resolution of a control, version 1.0 only.
 #[doc(alias = "GET_RES")]
 pub const GET_RESOLUTION: u8 = 0x84;
+/// The `bRequest` that writes to a control's memory space, version 1.0 only: `bmRequestType` bit 7
+/// is zero, the host-to-device direction.
+#[doc(alias = "SET_MEM")]
+pub const SET_MEMORY: u8 = 0x05;
+/// The `bRequest` that reads a control's memory space, version 1.0 only: `bmRequestType` bit 7 is
+/// one, the device-to-host direction.
+#[doc(alias = "GET_MEM")]
+pub const GET_MEMORY: u8 = 0x85;
 
 /// The control selector `MUTE_CONTROL` of a feature unit (version 1.0 table 5-2, version 2.0 table 5-2).
 pub const MUTE_CONTROL: u16 = 0x01;

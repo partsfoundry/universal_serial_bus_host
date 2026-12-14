@@ -167,6 +167,58 @@ fn the_requests_are_laid_out_as_each_version_says() {
 }
 
 #[test]
+fn a_memory_request_carries_its_direction_and_selector() {
+    assert_eq!((SET_MEMORY, GET_MEMORY, MEMORY), (0x05, 0x85, 0x03));
+    // Feature unit 7 of control interface 3, at memory offset 0: the offset and the data stage are
+    // the caller's, and the document fixes only the direction, the selector and the entity index.
+    let unit = Entity::new(3, 7);
+    let memory_request = |direction, selector| {
+        class_request(
+            direction,
+            Recipient::Interface,
+            selector,
+            0,
+            unit.request_index(),
+            0,
+        )
+    };
+
+    // Version 1.0 names the direction in the code: SET_MEM writes, GET_MEM reads.
+    let set = memory_request(Direction::HostToDevice, SET_MEMORY);
+    assert_eq!(set.request_type.direction(), Direction::HostToDevice);
+    assert_eq!(
+        (set.request, set.request_type.recipient(), set.index),
+        (SET_MEMORY, Recipient::Interface, 0x0703)
+    );
+    assert_eq!(set.to_le_bytes(), [0x21, 0x05, 0, 0, 3, 7, 0, 0]);
+
+    let get = memory_request(Direction::DeviceToHost, GET_MEMORY);
+    assert_eq!(get.request_type.direction(), Direction::DeviceToHost);
+    assert_eq!(
+        (get.request, get.request_type.recipient(), get.index),
+        (GET_MEMORY, Recipient::Interface, 0x0703)
+    );
+    assert_eq!(get.to_le_bytes(), [0xa1, 0x85, 0, 0, 3, 7, 0, 0]);
+
+    // Version 2.0 keeps one code, MEM, and takes the direction from bmRequestType alone.
+    let write = memory_request(Direction::HostToDevice, MEMORY);
+    assert_eq!(write.request_type.direction(), Direction::HostToDevice);
+    assert_eq!(
+        (write.request, write.request_type.recipient(), write.index),
+        (MEMORY, Recipient::Interface, 0x0703)
+    );
+    assert_eq!(write.to_le_bytes(), [0x21, 0x03, 0, 0, 3, 7, 0, 0]);
+
+    let read = memory_request(Direction::DeviceToHost, MEMORY);
+    assert_eq!(read.request_type.direction(), Direction::DeviceToHost);
+    assert_eq!(
+        (read.request, read.request_type.recipient(), read.index),
+        (MEMORY, Recipient::Interface, 0x0703)
+    );
+    assert_eq!(read.to_le_bytes(), [0xa1, 0x03, 0, 0, 3, 7, 0, 0]);
+}
+
+#[test]
 fn an_entity_is_addressed_by_its_id_and_its_interface() {
     let unit = Entity::new(3, 7);
     assert_eq!((unit.interface(), unit.id()), (3, 7));
