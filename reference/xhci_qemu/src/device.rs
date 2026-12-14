@@ -3,11 +3,12 @@
 //! The enumeration is the crate's plan, [Enumeration], driven one step at a time. An Extensible Host
 //! Controller Interface (xHCI) sends `SET_ADDRESS` itself inside its Address Device command, so the
 //! plan's address step becomes that command and [`Enumeration::note_bus_address_assigned`] reports
-//! the address the controller chose.
+//! the address the controller chose. An Enhanced Host Controller Interface (EHCI) controller leaves
+//! addressing to software, so its adapter sends `SET_ADDRESS` itself at the same step and reports
+//! the address it chose the same way.
 
 use core::fmt;
 
-use extensible_host_controller_interface::context::SlotContext;
 use universal_serial_bus_host::boot_keyboard::{
     BootKeyboard, BootReport, changes, find_boot_keyboard, set_boot_protocol, set_idle_forever,
 };
@@ -21,8 +22,7 @@ use universal_serial_bus_host::hub::{
 };
 use universal_serial_bus_host::request::SetupPacket;
 
-use crate::controller::{deadline, is_past, sleep_milliseconds};
-use crate::host::{ControllerHost, DeviceLocation, Fail};
+use crate::host::{ControllerHost, DeviceLocation, Fail, deadline, is_past, sleep_milliseconds};
 
 /// The address the plan starts from; [`Enumeration::note_bus_address_assigned`] replaces it with the
 /// controller's.
@@ -62,11 +62,24 @@ impl fmt::Display for Path {
     }
 }
 
-/// Where the device with slot context `at` is.
-pub fn path_of(at: &SlotContext) -> Path {
-    Path {
-        root_port: at.root_hub_port.get(),
-        route: at.route.get(),
+impl Path {
+    /// The path of the device on port `hub_port` of the hub at this path, or `None` when the path
+    /// already holds five hubs or the port does not fit one route nibble (USB 3.2 section
+    /// 10.16.2.2's route string, which both adapters print).
+    pub fn behind_hub(self, hub_port: u8) -> Option<Path> {
+        let mut tiers = 0u32;
+        let mut rest = self.route;
+        while rest & 0xf != 0 {
+            tiers += 1;
+            rest >>= 4;
+        }
+        if tiers >= 5 || hub_port == 0 || hub_port > 15 {
+            return None;
+        }
+        Some(Path {
+            root_port: self.root_port,
+            route: self.route | (u32::from(hub_port) << (4 * tiers)),
+        })
     }
 }
 

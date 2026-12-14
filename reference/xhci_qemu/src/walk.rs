@@ -7,9 +7,8 @@ use universal_serial_bus_host::hub::{
     HubDescriptor, PortAction, PortConnection, PortProgress, clear_port_enable,
 };
 
-use crate::controller::{deadline, is_past, sleep_milliseconds};
 use crate::device::{Visit, visit};
-use crate::host::{ControllerHost, DEVICES};
+use crate::host::{ControllerHost, DEVICES, deadline, is_past, sleep_milliseconds};
 
 /// How long a hub port may take to settle, reset and recover.
 const HUB_PORT_TIMEOUT_MILLISECONDS: u64 = 4000;
@@ -41,7 +40,7 @@ pub fn walk_controller<H: ControllerHost>(host: &mut H) -> Found {
     println!("usb-host: controller ports {maximum} settled {settled}");
     let mut found = Found::default();
     for port in 1..=maximum {
-        if host.port_connected(port) {
+        if host.is_port_connected(port) {
             walk(host, port, &mut found);
         }
     }

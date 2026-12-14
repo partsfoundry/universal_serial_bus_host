@@ -8,10 +8,24 @@
 //! the Enhanced Host Controller Interface (EHCI) adapter is `ehci.rs`. Neither plan nor walk is
 //! duplicated for the second controller.
 
+use std::time::{Duration, Instant};
+
 use universal_serial_bus_host::descriptor::Speed;
 use universal_serial_bus_host::request::SetupPacket;
 
 use crate::device::Path;
+
+pub fn deadline(milliseconds: u64) -> Instant {
+    Instant::now() + Duration::from_millis(milliseconds)
+}
+
+pub fn is_past(deadline: Instant) -> bool {
+    Instant::now() > deadline
+}
+
+pub fn sleep_milliseconds(milliseconds: u64) {
+    std::thread::sleep(Duration::from_millis(milliseconds));
+}
 
 /// How many devices the walk holds at once, hub ancestors included.
 pub const DEVICES: usize = 9;
@@ -57,7 +71,7 @@ pub trait ControllerHost {
     /// Wait until every root port's connection has held still.
     fn settle_ports(&self) -> bool;
     /// Whether a device is connected to root port `port` (from 1).
-    fn port_connected(&self, port: u8) -> bool;
+    fn is_port_connected(&self, port: u8) -> bool;
     /// Reset root port `port`, recover, and learn the speed it settled at.
     fn reset_root_port(&self, port: u8) -> Result<Speed, Fail>;
     /// Take the device on root port `port` off the bus.

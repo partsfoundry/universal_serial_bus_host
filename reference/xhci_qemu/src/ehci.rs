@@ -22,9 +22,10 @@ use std::time::Duration;
 use universal_serial_bus_host::descriptor::Speed;
 use universal_serial_bus_host::request::SetupPacket;
 
-use crate::controller::{deadline, is_past, sleep_milliseconds};
 use crate::device::Path;
-use crate::host::{ControllerHost, DEVICES, DeviceLocation, Fail};
+use crate::host::{
+    ControllerHost, DEVICES, DeviceLocation, Fail, deadline, is_past, sleep_milliseconds,
+};
 use crate::memory::{DirectMemoryAccess, PAGE_BYTES, Registers};
 
 /// The async schedule head QH's page.
@@ -513,7 +514,7 @@ impl ControllerHost for Host {
         false
     }
 
-    fn port_connected(&self, port: u8) -> bool {
+    fn is_port_connected(&self, port: u8) -> bool {
         port >= 1 && port <= self.ports && self.port_status(port) & PORT_CONNECT != 0
     }
 
@@ -582,22 +583,8 @@ impl ControllerHost for Host {
         speed: Speed,
     ) -> Option<DeviceLocation> {
         let parent = self.devices.get(parent_depth).copied().flatten()?;
-        let mut route = parent.location.path.route;
-        let mut shift = 0u32;
-        let mut rest = route;
-        while rest & 0xf != 0 {
-            shift += 4;
-            rest >>= 4;
-        }
-        if shift >= 20 {
-            return None;
-        }
-        route |= u32::from(hub_port) << shift;
         Some(DeviceLocation {
-            path: Path {
-                root_port: parent.location.path.root_port,
-                route,
-            },
+            path: parent.location.path.behind_hub(hub_port)?,
             speed,
             hub_port,
         })

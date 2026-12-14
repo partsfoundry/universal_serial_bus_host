@@ -19,7 +19,8 @@ use extensible_host_controller_interface::{
 use universal_serial_bus_host::descriptor::Speed;
 use universal_serial_bus_host::request::SetupPacket;
 
-use crate::host::{ControllerHost, DeviceLocation, Fail};
+use crate::device::Path;
+use crate::host::{ControllerHost, DeviceLocation, Fail, deadline, is_past, sleep_milliseconds};
 use crate::memory::{DirectMemoryAccess, PAGE_BYTES, Registers};
 
 /// The device context base address array: one pointer per slot, entry 0 the scratchpad array.
@@ -87,7 +88,7 @@ pub struct Device {
 
 impl Device {
     pub fn path(&self) -> crate::device::Path {
-        crate::device::path_of(&self.context)
+        path_of(&self.context)
     }
 }
 
@@ -121,16 +122,12 @@ pub fn ports(maximum: u8) -> impl Iterator<Item = PortNumber> {
     (1..=maximum).filter_map(PortNumber::new)
 }
 
-pub fn deadline(milliseconds: u64) -> Instant {
-    Instant::now() + Duration::from_millis(milliseconds)
-}
-
-pub fn is_past(deadline: Instant) -> bool {
-    Instant::now() > deadline
-}
-
-pub fn sleep_milliseconds(milliseconds: u64) {
-    std::thread::sleep(Duration::from_millis(milliseconds));
+/// Where the device with slot context `at` is.
+fn path_of(at: &SlotContext) -> Path {
+    Path {
+        root_port: at.root_hub_port.get(),
+        route: at.route.get(),
+    }
 }
 
 fn barrier() {
@@ -909,7 +906,7 @@ impl ControllerHost for Host {
         Host::settle_ports(self)
     }
 
-    fn port_connected(&self, port: u8) -> bool {
+    fn is_port_connected(&self, port: u8) -> bool {
         PortNumber::new(port).is_some_and(|number| self.port_status(number) & port::CONNECTED != 0)
     }
 
@@ -973,7 +970,7 @@ impl ControllerHost for Host {
             context::endpoint_index(0),
         )?;
         Some(DeviceLocation {
-            path: crate::device::path_of(&at),
+            path: path_of(&at),
             speed,
             hub_port,
         })
