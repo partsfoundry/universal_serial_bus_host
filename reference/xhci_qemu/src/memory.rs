@@ -156,9 +156,8 @@ pub struct Registers {
 }
 
 impl Registers {
-    /// Map one Base Address Register from the device's `resource<bar>` file: BAR 0 for an
-    /// Extensible Host Controller Interface (xHCI) controller, BAR 4 for an Enhanced Host
-    /// Controller Interface (EHCI) one.
+    /// Map one Base Address Register (BAR) from the device's `resource<bar>` file: BAR 0 for both
+    /// the xHCI and the EHCI controller.
     #[expect(
         clippy::cast_ptr_alignment,
         reason = "mmap returns a page-aligned address, so a pointer to a 4-byte word is aligned"

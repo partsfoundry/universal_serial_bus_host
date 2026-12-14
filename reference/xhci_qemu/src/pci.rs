@@ -4,7 +4,8 @@
 //! of the controller family it is taken for, and anything else is refused before it is touched. A
 //! kernel driver that holds an accepted controller is unbound, and the run then takes the
 //! controller. Two families are accepted: QEMU's Extensible Host Controller Interface (xHCI)
-//! controller and QEMU's Intel ICH9 Enhanced Host Controller Interface (EHCI) function.
+//! controller and QEMU's Enhanced Host Controller Interface (EHCI) function, a model of Intel's
+//! `ICH9`.
 
 use std::fs;
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -54,12 +55,10 @@ impl Kind {
         }
     }
 
-    /// The sysfs resource file its registers live behind: BAR 0 for xHCI, BAR 4 for EHCI.
+    /// The sysfs resource file its registers live behind: Base Address Register (BAR) 0 for both
+    /// families.
     pub fn resource(self) -> &'static str {
-        match self {
-            Kind::Xhci => "resource0",
-            Kind::Ehci => "resource0",
-        }
+        "resource0"
     }
 }
 

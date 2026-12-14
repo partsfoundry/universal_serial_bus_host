@@ -359,27 +359,28 @@ Without `-max_total_time` a target runs until it finds a crash or you stop it. I
 
 ## Hardware evidence
 
-0.1.0-pre.3 ran on an Intel 200-series Platform Controller Hub (PCH) Extensible Host Controller
-Interface (xHCI) controller, 2026-12-09. A host followed this crate's plan for every root-port
-and USB 2.0 hub device; each find accepted a device and exchanges completed, except BUGS.
-`tests/fixtures` holds the descriptors with Linux's reading; `tests/real_devices.rs` runs them.
-The hub's captured configuration offers the multi-translator alternate
-`select_multiple_transaction_translators` chooses. Not shown: a USB 3 hub live, a device behind
-one, `set_hub_depth` to a real hub, a split failure with recovery, Ethernet.
+Version 0.1.0-pre.3 ran on an Intel 200-series Platform Controller Hub (PCH)
+Extensible Host Controller Interface (xHCI) controller, on 2026-12-09 (UTC). A host followed this
+crate's enumeration plan for every device on a root port and behind a USB 2.0 hub. Each class
+module's find function accepted a real device, and the exchanges that followed completed, except the
+one under BUGS. `tests/fixtures` holds the descriptors with the Linux kernel's reading of the same
+devices, and `tests/real_devices.rs` runs them. The captured configuration of the USB 2.0 hub
+offers the multi-translator alternate setting, which `select_multiple_transaction_translators`
+chooses. Not shown: a USB 3 hub in a live run, a device behind one, `set_hub_depth` to a real hub, a
+split-transaction failure with its recovery, and real Ethernet.
 
-**Emulated (QEMU).** Since 2026-12-14: `ich9-usb-ehci1`, high-speed keyboard on the root port
-(commit `14473c4`). No hub or split path runs (QEMU has no high-speed hub; BUGS).
+Continuous integration runs the reference integration on QEMU's Enhanced Host Controller
+Interface (EHCI) model, with no
+[hub](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md#its-limits).
 
 ## The reference integration
 
-`scripts/reference-integration` runs `reference/xhci_qemu/`, which drives QEMU's xHCI or
-Enhanced Host Controller Interface (EHCI);
-[details](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md).
+`scripts/reference-integration` runs `reference/xhci_qemu/`, which drives QEMU's xHCI
+or, given `ehci`, its EHCI model; [details](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md).
 
 ## BUGS
 
 - The reference integration has [limits](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md#its-limits).
-  QEMU's `usb-hub` is full-speed only, so the EHCI run has no hub or split path to exercise.
 - Nine device classes: boot keyboard, boot mouse, hub, mass storage, human interface device,
   serial port, audio, vendor serial and Ethernet.
 - Enumeration reads one configuration per plan (`with_configuration`, then
@@ -477,7 +478,7 @@ Read on 2026-12-08, against the versions named here.
 devices with value extraction, serial ports, mass storage, audio, musical instruments, smart card
 readers, printers, Ethernet adapters, game controllers and the vendor serial chips. For an Embassy user, or anyone who wants a
 whole asynchronous stack, it is the better choice. `crab-usb` 0.12.1 is the full stack for
-programs with an allocator. It has drivers for the Extensible Host Controller Interface (xHCI), the Enhanced Host Controller Interface (EHCI) and a
+programs with an allocator. It has xHCI and EHCI drivers and a
 common USB 2.0 core, and it needs `alloc`. It can also drive a device from user space through `libusb`.
 
 This crate is for someone who writes their own controller driver and wants only the chapter 9
