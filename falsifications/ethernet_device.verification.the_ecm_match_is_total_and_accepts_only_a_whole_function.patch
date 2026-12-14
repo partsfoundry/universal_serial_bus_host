@@ -8,9 +8,7 @@ Expected to fail: the harness's `"wMaxSegmentSize"` assertion.
 diff --git a/src/ethernet_device.rs b/src/ethernet_device.rs
 --- a/src/ethernet_device.rs
 +++ b/src/ethernet_device.rs
-@@ -853,8 +853,8 @@
-         Ok(Ready {
-             control: self.interface,
+@@ -535,7 +535,7 @@
              model: self.model,
              data_interface,
              mac_address_string_index: ethernet.mac_address_string_index(),
@@ -18,4 +16,4 @@ diff --git a/src/ethernet_device.rs b/src/ethernet_device.rs
 +            maximum_segment_size_bytes: ethernet.maximum_segment_size_bytes().swap_bytes(),
              ncm_version: network_control_model.map(|ncm| ncm.version_binary_coded_decimal()),
              ncm_capabilities: network_control_model.map(|ncm| ncm.capabilities()),
-         })
+             notification,
