@@ -1,5 +1,5 @@
 [package]
-name = "xhci_qemu"
+name = "usb_host_controller_qemu"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"

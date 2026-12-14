@@ -375,8 +375,8 @@ Interface (EHCI) model, with no
 
 ## The reference integration
 
-`scripts/reference-integration` runs `reference/xhci_qemu/`, which drives QEMU's xHCI
-or, given `ehci`, its EHCI model; [details](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md).
+`scripts/reference-integration` runs `reference/usb_host_controller_qemu/`, which drives
+QEMU's xHCI or, given `ehci`, its EHCI model; [details](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md).
 
 ## BUGS
 
