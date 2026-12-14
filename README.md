@@ -21,12 +21,13 @@ controller.
 The crate root, `descriptor`, `request`, `device_state` and `enumeration` hold chapter 9 of the
 USB 2.0 specification, which every device speaks:
 
-- `descriptor` parses the device descriptor, the configuration header, and the interface and
-  endpoint descriptors. It walks a configuration one descriptor at a time (`Descriptors`), and one
-  typed descriptor at a time (`ConfigurationWalk`), which reads each interface and endpoint into its
-  fields and pairs each endpoint with the interface it belongs to. `control_packet_size_code`
-  reads `bMaxPacketSize0` from the first eight bytes of a device descriptor. `StringDescriptor` reads
-  a string descriptor as UTF-16 code units.
+- `descriptor` parses the device descriptor, configuration header, interface, endpoint, interface
+  association and `SuperSpeed` endpoint companion descriptors. `Descriptors` walks a configuration
+  one descriptor at a time; `ConfigurationWalk` walks typed ones, pairing each endpoint with its
+  interface and each companion with its endpoint. `interfaces_in_association` groups an
+  association's interfaces. `BinaryObjectStoreDescriptor` reads a binary object store (BOS).
+  `control_packet_size_code` reads `bMaxPacketSize0`; `StringDescriptor` reads a string descriptor
+  as UTF-16 code units.
 - `request` builds most of chapter 9's setup packets and reads `GET_STATUS` replies
   (`DeviceStatus`, `EndpointStatus`). A class builds its own from a typed `bmRequestType`, and each
   packet turns into its eight wire bytes and back.
@@ -39,41 +40,41 @@ USB 2.0 specification, which every device speaks:
   hub. It reads the first eight bytes of the device descriptor at address 0 for the control
   endpoint's packet size, then sends `SET_ADDRESS`, or takes the address a host controller that
   sends it itself reports (`note_bus_address_assigned`). At the new address it reads the whole
-  device descriptor and the whole first configuration, and if asked the language list and three
-  strings. `Enumeration` builds each control transfer (`transfer`), checks each reply (`advance`),
-  and ends in an `EnumeratedDevice` or an `EnumerationError` naming the step that failed. It
-  performs no transfer and keeps no time; the host controller driver does both. An
+  device descriptor and the whole configuration the caller chose (`with_configuration`), and if
+  asked the language list and three strings; the device it ends in reads any other configuration
+  (`read_configuration`). `Enumeration` builds each control transfer (`transfer`), checks each
+  reply (`advance`), and ends in an `EnumeratedDevice` or an `EnumerationError` naming the failed
+  step. It performs no transfer and keeps no time; the host controller driver does both. An
   `EnumeratedDevice` keeps no configuration bytes and no strings, so the caller keeps each reply.
-  `Speed::Super` is a device speed enumeration handles, with a 512-byte control packet.
+  `Speed::Super` is a handled device speed, with a 512-byte control packet.
 
 Each device class is a module of its own:
 
 - `boot_keyboard`, a keyboard that speaks the Human Interface Device (HID) boot protocol. It finds
-  the keyboard's interrupt endpoint, the direction `IN`, device to host, on the configuration walk
+  the keyboard's interrupt `IN` (device to host) endpoint on the configuration walk
   (`find_boot_keyboard`), and refuses with its own error, `BootKeyboardError`. It builds the class
   requests `SET_PROTOCOL` and `SET_IDLE`, and `SET_REPORT` for the lights (`set_lights`, `Lights`). It parses the eight-byte boot report and computes the
   difference of two reports as an iterator of press and release events in HID usages. `evdev_code`
-  maps a usage to an evdev key code: the `KEY_*` numbers of the evdev input interface, as FreeBSD's
-  `sys/dev/evdev/input-event-codes.h` lists them.
+  maps a usage to an evdev key code, the `KEY_*` numbers of FreeBSD's
+  `sys/dev/evdev/input-event-codes.h`.
 - `boot_mouse`, a mouse that speaks the HID boot protocol. It finds the mouse's interrupt `IN`
   endpoint on the configuration walk (`find_boot_mouse`) and refuses with its own error,
   `BootMouseError`. It parses the boot report of at least three bytes: the buttons, then the moves
   along X and Y as signed bytes (`boot_mouse::BootReport`). A host configures it with the keyboard
   module's `set_boot_protocol` and `set_idle_forever`, which build the same requests for any boot
   interface.
-- `hub`, a USB 2.0 hub, from chapter 11. It parses the hub descriptor (`HubDescriptor`): the port
-  count, how the hub switches power and reports over-current, how long a port takes to power up, and
-  which ports hold a device that the user cannot remove. It builds the class requests
-  as functions: `get_hub_descriptor`, `get_hub_status`, `get_port_status`, `set_hub_depth`, and
-  for the features `set_port_power`, `clear_port_power`, `set_port_reset`, `clear_port_enable`,
-  `set_port_suspend`, `clear_port_suspend` and `clear_port_change`. It parses the hub's and a port's status and change bits
-  (`HubStatus`, `PortStatus`), and reads the status change bitmap the hub's interrupt endpoint sends
-  as an iterator of the hub and the ports that changed. `find_hub` finds that endpoint on the
-  configuration walk. `power_on_all_ports` powers the ports, and `PortConnection` brings one port
-  from a connection to a device the host can enumerate at address 0. It debounces the connection,
-  resets the port, and waits for the reset to end and for the device to recover. It clears every
-  change bit on the way. Its refusals are `HubError`, `StatusReplyError`, `StatusChangeBitmapError`
-  and `PortConnectionError`.
+- `hub`, a USB 2.0 or USB 3 hub. It parses both hub descriptors, `HubDescriptor` and
+  `SuperSpeedHubDescriptor`: the port count, how the hub switches power and reports over-current,
+  how long a port takes to power up, and which ports hold a device the user cannot remove. It
+  builds the class requests as functions, including `get_hub_descriptor`, `get_super_speed_hub_descriptor`,
+  `get_port_status`, `set_hub_depth`, `set_port_reset`, `set_port_link_state`,
+  `set_port_warm_reset` and the change clears. It parses the hub's and a port's status and
+  change bits (`HubStatus`, `PortStatus`, `SuperSpeedPortStatus` with its `LinkState`), and reads
+  the status change bitmap the hub's interrupt endpoint sends. `find_hub` finds that endpoint.
+  `PortConnection` brings one port from a connection to a device at address 0: it debounces,
+  warm-resets a USB 3 link that needs it, resets, and waits for the device to recover. Its
+  refusals are `HubError`, `StatusReplyError`, `StatusChangeBitmapError` and
+  `PortConnectionError`.
 - `mass_storage`, a storage device on the bulk-only transport. It finds the interface's bulk `IN`
   and bulk `OUT` endpoints on the configuration walk (`find_mass_storage`), reports the command set
   the device names, and refuses with its own error, `MassStorageError`. It builds the transport's
@@ -99,6 +100,10 @@ Each device class is a module of its own:
   `AbstractControlModelError`. It builds the four class requests, reads and writes the line coding
   (`LineCoding`), and reads the `SERIAL_STATE` notification (`SerialState`), from smaller packets
   too (`SerialStateReassembler`).
+- `vendor_serial`: the match, line requests and status bytes of `ftdi`, `cp210x` and `ch34x`
+  adapters.
+- `ethernet_device`, an Ethernet control model (ECM) or network control model (NCM) adapter,
+  with NCM's transfer blocks.
 - `audio`, a USB audio function (`find_audio_function`), its class-specific descriptors, and its
   sampling frequency, mute and volume requests. Refusals are `AudioFunctionError`;
   [docs/audio.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/audio.md).
@@ -242,6 +247,34 @@ fn main() -> Result<(), Box<dyn core::error::Error>> {
 }
 ```
 
+```rust
+use universal_serial_bus_host::descriptor::{BinaryObjectStoreDescriptor, DeviceCapability};
+use universal_serial_bus_host::enumeration::Enumeration;
+use universal_serial_bus_host::BinaryObjectStoreError;
+
+fn main() -> Result<(), BinaryObjectStoreError> {
+    // The plan reads the second configuration first.
+    let _second = Enumeration::new(
+        universal_serial_bus_host::descriptor::Speed::High,
+        universal_serial_bus_host::device_state::BusAddress::new(5).unwrap(),
+    )
+    .with_configuration(1);
+
+    // A BOS with a USB 2.0 extension (LPM) and a SuperSpeed capability.
+    let bos = BinaryObjectStoreDescriptor::parse(&[
+        5, 0x0f, 22, 0, 2,
+        7, 0x10, 2, 2, 0, 0, 0,
+        10, 0x10, 3, 0, 0x0e, 0, 1, 10, 32, 0,
+    ])?;
+    let mut capabilities = bos.capabilities();
+    let Some(Ok(DeviceCapability::Usb20Extension(extension))) = capabilities.next() else {
+        panic!("a USB 2.0 extension");
+    };
+    assert!(extension.supports_link_power_management());
+    Ok(())
+}
+```
+
 ### A storage device's first class request
 
 Wait one second after `SET_CONFIGURATION` before the first class request, as Linux's
@@ -259,21 +292,17 @@ fn main() {
 
 ## What is proven
 
-Fifty-four [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
-input up to its bound. Twenty are in `src/verification.rs`: nine about chapter 9, five about the
-boot keyboard and six about the hub. Two more about chapter 9, the device states, are in
-`src/device_state.rs`, and every other module has its harnesses in a `verification` module of its
-own. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the eleven about
+Eighty-two [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
+input up to its bound. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the fourteen about
 chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/class-module-proofs.md) the other
-forty-three.
+sixty-eight.
 
 What lies outside the proofs is in [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md#what-lies-outside-the-proofs).
 
 The usage table of `evdev_code` takes its usages and names from the USB Implementers Forum's
-HID Usage Tables 1.5 and its numbers from the `KEY_*` names of FreeBSD's `input-event-codes.h`, an
-Application Binary Interface (ABI) header. It copies no driver text. A unit test compares the table
-with Linux's `hid_keyboard[]` as a cross-check only: the table agrees on 140 of its 144 rows. `evdev_code` lists six
-things the sources leave open and how this crate chose them.
+HID Usage Tables 1.5 and its numbers from the `KEY_*` names of FreeBSD's `input-event-codes.h`. It
+copies no driver text. A unit test cross-checks it against Linux's `hid_keyboard[]`: 140 of 144 rows
+agree. `evdev_code` lists six things the sources leave open and how this crate chose them.
 
 ## Building and testing
 
@@ -288,9 +317,9 @@ rustup target add x86_64-unknown-none aarch64-unknown-none-softfloat riscv64imac
 cargo build --lib --target x86_64-unknown-none   # also aarch64-unknown-none-softfloat, riscv64imac-unknown-none-elf
 ```
 
-A passing `cargo test` prints `test result: ok` three times: for the unit tests, for the
-real-device tests in `tests/real_devices.rs` and for the documentation tests. Without `rustup target add`, the first bare-metal build stops with `can't find
-crate for core`.
+A passing `cargo test` prints `test result: ok` three times: for the unit tests, the real-device
+tests in `tests/real_devices.rs` and documentation tests. Without `rustup target add`, the first
+bare-metal build stops with `can't find crate for core`.
 
 ### Running the proofs
 
@@ -303,22 +332,18 @@ cargo kani --harness verification::the_header_parsers_are_total --exact   # one 
 patch -p1 --no-backup-if-mismatch < falsifications/verification.the_header_parsers_are_total.patch
 cargo kani --harness verification::the_header_parsers_are_total --exact   # now fails
 git checkout -- src
-cargo kani                                                                # all fifty-four
+cargo kani                                                                # all eighty-two
 ```
 
-All fifty-four take about 45 to 50 minutes on one core of a Linux `x86_64` host and peak near 4
+All eighty-two take about 50 to 55 minutes on one core of a Linux `x86_64` host and peak near 4
 gigabytes of memory, so cap them, as in `systemd-run --user --scope -p MemoryMax=8G cargo kani`.
-[docs/running-the-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/running-the-proofs.md) says how to read the warnings
-of a passing run.
+[docs/running-the-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/running-the-proofs.md) says how to read a passing run's warnings.
 
 ### Fuzzing
 
-Four cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
-bound: the descriptor parsers and class matches, the boot report difference, the report descriptor
-parser, and the audio parsers.
-[fuzz/README.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/fuzz/README.md)
-says what each target holds. They need cargo-fuzz and a nightly
-toolchain. From the repository root:
+Five cargo-fuzz targets in `fuzz/`, which the published package leaves out, reach what the proofs
+bound. [fuzz/README.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/fuzz/README.md)
+says what each target holds. They need cargo-fuzz and a nightly toolchain. From the repository root:
 
 ```sh
 rustup toolchain install nightly --profile minimal
@@ -341,8 +366,8 @@ module's find function accepted a real device, and the exchanges that followed c
 one under BUGS. `tests/fixtures` holds the descriptors with the Linux kernel's reading of the same
 devices, and `tests/real_devices.rs` runs them. The captured configuration of the USB 2.0 hub
 offers the multi-translator alternate setting, which `select_multiple_transaction_translators`
-chooses. Not shown: a device behind a USB 3 hub, `set_hub_depth` to a real hub, and a
-split-transaction failure with its recovery.
+chooses. Not shown: a USB 3 hub in a live run, a device behind one, `set_hub_depth` to a real hub, a
+split-transaction failure with its recovery, and real Ethernet.
 
 ## The reference integration
 
@@ -352,32 +377,35 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
 ## BUGS
 
 - The reference integration has [limits](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/reference-integration.md#its-limits).
-- Six device classes: the crate has the boot keyboard, boot mouse, hub, mass storage, human
-  interface device and serial port modules and no other.
-- Enumeration reads the first configuration only, and choosing among several is the caller's. It
-  checks the configuration's length and header but does not walk the descriptors beneath it, so
-  a defect there reaches the class module that walks it. A `find_` function stops at its match,
-  so its success does not mean the rest of the configuration is well formed: walk it once with
-  `ConfigurationWalk`. Enumeration reads strings in the first language the device lists and does
-  not decode them; `StringDescriptor::decode_utf16` does.
+- Nine device classes: boot keyboard, boot mouse, hub, mass storage, human interface device,
+  serial port, audio, vendor serial and Ethernet.
+- Enumeration reads one configuration per plan (`with_configuration`, then
+  `read_configuration`). It checks the configuration's length and header but does not walk beneath
+  it. A `find_` function stops at its match, so walk the rest with `ConfigurationWalk`. Strings are
+  read in the first language and not decoded; `StringDescriptor::decode_utf16` does. The BOS is
+  never requested; `BinaryObjectStoreDescriptor::parse` reads one the caller fetched.
+- Descriptors without a class module: only the audio module chooses a function by its interface
+  association, and no module programs a burst from a companion. The BOS reads the USB
+  2.0 extension and `SuperSpeed` capability; other capabilities arrive whole as
+  `DeviceCapability::Other`, and `SuperSpeedPlus` has no typed reader.
 - Device states without timing: `device_state` takes a request as an event only once the device
   has acknowledged it, and does not check a `SET_CONFIGURATION` value against the device's
   configuration descriptors. It does not wait out reset recovery or the settle time after
   `SET_ADDRESS`, and models no device detached from its port: a caller drops the state then.
-- A USB 2.0 hub only: `HubDescriptor::parse` refuses the USB 3 hub descriptor as
-  `HubError::SuperSpeedHub`, and nothing reads a USB 3 port's status. No test has sent
-  `set_hub_depth` to a real hub. The hub module builds the transaction translator's buffer clear,
-  reset and debug-state requests, and `select_multiple_transaction_translators` chooses one
-  translator per port, but it builds no `STOP_TT` and schedules no split transaction. It reads no
-  `PortPwrCtrlMask`, builds neither the port test nor the port indicator request, and leaves power
-  budgeting to the host.
-  `PortConnection` clears every change bit it reads, but reports a change other than a connection
-  change only when no connection change came with it, and only in `PortProgress::OtherChange`. It
-  clears a change that comes during a debounce or reset, such as an over-current, unreported. It repowers, suspends and resumes no port. The specification sets no limit on a
-  debounce or reset, so the plan's limits are its own: ten debounce intervals, and the 500
-  milliseconds OpenBSD's `usbd_reset_port` gives a reset. The plan resets a port without end when
-  its connection changes during every reset. `PortStatus::parse` refuses bit 5, the L1 sleep state
-  of the Link Power Management addendum.
+- Hubs, read but not driven on hardware: `HubDescriptor::parse` still refuses the USB 3
+  descriptor, which `SuperSpeedHubDescriptor` reads, and no run has brought a USB 3 port up. No
+  test has sent `set_hub_depth` to a real hub. The hub module builds the transaction translator's
+  buffer clear, reset and debug-state requests, and `select_multiple_transaction_translators`
+  chooses one translator per port, but it builds no `STOP_TT` and schedules no split transaction.
+  It reads no `PortPwrCtrlMask`, builds neither the port test nor the port indicator request, and
+  leaves power budgeting to the host. `PortConnection` clears every change bit it reads, but
+  reports a change other than a connection change only when no connection change came with it,
+  and only in `PortProgress`. It clears a change that comes during a debounce or reset, such as an
+  over-current, unreported. It repowers, suspends and resumes no port. The specification sets no
+  limit on a debounce or reset, so the plan's limits are its own: ten debounce intervals, the 500
+  milliseconds OpenBSD's `usbd_reset_port` gives a reset, and 1000 for a warm reset. The plan
+  resets a port without end when its connection changes during every reset. `PortStatus::parse`
+  refuses bit 5, the L1 sleep state of the Link Power Management addendum.
 - Boot protocol only: `find_boot_keyboard` finds a keyboard by its interface triple (class 3,
   subclass 1, protocol 1), parses no HID report descriptor (`human_interface_device` reads one), and
   refuses a device with no boot interface as `BootKeyboardError::NoBootKeyboard`.
@@ -423,14 +451,19 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
   has the bounds.
 - The transport, not the commands: the crate runs a command's transaction and reads no SCSI. A
   port reset after a failed recovery is the caller's.
+- Vendor serial: published ids only; no FT8U232AM, `CH34x` break or 1.5 stop bits; no
+  fixture yet ([#113](https://github.com/partsfoundry/universal_serial_bus_host/issues/113)).
+- Ethernet: one function, control at alternate setting 0, one pointer per built block, no NCM
+  command but `GET_NTB_PARAMETERS`, no `SET_INTERFACE`, no split notification.
 
-The references are the USB 2.0 and 3.2 specifications for the descriptors and requests, and the HID
-1.11 specification and Usage Tables 1.5 for the boot keyboard, the boot mouse and any human
-interface device. The hub module follows chapter 11 of USB 2.0, and its unit tests replay a session
+References: the USB 2.0 and 3.2 specifications for descriptors and requests, and the HID
+1.11 specification and Usage Tables 1.5 for the boot keyboard, boot mouse and any human
+interface device. The hub module follows chapter 11 of USB 2.0; its unit tests replay a session
 captured from QEMU's `usb-hub`. Mass storage follows the Mass Storage Class Specification Overview
 1.4 and Bulk-Only Transport 1.0. The serial port follows CDC 1.2 and its subclass specification for
-public switched telephone network (PSTN) devices 1.2. The audio module follows the USB Audio Device
-Class 1.0 and 2.0 specifications.
+public switched telephone network (PSTN) devices 1.2. Audio follows USB Audio Device
+Class 1.0 and 2.0. Vendor serial follows Future Technology Devices International (FTDI)
+AN232B-05, Silicon Labs AN205 and the CH341 datasheet.
 
 ## How it differs from embassy-usb and crab-usb
 
@@ -443,11 +476,12 @@ whole asynchronous stack, it is the better choice. `crab-usb` 0.12.1 is the full
 programs with an allocator. It has drivers for the Extensible Host Controller Interface (xHCI), the Enhanced Host Controller Interface (EHCI) and a
 common USB 2.0 core, and it needs `alloc`. It can also drive a device from user space through `libusb`.
 
-This crate is for someone who writes a controller driver and wants only the chapter 9 layer:
-`no_std`, no allocation, no `unsafe`, no input or output, and proofs. It does less than either.
-It reads the first configuration, decodes no strings during enumeration, extracts no report
-values, skips companion descriptors, and does not use the Binary Object Store (BOS). An interface
-association groups an audio function's interfaces; elsewhere it is passed over. BUGS has the rest, and
+This crate is for someone who writes their own controller driver and wants only the chapter 9
+layer: `no_std`, no allocation, no `unsafe`, no input or output, and proofs. It does
+less than either: its hub plan covers USB 2.0 ports and a USB 3 port's warm reset, with no live
+run on a USB 3 hub. It decodes no strings during enumeration and reads a report's values
+(`report_field_locations`, up to 32 bits each) but not their meaning. BUGS has
+the rest, and
 [docs/compared-crates.toml](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/compared-crates.toml) dates each version read.
 
 ## Minimum Rust version

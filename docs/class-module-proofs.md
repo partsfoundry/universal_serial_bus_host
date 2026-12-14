@@ -1,8 +1,8 @@
 # The class modules' proofs
 
-[The chapter 9 page](chapter-9-proofs.md) lists the eleven proofs about chapter 9. These are the
-other forty-three, about the class modules. Each holds for every input up to the bound it names. The boot keyboard's and the hub's
-are in `src/verification.rs`, the bulk-only transaction's in
+[The chapter 9 page](chapter-9-proofs.md) lists the fourteen proofs about chapter 9. These are the
+other sixty-eight, about the class modules. Each holds for every input up to the bound it names.
+The boot keyboard's and the hub's are in `src/verification.rs`, the bulk-only transaction's in
 `src/mass_storage/transaction/verification.rs`, the audio class's in `src/audio/verification.rs`,
 and each other later module's in a `verification` module at the end of its own file.
 
@@ -14,7 +14,7 @@ Two are about the boot keyboard's interface match:
 - `two_boot_keyboard_interfaces_are_matched_as_two`: the same fixed 41-byte shape, with every
   `wTotalLength` up to 41 and the buffer cut at every length. The match answers only an endpoint of
   a boot keyboard interface at alternate setting 0, and a refusal names a boot interface the
-  configuration holds. A buffer shorter than its `wTotalLength` is refused as
+  configuration holds. The match refuses a buffer shorter than its `wTotalLength` as
   `DescriptorError::Incomplete`.
 
 Two are about the boot report:
@@ -33,10 +33,13 @@ One is about the boot keyboard's lights:
   number, `set_lights` builds the eight bytes Human Interface Device (HID) 1.11 section 7.2.2
   gives.
 
-Six are about the hub:
+Eight are about the hub:
 
 - `the_hub_parsers_are_total`: for every byte string of up to 39 bytes, the hub descriptor, port
   status and hub status parsers never panic. 39 bytes holds the descriptor of a hub of 255 ports.
+- `the_super_speed_hub_parsers_are_total`: for every byte string of up to 39 bytes, the Universal
+  Serial Bus (USB) 3 hub descriptor and port status parsers never panic. 39 bytes holds the
+  twelve-byte descriptor and a tail the parser ignores, and it reads a hub of 15 ports whole.
 - `the_status_change_bitmap_names_no_port_past_the_count`: for every hub of up to 15 ports and
   every bitmap of up to 3 bytes, the bitmap reader names no port past the hub's port count. It
   names the hub and the ports in ascending order, each once, and names every bit set in the bitmap.
@@ -50,13 +53,18 @@ Six are about the hub:
   only after a status read showed a device connected to a powered port. By induction every run of
   the plan stays in bounds. The harness does not prove that a run ends, since a hub may report a
   new connection during each reset.
+- `a_super_speed_port_step_is_total_and_stays_in_bounds`: the same for a USB 3 port, from every
+  stage its plan can stand in and for every reply of up to four bytes. Its warm-reset and reset
+  times stay in bounds, it clears a change bit only when the port reported it, and a warm reset
+  follows only a connected, powered port. By induction every run stays in bounds.
 - `the_tt_buffer_request_places_each_field_at_its_bits`: for every device address of up to 127,
   every endpoint number in either direction, both transfer types `CLEAR_TT_BUFFER` defines, and
-  every port, `clear_transaction_translator_buffer` places the endpoint number, address, type and direction where
-  Universal Serial Bus (USB) 2.0 Table 11-18 puts them and leaves the reserved bits zero.
+  every port, `clear_transaction_translator_buffer` places the endpoint number, address, type and
+  direction where USB 2.0 Table 11-18 puts them and leaves the reserved bits zero.
 - `the_tt_reset_and_state_requests_place_their_port_and_length`: for every nonzero port and every
-  length, `reset_transaction_translator` and `get_transaction_translator_state` carry the port in `wIndex`, `RESET_TT` has zero `wValue`
-  and length, and `GET_TT_STATE` has zero flags and the length the caller asked for.
+  length, `reset_transaction_translator` and `get_transaction_translator_state` carry the port in
+  `wIndex`, `RESET_TT` has zero `wValue` and length, and `GET_TT_STATE` has zero flags and the
+  length the caller asked for.
 
 Two are about the boot mouse, in `src/boot_mouse.rs`:
 
@@ -161,6 +169,103 @@ Three are about a serial port, in `src/communications_device.rs`:
   bytes with defined codes and writes them back unchanged.
 - `the_serial_state_reader_is_total_and_accepts_only_a_serial_state`: for up to 12 bytes, it
   accepts only a `SERIAL_STATE` notification with no reserved bit set.
+
+Fourteen are about the vendor serial adapters, under `src/vendor_serial`. Four are about Future Technology Devices International (FTDI):
+
+- `the_baud_divisor_is_total_and_matches_an232b_zero_five`: for every rate and either of FTDI's
+  two clocks, the divisor arithmetic never panics, refuses only 0 and the rates above the
+  generator, keeps the packed value within the two request words, and answers AN232B-05's table
+  for its common rates.
+- `the_line_settings_and_requests_are_laid_out_as_an232b_zero_five`: for every line setting, the
+  data bits are in bits 3:0, the parity in bits 10:8, the stop bits in bits 13:11 and the break in
+  bit 14. The baud request puts the divisor's low word in `wValue` and its upper bits in `wIndex`
+  bit 8 with the interface in the low byte, and the control lines request sets both control
+  masks.
+- `the_status_reader_is_total_and_reads_the_two_leading_bytes`: for every transfer of up to eight
+  bytes, `Status::parse` refuses only fewer than two bytes, answers the rest as data, and each
+  modem or line bit reads its own bit. The line error covers the overrun, parity and framing bits
+  and the receiver queue's error.
+- `the_match_is_total_and_accepts_only_a_bulk_pair`: for every 32-byte configuration in one
+  interface's shape with the vendor class fixed, and every prefix of it, `find` never panics, and
+  what it accepts is a bulk `IN` and a bulk `OUT` endpoint, each numbered above 0 with packets of
+  at least a byte.
+
+Six are about CP210x:
+
+- `the_divisor_is_total_and_matches_the_vendor_s_table`: for every rate, the divisor arithmetic
+  never panics, refuses 0 and the rates above the generator, and answers 3,686,400 divided by the
+  rate for the table's exact rates. AN205's mapping answers the published rate for each entry and
+  the next entry's rate between them.
+- `the_line_control_and_requests_are_laid_out_as_the_part_takes_them`: for every line setting,
+  the data bits sit in bits 11:8, the parity in bits 6:4 and the stop bits in bits 3:0, and the
+  value sets no other bit. Every request is a vendor request to the interface, with the interface
+  in `wIndex`.
+- `the_status_reader_is_total_and_reads_each_line`: for up to two bytes, `ModemStatus::parse`
+  accepts only one byte with bits 3 and 2 clear, and each line reads its own bit.
+- `the_flow_control_round_trips`: for every pair of control lines and both handshakes, the 16
+  bytes parse back to the same four words, the handshake bits say what the block holds, and the
+  XON and XOFF limits are 128 when the software handshake is on.
+- `the_match_is_total_and_accepts_only_a_bulk_pair`: the same shape as FTDI's, on `find`.
+- `the_line_settings_refuse_an_undefined_data_bit_count`: for every count, the shared
+  `LineSettings` accepts exactly 5, 6, 7 and 8 and refuses every other count.
+
+Four are about CH34x:
+
+- `the_baud_divisor_is_total_and_reaches_the_published_rates`: for every rate, the arithmetic
+  never panics, refuses only the rates outside the chip's range, and answers a prescaler from the
+  datasheet's eight and a divisor from 2 to 256. The prescaler register carries the complement of
+  the selector with bit 7 set, the divisor register 256 minus the divisor, and the arithmetic
+  reaches each published rate within the vendor's 0.2 percent.
+- `the_line_control_and_requests_are_laid_out_as_the_part_takes_them`: for every setting with one
+  or two stop bits, the byte enables the receiver and transmitter, the data bits sit in bits 1:0,
+  and the parity and stop bits occupy their own bits. The builder refuses 1.5 stop bits, and every
+  request writes its register numbers in `wValue` and its values in `wIndex`.
+- `the_status_reader_is_total_and_inverts_the_lines`: for every packet of up to eight bytes, the
+  interrupt reader accepts four bytes or more and inverts byte 2's low nibble into the four lines,
+  and the register reader accepts two bytes or more and inverts the first.
+- `the_match_is_total_and_accepts_only_a_bulk_pair`: the same shape as FTDI's, on `find`.
+
+Five are about an Ethernet function, in `src/ethernet_device.rs`:
+
+- `the_ecm_match_is_total_and_accepts_only_a_whole_function`: for the 94-byte shape of the Huawei
+  E3372 in its Ethernet control model (ECM) mode, cut at every length, `find_ethernet_device` never panics. It accepts only
+  a communications interface of class 2, subclass 6, whose union names it and whose data interface
+  follows with a bulk `IN` and a bulk `OUT` endpoint in one alternate setting.
+- `the_ncm_match_is_total_and_accepts_only_a_whole_function`: the same contract over the 94-byte
+  shape of the Google Pixel 6a, whose interface association, network control model (NCM)
+  functional descriptor and data
+  interface alternate setting 1 its match must read.
+- `the_ethernet_notifications_are_total_and_accept_only_their_own`: for up to 16 bytes, each of
+  `NetworkConnection::parse` and `ConnectionSpeedChange::parse` accepts only its own notification,
+  with the value and length ECM 1.2 sets, and reads every field from its own byte.
+- `the_notification_walk_is_total_and_reads_each_whole_notification`: for every transfer of up to
+  24 bytes, `notifications` never panics, reads each notification whole by its `wLength`, answers
+  for it what `Notification::parse` answers, and ends with the refusal of a notification the
+  transfer cuts short.
+- `the_parameters_reader_is_total_and_reads_each_field`: for up to 28 bytes,
+  `TransferBlockParameters::parse` accepts only 28 bytes that state 28, reads every field where
+  NCM 1.0 table 6-3 puts it, and yields the layouts `BlockLayout::new` answers.
+
+Four are about a 16-bit transfer block, in `src/ethernet_device/transfer_block16.rs`:
+
+- `the_transfer_header_round_trips`: for every sequence number, block length and pointer offset, the
+  twelve bytes `TransferHeader16::to_le_bytes` writes parse back to the same header, and it refuses
+  a shorter string.
+- `the_block_reader_is_total_and_accepts_only_inside_the_block`: for every 32-byte block, whose
+  signatures and one pointer the harness fixes at 12 or 16, and every prefix of one,
+  `TransferBlock16::parse` never panics. Every datagram it answers starts after the transfer header,
+  stays clear of its pointer, before it (as Linux's `f_ncm` lays a block out) or after, and ends
+  inside the block's own length. The walk that keeps a datagram clear of every pointer in the chain
+  is stubbed here with what the next harness proves of it, so this proof does not unwind it.
+- `a_datagram_is_clear_of_every_pointer_in_the_chain`: for every 48-byte block whose chain of one
+  or two datagram pointers the reader accepts, and every datagram after the transfer
+  header and inside the block, `clear_of_pointers` never panics and accepts the datagram exactly
+  when it shares no byte with any pointer in the chain.
+- `the_block_builder_lays_out_a_block_the_reader_accepts`: `BlockLayout::new` accepts exactly the
+  divisors, remainders and pointer alignments NCM 1.0 allows. For every sequence number and layout
+  up to 16, `build_transfer_block16` never panics on a four-byte frame in a 64-byte buffer, and the
+  block it builds parses back with the same sequence number and the frame, each where the layout
+  asks.
 
 Twelve are about an audio function, in `src/audio/verification.rs`. The first eleven prove each descriptor
 parser total in both versions where the layouts differ, over a byte string of up to its bound:
