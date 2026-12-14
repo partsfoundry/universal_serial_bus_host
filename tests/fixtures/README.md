@@ -33,7 +33,12 @@ fixture (see the last section).
 - `linux-hub.txt`: the hub section of `lsusb -v` and the hub's port status.
 - `linux-scsi.txt`: the vendor, model and revision Linux read from a storage device.
 - `linux-usbmon.txt`: Linux's `usbmon` capture of the requests described under the SanDisk Ultra
-  below.
+  and the CH343 below.
+- `linux-stty.txt`, `linux-set-line-coding.bin`, `linux-get-line-coding.bin`: the line coding of a
+  serial adapter, from a session that set a coding other than 9600 8N1. `stty -a` after the set,
+  the seven data bytes of the `SET_LINE_CODING` that `usbmon` captured, and the seven bytes
+  `GET_LINE_CODING` returned afterwards, read with libusb while cdc-acm was unbound. Linux never
+  reads the line coding from a device, so `stty` alone could not differ from the crate.
 
 Serial numbers are withheld. The probe printed none, and the one place where a Linux capture held
 one (a serial number string descriptor on the bus) reads `<serial string descriptor withheld>`.
@@ -48,7 +53,7 @@ one (a serial number string descriptor on the bus) reads `<serial string descrip
 | `0781-556c` | SanDisk Ultra, a flash drive | `find_mass_storage`; see the difference below |
 | `0bda-0411` | a SuperSpeed hub | `find_hub` accepts it; `SuperSpeedHubDescriptor::parse` reads its descriptor |
 | `0bda-5411` | a USB 2.0 hub, five ports | `find_hub`; `HubDescriptor::parse`; the devices behind it enumerated through it |
-| `1a86-55d3` | a CH343 serial adapter | `find_abstract_control_model`; the line coding read, set and read back unchanged |
+| `1a86-55d3` | a CH343 serial adapter | `find_abstract_control_model`; the line coding read, set and read back unchanged, and the coding Linux set and libusb read back with cdc-acm unbound, checked against `stty` |
 | `30fa-0400` | a low speed boot mouse | `find_boot_mouse`; `find_human_interface_device`; a 64-byte report descriptor |
 | `8087-0a2b` | an Intel Bluetooth adapter | refused by every find function, which is itself a recorded answer |
 | `c0f4-08f5` | a low speed boot keyboard with a second interface | `find_boot_keyboard`; `find_human_interface_device`; a 65-byte report descriptor |
@@ -68,7 +73,7 @@ to `tests/audio.rs`.
 
 A difference stays here with its reason. None is erased.
 
-- Device and configuration bytes: no difference for the nine devices Linux read. Each device's
+- Device and configuration bytes: no difference for the ten devices Linux read. Each device's
   descriptors are byte for byte what sysfs holds.
 - Report descriptors: no difference where both read one (the microphone, the mouse and the
   keyboard's first interface). Linux also read the keyboard's second interface, 115 bytes, which
@@ -89,8 +94,16 @@ A difference stays here with its reason. None is erased.
   the device ignores a request that comes too soon after configuration or whether the host's control
   transfer path fails on this device. A run with a one-second wait would. The device passed no
   INQUIRY in any boot because the transport never started, so only Linux read its identity.
-- CH343 (`1a86-55d3`): it was not attached when Linux booted, so it has no `linux-` files and no
-  comparison. The probe's bytes are its only reading.
+- CH343 (`1a86-55d3`): it was not attached when Linux booted on 2026-12-09, so that boot left no
+  reading of it. A Linux session on 2026-12-13 (UTC) recorded `linux-descriptors.bin`, equal to
+  `device.bin` followed by `configuration.bin`, and the three line coding files above, taken after
+  `stty -F /dev/ttyACM0 115200 cs7 parenb parodd cstopb`. `linux-usbmon.txt` holds the session's
+  class requests to the adapter: the `SET_LINE_CODING` whose data is `linux-set-line-coding.bin`,
+  the `GET_LINE_CODING` that libusb sent with cdc-acm unbound, whose reply is
+  `linux-get-line-coding.bin`, and the `SET_CONTROL_LINE_STATE` requests around them. Its last
+  request sets 9600 8N1 again, when libusb gave the interface back to cdc-acm. The set and the
+  reply are the same seven bytes, 115200 baud with two stop bits, odd parity and seven data bits,
+  which the crate encodes identically. No difference remains to record.
 
 ## The QEMU and gadget captures
 
@@ -128,7 +141,7 @@ a `SuperSpeed` endpoint companion and a BOS.
 
 QEMU's descriptors are what the emulated device sent, as the QEMU hub fixtures in `src/hub/tests.rs`
 are. None of the three has a `linux-descriptors.bin` comparison, so the probe-and-Linux test
-counts only the nine directories that do.
+counts only the ten directories that do.
 
 ## The vendor serial adapters
 
