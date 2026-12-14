@@ -696,6 +696,20 @@ fn the_network_control_model_descriptor_reads_every_field() {
 }
 
 #[test]
+fn a_buffer_shorter_than_the_layout_is_refused_as_truncated() {
+    // Each buffer is shorter than its layout and declares a length no longer than itself, so
+    // the declared-length check can not refuse it: only the layout size check can.
+    assert_eq!(
+        EthernetNetworkingDescriptor::parse(&[5, 0x24, 0x0f, 9, 0]),
+        Err(DescriptorError::Truncated)
+    );
+    assert_eq!(
+        NetworkControlModelDescriptor::parse(&[4, 0x24, 0x1a, 0]),
+        Err(DescriptorError::Truncated)
+    );
+}
+
+#[test]
 fn a_functional_descriptor_shorter_than_it_declares_is_refused() {
     assert_eq!(
         EthernetNetworkingDescriptor::parse(&[13, 0x24, 0x0f, 9, 0, 0, 0, 0, 0xea, 0x05, 0, 0,]),
