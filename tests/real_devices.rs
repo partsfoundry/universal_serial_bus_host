@@ -517,7 +517,7 @@ fn inquiry_answers_are_the_identity_linux_read() {
             .lines()
             .find(|line| line.starts_with("mass_storage inquiry peripheral"))
         else {
-            // The device never answered INQUIRY: the Ultra, which timed out on GET_MAX_LUN first.
+            // The device never answered INQUIRY: it timed out on GET_MAX_LUN first.
             assert!(
                 exchanges.contains("get_max_lun failed Timeout"),
                 "{}",
@@ -534,7 +534,7 @@ fn inquiry_answers_are_the_identity_linux_read() {
             .collect();
         assert_eq!(quoted, linux, "{}", directory.display());
     }
-    assert_eq!(compared, 2);
+    assert_eq!(compared, 3);
 }
 
 /// The bits per second `stty -a` printed, the word after `speed`.

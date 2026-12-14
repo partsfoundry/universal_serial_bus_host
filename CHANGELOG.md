@@ -5,6 +5,9 @@ sentence beside it.
 
 ## Unreleased
 
+- The `mass_storage` documentation and the README tell a host to wait one second after
+  `SET_CONFIGURATION` before the first class request, as Linux's `usb_storage` does, and note
+  that OpenBSD sends at once. Prose only: the crate exports no delay.
 - `human_interface_device::report_field_locations` gives each field of one report its bit
   offset, per report kind and `Report ID`, from `main_items`, and `ReportFieldLocation::values`
   reads the field's values from a report, signed or unsigned by its logical minimum. It refuses a

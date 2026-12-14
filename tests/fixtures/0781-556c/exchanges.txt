@@ -1,1 +1,5 @@
 mass_storage get_max_lun failed Timeout   [runs: x1,x2,x2b,x2c,x2d]
+mass_storage waited 1000 ms   [runs: w1]
+mass_storage get_max_lun Ok(LogicalUnit(0))   [runs: w1]
+mass_storage inquiry peripheral 0x00 vendor "SanDisk " product "Ultra           " revision "1.26"   [runs: w1]
+mass_storage inquiry ended Passed   [runs: w1]
