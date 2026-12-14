@@ -53,7 +53,7 @@ one (a serial number string descriptor on the bus) reads `<serial string descrip
 | `0781-556c` | SanDisk Ultra, a flash drive | `find_mass_storage`; see the difference below |
 | `0bda-0411` | a SuperSpeed hub | `find_hub` accepts it; `SuperSpeedHubDescriptor::parse` reads its descriptor |
 | `0bda-5411` | a USB 2.0 hub, five ports | `find_hub`; `HubDescriptor::parse`; the devices behind it enumerated through it |
-| `1a86-55d3` | a CH343 serial adapter | `find_abstract_control_model`; the line coding read, set and read back unchanged, and the coding Linux set and read back, checked against `stty` |
+| `1a86-55d3` | a CH343 serial adapter | `find_abstract_control_model`; the line coding read, set and read back unchanged, and the coding Linux set and libusb read back with cdc-acm unbound, checked against `stty` |
 | `30fa-0400` | a low speed boot mouse | `find_boot_mouse`; `find_human_interface_device`; a 64-byte report descriptor |
 | `8087-0a2b` | an Intel Bluetooth adapter | refused by every find function, which is itself a recorded answer |
 | `c0f4-08f5` | a low speed boot keyboard with a second interface | `find_boot_keyboard`; `find_human_interface_device`; a 65-byte report descriptor |
