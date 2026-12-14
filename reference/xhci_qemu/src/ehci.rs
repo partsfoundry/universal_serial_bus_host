@@ -15,7 +15,7 @@
 //! masks (section 4.12).
 //!
 //! Addressing is the adapter's job, as EHCI leaves it to host software: each device is taken at
-//! address 0, and the address step allocates the next free address, sends `SET_ADDRESS` to
+//! address 0, and the address step takes the next address not yet used, sends `SET_ADDRESS` to
 //! address 0, and only then rewrites the queue head's address field.
 //!
 //! The adapter turns a schedule on only while a transfer on it runs, and changes a list only
@@ -87,7 +87,8 @@ const PORT_CHANGES: u32 = (1 << 1) | (1 << 3) | (1 << 5);
 const TOKEN_ACTIVE: u32 = 1 << 7;
 /// The halted bit, which a device stall or a failed transaction sets.
 const TOKEN_HALTED: u32 = 1 << 6;
-/// The closed-form error-counter value: three retries, in bits 10-11.
+/// The error counter's starting value, 3, in bits 11:10: the controller retries a failed
+/// transaction up to three times before it halts the qTD.
 const TOKEN_CERR: u32 = 3 << 10;
 
 /// How long to wait for a control transfer, the USB 2.0 bound the xHCI adapter waits by.
@@ -342,7 +343,22 @@ impl Host {
     /// Turn a schedule on or off and wait until the controller agrees. Software changes a
     /// schedule's enable bit only while its status bit matches it (EHCI 1.0 sections 4.6 and 4.8).
     fn schedule(&self, enable: u32, status: u32, on: bool) -> Result<(), Fail> {
-        if (self.read_operational(0x04) & status != 0) == on {
+        // The first wait is for the enable bit and its status bit to agree, whatever `on` asks:
+        // a schedule whose bit is set but whose status has not followed would otherwise read as
+        // off, and the write below would be lost.
+        let end = deadline(SCHEDULE_TIMEOUT_MILLISECONDS);
+        loop {
+            let requested = self.read_operational(0x00) & enable != 0;
+            let shown = self.read_operational(0x04) & status != 0;
+            if requested == shown {
+                break;
+            }
+            if is_past(end) {
+                return Err(Fail::Timeout);
+            }
+            sleep_milliseconds(1);
+        }
+        if (self.read_operational(0x00) & enable != 0) == on {
             return Ok(());
         }
         let command = self.read_operational(0x00);
@@ -573,9 +589,12 @@ impl Host {
         }
         qtds.push(status_qtd);
         self.arm(device.control_qh, setup_qtd);
-        self.schedule(USBCMD_ASYNC, USBSTS_ASYNC, true)?;
-        let waited = self.wait_for_chain(&qtds, CONTROL_TIMEOUT_MILLISECONDS);
-        let _ = self.schedule(USBCMD_ASYNC, USBSTS_ASYNC, false);
+        let waited = self
+            .schedule(USBCMD_ASYNC, USBSTS_ASYNC, true)
+            .and_then(|()| self.wait_for_chain(&qtds, CONTROL_TIMEOUT_MILLISECONDS));
+        if self.schedule(USBCMD_ASYNC, USBSTS_ASYNC, false).is_err() {
+            return Err(Fail::Timeout);
+        }
         // A completion may land while the schedule stops, and its toggle matters; read the tokens
         // once more now that the controller has stopped before calling the transfer a timeout
         // (Linux and FreeBSD both do).
@@ -881,9 +900,15 @@ impl ControllerHost for Host {
             None,
         );
         self.arm(pipe.qh, pipe.qtd);
-        self.schedule(USBCMD_PERIODIC, USBSTS_PERIODIC, true)?;
-        let waited = self.wait_for_chain(&[pipe.qtd], milliseconds);
-        let _ = self.schedule(USBCMD_PERIODIC, USBSTS_PERIODIC, false);
+        let waited = self
+            .schedule(USBCMD_PERIODIC, USBSTS_PERIODIC, true)
+            .and_then(|()| self.wait_for_chain(&[pipe.qtd], milliseconds));
+        if self
+            .schedule(USBCMD_PERIODIC, USBSTS_PERIODIC, false)
+            .is_err()
+        {
+            return Err(Fail::Timeout);
+        }
         let outcome = match waited {
             Err(Fail::Timeout) => self
                 .chain_outcome(&[pipe.qtd])
