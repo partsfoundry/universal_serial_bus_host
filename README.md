@@ -425,12 +425,12 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
   `boot_mouse::BootReport` reads the three bytes the boot protocol promises. A wheel, and buttons
   past the third, are the device's own bytes and bits, which the caller reads from the buffer
   itself.
-- `GET_MAX_LUN` sent straight after `SET_CONFIGURATION` got no answer in 5 seconds from one
-  device, the Ultra flash drive (`0781:556c`), in each of five boots. Linux sends it 1.027 seconds
-  after `SET_CONFIGURATION` (`usb_storage` waits one second, `delay_use`), and the drive answers in
-  119 microseconds. No run has waited yet, so whether the drive ignores an early request or the
-  host's control transfer fails on it is not established, and nothing has been tried between 0 and
-  1.027 seconds.
+- `GET_MAX_LUN` straight after `SET_CONFIGURATION` timed out in 5 seconds on the Ultra flash
+  drive (`0781:556c`) in five boots. A one-second wait fixed it: the drive answered
+  `Ok(LogicalUnit(0))` and passed INQUIRY. Linux's `usb_storage` waits one second (`delay_use`).
+  With `delay_use` at 0 Linux sent it 2.3 ms after `SET_CONFIGURATION` completed, answered in 70
+  microseconds, so the settle needed is short. Whether back-to-back fails in the device or the
+  host path, and what suffices below 2.3 ms, is not established.
 - Bulk-only transport only: `find_mass_storage` finds an interface of class 8 and protocol 0x50
   at alternate setting 0. A device that offers only the USB Attached SCSI protocol, or the older
   control, bulk and interrupt transport, is refused as `MassStorageError::NoBulkOnlyInterface`.

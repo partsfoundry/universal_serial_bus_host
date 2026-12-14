@@ -34,11 +34,15 @@
 //! second after `SET_CONFIGURATION` before that request. Linux's `usb_storage` driver does, as
 //! its `delay_use` parameter, one second by default. OpenBSD's `umass_attach` sends Get Max LUN
 //! at once and takes logical unit 0 if the request fails. One Ultra flash drive (`0781:556c`)
-//! gave no answer to a Get Max LUN sent straight after `SET_CONFIGURATION`, in five boots. Linux
-//! sent the same request 1.027 seconds after configuration, and the drive answered in 119
-//! microseconds (`tests/fixtures/0781-556c`). Whether the drive needs the wait, or the host's
-//! control transfer failed, is not established. This crate keeps no time and exports no delay, so
-//! the caller waits before [`get_maximum_logical_unit`] or [`bulk_only_mass_storage_reset`].
+//! gave no answer to a Get Max LUN sent straight after `SET_CONFIGURATION`, in five boots. After a
+//! one-second wait it answered `Ok(LogicalUnit(0))` and passed INQUIRY, so the wait fixes this
+//! drive. Linux sent the same request 1.027 seconds after configuration, and the drive answered
+//! in 119 microseconds; with `delay_use` set to 0 Linux sent it 2348 microseconds after
+//! `SET_CONFIGURATION` completed and the drive answered in 70 microseconds
+//! (`tests/fixtures/0781-556c`), so the settle the device needs is short. Whether a back-to-back
+//! request fails in the device or in the host control transfer path, and what wait below 2.3 ms
+//! suffices, is not established. This crate keeps no time and exports no delay, so the caller
+//! waits before [`get_maximum_logical_unit`] or [`bulk_only_mass_storage_reset`].
 
 use crate::descriptor::{
     ConfigurationWalk, DescriptorError, InterfaceDescriptor, TransferType, WalkedDescriptor,
