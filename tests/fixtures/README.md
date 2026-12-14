@@ -89,13 +89,12 @@ A difference stays here with its reason. None is erased.
   say whether the device ignores a request that comes too soon after configuration or whether the
   host control transfer path fails on this device. A waited run answers the practical half: on
   2026-12-13 the probe waited 1000 ms after `SET_CONFIGURATION`, `GET_MAX_LUN` answered
-  `Ok(LogicalUnit(0))`, and INQUIRY passed with the identity Linux read, so waiting one second fixes
-  this drive. `exchanges.txt` keeps both records, the five timeouts under their run tags and the
-  waited run under `w1`. With `delay_use` set to 0, Linux sent `GET_MAX_LUN` 2348 microseconds after
-  `SET_CONFIGURATION` completed and the device answered in 70 microseconds
-  (`linux-usbmon-delay-use-0.txt`), so the settle the device needs is at most a few milliseconds;
-  what lies between a back-to-back request and 2.3 ms, and whether the failure sits in the device or
-  in the probe control path, is not established.
+  `Ok(LogicalUnit(0))`, and INQUIRY passed with the identity Linux read, so this drive answered
+  after a one-second wait, in one boot. `exchanges.txt` keeps both records, the five timeouts under
+  their run tags and the waited run under `w1`. With `delay_use` set to 0, Linux sent `GET_MAX_LUN`
+  2348 microseconds after `SET_CONFIGURATION` completed and the device answered in 70 microseconds
+  (`linux-usbmon-delay-use-0.txt`). What lies between a back-to-back request and 2.3 ms, and whether
+  the failure sits in the device or in the probe control path, is not established.
 - CH343 (`1a86-55d3`): it was not attached when Linux booted, so it has no `linux-` files and no
   comparison. The probe's bytes are its only reading.
 

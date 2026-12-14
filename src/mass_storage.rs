@@ -411,9 +411,10 @@ pub const fn bulk_only_mass_storage_reset(interface: u8) -> SetupPacket {
 /// logical unit may stall the request instead, and section 3.2 tells the host to take that as
 /// logical unit 0 alone.
 ///
-/// Wait one second after `SET_CONFIGURATION`'s status stage before sending this request, as the
-/// module documentation says: Linux's `usb_storage` waits that long (`delay_use`), and OpenBSD's
-/// `umass_attach` sends at once and falls back to logical unit 0. The crate keeps no time.
+/// When this is the device's first class request, wait one second after `SET_CONFIGURATION`'s
+/// status stage first, as the module documentation says: Linux's `usb_storage` waits that long
+/// (`delay_use`), and OpenBSD's `umass_attach` sends at once and falls back to logical unit 0. The
+/// crate keeps no time.
 ///
 /// # Examples
 ///

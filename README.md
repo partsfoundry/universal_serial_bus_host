@@ -426,11 +426,12 @@ Extensible Host Controller Interface (xHCI); [details](https://github.com/partsf
   past the third, are the device's own bytes and bits, which the caller reads from the buffer
   itself.
 - `GET_MAX_LUN` straight after `SET_CONFIGURATION` timed out in 5 seconds on the Ultra flash
-  drive (`0781:556c`) in five boots. A one-second wait fixed it: the drive answered
-  `Ok(LogicalUnit(0))` and passed the inquiry. Linux's `usb_storage` waits one second (`delay_use`).
-  With `delay_use` at 0 Linux sent it 2.3 ms after `SET_CONFIGURATION` completed, answered in 70
-  microseconds, so the settle needed is short. Whether back-to-back fails in the device or the
-  host path, and what suffices below 2.3 ms, is not established.
+  drive (`0781:556c`) in five boots, and answered `Ok(LogicalUnit(0))`, then passed the inquiry,
+  in one boot that waited one second first, as Linux's `usb_storage` does (`delay_use`). With
+  `delay_use` at 0, Linux sent it 2.3 ms after `SET_CONFIGURATION` completed and the drive answered
+  in 70 microseconds. Whether the failure is the device's or the host's, and what wait suffices, is
+  not established
+  ([extensible_host_controller_interface#57](https://github.com/partsfoundry/extensible_host_controller_interface/issues/57)).
 - Bulk-only transport only: `find_mass_storage` finds an interface of class 8 and protocol 0x50
   at alternate setting 0. A device that offers only the USB Attached SCSI protocol, or the older
   control, bulk and interrupt transport, is refused as `MassStorageError::NoBulkOnlyInterface`.
