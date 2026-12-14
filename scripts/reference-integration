@@ -1,8 +1,17 @@
 #!/bin/sh
-# Run the reference integration under QEMU's Extensible Host Controller Interface (xHCI)
-# controller. The example builds a one-file initial file system from itself and starts QEMU; this
-# script only finds a Linux kernel image the current user can read.
+# Run the reference integration under QEMU's host controller. The example builds a one-file initial
+# file system from itself and starts QEMU; this script only finds a Linux kernel image the current
+# user can read and, when a controller family is named, selects it.
+#
+# Usage: scripts/reference-integration [xhci|ehci]
+# The default is xHCI. EHCI selects QEMU's ich9 EHCI model.
 set -eu
+
+controller=${1:-xhci}
+case "$controller" in
+xhci|ehci) ;;
+*) echo "reference-integration: controller must be xhci or ehci, not $controller" >&2; exit 1 ;;
+esac
 
 crate_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$crate_dir"
@@ -21,6 +30,6 @@ if [ -z "$kernel" ] || [ ! -r "$kernel" ]; then
 	exit 1
 fi
 
-XHCI_QEMU_KERNEL=$kernel RUSTFLAGS="-C target-feature=+crt-static" \
+USB_HOST_QEMU_CONTROLLER=$controller XHCI_QEMU_KERNEL=$kernel RUSTFLAGS="-C target-feature=+crt-static" \
 	cargo run --release --manifest-path reference/xhci_qemu/Cargo.toml \
 	--target x86_64-unknown-linux-gnu -- --qemu

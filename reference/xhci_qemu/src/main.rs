@@ -1,17 +1,22 @@
-//! **A runnable reference integration with a real host controller**: QEMU's `qemu-xhci`.
+//! **A runnable reference integration with a real host controller**: QEMU's `qemu-xhci` or
+//! `ich9-usb-ehci1`.
 //!
-//! The example drives one Extensible Host Controller Interface (xHCI) controller through the host
-//! crate's enumeration plan, its hub port plan and its boot-keyboard module. It runs either as a
-//! Linux guest's first process under QEMU, or on a Linux host with a controller no kernel driver
-//! holds. Run it with `scripts/reference-integration`, which builds the example as a static binary;
-//! the launcher builds a one-file initial file system, starts QEMU and presses `a` when the keyboard
-//! window opens. The launcher exits 0 only when the guest printed `usb-host: PASS`. The README says how to run it on named hardware.
+//! The example drives one Extensible Host Controller Interface (xHCI) or Enhanced Host Controller
+//! Interface (EHCI) controller through the host crate's enumeration plan, its hub port plan and
+//! its boot-keyboard module. It runs either as a Linux guest's first process under QEMU, or on a
+//! Linux host with a controller no kernel driver holds. Run it with
+//! `scripts/reference-integration`, which builds the example as a static binary; the launcher
+//! builds a one-file initial file system, starts QEMU and presses `a` when the keyboard window
+//! opens. The launcher exits 0 only when the guest printed `usb-host: PASS`. The README says how
+//! to run it on named hardware.
 //!
 //! The controller logic is `extensible_host_controller_interface`'s, and the Universal Serial Bus
 //! (USB) side is `universal_serial_bus_host`'s; this example is the adapter between them.
 
 mod controller;
 mod device;
+mod ehci;
+mod host;
 mod memory;
 mod pci;
 mod walk;
@@ -53,6 +58,19 @@ fn run(device: Option<&str>) -> i32 {
         mount_kernel_file_systems();
     }
     println!("usb-host: start");
+    // The launcher puts the number of hubs it attached on the kernel command line; a run on
+    // named hardware has one hub with a keyboard behind it unless it says otherwise.
+    let expected_hubs = match std::env::var("USB_HOST_EXPECTED_HUBS")
+        .as_deref()
+        .map(str::parse::<usize>)
+    {
+        Ok(Ok(hubs)) => hubs,
+        Ok(Err(_)) => {
+            println!("usb-host: FAIL: USB_HOST_EXPECTED_HUBS is not a number");
+            return 1;
+        }
+        Err(_) => 1,
+    };
     let controller = match pci::find(device) {
         Ok(controller) => controller,
         Err(reason) => {
@@ -61,18 +79,30 @@ fn run(device: Option<&str>) -> i32 {
         }
     };
     println!(
-        "usb-host: controller {} registers at resource0",
-        controller.name
+        "usb-host: controller {} ({}) registers at {}",
+        controller.name,
+        controller.kind.name(),
+        controller.kind.resource()
     );
-    let mut host = match controller::Host::bring_up(controller.registers) {
-        Ok(host) => host,
-        Err(reason) => {
-            println!("usb-host: FAIL: {reason}");
-            return 1;
-        }
+    println!("usb-host: expecting hubs {expected_hubs}");
+    // One walk drives either family; the adapter supplies the controller-specific steps.
+    let found = match controller.kind {
+        pci::Kind::Xhci => match controller::Host::bring_up(controller.registers) {
+            Ok(mut host) => walk::walk_controller(&mut host),
+            Err(reason) => {
+                println!("usb-host: FAIL: {reason}");
+                return 1;
+            }
+        },
+        pci::Kind::Ehci => match ehci::Host::bring_up(controller.registers) {
+            Ok(mut host) => walk::walk_controller(&mut host),
+            Err(reason) => {
+                println!("usb-host: FAIL: {reason}");
+                return 1;
+            }
+        },
     };
-    let found = walk::walk_controller(&mut host);
-    let passed = found.hubs > 0 && found.keyboards > 0 && found.reports > 0;
+    let passed = found.hubs == expected_hubs && found.keyboards > 0 && found.reports > 0;
     println!(
         "usb-host: {} hubs {} keyboards {} reports {}",
         if passed { "PASS" } else { "FAIL" },
@@ -145,31 +175,51 @@ fn launch_qemu() {
     };
     let socket = directory.join("qmp.sock");
     let qmp = format!("unix:{},server=on,wait=off", socket.display());
-    let mut child = match Command::new("qemu-system-x86_64")
-        .args([
-            "-machine",
-            "q35",
-            "-cpu",
-            "max",
-            "-m",
-            "512",
-            "-nographic",
-            "-no-reboot",
-            "-kernel",
-            kernel.to_str().unwrap_or("/boot/vmlinuz"),
-            "-initrd",
-            initramfs.to_str().unwrap_or("initramfs.cpio"),
-            "-append",
-            "console=ttyS0 panic=-1 quiet",
-            "-qmp",
-            &qmp,
-            "-device",
+    // Which controller family the run drives, chosen by the caller: `scripts/reference-integration`
+    // sets it for the EHCI run. The guest discovers its controller by sysfs presence, so only this
+    // launcher needs the selection.
+    let ehci = std::env::var("USB_HOST_QEMU_CONTROLLER").is_ok_and(|value| value == "ehci");
+    let controller_devices: Vec<&str> = if ehci {
+        // QEMU has no high-speed hub, so the EHCI run attaches the keyboard to a root port.
+        vec![
+            "ich9-usb-ehci1,id=ehci",
+            "usb-kbd,bus=ehci.0,port=1,usb_version=2",
+        ]
+    } else {
+        vec![
             "qemu-xhci,id=xhci",
-            "-device",
             "usb-hub,bus=xhci.0,port=1",
-            "-device",
             "usb-kbd,bus=xhci.0,port=1.1,usb_version=1",
-        ])
+        ]
+    };
+    // Linux hands a kernel parameter of the form NAME=value, with no dot in its name, to the
+    // first process as an environment variable; the guest counts the hubs the launcher attached.
+    let expected_hubs = if ehci { 0 } else { 1 };
+    let append = format!("console=ttyS0 panic=-1 quiet USB_HOST_EXPECTED_HUBS={expected_hubs}");
+    let mut arguments: Vec<String> = vec![
+        "-machine".into(),
+        "q35".into(),
+        "-cpu".into(),
+        "max".into(),
+        "-m".into(),
+        "512".into(),
+        "-nographic".into(),
+        "-no-reboot".into(),
+        "-kernel".into(),
+        kernel.to_str().unwrap_or("/boot/vmlinuz").into(),
+        "-initrd".into(),
+        initramfs.to_str().unwrap_or("initramfs.cpio").into(),
+        "-append".into(),
+        append,
+        "-qmp".into(),
+        qmp,
+    ];
+    for device in controller_devices {
+        arguments.push("-device".into());
+        arguments.push(device.into());
+    }
+    let mut child = match Command::new("qemu-system-x86_64")
+        .args(&arguments)
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
         .spawn()

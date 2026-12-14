@@ -3,19 +3,17 @@
 //! The enumeration is the crate's plan, [Enumeration], driven one step at a time. An Extensible Host
 //! Controller Interface (xHCI) sends `SET_ADDRESS` itself inside its Address Device command, so the
 //! plan's address step becomes that command and [`Enumeration::note_bus_address_assigned`] reports
-//! the address the controller chose.
+//! the address the controller chose. An Enhanced Host Controller Interface (EHCI) controller leaves
+//! addressing to software, so its adapter sends `SET_ADDRESS` itself at the same step and reports
+//! the address it chose the same way.
 
 use core::fmt;
 
-use extensible_host_controller_interface::context::{
-    self, EndpointType, Hub, SlotContext, TransactionTranslatorThinkTime,
-};
-use extensible_host_controller_interface::{PortSpeed, port};
 use universal_serial_bus_host::boot_keyboard::{
     BootKeyboard, BootReport, changes, find_boot_keyboard, set_boot_protocol, set_idle_forever,
 };
 use universal_serial_bus_host::descriptor::{
-    self, CONFIGURATION, ConfigurationHeader, DeviceDescriptor, Speed,
+    self, CONFIGURATION, ConfigurationHeader, DeviceDescriptor,
 };
 use universal_serial_bus_host::device_state::BusAddress;
 use universal_serial_bus_host::enumeration::{Enumeration, EnumerationProgress, EnumerationStep};
@@ -24,10 +22,7 @@ use universal_serial_bus_host::hub::{
 };
 use universal_serial_bus_host::request::SetupPacket;
 
-use crate::controller::{
-    CONTROL_BUFFER, Endpoint, Fail, Host, MAXIMUM_DEVICES, REPORT_BUFFERS, deadline, is_past,
-    sleep_milliseconds,
-};
+use crate::host::{ControllerHost, DeviceLocation, Fail, deadline, is_past, sleep_milliseconds};
 
 /// The address the plan starts from; [`Enumeration::note_bus_address_assigned`] replaces it with the
 /// controller's.
@@ -43,9 +38,6 @@ const WINDOW_REPORTS: usize = 32;
 
 /// The most one report is read into.
 const MAXIMUM_REPORT_BYTES: u16 = 64;
-
-/// Where a keyboard's reports land, past the device pages.
-const REPORT_OFFSET: u64 = REPORT_BUFFERS * crate::memory::PAGE_BYTES;
 
 /// Where a device is: its root port first, then each hub port on the way down.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,11 +62,24 @@ impl fmt::Display for Path {
     }
 }
 
-/// Where the device with slot context `at` is.
-pub fn path_of(at: &SlotContext) -> Path {
-    Path {
-        root_port: at.root_hub_port.get(),
-        route: at.route.get(),
+impl Path {
+    /// The path of the device on port `hub_port` of the hub at this path, or `None` when the path
+    /// already holds five hubs or the port does not fit one route nibble (USB 3.2 section
+    /// 10.16.2.2's route string, which both adapters print).
+    pub fn behind_hub(self, hub_port: u8) -> Option<Path> {
+        let mut tiers = 0u32;
+        let mut rest = self.route;
+        while rest & 0xf != 0 {
+            tiers += 1;
+            rest >>= 4;
+        }
+        if tiers >= 5 || hub_port == 0 || hub_port > 15 {
+            return None;
+        }
+        Some(Path {
+            root_port: self.root_port,
+            route: self.route | (u32::from(hub_port) << (4 * tiers)),
+        })
     }
 }
 
@@ -86,16 +91,15 @@ pub struct Visit {
     pub reports: usize,
 }
 
-/// **Do everything to the device at `at`**, in slot `d`. A hub ready to be descended is returned,
-/// with its ports powered.
-pub fn visit(host: &mut Host, d: usize, at: SlotContext) -> Visit {
-    let path = path_of(&at);
+/// **Do everything to the device at `location`**, in slot `d`. A hub ready to be descended is
+/// returned, with its ports powered.
+pub fn visit<H: ControllerHost>(host: &mut H, d: usize, location: &DeviceLocation) -> Visit {
+    let path = location.path;
     println!(
-        "usb-host: device {path} speed {} controller-port {}",
-        port::speed_name(at.speed),
-        at.root_hub_port.get()
+        "usb-host: device {path} speed {:?} controller-port {}",
+        location.speed, location.path.root_port
     );
-    if enumerate(host, d, at).is_none() {
+    if enumerate(host, d, location).is_none() {
         println!("usb-host: device {path} skipped");
         return Visit::default();
     }
@@ -119,14 +123,18 @@ pub fn visit(host: &mut Host, d: usize, at: SlotContext) -> Visit {
 }
 
 /// Run the host crate's plan, strings included. The device descriptor, if the plan got as far as it.
-fn enumerate(host: &mut Host, d: usize, at: SlotContext) -> Option<DeviceDescriptor> {
-    let path = path_of(&at);
-    let mut plan = Enumeration::new(bus_speed(at.speed)?, PLACEHOLDER_BUS_ADDRESS).with_strings();
+fn enumerate<H: ControllerHost>(
+    host: &mut H,
+    d: usize,
+    location: &DeviceLocation,
+) -> Option<DeviceDescriptor> {
+    let path = location.path;
+    let mut plan = Enumeration::new(location.speed, PLACEHOLDER_BUS_ADDRESS).with_strings();
     let packet = plan.transfer().maximum_packet_size_bytes;
-    match host.take_slot(d, at, packet) {
-        Ok(slot) => println!("usb-host: slot {path} {}", slot.get()),
+    match host.take_device(d, location, packet) {
+        Ok(note) => println!("usb-host: taken {path} {note}"),
         Err(f) => {
-            println!("usb-host: slot {path} refused {f:?}");
+            println!("usb-host: taken {path} refused {f:?}");
             return None;
         }
     }
@@ -136,6 +144,8 @@ fn enumerate(host: &mut Host, d: usize, at: SlotContext) -> Option<DeviceDescrip
         let transfer = plan.transfer();
         if step == EnumerationStep::SetBusAddress {
             match host.assign_bus_address(d, transfer.maximum_packet_size_bytes) {
+                // Both adapters replace the plan's placeholder address at this step: the
+                // controller chooses it (xHCI), or the adapter allocates and sends it (EHCI).
                 Ok(address) => {
                     println!(
                         "usb-host: address {path} {address} control-packet {}",
@@ -158,7 +168,7 @@ fn enumerate(host: &mut Host, d: usize, at: SlotContext) -> Option<DeviceDescrip
                 return device;
             }
         };
-        let bytes = host.buffer(CONTROL_BUFFER * crate::memory::PAGE_BYTES, moved);
+        let bytes = host.control_buffer(moved);
         if step == EnumerationStep::ReadDeviceDescriptor {
             device = DeviceDescriptor::parse(bytes).ok();
         }
@@ -180,20 +190,9 @@ fn enumerate(host: &mut Host, d: usize, at: SlotContext) -> Option<DeviceDescrip
     }
 }
 
-/// The host crate's name for a root port's speed.
-fn bus_speed(speed: PortSpeed) -> Option<Speed> {
-    match speed {
-        PortSpeed::LOW => Some(Speed::Low),
-        PortSpeed::FULL => Some(Speed::Full),
-        PortSpeed::HIGH => Some(Speed::High),
-        _ if context::is_superspeed(speed) => Some(Speed::Super),
-        _ => None,
-    }
-}
-
 /// Read configuration 0 and run the two find functions the reference drives.
-fn find_classes(
-    host: &mut Host,
+fn find_classes<H: ControllerHost>(
+    host: &mut H,
     d: usize,
     path: Path,
 ) -> Option<(
@@ -208,14 +207,12 @@ fn find_classes(
             SetupPacket::get_descriptor(CONFIGURATION, 0, header_length),
         )
         .ok()?;
-    let header =
-        ConfigurationHeader::parse(host.buffer(CONTROL_BUFFER * crate::memory::PAGE_BYTES, moved))
-            .ok()?;
+    let header = ConfigurationHeader::parse(host.control_buffer(moved)).ok()?;
     let total = header.total_length().min(crate::memory::PAGE_BYTES as u16);
     let moved = host
         .transfer(d, SetupPacket::get_descriptor(CONFIGURATION, 0, total))
         .ok()?;
-    let bytes = host.buffer(CONTROL_BUFFER * crate::memory::PAGE_BYTES, moved);
+    let bytes = host.control_buffer(moved);
     let keyboard = match find_boot_keyboard(bytes) {
         Ok(keyboard) => {
             println!(
@@ -248,19 +245,23 @@ fn find_classes(
 }
 
 /// Configure the keyboard and listen for reports. How many reports arrived.
-fn keyboard_exchange(host: &mut Host, d: usize, path: Path, keyboard: BootKeyboard) -> usize {
+fn keyboard_exchange<H: ControllerHost>(
+    host: &mut H,
+    d: usize,
+    path: Path,
+    keyboard: BootKeyboard,
+) -> usize {
     let set = host.transfer(d, set_boot_protocol(keyboard.interface()));
     println!("usb-host: {path} set_protocol {set:?}");
     let set = host.transfer(d, set_idle_forever(keyboard.interface()));
     println!("usb-host: {path} set_idle {set:?}");
-    let endpoint = Endpoint {
-        endpoint_number_and_direction: keyboard.endpoint(),
-        kind: EndpointType::InterruptIn,
-        packet_size_bytes: keyboard.maximum_packet_size_bytes(),
-        interval: keyboard.interval(),
-    };
-    let mut pipe = match host.open(d, [endpoint]) {
-        Ok([pipe]) => pipe,
+    let mut pipe = match host.open_interrupt_in(
+        d,
+        keyboard.endpoint(),
+        keyboard.maximum_packet_size_bytes(),
+        keyboard.interval(),
+    ) {
+        Ok(pipe) => pipe,
         Err(f) => {
             println!("usb-host: {path} keyboard open refused {f:?}");
             return 0;
@@ -276,10 +277,10 @@ fn keyboard_exchange(host: &mut Host, d: usize, path: Path, keyboard: BootKeyboa
     let mut count = 0;
     let mut last = BootReport::RELEASED;
     while count < WINDOW_REPORTS && !is_past(end) {
-        match host.receive(d, &mut pipe, REPORT_OFFSET, length, WINDOW_MILLISECONDS) {
+        match host.receive(d, &mut pipe, length, WINDOW_MILLISECONDS) {
             Ok(moved) => {
                 count += 1;
-                let bytes = host.buffer(REPORT_OFFSET, moved);
+                let bytes = host.report_buffer(moved);
                 match BootReport::parse(bytes) {
                     Some(report) => {
                         println!("usb-host: keyboard {path} report {report:?}");
@@ -307,8 +308,8 @@ fn keyboard_exchange(host: &mut Host, d: usize, path: Path, keyboard: BootKeyboa
 }
 
 /// Read a hub's descriptor, tell the controller, and power its ports (USB 2.0 section 11.12).
-fn configure_hub(
-    host: &mut Host,
+fn configure_hub<H: ControllerHost>(
+    host: &mut H,
     d: usize,
     path: Path,
     hub: universal_serial_bus_host::hub::Hub,
@@ -317,24 +318,16 @@ fn configure_hub(
     let moved = host
         .transfer(d, get_hub_descriptor(MAXIMUM_HUB_DESCRIPTOR_BYTES))
         .ok()?;
-    let descriptor =
-        HubDescriptor::parse(host.buffer(CONTROL_BUFFER * crate::memory::PAGE_BYTES, moved))
-            .ok()?;
+    let descriptor = HubDescriptor::parse(host.control_buffer(moved)).ok()?;
     println!(
         "usb-host: hub {path} ports {} power-good-milliseconds {}",
         descriptor.ports(),
         descriptor.power_on_to_power_good_milliseconds()
     );
-    let told = host.set_hub(
+    let told = host.note_hub(
         d,
-        Hub {
-            ports: descriptor.ports(),
-            multiple_transaction_translators: false,
-            think_time: TransactionTranslatorThinkTime::from_bit_times(
-                descriptor.transaction_translator_think_time_bit_times(),
-            )
-            .unwrap_or(TransactionTranslatorThinkTime::ThirtyTwoBitTimes),
-        },
+        descriptor.ports(),
+        descriptor.transaction_translator_think_time_bit_times(),
     );
     if let Err(f) = told {
         println!("usb-host: hub {path} configure refused {f:?}");
@@ -351,6 +344,3 @@ fn configure_hub(
     sleep_milliseconds(u64::from(descriptor.power_on_to_power_good_milliseconds()));
     Some(descriptor)
 }
-
-/// The maximum number of devices the walk holds at once.
-pub const DEVICES: usize = MAXIMUM_DEVICES as usize;

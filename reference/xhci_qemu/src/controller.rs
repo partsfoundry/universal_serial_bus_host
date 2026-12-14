@@ -6,15 +6,21 @@
 
 use std::time::{Duration, Instant};
 
-use extensible_host_controller_interface::context::{self, EndpointType, SlotContext};
+use extensible_host_controller_interface::context::{
+    self, EndpointType, SlotContext, TransactionTranslatorThinkTime,
+};
 use extensible_host_controller_interface::port;
 use extensible_host_controller_interface::{
     COMMAND_COMPLETION_TIMEOUT_MILLISECONDS, CONTROLLER_RESET_TIMEOUT_MILLISECONDS, Capabilities,
     CompletionCode, DeviceContextIndex, Direction, Event, EventRing, HALT_TIMEOUT_MILLISECONDS,
-    PortNumber, ProducerRing, SlotId, TransferByteCount, TransferRequestBlock,
+    PortNumber, PortSpeed, ProducerRing, SlotId, TransferByteCount, TransferRequestBlock,
     TransferRequestBlockPlacement, TransferType, registers,
 };
+use universal_serial_bus_host::descriptor::Speed;
+use universal_serial_bus_host::request::SetupPacket;
 
+use crate::device::Path;
+use crate::host::{ControllerHost, DeviceLocation, Fail, deadline, is_past, sleep_milliseconds};
 use crate::memory::{DirectMemoryAccess, PAGE_BYTES, Registers};
 
 /// The device context base address array: one pointer per slot, entry 0 the scratchpad array.
@@ -31,7 +37,7 @@ pub const INPUT_CONTEXT: u64 = 4;
 pub const INTERRUPT_RING: u64 = 5;
 /// The control transfers' data buffer: descriptors land here.
 pub const CONTROL_BUFFER: u64 = 6;
-/// The interrupt transfers' buffers: one [`REPORT_SLOT`]-byte slot per queued report.
+/// The interrupt transfers' buffers: one page-sized slot per queued report.
 pub const REPORT_BUFFERS: u64 = 7;
 /// The scratchpad buffer array: one pointer per scratchpad page.
 pub const SCRATCHPAD_ARRAY: u64 = 8;
@@ -65,20 +71,11 @@ const BLOCK_SET_ADDRESS_REQUEST: u32 = 1 << 9;
 /// [`registers::COMMAND_RUN`].
 const RUN_TIMEOUT_MILLISECONDS: u64 = HALT_TIMEOUT_MILLISECONDS;
 
-/// Why a command or transfer did not finish.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Fail {
-    /// No completion in time.
-    Timeout,
-    /// The controller's completion code.
-    Code(u8),
-    /// The device was given back earlier.
-    Gone,
-    /// The ring is full, or the length is more than one transfer request block carries.
-    NoRoom,
-    /// The request sends a data stage to the device, which this adapter does not carry.
-    HostToDeviceData,
-}
+/// Where a keyboard's reports land, past the device pages: the interrupt transfers' own page.
+pub const REPORT_OFFSET: u64 = REPORT_BUFFERS * PAGE_BYTES;
+
+/// USB 2.0 section 7.1.7.5's reset recovery time, for a root port.
+const RESET_RECOVERY_MILLISECONDS: u64 = 10;
 
 /// A device holding a slot, on device page `DEVICE_PAGES + index`.
 #[derive(Clone, Copy)]
@@ -91,7 +88,7 @@ pub struct Device {
 
 impl Device {
     pub fn path(&self) -> crate::device::Path {
-        crate::device::path_of(&self.context)
+        path_of(&self.context)
     }
 }
 
@@ -125,16 +122,12 @@ pub fn ports(maximum: u8) -> impl Iterator<Item = PortNumber> {
     (1..=maximum).filter_map(PortNumber::new)
 }
 
-pub fn deadline(milliseconds: u64) -> Instant {
-    Instant::now() + Duration::from_millis(milliseconds)
-}
-
-pub fn is_past(deadline: Instant) -> bool {
-    Instant::now() > deadline
-}
-
-pub fn sleep_milliseconds(milliseconds: u64) {
-    std::thread::sleep(Duration::from_millis(milliseconds));
+/// Where the device with slot context `at` is.
+fn path_of(at: &SlotContext) -> Path {
+    Path {
+        root_port: at.root_hub_port.get(),
+        route: at.route.get(),
+    }
 }
 
 fn barrier() {
@@ -865,5 +858,231 @@ impl Host {
         {
             std::thread::sleep(Duration::from_millis(1));
         }
+    }
+}
+
+/// The host crate's name for a port speed this controller reports.
+fn bus_speed(speed: PortSpeed) -> Speed {
+    match speed {
+        PortSpeed::LOW => Speed::Low,
+        PortSpeed::FULL => Speed::Full,
+        PortSpeed::HIGH => Speed::High,
+        _ => Speed::Super,
+    }
+}
+
+/// The controller's name for a speed the host crate settled on, where it has one.
+fn port_speed(speed: Speed) -> Option<PortSpeed> {
+    match speed {
+        Speed::Low => Some(PortSpeed::LOW),
+        Speed::Full => Some(PortSpeed::FULL),
+        Speed::High => Some(PortSpeed::HIGH),
+        _ => None,
+    }
+}
+
+/// The hub port in a route: its last tier, which is where the device hangs off.
+fn hub_port_of(route: u32) -> u8 {
+    let mut last = 0;
+    let mut rest = route;
+    for _ in 0..5 {
+        let tier = (rest & 0xf) as u8;
+        if tier != 0 {
+            last = tier;
+        }
+        rest >>= 4;
+    }
+    last
+}
+
+impl ControllerHost for Host {
+    type Pipe = Pipe;
+
+    fn maximum_ports(&self) -> u8 {
+        self.capabilities.maximum_ports()
+    }
+
+    fn settle_ports(&self) -> bool {
+        Host::settle_ports(self)
+    }
+
+    fn is_port_connected(&self, port: u8) -> bool {
+        PortNumber::new(port).is_some_and(|number| self.port_status(number) & port::CONNECTED != 0)
+    }
+
+    fn reset_root_port(&self, port: u8) -> Result<Speed, Fail> {
+        let number = PortNumber::new(port).ok_or(Fail::NoRoom)?;
+        self.set_port(number, self.port_status(number) & port::CHANGES);
+        if self.port_status(number) & port::ENABLED == 0 {
+            self.set_port(number, port::RESET);
+            let end = deadline(port::RESET_TIMEOUT_MILLISECONDS);
+            while self.port_status(number) & port::RESET_CHANGE == 0 {
+                if is_past(end) {
+                    return Err(Fail::Timeout);
+                }
+                core::hint::spin_loop();
+            }
+            self.set_port(number, port::RESET_CHANGE);
+            sleep_milliseconds(RESET_RECOVERY_MILLISECONDS);
+        }
+        let status = self.port_status(number);
+        if status & port::ENABLED == 0 {
+            return Err(Fail::NotEnabled);
+        }
+        let speed = port::speed_of(status).ok_or(Fail::NotEnabled)?;
+        Ok(bus_speed(speed))
+    }
+
+    fn disable_root_port(&self, port: u8) {
+        // The controller may give a later device this one's address, so a USB 2 device stops
+        // listening. A SuperSpeed device's port is left enabled, as the walk has always left it.
+        let Some(number) = PortNumber::new(port) else {
+            return;
+        };
+        let status = self.port_status(number);
+        if !port::speed_of(status).is_some_and(context::is_superspeed) {
+            self.set_port(number, port::ENABLED);
+        }
+    }
+
+    fn root_location(&self, port: u8, speed: Speed) -> DeviceLocation {
+        DeviceLocation {
+            path: crate::device::Path {
+                root_port: port,
+                route: 0,
+            },
+            speed,
+            hub_port: 0,
+        }
+    }
+
+    fn child_location(
+        &self,
+        parent_depth: usize,
+        hub_port: u8,
+        speed: Speed,
+    ) -> Option<DeviceLocation> {
+        let parent = self.devices.get(parent_depth).copied().flatten()?;
+        let at = parent.context.behind_hub(
+            parent.slot,
+            hub_port,
+            port_speed(speed)?,
+            context::endpoint_index(0),
+        )?;
+        Some(DeviceLocation {
+            path: path_of(&at),
+            speed,
+            hub_port,
+        })
+    }
+
+    fn take_device(
+        &mut self,
+        depth: usize,
+        location: &DeviceLocation,
+        maximum_packet_size_bytes: u16,
+    ) -> Result<u8, Fail> {
+        let at = if depth == 0 {
+            SlotContext::on_root_port(
+                port_speed(location.speed).ok_or(Fail::NoRoom)?,
+                PortNumber::new(location.path.root_port).ok_or(Fail::NoRoom)?,
+                context::endpoint_index(0),
+            )
+        } else {
+            let parent = self
+                .devices
+                .get(depth - 1)
+                .copied()
+                .flatten()
+                .ok_or(Fail::Gone)?;
+            parent
+                .context
+                .behind_hub(
+                    parent.slot,
+                    location.hub_port,
+                    port_speed(location.speed).ok_or(Fail::NoRoom)?,
+                    context::endpoint_index(0),
+                )
+                .ok_or(Fail::NoRoom)?
+        };
+        Ok(self.take_slot(depth, at, maximum_packet_size_bytes)?.get())
+    }
+
+    fn assign_bus_address(
+        &mut self,
+        depth: usize,
+        maximum_packet_size_bytes: u16,
+    ) -> Result<u8, Fail> {
+        self.assign_bus_address(depth, maximum_packet_size_bytes)
+    }
+
+    fn transfer(&mut self, depth: usize, setup: SetupPacket) -> Result<usize, Fail> {
+        self.transfer(depth, setup)
+    }
+
+    fn control_buffer(&self, length: usize) -> &[u8] {
+        self.buffer(CONTROL_BUFFER * PAGE_BYTES, length)
+    }
+
+    fn report_buffer(&self, length: usize) -> &[u8] {
+        self.buffer(REPORT_OFFSET, length)
+    }
+
+    fn note_hub(&mut self, depth: usize, ports: u8, think_time_bit_times: u8) -> Result<(), Fail> {
+        self.set_hub(
+            depth,
+            context::Hub {
+                ports,
+                multiple_transaction_translators: false,
+                think_time: TransactionTranslatorThinkTime::from_bit_times(think_time_bit_times)
+                    .unwrap_or(TransactionTranslatorThinkTime::ThirtyTwoBitTimes),
+            },
+        )
+    }
+
+    fn open_interrupt_in(
+        &mut self,
+        depth: usize,
+        endpoint: u8,
+        maximum_packet_size_bytes: u16,
+        interval: u8,
+    ) -> Result<Pipe, Fail> {
+        let [pipe] = self.open(
+            depth,
+            [Endpoint {
+                endpoint_number_and_direction: endpoint,
+                kind: EndpointType::InterruptIn,
+                packet_size_bytes: maximum_packet_size_bytes,
+                interval,
+            }],
+        )?;
+        Ok(pipe)
+    }
+
+    fn receive(
+        &mut self,
+        depth: usize,
+        pipe: &mut Pipe,
+        length: usize,
+        milliseconds: u64,
+    ) -> Result<usize, Fail> {
+        self.receive(depth, pipe, REPORT_OFFSET, length, milliseconds)
+    }
+
+    fn device_location(&self, depth: usize) -> Option<DeviceLocation> {
+        let device = self.devices.get(depth).copied().flatten()?;
+        Some(DeviceLocation {
+            path: device.path(),
+            speed: bus_speed(device.context.speed),
+            hub_port: hub_port_of(device.context.route.get()),
+        })
+    }
+
+    fn release(&mut self, depth: usize) {
+        Host::release(self, depth);
+    }
+
+    fn halt(&mut self) {
+        Host::halt(self);
     }
 }

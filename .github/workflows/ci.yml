@@ -24,13 +24,22 @@ jobs:
       # Features that cannot be combined, space-separated, left out of the all-features clippy pass.
       # Empty lints with every feature, the strict default; list a feature only with the reason beside it.
       exclude-features: ''
-  # The reference integration drives QEMU's xHCI controller from a Linux guest whose first process
-  # is the example. This job builds the example and runs it, because the issue that asked
-  # for it asked for a run when QEMU is the controller.
+  # The reference integration drives QEMU's host controller from a Linux guest whose first process
+  # is the example, once per controller family: xHCI with a hub and a keyboard behind it, and EHCI
+  # with a keyboard on a root port, since QEMU has no high-speed hub. The guest passes on the hubs
+  # the launcher attached, which it reads from the kernel command line.
   reference:
-    name: reference integration (QEMU xHCI)
+    name: reference integration (QEMU ${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - family: xhci
+            name: xHCI
+          - family: ehci
+            name: EHCI
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: rustup toolchain install stable --profile minimal --target x86_64-unknown-linux-gnu
@@ -47,4 +56,4 @@ jobs:
           fi
           sudo chmod +r "$kernel"
           echo "XHCI_QEMU_KERNEL=$kernel" >> "$GITHUB_ENV"
-      - run: scripts/reference-integration
+      - run: scripts/reference-integration ${{ matrix.family }}
