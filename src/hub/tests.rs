@@ -341,36 +341,6 @@ fn each_port_status_bit_reads_alone() {
 }
 
 #[test]
-fn a_mixed_speed_iteration_asks_both_types_the_same_four_questions() {
-    // Connected, enabled, over-current and resetting: the four bits both status tables define.
-    let high_speed = HighSpeedPort::parse(&[0x1b, 0x00, 0x00, 0x00]).unwrap();
-    let super_speed = SuperSpeedPort::parse(&[0x1b, 0x00, 0x00, 0x00]).unwrap();
-    let ports: [&dyn Port; 2] = [&high_speed, &super_speed];
-    for port in ports {
-        assert_eq!(port.status_word(), 0x001b);
-        assert!(port.is_connected(), "connected");
-        assert!(port.is_enabled(), "enabled");
-        assert!(port.is_over_current(), "over-current");
-        assert!(port.is_resetting(), "resetting");
-    }
-    // The same word read by either type answers the four the same way, and it is the word both
-    // parsers accept.
-    let high_speed: [bool; 4] = [
-        high_speed.is_connected(),
-        high_speed.is_enabled(),
-        high_speed.is_over_current(),
-        high_speed.is_resetting(),
-    ];
-    let super_speed: [bool; 4] = [
-        super_speed.is_connected(),
-        super_speed.is_enabled(),
-        super_speed.is_over_current(),
-        super_speed.is_resetting(),
-    ];
-    assert_eq!(high_speed, super_speed);
-}
-
-#[test]
 fn each_hub_status_bit_reads_alone() {
     let lost = HubStatus::parse(&[1, 0, 1, 0]).unwrap();
     assert!(lost.is_local_power_lost() && !lost.is_over_current());
@@ -442,68 +412,6 @@ fn the_status_parsers_refuse_short_replies_and_reserved_bits() {
             );
         }
     }
-}
-
-#[test]
-fn a_hub_descriptor_is_read_by_the_speed_its_hub_reports() {
-    let high_speed = HubDescriptor::parse(&QEMU_USB_HUB_DESCRIPTOR).unwrap();
-    for speed in [Speed::Low, Speed::Full, Speed::High] {
-        assert_eq!(
-            parse_hub_descriptor(speed, &QEMU_USB_HUB_DESCRIPTOR),
-            Ok(HubDescriptors::HighSpeed(high_speed)),
-            "{speed:?}"
-        );
-    }
-    let super_speed = SuperSpeedHubDescriptor::parse(&CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR).unwrap();
-    assert_eq!(
-        parse_hub_descriptor(Speed::Super, &CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR),
-        Ok(HubDescriptors::SuperSpeed(super_speed))
-    );
-    // A descriptor of the other generation is refused as every other wrong-type parse is.
-    let not_that = Err(HubError::Descriptor(DescriptorError::NotThatDescriptor));
-    assert_eq!(
-        parse_hub_descriptor(Speed::High, &CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR),
-        not_that
-    );
-    // Twelve bytes of a USB 2.0 descriptor, offered at SuperSpeed.
-    let usb2_twelve = [12, 0x29, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    assert_eq!(parse_hub_descriptor(Speed::Super, &usb2_twelve), not_that);
-}
-
-#[test]
-fn the_hub_descriptor_sum_answers_ports_and_changes() {
-    let high_speed = parse_hub_descriptor(Speed::High, &QEMU_USB_HUB_DESCRIPTOR).unwrap();
-    let super_speed =
-        parse_hub_descriptor(Speed::Super, &CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR).unwrap();
-    assert_eq!(high_speed.ports(), 8);
-    assert_eq!(high_speed.status_change_bitmap_size_bytes(), 2);
-    assert_eq!(super_speed.ports(), 4);
-    assert_eq!(super_speed.status_change_bitmap_size_bytes(), 1);
-    assert_eq!(
-        high_speed
-            .status_changes(&[0x08, 0x00])
-            .unwrap()
-            .collect::<Vec<_>>(),
-        [StatusChange::Port(port(3))]
-    );
-    assert_eq!(
-        super_speed
-            .status_changes(&[0x08])
-            .unwrap()
-            .collect::<Vec<_>>(),
-        [StatusChange::Port(port(3))]
-    );
-    assert_eq!(
-        super_speed.status_changes(&[0x20]).unwrap_err(),
-        StatusChangeBitmapError::PortPastCount { port: 5, ports: 4 }
-    );
-    assert_eq!(
-        high_speed.status_changes(&[0x00]).unwrap_err(),
-        StatusChangeBitmapError::Truncated {
-            received_length_bytes: 1,
-            bitmap_size_bytes: 2
-        }
-    );
 }
 
 #[test]

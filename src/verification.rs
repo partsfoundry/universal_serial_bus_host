@@ -1009,8 +1009,8 @@ fn the_two_port_layouts_answer_the_four_questions_from_the_same_bits() {
     assert!(high == super_speed_trait, "the four answers agree");
     // The four bits both tables define, in the order the answers are read.
     let shared: [u16; 4] = [PORT_CONNECTION, PORT_ENABLE, PORT_OVER_CURRENT, PORT_RESET];
-    for index in 0..4 {
-        let word = high_speed.status_word() ^ shared[index];
+    for (index, mask) in shared.into_iter().enumerate() {
+        let word = high_speed.status_word() ^ mask;
         let flipped = [word as u8, (word >> 8) as u8, bytes[2], bytes[3]];
         assert!(
             HighSpeedPort::parse(&flipped).is_ok(),
@@ -1042,14 +1042,19 @@ fn the_two_port_layouts_answer_the_four_questions_from_the_same_bits() {
             after_high == after_super,
             "the flipped word still answers alike"
         );
-        for answer in 0..4 {
+        for (answer, ((was_high, was_super), (is_high, is_super))) in high
+            .into_iter()
+            .zip(super_speed_trait)
+            .zip(after_high.into_iter().zip(after_super))
+            .enumerate()
+        {
             assert_eq!(
-                after_high[answer] != high[answer],
+                is_high != was_high,
                 answer == index,
                 "the bit flips exactly its own answer"
             );
             assert_eq!(
-                after_super[answer] != super_speed_trait[answer],
+                is_super != was_super,
                 answer == index,
                 "the bit flips exactly its own answer on the USB 3 layout"
             );

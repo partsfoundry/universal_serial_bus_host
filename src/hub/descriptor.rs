@@ -767,3 +767,92 @@ mod accessor_tests {
         assert_eq!(value.controller_current_milliamperes(), 31);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    extern crate std;
+    use std::vec::Vec;
+
+    use super::*;
+
+    /// QEMU's eight-port `usb-hub`, and the four-port USB 3 hub that `tests/fixtures/0bda-0411`
+    /// sent.
+    const QEMU_HUB_DESCRIPTOR: [u8; 10] = [0x0a, 0x29, 8, 0x0a, 0, 1, 0, 0, 0, 0xff];
+    const CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR: [u8; 12] =
+        [12, 0x2a, 4, 0x09, 0, 50, 2, 2, 0xc8, 0, 0, 0];
+
+    /// **The descriptor read answers the descriptor the hub's speed names**, and refuses the
+    /// other generation the way every wrong-type parse in the crate does.
+    #[test]
+    fn a_hub_descriptor_is_read_by_the_speed_its_hub_reports() {
+        let high_speed = parse_hub_descriptor(Speed::High, &QEMU_HUB_DESCRIPTOR).unwrap();
+        for speed in [Speed::Low, Speed::Full] {
+            assert_eq!(
+                parse_hub_descriptor(speed, &QEMU_HUB_DESCRIPTOR),
+                Ok(high_speed),
+                "{speed:?}"
+            );
+        }
+        let super_speed =
+            parse_hub_descriptor(Speed::Super, &CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR).unwrap();
+        assert_eq!(super_speed.ports(), 4);
+
+        let not_that = Err(HubError::Descriptor(DescriptorError::NotThatDescriptor));
+        assert_eq!(
+            parse_hub_descriptor(Speed::High, &CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR),
+            not_that
+        );
+        // Twelve bytes of a USB 2.0 descriptor, offered at SuperSpeed.
+        let usb2_twelve = [12, 0x29, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        assert_eq!(parse_hub_descriptor(Speed::Super, &usb2_twelve), not_that);
+    }
+
+    /// **The sum answers the three questions both tables define alike**, on one descriptor of
+    /// each generation.
+    #[test]
+    fn the_hub_descriptor_sum_answers_ports_and_changes() {
+        let high_speed = parse_hub_descriptor(Speed::High, &QEMU_HUB_DESCRIPTOR).unwrap();
+        let super_speed =
+            parse_hub_descriptor(Speed::Super, &CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR).unwrap();
+        assert_eq!(
+            (
+                high_speed.ports(),
+                high_speed.status_change_bitmap_size_bytes()
+            ),
+            (8, 2)
+        );
+        assert_eq!(
+            (
+                super_speed.ports(),
+                super_speed.status_change_bitmap_size_bytes()
+            ),
+            (4, 1)
+        );
+        let third = NonZeroU8::new(3).unwrap();
+        assert_eq!(
+            high_speed
+                .status_changes(&[0x08, 0x00])
+                .unwrap()
+                .collect::<Vec<_>>(),
+            [StatusChange::Port(third)]
+        );
+        assert_eq!(
+            super_speed
+                .status_changes(&[0x08])
+                .unwrap()
+                .collect::<Vec<_>>(),
+            [StatusChange::Port(third)]
+        );
+        assert_eq!(
+            super_speed.status_changes(&[0x20]).unwrap_err(),
+            StatusChangeBitmapError::PortPastCount { port: 5, ports: 4 }
+        );
+        assert_eq!(
+            high_speed.status_changes(&[0x00]).unwrap_err(),
+            StatusChangeBitmapError::Truncated {
+                received_length_bytes: 1,
+                bitmap_size_bytes: 2
+            }
+        );
+    }
+}

@@ -64,9 +64,9 @@ Each device class is a module of its own:
   module's `set_boot_protocol` and `set_idle_forever`, which build the same requests for any boot
   interface.
 - `hub`, a USB 2.0 or USB 3 hub. It parses both hub descriptors, `HubDescriptor` and
-  `SuperSpeedHubDescriptor`, at the speed the hub reports (`parse_hub_descriptor`, answering
-  `HubDescriptors`): the port count, how the hub switches power and reports over-current,
-  how long a port takes to power up, and which ports hold a device the user cannot remove. It
+  `SuperSpeedHubDescriptor`, where `parse_hub_descriptor` reads the one the hub's speed names. It
+  gives the port count, how the hub switches power and reports over-current, the power-good
+  delay, and which ports hold a device the user cannot remove. It
   builds the class requests as functions, including `get_hub_descriptor`, `get_super_speed_hub_descriptor`,
   `get_port_status`, `set_hub_depth`, `set_port_reset`, `set_port_link_state`,
   `set_port_warm_reset` and the change clears. It parses the hub's and a port's status and

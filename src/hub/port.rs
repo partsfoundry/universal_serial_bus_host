@@ -338,3 +338,28 @@ impl Port for HighSpeedPort {
         self.status
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hub::SuperSpeedPort;
+
+    /// **One collection holds a port of each speed, and the trait answers the same four
+    /// questions of both.** This is also the compile-time check that [`Port`] is object safe.
+    #[test]
+    fn a_mixed_speed_iteration_asks_both_types_the_same_four_questions() {
+        // Connected, enabled, over-current and resetting: the four bits both tables define.
+        let high_speed = HighSpeedPort::parse(&[0x1b, 0x00, 0x00, 0x00]).unwrap();
+        let super_speed = SuperSpeedPort::parse(&[0x1b, 0x00, 0x00, 0x00]).unwrap();
+        let ports: [&dyn Port; 2] = [&high_speed, &super_speed];
+        for port in ports {
+            assert_eq!(port.status_word(), 0x001b);
+            assert!(
+                port.is_connected()
+                    && port.is_enabled()
+                    && port.is_over_current()
+                    && port.is_resetting()
+            );
+        }
+    }
+}
