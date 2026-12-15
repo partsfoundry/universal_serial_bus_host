@@ -13,8 +13,11 @@
 //! enabled, the device answers at address 0, and the host follows the plan of
 //! [`crate::enumeration`] at the speed [`HighSpeedPort::speed`] names. This module holds only what
 //! chapter 11 adds, including the timing that brings a port to that point. [`power_on_all_ports`]
-//! powers the ports. [`PortConnection`] takes one port from a connection through the debounce, the
-//! reset and the reset recovery, and names each request and each wait for the host to carry out.
+//! powers the ports. [`HighSpeedPortConnection`] takes one USB 2.0 port from a connection through
+//! the debounce, the reset and the reset recovery, and names each request and each wait for the
+//! host to carry out; [`SuperSpeedPortConnection`] does the same for a USB 3 port, warming a link
+//! that needs it before the hot reset. Both are plans, and [`PortPlan`] is the trait that writes
+//! the steps they share once.
 //!
 //! Every byte this module parses came from a hub a stranger plugged in, so each parser checks the
 //! length before it reads and refuses with an error that names what was wrong. The error is a
@@ -54,8 +57,8 @@
 //! (sections 11.24.2.8 and 11.24.2.11). This module builds no `STOP_TT`, and it does not schedule
 //! split transactions; the host controller does.
 //!
-//! Power budgeting is the host's, and so is keeping time: [`PortConnection`] says how long to
-//! wait, and the host waits.
+//! Power budgeting is the host's, and so is keeping time: a plan says how long to wait, and the
+//! host waits.
 
 use core::num::NonZeroU8;
 
@@ -1148,7 +1151,7 @@ pub const fn clear_port_change(port: NonZeroU8, change: PortChange) -> SetupPack
 }
 
 mod port;
-pub use port::{HighSpeedPort, Port, PortChange};
+pub use port::{HighSpeedPort, Port, PortChange, PortStatusLayout};
 pub(crate) use port::{PORT_CONNECTION, PORT_ENABLE, PORT_OVER_CURRENT, PORT_RESET};
 
 mod descriptor;
@@ -1159,13 +1162,14 @@ pub use descriptor::{
 
 mod port_connection;
 pub use port_connection::{
-    CONNECTION_DEBOUNCE_MILLISECONDS, CONNECTION_DEBOUNCE_TIMEOUT_MILLISECONDS, PortAction,
-    PortConnection, PortConnectionError, PortProgress, RESET_POLL_MILLISECONDS,
-    RESET_RECOVERY_MILLISECONDS, RESET_TIMEOUT_MILLISECONDS, WARM_RESET_TIMEOUT_MILLISECONDS,
+    CONNECTION_DEBOUNCE_MILLISECONDS, CONNECTION_DEBOUNCE_TIMEOUT_MILLISECONDS,
+    HighSpeedPortConnection, HighSpeedPortProgress, PortAction, PortConnectionError, PortPlan,
+    RESET_POLL_MILLISECONDS, RESET_RECOVERY_MILLISECONDS, RESET_TIMEOUT_MILLISECONDS,
+    SuperSpeedPortConnection, SuperSpeedPortProgress, WARM_RESET_TIMEOUT_MILLISECONDS,
     power_on_all_ports,
 };
 #[cfg(kani)]
-pub(crate) use port_connection::{ObservedStatus, Phase, PortKind, Stage};
+pub(crate) use port_connection::{Phase, Stage};
 
 mod super_speed;
 pub use super_speed::{
@@ -1175,6 +1179,9 @@ pub use super_speed::{
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod plan_tests;
 
 #[cfg(test)]
 mod port_tests;

@@ -20,12 +20,12 @@ use super::enumeration::{DEFAULT_BUS_ADDRESS, Enumeration, EnumerationProgress, 
 use super::hub::{
     CLEAR_TRANSACTION_TRANSLATOR_BUFFER, CONNECTION_DEBOUNCE_MILLISECONDS,
     CONNECTION_DEBOUNCE_TIMEOUT_MILLISECONDS, GET_TRANSACTION_TRANSLATOR_STATE, HighSpeedPort,
-    HubDescriptor, HubStatus, ObservedStatus, PORT_CONNECTION, PORT_ENABLE, PORT_OVER_CURRENT,
-    PORT_RESET, Phase, Port, PortAction, PortChange, PortConnection, PortKind, PortProgress,
+    HighSpeedPortConnection, HighSpeedPortProgress, HubDescriptor, HubStatus, PORT_CONNECTION,
+    PORT_ENABLE, PORT_OVER_CURRENT, PORT_RESET, Phase, Port, PortAction, PortStatusLayout,
     RESET_POLL_MILLISECONDS, RESET_TIMEOUT_MILLISECONDS, RESET_TRANSACTION_TRANSLATOR, Stage,
-    StatusChange, SuperSpeedHubDescriptor, SuperSpeedPort, SuperSpeedPortChange,
-    WARM_RESET_TIMEOUT_MILLISECONDS, clear_transaction_translator_buffer, find_hub,
-    get_transaction_translator_state, reset_transaction_translator,
+    StatusChange, SuperSpeedHubDescriptor, SuperSpeedPort, SuperSpeedPortConnection,
+    SuperSpeedPortProgress, WARM_RESET_TIMEOUT_MILLISECONDS, clear_transaction_translator_buffer,
+    find_hub, get_transaction_translator_state, reset_transaction_translator,
 };
 use super::request::{DeviceStatus, EndpointStatus, SET_BUS_ADDRESS, SetupPacket};
 
@@ -1194,8 +1194,8 @@ fn phase_in_bounds(phase: Phase) -> bool {
 }
 
 /// Whether a stage is one the plan can stand in: its phase in bounds, and a change bit to clear
-/// only when the status reported it, under the change layout of `kind`.
-fn stage_in_bounds(kind: PortKind, stage: Stage) -> bool {
+/// only when the status reported it, under the change mask of its own layout.
+fn stage_in_bounds<S: PortStatusLayout>(stage: Stage<S>) -> bool {
     match stage {
         Stage::ReadStatus(phase) | Stage::Wait { phase, .. } => phase_in_bounds(phase),
         Stage::Clear {
@@ -1203,32 +1203,15 @@ fn stage_in_bounds(kind: PortKind, stage: Stage) -> bool {
             status,
             phase,
         } => {
-            let valid_status = matches!(
-                (kind, status),
-                (PortKind::Usb2, ObservedStatus::Usb2(_))
-                    | (PortKind::SuperSpeed, ObservedStatus::SuperSpeed(_))
-            );
-            let valid_pending = match (kind, status) {
-                (PortKind::Usb2, ObservedStatus::Usb2(status)) => {
-                    pending != 0
-                        && pending & !0x1f == 0
-                        && PortChange::DEFINED
-                            .iter()
-                            .enumerate()
-                            .all(|(bit, &change)| {
-                                pending & (1 << bit) == 0 || status.has_changed(change)
-                            })
+            let mut rest = pending;
+            while rest != 0 {
+                let bit = rest.trailing_zeros() as u8;
+                if status.change_bits() & (1 << bit) == 0 {
+                    return false;
                 }
-                (PortKind::SuperSpeed, ObservedStatus::SuperSpeed(status)) => {
-                    pending != 0
-                        && pending & !0x00f9 == 0
-                        && SuperSpeedPortChange::DEFINED.iter().all(|&change| {
-                            pending & change.bit() == 0 || status.has_changed(change)
-                        })
-                }
-                _ => false,
-            };
-            valid_status && valid_pending && phase_in_bounds(phase)
+                rest &= rest - 1;
+            }
+            pending != 0 && pending & !S::CHANGE_MASK == 0 && phase_in_bounds(phase)
         }
         Stage::WarmReset | Stage::Reset | Stage::Recover { .. } => true,
     }
@@ -1240,7 +1223,8 @@ fn stage_in_bounds(kind: PortKind, stage: Stage) -> bool {
 /// counters never overflow, never pass their timeouts and stay whole multiples of their step. A
 /// change bit is cleared only when the port reported it, and every request goes to the plan's own
 /// port. Every wait is at least a millisecond. The port is reset only after a status read showed
-/// a device connected to a powered port. [`PortConnection::new`] and [`PortConnection::after_status_change`]
+/// a device connected to a powered port. [`HighSpeedPortConnection::new`] and
+/// [`HighSpeedPortConnection::after_status_change`]
 /// start in bounds, so by induction every run of the plan stays in bounds. The harness does not
 /// prove that a run ends: a hub that reports a new connection during each reset keeps the plan
 /// going, as it should.
@@ -1261,7 +1245,7 @@ fn a_hub_port_step_is_total_and_stays_in_bounds() {
             let pending: u16 = kani::any();
             Stage::Clear {
                 pending,
-                status: ObservedStatus::Usb2(status),
+                status,
                 phase: any_phase(),
             }
         }
@@ -1279,12 +1263,8 @@ fn a_hub_port_step_is_total_and_stays_in_bounds() {
             },
         },
     };
-    kani::assume(stage_in_bounds(PortKind::Usb2, stage));
-    let plan = PortConnection {
-        port,
-        kind: PortKind::Usb2,
-        stage,
-    };
+    kani::assume(stage_in_bounds(stage));
+    let plan = HighSpeedPortConnection { port, stage };
     let reply: [u8; 4] = kani::any();
     let len: usize = kani::any();
     kani::assume(len <= reply.len());
@@ -1292,17 +1272,13 @@ fn a_hub_port_step_is_total_and_stays_in_bounds() {
     // the one it read before clearing.
     let decided = match stage {
         Stage::Clear { status, .. } => Ok(status),
-        _ => HighSpeedPort::parse(&reply[..len]).map(ObservedStatus::Usb2),
+        _ => HighSpeedPort::parse(&reply[..len]),
     };
     let result = plan.advance(&reply[..len]);
     let mut reset_asked = false;
-    if let Ok(PortProgress::Continue(next)) = result {
+    if let Ok(HighSpeedPortProgress::Continue(next)) = result {
         assert!(next.port == port, "the plan keeps its port");
-        assert!(next.kind == PortKind::Usb2, "the plan keeps its kind");
-        assert!(
-            stage_in_bounds(next.kind, next.stage),
-            "the next stage is in bounds"
-        );
+        assert!(stage_in_bounds(next.stage), "the next stage is in bounds");
         match next.action() {
             PortAction::Request(packet) => {
                 assert!(packet.index == u16::from(port.get()), "to its own port");
@@ -1318,7 +1294,7 @@ fn a_hub_port_step_is_total_and_stays_in_bounds() {
             PortAction::Wait { milliseconds } => assert!(milliseconds >= 1, "a real wait"),
         }
     }
-    if let Ok(PortProgress::Enabled { .. }) = result {
+    if let Ok(HighSpeedPortProgress::Enabled { .. }) = result {
         assert!(
             matches!(stage, Stage::Recover { .. }),
             "enabled only after recovery"
@@ -1334,7 +1310,7 @@ fn a_hub_port_step_is_total_and_stays_in_bounds() {
                 phase: Phase::Resetting { .. },
                 ..
             },
-            Ok(PortProgress::Continue(PortConnection {
+            Ok(HighSpeedPortProgress::Continue(HighSpeedPortConnection {
                 stage: Stage::Wait {
                     phase: Phase::Debounce { .. },
                     ..
@@ -1347,6 +1323,7 @@ fn a_hub_port_step_is_total_and_stays_in_bounds() {
         result,
         Err(super::hub::PortConnectionError::ResetTimedOut)
     ));
+    kani::cover!(matches!(result, Ok(HighSpeedPortProgress::OtherChange(_))));
 }
 
 /// Falsification: replayable `falsifications/verification.a_super_speed_port_step_is_total_and_stays_in_bounds.patch`
@@ -1373,7 +1350,7 @@ fn a_super_speed_port_step_is_total_and_stays_in_bounds() {
             let pending: u16 = kani::any();
             Stage::Clear {
                 pending,
-                status: ObservedStatus::SuperSpeed(status),
+                status,
                 phase: any_phase(),
             }
         }
@@ -1387,12 +1364,8 @@ fn a_super_speed_port_step_is_total_and_stays_in_bounds() {
             speed: Speed::Super,
         },
     };
-    kani::assume(stage_in_bounds(PortKind::SuperSpeed, stage));
-    let plan = PortConnection {
-        port,
-        kind: PortKind::SuperSpeed,
-        stage,
-    };
+    kani::assume(stage_in_bounds(stage));
+    let plan = SuperSpeedPortConnection { port, stage };
     let reply: [u8; 4] = kani::any();
     let len: usize = kani::any();
     kani::assume(len <= reply.len());
@@ -1400,18 +1373,14 @@ fn a_super_speed_port_step_is_total_and_stays_in_bounds() {
     // the one it read before clearing.
     let decided = match stage {
         Stage::Clear { status, .. } => Ok(status),
-        _ => SuperSpeedPort::parse(&reply[..len]).map(ObservedStatus::SuperSpeed),
+        _ => SuperSpeedPort::parse(&reply[..len]),
     };
     let result = plan.advance(&reply[..len]);
     let mut warm_reset_asked = false;
     let mut reset_asked = false;
-    if let Ok(PortProgress::Continue(next)) = result {
+    if let Ok(SuperSpeedPortProgress::Continue(next)) = result {
         assert!(next.port == port, "the plan keeps its port");
-        assert!(next.kind == PortKind::SuperSpeed, "the plan keeps its kind");
-        assert!(
-            stage_in_bounds(next.kind, next.stage),
-            "the next stage is in bounds"
-        );
+        assert!(stage_in_bounds(next.stage), "the next stage is in bounds");
         match next.action() {
             PortAction::Request(packet) => {
                 assert!(
@@ -1438,7 +1407,7 @@ fn a_super_speed_port_step_is_total_and_stays_in_bounds() {
             PortAction::Wait { milliseconds } => assert!(milliseconds >= 1, "a real wait"),
         }
     }
-    if let Ok(PortProgress::Enabled { .. }) = result {
+    if let Ok(SuperSpeedPortProgress::Enabled { .. }) = result {
         assert!(
             matches!(stage, Stage::Recover { .. }),
             "enabled only after recovery"
@@ -1452,7 +1421,7 @@ fn a_super_speed_port_step_is_total_and_stays_in_bounds() {
         result,
         Err(super::hub::PortConnectionError::WarmResetTimedOut)
     ));
-    kani::cover!(matches!(result, Ok(PortProgress::SuperSpeedOtherChange(_))));
+    kani::cover!(matches!(result, Ok(SuperSpeedPortProgress::OtherChange(_))));
 }
 
 /// Falsification: replayable `falsifications/verification.the_tt_buffer_request_places_each_field_at_its_bits.patch`
