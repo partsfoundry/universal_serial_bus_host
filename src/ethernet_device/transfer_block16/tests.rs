@@ -114,6 +114,37 @@ fn the_datagrams_come_in_order_across_two_pointers() {
     assert_eq!(datagrams[1].bytes(), [4, 5]);
 }
 
+#[test]
+fn the_walk_reads_each_next_pointer_from_the_pointer_itself() {
+    // The same two-pointer block with the first block of a transfer's sequence number, 0. The
+    // sequence number sits in the transfer header six bytes before the first pointer's own
+    // six-byte offset, so a walk that read the next pointer from there instead of from the
+    // pointer it is leaving would read 0 and stop after the first pointer's frame.
+    let mut block = [0u8; 52];
+    block[..12].copy_from_slice(&TransferHeader16::new(0, 52, 12).to_le_bytes());
+    block[12..16]
+        .copy_from_slice(&DATAGRAM_POINTER16_NO_CYCLIC_REDUNDANCY_CHECK_SIGNATURE.to_le_bytes());
+    block[16..18].copy_from_slice(&16u16.to_le_bytes());
+    block[18..20].copy_from_slice(&28u16.to_le_bytes());
+    block[20..24].copy_from_slice(&[44, 0, 3, 0]);
+    block[24..28].fill(0);
+    block[28..32]
+        .copy_from_slice(&DATAGRAM_POINTER16_NO_CYCLIC_REDUNDANCY_CHECK_SIGNATURE.to_le_bytes());
+    block[32..34].copy_from_slice(&16u16.to_le_bytes());
+    block[34..36].fill(0);
+    block[36..40].copy_from_slice(&[48, 0, 2, 0]);
+    block[40..44].fill(0);
+    block[44..47].copy_from_slice(&[1, 2, 3]);
+    block[48..50].copy_from_slice(&[4, 5]);
+    let datagrams: Vec<_> = TransferBlock16::parse(&block)
+        .unwrap()
+        .datagrams()
+        .collect();
+    assert_eq!(datagrams.len(), 2);
+    assert_eq!(datagrams[0].bytes(), [1, 2, 3]);
+    assert_eq!(datagrams[1].bytes(), [4, 5]);
+}
+
 /// The block Linux's `f_ncm` gadget sends (`package_for_tx`): the transfer header, the frames,
 /// then the datagram pointer at the end. One 60-byte frame at 12 and the pointer at 72.
 fn gadget_block() -> [u8; 88] {
