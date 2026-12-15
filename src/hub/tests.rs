@@ -24,7 +24,7 @@ const QEMU_USB_HUB_CONFIGURATION: [u8; 25] = [
 /// The hub descriptor, asked for with `S Ci:1:002:0 s a0 06 2900 0000 000f 15 <` and
 /// answered with `C Ci:1:002:0 0 10 = 0a29080a 00010000 00ff`: eight ports, so the
 /// `PortPwrCtrlMask` that should follow `DeviceRemovable` is one byte short.
-const QEMU_USB_HUB_DESCRIPTOR: [u8; 10] = [0x0a, 0x29, 8, 0x0a, 0, 1, 0, 0, 0, 0xff];
+pub(crate) const QEMU_USB_HUB_DESCRIPTOR: [u8; 10] = [0x0a, 0x29, 8, 0x0a, 0, 1, 0, 0, 0, 0xff];
 
 /// The configuration of the real USB 2.0 hub in `tests/fixtures/0bda-5411/configuration.bin`,
 /// captured on 2026-12-09 (UTC). Alternate setting 0 has protocol 1 (one translator) and alternate
@@ -54,7 +54,7 @@ fn usbmon_setup(line: &str) -> [u8; 8] {
     bytes
 }
 
-fn port(number: u8) -> NonZeroU8 {
+pub(crate) fn port(number: u8) -> NonZeroU8 {
     NonZeroU8::new(number).unwrap()
 }
 
@@ -472,76 +472,6 @@ fn the_hub_descriptor_parser_refuses_what_is_not_one() {
     assert_eq!(hub_of(16).status_change_bitmap_size_bytes(), 3);
     assert_eq!(hub_of(255).status_change_bitmap_size_bytes(), 32);
     assert_eq!(hub_of(7).status_change_bitmap_size_bytes(), 1);
-}
-
-/// The speed the hub reports picks the descriptor: the three USB 2.0 speeds read the 0x29 layout and
-/// Super reads the 0x2a one, and each refuses a descriptor of the other generation as the wrong
-/// descriptor rather than reading it.
-#[test]
-fn a_hub_descriptor_is_read_by_the_speed_its_hub_reports() {
-    for speed in [Speed::Low, Speed::Full, Speed::High] {
-        match parse_hub_descriptor(speed, &QEMU_USB_HUB_DESCRIPTOR) {
-            Ok(HubDescriptors::HighSpeed(hub)) => assert_eq!(hub.ports(), 8, "{speed:?}"),
-            other => panic!("{speed:?}: {other:?}"),
-        }
-    }
-    match parse_hub_descriptor(Speed::Super, &CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR) {
-        Ok(HubDescriptors::SuperSpeed(hub)) => assert_eq!(hub.ports(), 4, "Super"),
-        other => panic!("Super: {other:?}"),
-    }
-    let not_that = Err(HubError::Descriptor(DescriptorError::NotThatDescriptor));
-    assert_eq!(
-        parse_hub_descriptor(Speed::High, &CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR),
-        not_that
-    );
-    // A 0x29 descriptor padded to the USB 3 layout's twelve bytes reaches that layout's type check,
-    // which refuses it as the wrong descriptor rather than as a truncated one.
-    let mut padded_high_speed_descriptor = [0u8; SUPER_SPEED_HUB_DESCRIPTOR_BYTES];
-    padded_high_speed_descriptor[..3].copy_from_slice(&[
-        SUPER_SPEED_HUB_DESCRIPTOR_BYTES as u8,
-        HUB_DESCRIPTOR_TYPE,
-        4,
-    ]);
-    assert_eq!(
-        parse_hub_descriptor(Speed::Super, &padded_high_speed_descriptor),
-        not_that
-    );
-}
-
-/// The three questions a caller asks before it knows which hub it has: the port count, the bitmap
-/// size and the changes the bitmap names. Both generations answer each of them.
-#[test]
-fn the_hub_descriptor_sum_answers_ports_and_changes() {
-    let high_speed = parse_hub_descriptor(Speed::Full, &QEMU_USB_HUB_DESCRIPTOR).unwrap();
-    assert_eq!(high_speed.ports(), 8);
-    assert_eq!(high_speed.status_change_bitmap_size_bytes(), 2);
-    assert_eq!(
-        high_speed
-            .status_changes(&[0x08, 0x00])
-            .unwrap()
-            .collect::<Vec<_>>(),
-        [StatusChange::Port(port(3))]
-    );
-    assert_eq!(high_speed.status_changes(&[0x00, 0x00]).unwrap().count(), 0);
-
-    let super_speed =
-        parse_hub_descriptor(Speed::Super, &CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR).unwrap();
-    assert_eq!(super_speed.ports(), 4);
-    assert_eq!(super_speed.status_change_bitmap_size_bytes(), 1);
-    assert_eq!(
-        super_speed
-            .status_changes(&[0x08])
-            .unwrap()
-            .collect::<Vec<_>>(),
-        [StatusChange::Port(port(3))]
-    );
-    assert_eq!(
-        super_speed.status_changes(&[]).unwrap_err(),
-        StatusChangeBitmapError::Truncated {
-            received_length_bytes: 0,
-            bitmap_size_bytes: 1
-        }
-    );
 }
 
 #[test]
@@ -1482,7 +1412,7 @@ fn each_refusal_prints_one_line() {
 }
 
 /// The USB 3 hub descriptor that the four-port hub in `tests/fixtures/0bda-0411` sent.
-const CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR: [u8; 12] =
+pub(crate) const CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR: [u8; 12] =
     [12, 0x2a, 4, 0x09, 0, 50, 2, 2, 0xc8, 0, 0, 0];
 
 #[test]
