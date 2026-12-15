@@ -69,7 +69,7 @@ Each device class is a module of its own:
   builds the class requests as functions, including `get_hub_descriptor`, `get_super_speed_hub_descriptor`,
   `get_port_status`, `set_hub_depth`, `set_port_reset`, `set_port_link_state`,
   `set_port_warm_reset` and the change clears. It parses the hub's and a port's status and
-  change bits (`HubStatus`, `PortStatus`, `SuperSpeedPortStatus` with its `LinkState`), and reads
+  change bits (`HubStatus`, `HighSpeedPort`, `SuperSpeedPort` with its `LinkState`), and reads
   the status change bitmap the hub's interrupt endpoint sends. `find_hub` finds that endpoint.
   `PortConnection` brings one port from a connection to a device at address 0: it debounces,
   warm-resets a USB 3 link that needs it, resets, and waits for the device to recover. Its
@@ -190,7 +190,7 @@ status:
 ```rust
 use core::num::NonZeroU8;
 use universal_serial_bus_host::hub::{
-    HubDescriptor, PortChange, PortStatus, StatusChange, clear_port_change, get_port_status,
+    HubDescriptor, PortChange, HighSpeedPort, StatusChange, clear_port_change, get_port_status,
     set_port_reset,
 };
 
@@ -206,7 +206,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // The host sends `get_port_status(port)`, and the hub answers connected and powered.
     assert_eq!(get_port_status(port).to_le_bytes(), [0xa3, 0, 0, 0, 3, 0, 4, 0]);
-    let status = PortStatus::parse(&[0x01, 0x01, 0x01, 0x00])?;
+    let status = HighSpeedPort::parse(&[0x01, 0x01, 0x01, 0x00])?;
     assert!(status.is_connected() && status.has_changed(PortChange::Connection));
 
     // Acknowledge the change, then reset the port so the device answers at address 0.
@@ -408,7 +408,7 @@ QEMU's xHCI or, given `ehci`, its EHCI model; [details](https://github.com/parts
   over-current, unreported. It repowers, suspends and resumes no port. The specification sets no
   limit on a debounce or reset, so the plan's limits are its own: ten debounce intervals, the 500
   milliseconds OpenBSD's `usbd_reset_port` gives a reset, and 1000 for a warm reset. The plan
-  resets a port without end when its connection changes during every reset. `PortStatus::parse`
+  resets a port without end when its connection changes during every reset. `HighSpeedPort::parse`
   refuses bit 5, the L1 sleep state of the Link Power Management addendum.
 - Boot protocol only: `find_boot_keyboard` finds a keyboard by its interface triple (class 3,
   subclass 1, protocol 1), parses no HID report descriptor (`human_interface_device` reads one), and

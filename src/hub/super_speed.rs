@@ -1,5 +1,6 @@
 //! The USB 3 hub descriptor's port statuses, link states and requests.
 
+use super::port::{PORT_CONNECTION, PORT_ENABLE, PORT_OVER_CURRENT, PORT_RESET};
 use super::*;
 
 /// **The link state of a USB 3 port**, `wPortStatus` bits 8:5 (USB 3.2 Table 10-13). The states
@@ -119,7 +120,7 @@ pub enum SuperSpeedPortChange {
 
 impl SuperSpeedPortChange {
     /// Every change this release reads, in bit order, for
-    /// [`SuperSpeedPortStatus::changes`].
+    /// [`SuperSpeedPort::changes`].
     pub(crate) const DEFINED: [SuperSpeedPortChange; 6] = [
         SuperSpeedPortChange::Connection,
         SuperSpeedPortChange::OverCurrent,
@@ -155,17 +156,17 @@ impl SuperSpeedPortChange {
 }
 
 /// **A USB 3 port's status and changes**, the reply to [`get_port_status`] (USB 3.2 section
-/// 10.16.2.6, Tables 10-13 and 10-14). Only [`SuperSpeedPortStatus::parse`] builds one, so no
+/// 10.16.2.6, Tables 10-13 and 10-14). Only [`SuperSpeedPort::parse`] builds one, so no
 /// reserved bit is set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SuperSpeedPortStatus {
+pub struct SuperSpeedPort {
     /// `wPortStatus`.
     status: u16,
     /// `wPortChange`.
     change: u16,
 }
 
-impl SuperSpeedPortStatus {
+impl SuperSpeedPort {
     /// Parse the four bytes of a `GET_STATUS` reply for a USB 3 port. A longer buffer is accepted
     /// and its tail ignored.
     ///
@@ -182,16 +183,16 @@ impl SuperSpeedPortStatus {
     /// Port 4 of a four-port hub, with a device connected and enabled in U0 (USB 3.2 Table 10-13):
     ///
     /// ```
-    /// use universal_serial_bus_host::hub::{LinkState, SuperSpeedPortStatus};
+    /// use universal_serial_bus_host::hub::{LinkState, SuperSpeedPort};
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
-    /// let port = SuperSpeedPortStatus::parse(&[0x03, 0x02, 0, 0])?;
+    /// let port = SuperSpeedPort::parse(&[0x03, 0x02, 0, 0])?;
     /// assert!(port.is_connected() && port.is_enabled() && port.is_powered());
     /// assert_eq!(port.link_state(), LinkState::U0);
     /// # Ok(())
     /// # }
     /// ```
-    pub fn parse(bytes: &[u8]) -> Result<SuperSpeedPortStatus, StatusReplyError> {
+    pub fn parse(bytes: &[u8]) -> Result<SuperSpeedPort, StatusReplyError> {
         let (status, change) = status_words(
             bytes,
             SUPER_SPEED_PORT_STATUS_DEFINED,
@@ -201,7 +202,7 @@ impl SuperSpeedPortStatus {
         if LinkState::from_code(code).is_none() {
             return Err(StatusReplyError::ReservedLinkState { link_state: code });
         }
-        Ok(SuperSpeedPortStatus { status, change })
+        Ok(SuperSpeedPort { status, change })
     }
 
     /// Whether a device is plugged into the port (Current Connect Status, bit 0).
