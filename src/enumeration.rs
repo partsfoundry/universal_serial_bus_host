@@ -33,8 +33,8 @@
 //!
 //! The plan is the same for a device on a root port and one on a hub's port. Once the hub has
 //! reset the port and reported it enabled, the device answers at address 0 with the speed the
-//! hub's port status names ([`PortStatus::speed`](crate::hub::PortStatus::speed)), and the caller
-//! begins a new [`Enumeration`] at that speed. Routing each transfer to that port (a route
+//! hub's port status names ([`HighSpeedPort::speed`](crate::hub::HighSpeedPort::speed)), and the
+//! caller begins a new [`Enumeration`] at that speed. Routing each transfer to that port (a route
 //! string, or split transactions through a hub's transaction translator) is the host controller
 //! driver's, and is no part of the plan. Only one device may answer at address 0 at a time, so a
 //! host enumerates one port's device to the end of `SET_ADDRESS` before it resets the next.
@@ -1018,7 +1018,7 @@ mod tests {
     use crate::boot_mouse::find_boot_mouse;
     use crate::communications_device::find_abstract_control_model;
     use crate::device_state::{DeviceEvent, DeviceState, MAXIMUM_BUS_ADDRESS};
-    use crate::hub::{HubDescriptor, PortStatus, StatusChange, find_hub};
+    use crate::hub::{HighSpeedPort, HubDescriptor, StatusChange, find_hub};
     use crate::human_interface_device::find_human_interface_device;
     use crate::mass_storage::find_mass_storage;
     use crate::request::SET_BUS_ADDRESS;
@@ -1798,7 +1798,7 @@ mod tests {
         let changed: Vec<StatusChange> = ports.status_changes(&[0x08, 0x00]).unwrap().collect();
         assert_eq!(changed, [StatusChange::Port(NonZeroU8::new(3).unwrap())]);
         // Connected, enabled and low speed.
-        let speed = PortStatus::parse(&[0x03, 0x02, 0, 0])
+        let speed = HighSpeedPort::parse(&[0x03, 0x02, 0, 0])
             .unwrap()
             .speed()
             .unwrap();

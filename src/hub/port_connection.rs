@@ -109,21 +109,21 @@ pub enum PortProgress {
     /// it down, and may start a new plan with [`PortConnection::new`]. A port the hub no longer
     /// powers, as after an over-current, has lost its device too, and the host powers it again
     /// before it starts a new plan.
-    OtherChange(PortStatus),
+    OtherChange(HighSpeedPort),
     /// The same for a USB 3 port: a link-state change, such as U3, Recovery or the inactive state, an
     /// over-current or a configuration error. A USB 3 hub has no enable change, so a port it
     /// disabled shows as a link-state change to [`LinkState::Disabled`] or
     /// [`LinkState::Inactive`]. A link-state change clears the same way, and the host reads the
     /// link state in the returned status.
-    SuperSpeedOtherChange(SuperSpeedPortStatus),
+    SuperSpeedOtherChange(SuperSpeedPort),
 }
 
 /// How the plan reads a port's status and acknowledges its changes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PortKind {
-    /// A USB 2.0 port, whose status is [`PortStatus`].
+    /// A USB 2.0 port, whose status is [`HighSpeedPort`].
     Usb2,
-    /// A USB 3 port, whose status is [`SuperSpeedPortStatus`].
+    /// A USB 3 port, whose status is [`SuperSpeedPort`].
     SuperSpeed,
 }
 
@@ -131,8 +131,8 @@ impl PortKind {
     /// Parse a `GET_STATUS` reply as this kind of port reads it.
     fn parse(self, reply: &[u8]) -> Result<ObservedStatus, StatusReplyError> {
         Ok(match self {
-            PortKind::Usb2 => ObservedStatus::Usb2(PortStatus::parse(reply)?),
-            PortKind::SuperSpeed => ObservedStatus::SuperSpeed(SuperSpeedPortStatus::parse(reply)?),
+            PortKind::Usb2 => ObservedStatus::Usb2(HighSpeedPort::parse(reply)?),
+            PortKind::SuperSpeed => ObservedStatus::SuperSpeed(SuperSpeedPort::parse(reply)?),
         })
     }
 }
@@ -141,9 +141,9 @@ impl PortKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ObservedStatus {
     /// A USB 2.0 port's status.
-    Usb2(PortStatus),
+    Usb2(HighSpeedPort),
     /// A USB 3 port's status.
-    SuperSpeed(SuperSpeedPortStatus),
+    SuperSpeed(SuperSpeedPort),
 }
 
 impl ObservedStatus {

@@ -29,7 +29,7 @@ use universal_serial_bus_host::descriptor::{
     control_packet_size_code, interfaces_in_association,
 };
 use universal_serial_bus_host::hub::{
-    HubDescriptor, HubStatus, PortStatus, StatusChange, find_hub,
+    HubDescriptor, HubStatus, HighSpeedPort, StatusChange, find_hub,
 };
 use universal_serial_bus_host::human_interface_device::find_human_interface_device;
 use universal_serial_bus_host::mass_storage::find_mass_storage;
@@ -50,7 +50,7 @@ fuzz_target!(|data: &[u8]| {
     let _ = EndpointDescriptor::parse(data);
     let _ = InterfaceAssociationDescriptor::parse(data);
     let _ = SuperSpeedEndpointCompanionDescriptor::parse(data);
-    let _ = PortStatus::parse(data);
+    let _ = HighSpeedPort::parse(data);
     let _ = HubStatus::parse(data);
     let _ = ftdi::Status::parse(data);
     let _ = ModemStatus::parse(data);

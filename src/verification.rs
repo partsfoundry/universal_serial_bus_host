@@ -19,13 +19,12 @@ use super::enumeration::verification::{any_enumeration, any_speed};
 use super::enumeration::{DEFAULT_BUS_ADDRESS, Enumeration, EnumerationProgress, EnumerationStep};
 use super::hub::{
     CLEAR_TRANSACTION_TRANSLATOR_BUFFER, CONNECTION_DEBOUNCE_MILLISECONDS,
-    CONNECTION_DEBOUNCE_TIMEOUT_MILLISECONDS, GET_TRANSACTION_TRANSLATOR_STATE, HubDescriptor,
-    HubStatus, ObservedStatus, Phase, PortAction, PortChange, PortConnection, PortKind,
-    PortProgress, PortStatus, RESET_POLL_MILLISECONDS, RESET_TIMEOUT_MILLISECONDS,
-    RESET_TRANSACTION_TRANSLATOR, Stage, StatusChange, SuperSpeedHubDescriptor,
-    SuperSpeedPortChange, SuperSpeedPortStatus, WARM_RESET_TIMEOUT_MILLISECONDS,
-    clear_transaction_translator_buffer, find_hub, get_transaction_translator_state,
-    reset_transaction_translator,
+    CONNECTION_DEBOUNCE_TIMEOUT_MILLISECONDS, GET_TRANSACTION_TRANSLATOR_STATE, HighSpeedPort,
+    HubDescriptor, HubStatus, ObservedStatus, Phase, PortAction, PortChange, PortConnection,
+    PortKind, PortProgress, RESET_POLL_MILLISECONDS, RESET_TIMEOUT_MILLISECONDS,
+    RESET_TRANSACTION_TRANSLATOR, Stage, StatusChange, SuperSpeedHubDescriptor, SuperSpeedPort,
+    SuperSpeedPortChange, WARM_RESET_TIMEOUT_MILLISECONDS, clear_transaction_translator_buffer,
+    find_hub, get_transaction_translator_state, reset_transaction_translator,
 };
 use super::request::{DeviceStatus, EndpointStatus, SET_BUS_ADDRESS, SetupPacket};
 
@@ -956,7 +955,7 @@ fn the_hub_parsers_are_total() {
     let len: usize = kani::any();
     kani::assume(len <= bytes.len());
     let descriptor = HubDescriptor::parse(&bytes[..len]);
-    let _ = PortStatus::parse(&bytes[..len]);
+    let _ = HighSpeedPort::parse(&bytes[..len]);
     let _ = HubStatus::parse(&bytes[..len]);
     // Not vacuous: the widest hub is read whole.
     kani::cover!(matches!(descriptor, Ok(hub) if hub.ports() == 255));
@@ -972,7 +971,7 @@ fn the_super_speed_hub_parsers_are_total() {
     let len: usize = kani::any();
     kani::assume(len <= bytes.len());
     let descriptor = SuperSpeedHubDescriptor::parse(&bytes[..len]);
-    let _ = SuperSpeedPortStatus::parse(&bytes[..len]);
+    let _ = SuperSpeedPort::parse(&bytes[..len]);
     // Not vacuous: the widest USB 3 hub is read whole.
     kani::cover!(
         matches!(descriptor, Ok(hub) if hub.ports() == super::hub::MAXIMUM_SUPER_SPEED_PORTS)
@@ -1169,7 +1168,7 @@ fn a_hub_port_step_is_total_and_stays_in_bounds() {
         0 => Stage::ReadStatus(any_phase()),
         1 => {
             let bytes: [u8; 4] = kani::any();
-            let Ok(status) = PortStatus::parse(&bytes) else {
+            let Ok(status) = HighSpeedPort::parse(&bytes) else {
                 return;
             };
             let pending: u16 = kani::any();
@@ -1206,7 +1205,7 @@ fn a_hub_port_step_is_total_and_stays_in_bounds() {
     // the one it read before clearing.
     let decided = match stage {
         Stage::Clear { status, .. } => Ok(status),
-        _ => PortStatus::parse(&reply[..len]).map(ObservedStatus::Usb2),
+        _ => HighSpeedPort::parse(&reply[..len]).map(ObservedStatus::Usb2),
     };
     let result = plan.advance(&reply[..len]);
     let mut reset_asked = false;
@@ -1281,7 +1280,7 @@ fn a_super_speed_port_step_is_total_and_stays_in_bounds() {
         0 => Stage::ReadStatus(any_phase()),
         1 => {
             let bytes: [u8; 4] = kani::any();
-            let Ok(status) = SuperSpeedPortStatus::parse(&bytes) else {
+            let Ok(status) = SuperSpeedPort::parse(&bytes) else {
                 return;
             };
             let pending: u16 = kani::any();
@@ -1314,7 +1313,7 @@ fn a_super_speed_port_step_is_total_and_stays_in_bounds() {
     // the one it read before clearing.
     let decided = match stage {
         Stage::Clear { status, .. } => Ok(status),
-        _ => SuperSpeedPortStatus::parse(&reply[..len]).map(ObservedStatus::SuperSpeed),
+        _ => SuperSpeedPort::parse(&reply[..len]).map(ObservedStatus::SuperSpeed),
     };
     let result = plan.advance(&reply[..len]);
     let mut warm_reset_asked = false;
