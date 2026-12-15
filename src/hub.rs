@@ -1177,6 +1177,9 @@ pub use super_speed::{
 mod tests;
 
 #[cfg(test)]
+mod port_tests;
+
+#[cfg(test)]
 mod accessor_tests {
     use super::*;
 

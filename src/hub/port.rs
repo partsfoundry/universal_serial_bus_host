@@ -54,7 +54,7 @@ pub trait Port {
 }
 
 /// `wPortStatus` bit 0, Current Connect Status (USB 2.0 Table 11-21).
-pub(crate) const PORT_CONNECTION: u16 = 1 << 0;
+pub(crate) const PORT_CONNECTION: u16 = 0x0001;
 /// `wPortStatus` bit 1, Port Enabled/Disabled (USB 2.0 Table 11-21).
 pub(crate) const PORT_ENABLE: u16 = 1 << 1;
 /// `wPortStatus` bit 2, Suspend (USB 2.0 Table 11-21).
