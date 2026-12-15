@@ -745,6 +745,13 @@ impl<'a> Iterator for Datagrams<'a> {
                 if next == 0 {
                     return None;
                 }
+                // `TransferBlock16::parse` refuses a next pointer at or before the end of the one
+                // naming it, so a walk of a block it accepted always moves forward; a pointer
+                // that stayed on the one it is leaving would read that pointer forever.
+                debug_assert!(
+                    usize::from(next) > self.pointer,
+                    "the walk moves forward to each next pointer"
+                );
                 self.pointer = usize::from(next);
                 self.entry = self.pointer + DATAGRAM_POINTER16_HEADER_BYTES;
                 let length = u16::from_le_bytes([
