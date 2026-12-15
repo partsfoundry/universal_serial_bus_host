@@ -5,6 +5,10 @@ sentence beside it.
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.1.1 (2026-12-15)
+
 - The `mass_storage` documentation and the README tell a host to wait one second after
   `SET_CONFIGURATION` before the first class request, as Linux's `usb_storage` does, and note
   that OpenBSD sends at once. Prose only: the crate exports no delay.
