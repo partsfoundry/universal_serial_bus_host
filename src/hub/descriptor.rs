@@ -680,9 +680,13 @@ pub fn parse_hub_descriptor(speed: Speed, bytes: &[u8]) -> Result<HubDescriptors
         Speed::Super => SuperSpeedHubDescriptor::parse(bytes).map(HubDescriptors::SuperSpeed),
         // `Speed` is `non_exhaustive`, so the next variant lands here, and this is the refusal it
         // lands on: the crate cannot say which port layout or which hub descriptor its ports have.
-        // The allow is for today, when this crate defines every `Speed` there is and the arm is
-        // unreachable; a variant added later makes it a live refusal with no edit here.
-        #[allow(unreachable_patterns)]
+        // The expectation is for today, when this crate defines every `Speed` there is and the arm
+        // is unreachable; a variant added later makes it reachable, the expectation then fails, and
+        // the attribute goes with it rather than staying on as a habit.
+        #[expect(
+            unreachable_patterns,
+            reason = "Speed is defined in this crate, so a local match is exhaustive today; the arm is what a new speed meets first"
+        )]
         other => Err(HubError::UnknownSpeed { speed: other }),
     }
 }
