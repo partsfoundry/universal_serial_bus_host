@@ -5,7 +5,13 @@ sentence beside it.
 
 ## Unreleased
 
-Nothing yet.
+- **Breaking**, for 0.2.0. `hub::PortStatus` is `hub::HighSpeedPort` and
+  `hub::SuperSpeedPortStatus` is `hub::SuperSpeedPort`, one type for each port status layout.
+  `hub::Port` carries the four questions both answer, so `is_connected`, `is_enabled`,
+  `is_over_current`, `is_resetting` and `status_word` need it in scope.
+  `hub::HubError::SuperSpeedHub` is gone: `hub::parse_hub_descriptor(speed, bytes)` reads a
+  descriptor of either generation as `hub::HubDescriptors`, and a speed this release does not read
+  is refused as `hub::HubError::UnknownSpeed`.
 
 ## 0.1.1 (2026-12-15)
 

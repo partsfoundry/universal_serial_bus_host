@@ -1,7 +1,7 @@
 # The class modules' proofs
 
 [The chapter 9 page](chapter-9-proofs.md) lists the fourteen proofs about chapter 9. These are the
-other sixty-eight, about the class modules. Each holds for every input up to the bound it names.
+other sixty-nine, about the class modules. Each holds for every input up to the bound it names.
 The boot keyboard's and the hub's are in `src/verification.rs`, the bulk-only transaction's in
 `src/mass_storage/transaction/verification.rs`, the audio class's in `src/audio/verification.rs`,
 and each other later module's in a `verification` module at the end of its own file.
@@ -33,13 +33,17 @@ One is about the boot keyboard's lights:
   number, `set_lights` builds the eight bytes Human Interface Device (HID) 1.11 section 7.2.2
   gives.
 
-Eight are about the hub:
+Nine are about the hub:
 
 - `the_hub_parsers_are_total`: for every byte string of up to 39 bytes, the hub descriptor, port
   status and hub status parsers never panic. 39 bytes holds the descriptor of a hub of 255 ports.
 - `the_super_speed_hub_parsers_are_total`: for every byte string of up to 39 bytes, the Universal
   Serial Bus (USB) 3 hub descriptor and port status parsers never panic. 39 bytes holds the
   twelve-byte descriptor and a tail the parser ignores, and it reads a hub of 15 ports whole.
+- `the_two_port_layouts_answer_the_four_questions_from_the_same_bits`: for every four-byte
+  `GET_STATUS` reply both port status parsers accept, `HighSpeedPort` and `SuperSpeedPort` answer
+  the four `Port` questions alike, and setting or clearing bit 0, 1, 3 or 4 in the word flips
+  exactly that one answer and no other, on both.
 - `the_status_change_bitmap_names_no_port_past_the_count`: for every hub of up to 15 ports and
   every bitmap of up to 3 bytes, the bitmap reader names no port past the hub's port count. It
   names the hub and the ports in ascending order, each once, and names every bit set in the bitmap.

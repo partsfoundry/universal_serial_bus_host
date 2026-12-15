@@ -64,7 +64,8 @@ Each device class is a module of its own:
   module's `set_boot_protocol` and `set_idle_forever`, which build the same requests for any boot
   interface.
 - `hub`, a USB 2.0 or USB 3 hub. It parses both hub descriptors, `HubDescriptor` and
-  `SuperSpeedHubDescriptor`: the port count, how the hub switches power and reports over-current,
+  `SuperSpeedHubDescriptor`, at the speed the hub reports (`parse_hub_descriptor`, answering
+  `HubDescriptors`): the port count, how the hub switches power and reports over-current,
   how long a port takes to power up, and which ports hold a device the user cannot remove. It
   builds the class requests as functions, including `get_hub_descriptor`, `get_super_speed_hub_descriptor`,
   `get_port_status`, `set_hub_depth`, `set_port_reset`, `set_port_link_state`,
@@ -292,10 +293,10 @@ fn main() {
 
 ## What is proven
 
-Eighty-two [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
+Eighty-three [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
 input up to its bound. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the fourteen about
 chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/class-module-proofs.md) the other
-sixty-eight.
+sixty-nine.
 
 What lies outside the proofs is in [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md#what-lies-outside-the-proofs).
 
@@ -396,8 +397,9 @@ QEMU's xHCI or, given `ehci`, its EHCI model; [details](https://github.com/parts
   has acknowledged it, and does not check a `SET_CONFIGURATION` value against the device's
   configuration descriptors. It does not wait out reset recovery or the settle time after
   `SET_ADDRESS`, and models no device detached from its port: a caller drops the state then.
-- Hubs, read but not driven on hardware: `HubDescriptor::parse` still refuses the USB 3
-  descriptor, which `SuperSpeedHubDescriptor` reads, and no run has brought a USB 3 port up. No
+- Hubs, read but not driven on hardware: `parse_hub_descriptor` reads the descriptor of either
+  generation, where `HubDescriptor::parse` alone refuses the USB 3 one, and no run has brought a
+  USB 3 port up. No
   test has sent `set_hub_depth` to a real hub. The hub module builds the transaction translator's
   buffer clear, reset and debug-state requests, and `select_multiple_transaction_translators`
   chooses one translator per port, but it builds no `STOP_TT` and schedules no split transaction.
