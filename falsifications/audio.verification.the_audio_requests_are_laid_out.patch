@@ -5,10 +5,10 @@ The defect: a request to an entity carries the interface in the high byte of `wI
 Expected to fail: the harness's "the clock source, then its interface" assertion. Kani 0.68.0 describes it with its placeholder for a message it cannot format, at the line of that assertion.
 
 diff --git a/src/audio.rs b/src/audio.rs
-index e66d48e..264fc1e 100644
+index faf9119..d08cee8 100644
 --- a/src/audio.rs
 +++ b/src/audio.rs
-@@ -1174,7 +1174,7 @@ impl Entity {
+@@ -1186,7 +1186,7 @@ impl Entity {
      /// in the low byte.
      #[must_use]
      pub const fn request_index(self) -> u16 {
