@@ -7,10 +7,10 @@ Expected to fail: the harness's `"the model's refusal"` assertion. Kani 0.68.0 d
 placeholder for a message it cannot format, at the line of that assertion.
 
 diff --git a/src/human_interface_device.rs b/src/human_interface_device.rs
-index b09ec5d..191cfe4 100644
+index b7852f4..6c477c0 100644
 --- a/src/human_interface_device.rs
 +++ b/src/human_interface_device.rs
-@@ -1218,7 +1218,8 @@
+@@ -1221,7 +1221,8 @@ impl Locals {
          }
          let (low, high) = (minimum.value as u16, maximum.value as u16);
          let below = ReportDescriptorError::UsageMaximumBelowMinimum { offset };

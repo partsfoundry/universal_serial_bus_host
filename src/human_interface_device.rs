@@ -758,6 +758,9 @@ impl<'a> Iterator for Items<'a> {
         match rest.get(header_length_bytes..end) {
             Some(data) => {
                 self.at = offset + end;
+                // Every item carries at least its prefix byte, so the walk moves past each item
+                // it reads; one that left the position where it was would be read forever.
+                debug_assert_ne!(self.at, offset, "the walk moves past every item it reads");
                 Some(Ok(Item {
                     offset,
                     item_type,

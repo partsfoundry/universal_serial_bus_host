@@ -322,6 +322,25 @@ fn items_of_every_size_and_a_long_item_are_read() {
 }
 
 #[test]
+fn the_item_walk_ends_after_one_item_for_each_byte_at_most() {
+    // Every item carries at least its prefix byte, so a descriptor of `bytes.len()` bytes holds
+    // at most that many items and the walk ends inside that bound. A walk that does not move
+    // past the item it has read comes back to it forever; pulling one item more than the bound
+    // turns that into a failed assertion here instead of a read that never ends.
+    let bytes = [
+        0x04, // Usage Page, no data: the first item moves the walk one byte on.
+        0x05, 0x0c, // one byte of data
+        0xfe, 2, 0x10, 0xaa, 0xbb, // a long item, two bytes of data
+        0x0c, // reserved type 3, no data
+    ];
+    let bound = bytes.len() + 1;
+    let read: Vec<_> = items(&bytes).take(bound).map(Result::unwrap).collect();
+    assert_eq!(read.len(), 4, "the walk ends within one item for each byte");
+    let offsets: Vec<_> = read.iter().map(|item| item.offset).collect();
+    assert_eq!(offsets, [0, 1, 3, 8]);
+}
+
+#[test]
 fn a_truncated_item_is_refused_and_ends_the_read() {
     for (bytes, offset) in [
         (&[0x05][..], 0),
