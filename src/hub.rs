@@ -1140,7 +1140,8 @@ pub const fn clear_port_change(port: NonZeroU8, change: PortChange) -> SetupPack
 }
 
 mod port;
-pub use port::{HighSpeedPort, PortChange};
+pub use port::{HighSpeedPort, Port, PortChange};
+pub(crate) use port::{PORT_CONNECTION, PORT_ENABLE, PORT_OVER_CURRENT, PORT_RESET};
 
 mod descriptor;
 pub use descriptor::{

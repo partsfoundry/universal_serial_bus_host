@@ -1,0 +1,22 @@
+Falsifies `universal_serial_bus_host::verification::the_two_port_layouts_answer_the_four_questions_from_the_same_bits`.
+
+The defect: the `Port` implementation for `SuperSpeedPort` answers `is_enabled` from bit 2, the
+USB 2.0 suspend bit, instead of bit 1, so a word both layouts accept answers differently on the two
+types.
+
+Expected to fail: the assertion that the four answers agree on a word both layouts read, at the
+word `0x0003`, where the two types then answer `is_enabled` differently.
+
+diff --git a/src/hub/super_speed.rs b/src/hub/super_speed.rs
+index 3bea829..e8eb5bd 100644
+--- a/src/hub/super_speed.rs
++++ b/src/hub/super_speed.rs
+@@ -302,7 +302,7 @@ impl Port for SuperSpeedPort {
+     }
+ 
+     fn is_enabled(&self) -> bool {
+-        SuperSpeedPort::is_enabled(self)
++        self.status_word() & (1 << 2) != 0
+     }
+ 
+     fn is_over_current(&self) -> bool {

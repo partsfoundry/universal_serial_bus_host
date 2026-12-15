@@ -336,6 +336,24 @@ fn each_port_status_bit_reads_alone() {
     }
 }
 
+/// [`Port`] is object safe, so a host that holds a port of each speed in one collection asks both
+/// the same four questions through one type. Bits 0, 1, 3 and 4 mean the same in the two layouts,
+/// so one word answers alike on the two types.
+#[test]
+fn a_mixed_speed_iteration_asks_both_types_the_same_four_questions() {
+    let word = [0x1b, 0x00, 0, 0];
+    let high_speed = HighSpeedPort::parse(&word).unwrap();
+    let super_speed = SuperSpeedPort::parse(&word).unwrap();
+    let ports: [&dyn Port; 2] = [&high_speed, &super_speed];
+    for port in ports {
+        assert!(port.is_connected(), "connected");
+        assert!(port.is_enabled(), "enabled");
+        assert!(port.is_over_current(), "over-current");
+        assert!(port.is_resetting(), "resetting");
+        assert_eq!(port.status_word(), 0x001b);
+    }
+}
+
 #[test]
 fn each_hub_status_bit_reads_alone() {
     let lost = HubStatus::parse(&[1, 0, 1, 0]).unwrap();

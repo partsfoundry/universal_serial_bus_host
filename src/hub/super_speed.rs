@@ -1,7 +1,7 @@
 //! The USB 3 hub descriptor's port statuses, link states and requests.
 
-use super::port::{PORT_CONNECTION, PORT_ENABLE, PORT_OVER_CURRENT, PORT_RESET};
 use super::*;
+use super::{PORT_CONNECTION, PORT_ENABLE, PORT_OVER_CURRENT, PORT_RESET};
 
 /// **The link state of a USB 3 port**, `wPortStatus` bits 8:5 (USB 3.2 Table 10-13). The states
 /// replace the USB 2.0 suspend bit: a suspended port is in [`LinkState::U3`], and a port resumes
@@ -286,6 +286,31 @@ impl SuperSpeedPort {
     #[doc(alias = "wPortChange")]
     pub const fn change_word(&self) -> u16 {
         self.change
+    }
+}
+
+/// Each answer is the inherent `const fn` of the same name, exactly as on [`HighSpeedPort`], so the
+/// four bits have one expression each and a caller holding a concrete USB 3 status writes what it
+/// wrote before the trait existed.
+impl Port for SuperSpeedPort {
+    fn status_word(&self) -> u16 {
+        SuperSpeedPort::status_word(self)
+    }
+
+    fn is_connected(&self) -> bool {
+        SuperSpeedPort::is_connected(self)
+    }
+
+    fn is_enabled(&self) -> bool {
+        SuperSpeedPort::is_enabled(self)
+    }
+
+    fn is_over_current(&self) -> bool {
+        SuperSpeedPort::is_over_current(self)
+    }
+
+    fn is_resetting(&self) -> bool {
+        SuperSpeedPort::is_resetting(self)
     }
 }
 

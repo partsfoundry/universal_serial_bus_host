@@ -5,8 +5,53 @@
 //! 10-13), and bits 8:5 hold the USB 3 link state. One type per layout is what makes that
 //! difference a compile-time fact: this module holds [`HighSpeedPort`], the USB 2.0 layout, and
 //! `super_speed` holds the USB 3 one.
+//!
+//! [`Port`] carries the four questions both layouts answer, because the two tables define the bits
+//! they read alike: connected at bit 0, enabled at 1, over-current at 3 and reset at 4. The
+//! questions whose bit moves with the speed, and the ones only one layout asks, stay with the type
+//! that asks them.
 
 use super::*;
+
+/// **The questions both port status layouts answer**, from the four bits USB 2.0 Table 11-21 and
+/// USB 3.2 Table 10-13 define alike: connected at bit 0, enabled at bit 1, over-current at bit 3
+/// and reset at bit 4.
+///
+/// What is not here, and why: power sits at bit 8 in USB 2.0 and bit 9 in USB 3, speed and suspend
+/// are three fields against a constant, and the test mode, the indicator and the link state are one
+/// layout's own questions. Clearing or reading a change stays with the family too, since the
+/// argument and the item type differ by layout.
+///
+/// The trait is object safe, because a host that holds a port of each speed in one collection
+/// reaches the four through one `&dyn Port`: no method is generic, and the trait has no associated
+/// constant. It is not sealed: `status_word` is all an implementor supplies, and the four answers
+/// are then the two tables' bits, which is true of any `wPortStatus`.
+pub trait Port {
+    /// `wPortStatus` as the hub sent it.
+    fn status_word(&self) -> u16;
+
+    /// Whether a device is plugged into the port (Current Connect Status, bit 0).
+    fn is_connected(&self) -> bool {
+        self.status_word() & PORT_CONNECTION != 0
+    }
+
+    /// Whether the port is enabled and carries traffic (bit 1). A USB 3 port the hub disabled
+    /// shows it clear with the reason in the link state.
+    fn is_enabled(&self) -> bool {
+        self.status_word() & PORT_ENABLE != 0
+    }
+
+    /// Whether the port is over its current limit (bit 3).
+    fn is_over_current(&self) -> bool {
+        self.status_word() & PORT_OVER_CURRENT != 0
+    }
+
+    /// Whether the port is being reset (bit 4). In both layouts the bit clears, with the change bit
+    /// set, when the reset ends.
+    fn is_resetting(&self) -> bool {
+        self.status_word() & PORT_RESET != 0
+    }
+}
 
 /// `wPortStatus` bit 0, Current Connect Status (USB 2.0 Table 11-21).
 pub(crate) const PORT_CONNECTION: u16 = 1 << 0;
@@ -345,5 +390,30 @@ impl HighSpeedPort {
     #[doc(alias = "wPortChange")]
     pub const fn change_word(&self) -> u16 {
         self.change
+    }
+}
+
+/// Each answer is the inherent `const fn` of the same name, so the bit has one expression and a
+/// caller holding a concrete status writes what it wrote before the trait existed. The qualified
+/// path reaches the inherent method, which name resolution prefers, so no arm recurses.
+impl Port for HighSpeedPort {
+    fn status_word(&self) -> u16 {
+        HighSpeedPort::status_word(self)
+    }
+
+    fn is_connected(&self) -> bool {
+        HighSpeedPort::is_connected(self)
+    }
+
+    fn is_enabled(&self) -> bool {
+        HighSpeedPort::is_enabled(self)
+    }
+
+    fn is_over_current(&self) -> bool {
+        HighSpeedPort::is_over_current(self)
+    }
+
+    fn is_resetting(&self) -> bool {
+        HighSpeedPort::is_resetting(self)
     }
 }

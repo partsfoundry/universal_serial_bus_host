@@ -20,11 +20,12 @@ use super::enumeration::{DEFAULT_BUS_ADDRESS, Enumeration, EnumerationProgress, 
 use super::hub::{
     CLEAR_TRANSACTION_TRANSLATOR_BUFFER, CONNECTION_DEBOUNCE_MILLISECONDS,
     CONNECTION_DEBOUNCE_TIMEOUT_MILLISECONDS, GET_TRANSACTION_TRANSLATOR_STATE, HighSpeedPort,
-    HubDescriptor, HubStatus, ObservedStatus, Phase, PortAction, PortChange, PortConnection,
-    PortKind, PortProgress, RESET_POLL_MILLISECONDS, RESET_TIMEOUT_MILLISECONDS,
-    RESET_TRANSACTION_TRANSLATOR, Stage, StatusChange, SuperSpeedHubDescriptor, SuperSpeedPort,
-    SuperSpeedPortChange, WARM_RESET_TIMEOUT_MILLISECONDS, clear_transaction_translator_buffer,
-    find_hub, get_transaction_translator_state, reset_transaction_translator,
+    HubDescriptor, HubStatus, ObservedStatus, PORT_CONNECTION, PORT_ENABLE, PORT_OVER_CURRENT,
+    PORT_RESET, Phase, Port, PortAction, PortChange, PortConnection, PortKind, PortProgress,
+    RESET_POLL_MILLISECONDS, RESET_TIMEOUT_MILLISECONDS, RESET_TRANSACTION_TRANSLATOR, Stage,
+    StatusChange, SuperSpeedHubDescriptor, SuperSpeedPort, SuperSpeedPortChange,
+    WARM_RESET_TIMEOUT_MILLISECONDS, clear_transaction_translator_buffer, find_hub,
+    get_transaction_translator_state, reset_transaction_translator,
 };
 use super::request::{DeviceStatus, EndpointStatus, SET_BUS_ADDRESS, SetupPacket};
 
@@ -975,6 +976,92 @@ fn the_super_speed_hub_parsers_are_total() {
     // Not vacuous: the widest USB 3 hub is read whole.
     kani::cover!(
         matches!(descriptor, Ok(hub) if hub.ports() == super::hub::MAXIMUM_SUPER_SPEED_PORTS)
+    );
+}
+
+/// Falsification: replayable `falsifications/verification.the_two_port_layouts_answer_the_four_questions_from_the_same_bits.patch`
+/// **The two port layouts answer the four questions [`Port`] carries from the same four bits**, for
+/// every four-byte reply the solver can choose. Bits 0, 1, 3 and 4 are the ones the two status
+/// masks, `0x1f1f` and `0x03fb`, share at `0x031b`, and the four questions the trait carries are
+/// the ones whose meaning does not move with the speed. A reply both parsers accept answers the
+/// four alike on the two types; and for each of the four, a reply both parsers accept and the same
+/// reply with that bit flipped differs in that one answer and no other, on both types.
+#[kani::proof]
+fn the_two_port_layouts_answer_the_four_questions_from_the_same_bits() {
+    let status: u16 = kani::any();
+    let change: u16 = kani::any();
+    let [low, high] = status.to_le_bytes();
+    let [change_low, change_high] = change.to_le_bytes();
+    let reply = [low, high, change_low, change_high];
+    let (Ok(high_speed), Ok(super_speed)) =
+        (HighSpeedPort::parse(&reply), SuperSpeedPort::parse(&reply))
+    else {
+        return;
+    };
+    // Not vacuous: a connected, enabled port is a word both layouts read.
+    kani::cover!(status == 0x0003 && change == 0);
+    assert_eq!(
+        four_answers(&high_speed),
+        four_answers(&super_speed),
+        "the four answers agree on a word both layouts read"
+    );
+    a_flipped_bit_changes_one_answer(PORT_CONNECTION);
+    a_flipped_bit_changes_one_answer(PORT_ENABLE);
+    a_flipped_bit_changes_one_answer(PORT_OVER_CURRENT);
+    a_flipped_bit_changes_one_answer(PORT_RESET);
+}
+
+/// The four questions [`Port`] carries, in bit order: connected, enabled, over-current, resetting.
+fn four_answers(port: &impl Port) -> [bool; 4] {
+    [
+        port.is_connected(),
+        port.is_enabled(),
+        port.is_over_current(),
+        port.is_resetting(),
+    ]
+}
+
+/// What [`four_answers`] answers for a reply with `bit` flipped: `before` with the one answer that
+/// bit carries changed, and the other three as they were.
+fn answers_after_flipping(before: [bool; 4], bit: u16) -> [bool; 4] {
+    [
+        before[0] ^ (bit == PORT_CONNECTION),
+        before[1] ^ (bit == PORT_ENABLE),
+        before[2] ^ (bit == PORT_OVER_CURRENT),
+        before[3] ^ (bit == PORT_RESET),
+    ]
+}
+
+/// For a reply both layouts accept, and the same reply with `bit` flipped, flipping that bit flips
+/// that one answer and no other, on both types.
+fn a_flipped_bit_changes_one_answer(bit: u16) {
+    let status: u16 = kani::any();
+    let change: u16 = kani::any();
+    let flipped = status ^ bit;
+    let [low, high] = status.to_le_bytes();
+    let [flipped_low, flipped_high] = flipped.to_le_bytes();
+    let [change_low, change_high] = change.to_le_bytes();
+    let reply = [low, high, change_low, change_high];
+    let other = [flipped_low, flipped_high, change_low, change_high];
+    let (Ok(high_speed), Ok(super_speed)) =
+        (HighSpeedPort::parse(&reply), SuperSpeedPort::parse(&reply))
+    else {
+        return;
+    };
+    let (Ok(flipped_high_speed), Ok(flipped_super_speed)) =
+        (HighSpeedPort::parse(&other), SuperSpeedPort::parse(&other))
+    else {
+        return;
+    };
+    assert_eq!(
+        four_answers(&flipped_high_speed),
+        answers_after_flipping(four_answers(&high_speed), bit),
+        "HighSpeedPort, bit {bit:#x}"
+    );
+    assert_eq!(
+        four_answers(&flipped_super_speed),
+        answers_after_flipping(four_answers(&super_speed), bit),
+        "SuperSpeedPort, bit {bit:#x}"
     );
 }
 
