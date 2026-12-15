@@ -37,8 +37,8 @@ On one controller the example:
 4. Runs `find_hub` and `find_boot_keyboard` on the configuration. A hub then gets its descriptor,
    its slot context's hub fields on xHCI, and power on every port. A keyboard gets
    `SET_CONFIGURATION`, `set_boot_protocol`, `set_idle_forever`, and an interrupt `IN` endpoint.
-5. Brings each hub port through `PortConnection`, from the connection change to a device at address
-   0, then enumerates the device behind it the same way.
+5. Brings each hub port through `HighSpeedPortConnection`, from the connection change to a device
+   at address 0, then enumerates the device behind it the same way.
 6. Reads the boot keyboard's reports for ten seconds, parses each with `BootReport::parse`, and
    prints the press and release each `changes` yields.
 
