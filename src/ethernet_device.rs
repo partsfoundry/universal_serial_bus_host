@@ -15,8 +15,14 @@
 //!   reading the header, union, Ethernet networking and NCM functional descriptors, the media
 //!   access control (MAC) address string index, and the alternate setting of the data interface
 //!   that holds both bulk endpoints.
+//! - [`EthernetNetworkingDescriptor::parse`] and [`NetworkControlModelDescriptor::parse`] read
+//!   every field of the two functional descriptors, including the statistics the device collects,
+//!   its multicast and power management filter counts, and the NCM release and capabilities.
 //! - [`set_ethernet_packet_filter`] builds the class request of ECM 1.2 section 6.2 that tells the
-//!   device which frames to accept.
+//!   device which frames to accept, and [`get_ethernet_statistic`] asks for one of its counters.
+//!   The request constants of both subclasses are here, with builders where the value fits the
+//!   setup packet: the NCM network address, transfer block format, input size, maximum datagram
+//!   size and cyclic redundancy check (CRC) mode requests.
 //! - [`get_transfer_block_parameters`] builds NCM's `GET_NTB_PARAMETERS` request, and
 //!   [`TransferBlockParameters::parse`] reads the reply: the block sizes the device takes and the
 //!   [`BlockLayout`] it asks of blocks the host sends.
@@ -26,11 +32,18 @@
 //! - [`transfer_block16`] reads and builds the 16-bit transfer blocks of NCM 1.0 section 3, which
 //!   carry the frames themselves.
 //!
-//! The frames on the data interface, the transfers themselves and the other commands of NCM are
-//! the caller's.
+//! The frames on the data interface and the transfers themselves are the caller's. The class
+//! requests are named and built here, but none is sent and no device has confirmed the transfer
+//! behavior.
 
 #[doc(alias = "NTB16")]
 pub mod transfer_block16;
+
+mod descriptors;
+mod requests;
+
+pub use descriptors::{EthernetNetworkingDescriptor, NetworkControlModelDescriptor};
+pub use requests::*;
 
 use crate::communications_device::{
     CLASS_COMMUNICATIONS, CLASS_DATA, CLASS_SPECIFIC_INTERFACE_DESCRIPTOR_TYPE,
@@ -39,7 +52,7 @@ use crate::descriptor::{
     ConfigurationWalk, DescriptorError, EndpointDescriptor, InterfaceDescriptor, TransferType,
     WalkedDescriptor,
 };
-use crate::request::{Direction, Recipient, RequestKind, RequestType, SetupPacket};
+use crate::request::Direction;
 use transfer_block16::{BlockLayout, TransferBlock16BuildError};
 
 /// The Ethernet networking control model subclass (ECM 1.2 section 3.3, table 4).
@@ -57,22 +70,89 @@ pub const PROTOCOL_NONE: u8 = 0x00;
 const HEADER: u8 = 0x00;
 /// `bDescriptorSubtype` of the union functional descriptor.
 const UNION: u8 = 0x06;
-/// `bDescriptorSubtype` of the Ethernet networking functional descriptor (ECM 1.2 section 5.3).
+/// `bDescriptorSubtype` of the Ethernet networking functional descriptor (ECM 1.2 section 5.4).
 const ETHERNET_NETWORKING: u8 = 0x0f;
-/// `bDescriptorSubtype` of the NCM functional descriptor (NCM 1.0 section 5.2.1).
+/// `bDescriptorSubtype` of the NCM functional descriptor (NCM 1.0 section 6.2.1).
 const NCM: u8 = 0x1a;
 
-/// The class request `SET_ETHERNET_PACKET_FILTER` (ECM 1.2 section 6.2.3), whose `wValue` is a
-/// [`PACKET_TYPE_`](PACKET_TYPE_PROMISCUOUS) bitmap.
-pub const SET_ETHERNET_PACKET_FILTER: u8 = 0x43;
+/// How many bytes the Ethernet networking functional descriptor holds (ECM 1.2 section 5.4,
+/// table 3).
+pub const ETHERNET_NETWORKING_DESCRIPTOR_BYTES: usize = 13;
+/// How many bytes the NCM functional descriptor holds (NCM 1.0 section 6.2.1, table 6-2).
+pub const NETWORK_CONTROL_MODEL_DESCRIPTOR_BYTES: usize = 6;
 
-/// The class request `GET_NTB_PARAMETERS` (NCM 1.0 section 6.2.1), whose reply is the 28 bytes
+/// The class request `SET_ETHERNET_MULTICAST_FILTERS` (ECM 1.2 section 6.2.1, table 6): `N`
+/// 48-bit multicast addresses follow the setup packet.
+pub const SET_ETHERNET_MULTICAST_FILTERS: u8 = 0x40;
+/// The class request `SET_ETHERNET_POWER_MANAGEMENT_PATTERN_FILTER` (ECM 1.2 section 6.2.2).
+pub const SET_ETHERNET_POWER_MANAGEMENT_PATTERN_FILTER: u8 = 0x41;
+/// The class request `GET_ETHERNET_POWER_MANAGEMENT_PATTERN_FILTER` (ECM 1.2 section 6.2.3).
+pub const GET_ETHERNET_POWER_MANAGEMENT_PATTERN_FILTER: u8 = 0x42;
+/// The class request `SET_ETHERNET_PACKET_FILTER` (ECM 1.2 section 6.2.4, table 6), whose
+/// `wValue` is a [`PACKET_TYPE_`](PACKET_TYPE_PROMISCUOUS) bitmap.
+pub const SET_ETHERNET_PACKET_FILTER: u8 = 0x43;
+/// The class request `GET_ETHERNET_STATISTIC` (ECM 1.2 section 6.2.5, table 6), whose `wValue` is
+/// one of the [`ETHERNET_STATISTIC_`](ETHERNET_STATISTIC_TRANSMIT_OK) selectors and whose reply is
+/// the four bytes of a 32-bit counter.
+pub const GET_ETHERNET_STATISTIC: u8 = 0x44;
+
+/// The class request `GET_NTB_PARAMETERS` (NCM 1.0 section 7.2.1), whose reply is the 28 bytes
 /// [`TransferBlockParameters::parse`] reads.
 #[doc(alias = "GET_NTB_PARAMETERS")]
 pub const GET_TRANSFER_BLOCK_PARAMETERS: u8 = 0x80;
-/// How many bytes the `GET_NTB_PARAMETERS` reply holds (NCM 1.0 section 6.2.1, table 6-3).
+/// The class request `GET_NET_ADDRESS` (NCM 1.0 section 7.2.2): the six bytes of the function's
+/// current 48-bit station address.
+#[doc(alias = "GET_NET_ADDRESS")]
+pub const GET_NETWORK_ADDRESS: u8 = 0x81;
+/// The class request `SET_NET_ADDRESS` (NCM 1.0 section 7.2.3): six bytes of a new 48-bit station
+/// address follow the setup packet.
+#[doc(alias = "SET_NET_ADDRESS")]
+pub const SET_NETWORK_ADDRESS: u8 = 0x82;
+/// The class request `GET_NTB_FORMAT` (NCM 1.0 section 7.2.4): two bytes, the transfer block
+/// format in use.
+#[doc(alias = "GET_NTB_FORMAT")]
+pub const GET_TRANSFER_BLOCK_FORMAT: u8 = 0x83;
+/// The class request `SET_NTB_FORMAT` (NCM 1.0 section 7.2.5), whose `wValue` is one of the
+/// [`TRANSFER_BLOCK_FORMAT_`](TRANSFER_BLOCK_FORMAT_16) codes.
+#[doc(alias = "SET_NTB_FORMAT")]
+pub const SET_TRANSFER_BLOCK_FORMAT: u8 = 0x84;
+/// The class request `GET_NTB_INPUT_SIZE` (NCM 1.0 section 7.2.6): the transfer block input size
+/// structure.
+#[doc(alias = "GET_NTB_INPUT_SIZE")]
+pub const GET_TRANSFER_BLOCK_INPUT_SIZE: u8 = 0x85;
+/// The class request `SET_NTB_INPUT_SIZE` (NCM 1.0 section 7.2.7): four or eight bytes of the
+/// transfer block input size structure follow the setup packet.
+#[doc(alias = "SET_NTB_INPUT_SIZE")]
+pub const SET_TRANSFER_BLOCK_INPUT_SIZE: u8 = 0x86;
+/// The class request `GET_MAX_DATAGRAM_SIZE` (NCM 1.0 section 7.2.8): two bytes, the current
+/// maximum datagram size.
+#[doc(alias = "GET_MAX_DATAGRAM_SIZE")]
+pub const GET_MAXIMUM_DATAGRAM_SIZE: u8 = 0x87;
+/// The class request `SET_MAX_DATAGRAM_SIZE` (NCM 1.0 section 7.2.9): two bytes of the new
+/// maximum datagram size follow the setup packet.
+#[doc(alias = "SET_MAX_DATAGRAM_SIZE")]
+pub const SET_MAXIMUM_DATAGRAM_SIZE: u8 = 0x88;
+/// The class request `GET_CRC_MODE` (NCM 1.0 section 7.2.10): two bytes, `0` when the function
+/// appends no CRC and `1` when it appends one.
+pub const GET_CRC_MODE: u8 = 0x89;
+/// The class request `SET_CRC_MODE` (NCM 1.0 section 7.2.11), whose `wValue` is `0` or `1`.
+pub const SET_CRC_MODE: u8 = 0x8a;
+
+/// How many bytes the `GET_NTB_PARAMETERS` reply holds (NCM 1.0 section 7.2.1, table 7-3).
 #[doc(alias = "NTB_PARAMETERS")]
 pub const TRANSFER_BLOCK_PARAMETERS_BYTES: usize = 28;
+/// How many bytes the full transfer block input size structure holds (NCM 1.0 section 7.2.7,
+/// table 7-4).
+#[doc(alias = "NTB_INPUT_SIZE")]
+pub const TRANSFER_BLOCK_INPUT_SIZE_BYTES: usize = 8;
+
+/// Transfer block format `NTB-16`, the format every NCM function supports (NCM 1.0 section
+/// 7.2.5).
+#[doc(alias = "NTB-16")]
+pub const TRANSFER_BLOCK_FORMAT_16: u16 = 0x0000;
+/// Transfer block format `NTB-32` (NCM 1.0 section 7.2.5).
+#[doc(alias = "NTB-32")]
+pub const TRANSFER_BLOCK_FORMAT_32: u16 = 0x0001;
 
 /// Bit 0 of a packet filter (ECM 1.2 table 12): every frame.
 pub const PACKET_TYPE_PROMISCUOUS: u16 = 0x0001;
@@ -377,10 +457,8 @@ struct Control {
     model: EthernetModel,
     header: bool,
     data_interface: Option<u8>,
-    mac_address_string_index: Option<u8>,
-    maximum_segment_size_bytes: Option<u16>,
-    ncm_version: Option<u16>,
-    ncm_capabilities: Option<u8>,
+    ethernet_descriptor: Option<EthernetNetworkingDescriptor>,
+    network_control_model_descriptor: Option<NetworkControlModelDescriptor>,
     notification: Option<EndpointDescriptor>,
 }
 
@@ -392,10 +470,8 @@ impl Control {
             model,
             header: false,
             data_interface: None,
-            mac_address_string_index: None,
-            maximum_segment_size_bytes: None,
-            ncm_version: None,
-            ncm_capabilities: None,
+            ethernet_descriptor: None,
+            network_control_model_descriptor: None,
             notification: None,
         }
     }
@@ -422,32 +498,18 @@ impl Control {
                 _,
                 CLASS_SPECIFIC_INTERFACE_DESCRIPTOR_TYPE,
                 ETHERNET_NETWORKING,
-                mac_address_string_index,
-                _,
-                _,
-                _,
-                _,
-                segment_0,
-                segment_1,
                 ..,
-            ] if self.header && descriptor.len() >= 13 => {
-                self.mac_address_string_index
-                    .get_or_insert(mac_address_string_index);
-                self.maximum_segment_size_bytes
-                    .get_or_insert(u16::from_le_bytes([segment_0, segment_1]));
+            ] if self.header => {
+                if let Ok(ethernet) = EthernetNetworkingDescriptor::parse(descriptor) {
+                    self.ethernet_descriptor.get_or_insert(ethernet);
+                }
             }
-            [
-                _,
-                CLASS_SPECIFIC_INTERFACE_DESCRIPTOR_TYPE,
-                NCM,
-                version_0,
-                version_1,
-                capabilities,
-                ..,
-            ] if self.header && descriptor.len() >= 6 => {
-                self.ncm_version
-                    .get_or_insert(u16::from_le_bytes([version_0, version_1]));
-                self.ncm_capabilities.get_or_insert(capabilities);
+            [_, CLASS_SPECIFIC_INTERFACE_DESCRIPTOR_TYPE, NCM, ..] if self.header => {
+                if let Ok(network_control_model) = NetworkControlModelDescriptor::parse(descriptor)
+                {
+                    self.network_control_model_descriptor
+                        .get_or_insert(network_control_model);
+                }
             }
             _ => {}
         }
@@ -456,14 +518,13 @@ impl Control {
     /// The interface's data interface to look for, or the refusal of an incomplete interface.
     fn finish(self) -> Result<Ready, EthernetDeviceError> {
         let interface = self.interface.number();
-        let (Some(data_interface), Some(mac_address_string_index), Some(maximum_segment_size)) = (
-            self.data_interface,
-            self.mac_address_string_index,
-            self.maximum_segment_size_bytes,
-        ) else {
+        let (Some(data_interface), Some(ethernet)) =
+            (self.data_interface, self.ethernet_descriptor)
+        else {
             return Err(EthernetDeviceError::NoFunctionalDescriptor { interface });
         };
-        if self.model == EthernetModel::NetworkControlModel && self.ncm_version.is_none() {
+        let network_control_model = self.network_control_model_descriptor;
+        if self.model == EthernetModel::NetworkControlModel && network_control_model.is_none() {
             return Err(EthernetDeviceError::NoFunctionalDescriptor { interface });
         }
         let Some(notification) = self.notification else {
@@ -473,10 +534,10 @@ impl Control {
             control: self.interface,
             model: self.model,
             data_interface,
-            mac_address_string_index,
-            maximum_segment_size_bytes: maximum_segment_size,
-            ncm_version: self.ncm_version,
-            ncm_capabilities: self.ncm_capabilities,
+            mac_address_string_index: ethernet.mac_address_string_index(),
+            maximum_segment_size_bytes: ethernet.maximum_segment_size_bytes(),
+            ncm_version: network_control_model.map(|ncm| ncm.version_binary_coded_decimal()),
+            ncm_capabilities: network_control_model.map(|ncm| ncm.capabilities()),
             notification,
         })
     }
@@ -716,67 +777,6 @@ fn ethernet_device(
     }
 }
 
-/// **`SET_ETHERNET_PACKET_FILTER`, on the communications interface `interface`** (ECM 1.2
-/// section 6.2.3): `filter` is a bitmap of the [`PACKET_TYPE_`](PACKET_TYPE_PROMISCUOUS)
-/// bits, and the device accepts exactly the frames those bits name.
-///
-/// # Examples
-///
-/// A host that wants every frame sets the promiscuous bit:
-/// ```
-/// use universal_serial_bus_host::ethernet_device::{
-///     PACKET_TYPE_PROMISCUOUS, set_ethernet_packet_filter,
-/// };
-///
-/// assert_eq!(
-///     set_ethernet_packet_filter(0, PACKET_TYPE_PROMISCUOUS).to_le_bytes(),
-///     [0x21, 0x43, 1, 0, 0, 0, 0, 0]
-/// );
-/// ```
-#[doc(alias = "SET_ETHERNET_PACKET_FILTER")]
-pub const fn set_ethernet_packet_filter(interface: u8, filter: u16) -> SetupPacket {
-    SetupPacket {
-        request_type: RequestType::new(
-            Direction::HostToDevice,
-            RequestKind::Class,
-            Recipient::Interface,
-        ),
-        request: SET_ETHERNET_PACKET_FILTER,
-        value: filter,
-        index: interface as u16,
-        length: 0,
-    }
-}
-
-/// **`GET_NTB_PARAMETERS`, on the communications interface `interface`** (NCM 1.0 section
-/// 6.2.1): the device answers the 28 bytes [`TransferBlockParameters::parse`] reads. A host asks
-/// before it selects the data interface's alternate setting with the bulk pair.
-///
-/// # Examples
-///
-/// ```
-/// use universal_serial_bus_host::ethernet_device::get_transfer_block_parameters;
-///
-/// assert_eq!(
-///     get_transfer_block_parameters(0).to_le_bytes(),
-///     [0xa1, 0x80, 0, 0, 0, 0, 28, 0]
-/// );
-/// ```
-#[doc(alias = "GET_NTB_PARAMETERS")]
-pub const fn get_transfer_block_parameters(interface: u8) -> SetupPacket {
-    SetupPacket {
-        request_type: RequestType::new(
-            Direction::DeviceToHost,
-            RequestKind::Class,
-            Recipient::Interface,
-        ),
-        request: GET_TRANSFER_BLOCK_PARAMETERS,
-        value: 0,
-        index: interface as u16,
-        length: TRANSFER_BLOCK_PARAMETERS_BYTES as u16,
-    }
-}
-
 /// **Why bytes are not a `GET_NTB_PARAMETERS` reply.** Each names what broke the rule.
 ///
 /// A later release may add a refusal, so a `match` on it ends in a wildcard arm.
@@ -792,7 +792,7 @@ pub enum TransferBlockParametersError {
     /// A `wLength` field other than 28, the length NCM 1.0 sets for the structure.
     #[non_exhaustive]
     WrongStatedLength {
-        /// (`stated_length_bytes`, `wLength` in NCM 1.0 table 6-3): the length the reply states.
+        /// (`stated_length_bytes`, `wLength` in NCM 1.0 table 7-3): the length the reply states.
         #[doc(alias = "wLength")]
         stated_length_bytes: u16,
     },
@@ -820,7 +820,7 @@ impl core::fmt::Display for TransferBlockParametersError {
 
 impl core::error::Error for TransferBlockParametersError {}
 
-/// **The `GET_NTB_PARAMETERS` reply** (NCM 1.0 section 6.2.1, table 6-3): which block formats the
+/// **The `GET_NTB_PARAMETERS` reply** (NCM 1.0 section 7.2.1, table 7-3): which block formats the
 /// device takes, the longest block it sends and takes, and where it asks the frames and datagram
 /// pointers of each direction to start. Only [`TransferBlockParameters::parse`] builds one.
 #[doc(alias = "NTB_PARAMETERS")]
@@ -1608,7 +1608,7 @@ mod verification {
     }
 
     /// Falsification: replayable `falsifications/ethernet_device.verification.the_parameters_reader_is_total_and_reads_each_field.patch`
-    /// **The `GET_NTB_PARAMETERS` reader never panics, and reads each field where NCM 1.0 table 6-3
+    /// **The `GET_NTB_PARAMETERS` reader never panics, and reads each field where NCM 1.0 table 7-3
     /// puts it**: it accepts only 28 bytes that state 28 in `wLength`, and each layout it yields is
     /// the one [`BlockLayout::new`] answers for the three words. For every byte string of up to 28
     /// bytes.
@@ -1699,5 +1699,183 @@ mod verification {
         assert!(offset <= len, "no byte past the transfer");
         // Not vacuous: two notifications are read from one transfer.
         kani::cover!(items == 2 && offset == len && len == 24);
+    }
+
+    /// Falsification: replayable `falsifications/ethernet_device.verification.the_ethernet_networking_descriptor_reads_each_field.patch`
+    /// **The Ethernet networking descriptor never panics, and reads each field from its own
+    /// byte**: for up to sixteen bytes whose type, subtype and declared length are the
+    /// descriptor's, every field of ECM 1.2 table 3 comes from the offset the table gives it. A
+    /// buffer shorter than the declared length is refused.
+    #[kani::proof]
+    fn the_ethernet_networking_descriptor_reads_each_field() {
+        let mut bytes: [u8; 16] = kani::any();
+        bytes[0] = ETHERNET_NETWORKING_DESCRIPTOR_BYTES as u8;
+        bytes[1] = CLASS_SPECIFIC_INTERFACE_DESCRIPTOR_TYPE;
+        bytes[2] = ETHERNET_NETWORKING;
+        let len: usize = kani::any();
+        kani::assume(len <= bytes.len());
+        let parsed = EthernetNetworkingDescriptor::parse(&bytes[..len]);
+        if let Ok(descriptor) = parsed {
+            let statistics = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
+            let multicast_filters = u16::from_le_bytes([bytes[10], bytes[11]]);
+            assert_eq!(
+                descriptor.length_bytes(),
+                ETHERNET_NETWORKING_DESCRIPTOR_BYTES as u8,
+                "bFunctionLength"
+            );
+            assert_eq!(
+                descriptor.mac_address_string_index(),
+                bytes[3],
+                "iMACAddress"
+            );
+            assert_eq!(
+                descriptor.ethernet_statistics(),
+                statistics,
+                "bmEthernetStatistics"
+            );
+            assert_eq!(
+                descriptor.maximum_segment_size_bytes(),
+                u16::from_le_bytes([bytes[8], bytes[9]]),
+                "wMaxSegmentSize"
+            );
+            assert_eq!(
+                descriptor.number_of_multicast_filters(),
+                multicast_filters & 0x7fff,
+                "wNumberMCFilters bits 14:0"
+            );
+            assert_eq!(
+                descriptor.uses_multicast_filter_hashing(),
+                multicast_filters & 0x8000 != 0,
+                "wNumberMCFilters bit 15"
+            );
+            assert_eq!(
+                descriptor.number_of_power_filters(),
+                bytes[12],
+                "bNumberPowerFilters"
+            );
+        } else {
+            assert!(
+                len < ETHERNET_NETWORKING_DESCRIPTOR_BYTES,
+                "only a short buffer is refused"
+            );
+        }
+        // Not vacuous: a whole descriptor is read.
+        kani::cover!(parsed.is_ok());
+    }
+
+    /// Falsification: replayable `falsifications/ethernet_device.verification.the_network_control_model_descriptor_reads_each_field.patch`
+    /// **The NCM descriptor never panics, and reads each field from its own byte**: for up to
+    /// eight bytes whose type, subtype and declared length are the descriptor's, the release and
+    /// the capabilities come from the offsets NCM 1.0 table 6-2 gives them. A buffer shorter than
+    /// the declared length is refused.
+    #[kani::proof]
+    fn the_network_control_model_descriptor_reads_each_field() {
+        let mut bytes: [u8; 8] = kani::any();
+        bytes[0] = NETWORK_CONTROL_MODEL_DESCRIPTOR_BYTES as u8;
+        bytes[1] = CLASS_SPECIFIC_INTERFACE_DESCRIPTOR_TYPE;
+        bytes[2] = NCM;
+        let len: usize = kani::any();
+        kani::assume(len <= bytes.len());
+        let parsed = NetworkControlModelDescriptor::parse(&bytes[..len]);
+        if let Ok(descriptor) = parsed {
+            assert_eq!(
+                descriptor.length_bytes(),
+                NETWORK_CONTROL_MODEL_DESCRIPTOR_BYTES as u8,
+                "bFunctionLength"
+            );
+            assert_eq!(
+                descriptor.version_binary_coded_decimal(),
+                u16::from_le_bytes([bytes[3], bytes[4]]),
+                "bcdNcmVersion"
+            );
+            assert_eq!(descriptor.capabilities(), bytes[5], "bmNetworkCapabilities");
+        } else {
+            assert!(
+                len < NETWORK_CONTROL_MODEL_DESCRIPTOR_BYTES,
+                "only a short buffer is refused"
+            );
+        }
+        // Not vacuous: a whole descriptor is read.
+        kani::cover!(parsed.is_ok());
+    }
+
+    /// Falsification: replayable `falsifications/ethernet_device.verification.the_named_requests_are_laid_out_with_their_fields.patch`
+    /// **Every named request places each field where its table does**: for every interface,
+    /// statistic selector and transfer block format, the setup packet's request type, request
+    /// code, value, index and length are the ones ECM 1.2 table 6 and NCM 1.0 table 7-2 fix.
+    #[kani::proof]
+    fn the_named_requests_are_laid_out_with_their_fields() {
+        let interface: u8 = kani::any();
+        let selector: u8 = kani::any();
+        let format: u16 = kani::any();
+        assert_eq!(
+            get_ethernet_statistic(interface, selector).to_le_bytes(),
+            [0xa1, 0x44, selector, 0, interface, 0, 4, 0],
+            "GET_ETHERNET_STATISTIC"
+        );
+        assert_eq!(
+            get_network_address(interface).to_le_bytes(),
+            [0xa1, 0x81, 0, 0, interface, 0, 6, 0],
+            "GET_NET_ADDRESS"
+        );
+        assert_eq!(
+            set_network_address(interface).to_le_bytes(),
+            [0x21, 0x82, 0, 0, interface, 0, 6, 0],
+            "SET_NET_ADDRESS"
+        );
+        assert_eq!(
+            get_transfer_block_format(interface).to_le_bytes(),
+            [0xa1, 0x83, 0, 0, interface, 0, 2, 0],
+            "GET_NTB_FORMAT"
+        );
+        assert_eq!(
+            set_transfer_block_format(interface, format).to_le_bytes(),
+            [
+                0x21,
+                0x84,
+                format as u8,
+                (format >> 8) as u8,
+                interface,
+                0,
+                0,
+                0
+            ],
+            "SET_NTB_FORMAT"
+        );
+        assert_eq!(
+            get_transfer_block_input_size(interface).to_le_bytes(),
+            [0xa1, 0x85, 0, 0, interface, 0, 8, 0],
+            "GET_NTB_INPUT_SIZE"
+        );
+        assert_eq!(
+            set_transfer_block_input_size(interface).to_le_bytes(),
+            [0x21, 0x86, 0, 0, interface, 0, 4, 0],
+            "SET_NTB_INPUT_SIZE"
+        );
+        assert_eq!(
+            get_maximum_datagram_size(interface).to_le_bytes(),
+            [0xa1, 0x87, 0, 0, interface, 0, 2, 0],
+            "GET_MAX_DATAGRAM_SIZE"
+        );
+        assert_eq!(
+            set_maximum_datagram_size(interface).to_le_bytes(),
+            [0x21, 0x88, 0, 0, interface, 0, 2, 0],
+            "SET_MAX_DATAGRAM_SIZE"
+        );
+        assert_eq!(
+            get_crc_mode(interface).to_le_bytes(),
+            [0xa1, 0x89, 0, 0, interface, 0, 2, 0],
+            "GET_CRC_MODE"
+        );
+        assert_eq!(
+            set_crc_mode(interface, true).to_le_bytes(),
+            [0x21, 0x8a, 1, 0, interface, 0, 0, 0],
+            "SET_CRC_MODE appends"
+        );
+        assert_eq!(
+            set_crc_mode(interface, false).to_le_bytes(),
+            [0x21, 0x8a, 0, 0, interface, 0, 0, 0],
+            "SET_CRC_MODE does not append"
+        );
     }
 }

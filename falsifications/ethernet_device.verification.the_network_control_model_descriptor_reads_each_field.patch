@@ -1,0 +1,19 @@
+Falsifies `universal_serial_bus_host::ethernet_device.verification.the_network_control_model_descriptor_reads_each_field`.
+
+The defect: `bcdNcmVersion` is read with its two bytes swapped, so every descriptor reports a
+release other than the one the device sent.
+
+Expected to fail: the harness's `"bcdNcmVersion"` assertion.
+
+diff --git a/src/ethernet_device/descriptors.rs b/src/ethernet_device/descriptors.rs
+--- a/src/ethernet_device/descriptors.rs
++++ b/src/ethernet_device/descriptors.rs
+@@ -217,7 +217,7 @@
+         }
+         Ok(NetworkControlModelDescriptor {
+             length_bytes,
+-            version_binary_coded_decimal: u16::from_le_bytes([bytes[3], bytes[4]]),
++            version_binary_coded_decimal: u16::from_le_bytes([bytes[4], bytes[3]]),
+             capabilities: bytes[5],
+         })
+     }
