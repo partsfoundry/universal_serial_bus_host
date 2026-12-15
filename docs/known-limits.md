@@ -26,8 +26,9 @@ README links to it. Each entry names the module, the type or the plan it bounds.
   requests, and `select_multiple_transaction_translators` chooses one translator per port, but it
   builds no `STOP_TT` and schedules no split transaction. It reads no `PortPwrCtrlMask`, builds
   neither the port test nor the port indicator request, and leaves power budgeting to the host.
-  `PortConnection` clears every change bit it reads, but reports a change other than a connection
-  change only when no connection change came with it, and only in `PortProgress`. It clears a
+  `HighSpeedPortConnection` clears every change bit it reads, but reports a change other than a
+  connection change only when no connection change came with it, and only in
+  `HighSpeedPortProgress`, or `SuperSpeedPortProgress` on a USB 3 port. It clears a
   change that comes during a debounce or reset, such as an over-current, unreported. It repowers,
   suspends and resumes no port. The specification sets no limit on a debounce or reset, so the
   plan's limits are its own: ten debounce intervals, the 500 milliseconds OpenBSD's
