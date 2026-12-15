@@ -6,10 +6,10 @@ different translator than the one the host named.
 Expected to fail: the translator port assertion in the harness.
 
 diff --git a/src/hub.rs b/src/hub.rs
-index 6e75ef7..82394a8 100644
+index 05849d0..4179d75 100644
 --- a/src/hub.rs
 +++ b/src/hub.rs
-@@ -919,7 +919,7 @@ pub const fn reset_transaction_translator(translator_port: NonZeroU8) -> SetupPa
+@@ -927,7 +927,7 @@ pub const fn reset_transaction_translator(translator_port: NonZeroU8) -> SetupPa
          request_type: to_port(Direction::HostToDevice),
          request: RESET_TRANSACTION_TRANSLATOR,
          value: 0,

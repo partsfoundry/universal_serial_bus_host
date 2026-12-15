@@ -46,6 +46,9 @@ pub const RESET_RECOVERY_MILLISECONDS: u16 = 250;
 /// that switches no power, or switches all its ports together, accepts the request on each port
 /// all the same (USB 2.0 section 11.24.2.13), so the host sends it to every hub.
 ///
+/// A USB 3 hub's ports are powered one at a time with [`set_port_power`] over the count
+/// [`SuperSpeedHubDescriptor::ports`] gives, which is the same request.
+///
 /// # Examples
 ///
 /// QEMU's `usb-hub`, with eight ports:

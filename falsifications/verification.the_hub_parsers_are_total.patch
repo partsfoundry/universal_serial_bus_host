@@ -7,10 +7,10 @@ bytes for is an out-of-bounds read.
 Expected to fail: the bounds check on the `DeviceRemovable` slice in `HubDescriptor::parse`.
 
 diff --git a/src/hub/descriptor.rs b/src/hub/descriptor.rs
-index b849434..2fb4397 100644
+index 0cbff06..ee96429 100644
 --- a/src/hub/descriptor.rs
 +++ b/src/hub/descriptor.rs
-@@ -149,9 +149,6 @@
+@@ -146,9 +146,6 @@ impl HubDescriptor {
          if usize::from(bytes[0]) < end {
              return Err(DescriptorError::NotThatDescriptor.into());
          }

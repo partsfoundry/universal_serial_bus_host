@@ -27,7 +27,9 @@ use universal_serial_bus_host::descriptor::{CONFIGURATION, DEVICE, Speed};
 use universal_serial_bus_host::device_state::BusAddress;
 use universal_serial_bus_host::enumeration::{EnumeratedDevice, Enumeration, EnumerationProgress};
 use universal_serial_bus_host::ethernet_device::find_ethernet_device;
-use universal_serial_bus_host::hub::{HubDescriptor, HubError, SuperSpeedHubDescriptor, find_hub};
+use universal_serial_bus_host::hub::{
+    HubDescriptor, HubDescriptors, find_hub, parse_hub_descriptor,
+};
 use universal_serial_bus_host::human_interface_device::{
     find_human_interface_device, items, main_items,
 };
@@ -459,15 +461,14 @@ fn the_hub_descriptors_read_as_linux_reads_them() {
         lsusb_number(&linux, "TT think time")
     );
 
-    // The USB 3 hub descriptor has its own parser, and `HubDescriptor::parse` still refuses it.
+    // The speed the hub reports picks the layout: the SuperSpeed hub answers the 0x2a descriptor.
     let super_speed = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/0bda-0411");
     let linux = text(&super_speed, "linux-hub.txt");
     let descriptor = bytes(&super_speed, "hub-descriptor.bin");
-    assert_eq!(
-        HubDescriptor::parse(&descriptor),
-        Err(HubError::SuperSpeedHub)
-    );
-    let hub = SuperSpeedHubDescriptor::parse(&descriptor).expect("a USB 3 hub descriptor");
+    let hub = match parse_hub_descriptor(Speed::Super, &descriptor) {
+        Ok(HubDescriptors::SuperSpeed(hub)) => hub,
+        other => panic!("a USB 3 hub descriptor: {other:?}"),
+    };
     assert_eq!(u32::from(hub.ports()), lsusb_number(&linux, "nNbrPorts"));
     assert_eq!(
         u32::from(hub.characteristics()),
