@@ -29,7 +29,7 @@ use universal_serial_bus_host::descriptor::{
     control_packet_size_code, interfaces_in_association,
 };
 use universal_serial_bus_host::hub::{
-    HubDescriptor, HubStatus, HighSpeedPort, StatusChange, find_hub,
+    HighSpeedPort, HubDescriptor, HubStatus, StatusChange, find_hub,
 };
 use universal_serial_bus_host::human_interface_device::find_human_interface_device;
 use universal_serial_bus_host::mass_storage::find_mass_storage;
