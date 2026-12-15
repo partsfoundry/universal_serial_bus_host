@@ -634,10 +634,19 @@ fn step<P: PortPlan>(
             status,
             phase,
         } => {
-            let pending = pending & (pending - 1);
-            if pending != 0 {
+            let next = pending & (pending - 1);
+            // `next` is `pending` with its lowest set bit dropped, so the set is one change bit
+            // smaller and the walk ends. A clear that left the set the same size would ask for
+            // the same change again forever, and every test that drives such a plan would hang
+            // until the runner's timeout instead of failing: assert the shrink here, in the
+            // debug builds the tests run in, and let it cost nothing in a release build.
+            debug_assert!(
+                next < pending,
+                "the clear walk must shed the bit it cleared: {pending:#06x} left {next:#06x}"
+            );
+            if next != 0 {
                 Ok(Decision::Continue(Stage::Clear {
-                    pending,
+                    pending: next,
                     status,
                     phase,
                 }))
