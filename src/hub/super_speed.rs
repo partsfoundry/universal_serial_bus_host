@@ -1,5 +1,7 @@
 //! The USB 3 hub descriptor's port statuses, link states and requests.
 
+use super::port::sealed;
+use super::port_connection::lowest_super_speed_change;
 use super::*;
 use super::{PORT_CONNECTION, PORT_ENABLE, PORT_OVER_CURRENT, PORT_RESET};
 
@@ -311,6 +313,45 @@ impl Port for SuperSpeedPort {
 
     fn is_resetting(&self) -> bool {
         SuperSpeedPort::is_resetting(self)
+    }
+}
+
+impl sealed::Sealed for SuperSpeedPort {}
+
+/// Each answer is the inherent `const fn` or the inherent method of the same name, exactly as on
+/// [`HighSpeedPort`], so a bit has one expression and the layout hook adds no second reading of
+/// it. The two warm-reset hooks are this layout's own: a link in U3, the inactive state,
+/// Compliance Mode or Loopback is warmed before the hot reset.
+impl PortStatusLayout for SuperSpeedPort {
+    type Progress = SuperSpeedPortProgress;
+    const CHANGE_MASK: u16 = SUPER_SPEED_PORT_CHANGE_DEFINED;
+
+    fn parse(reply: &[u8]) -> Result<SuperSpeedPort, StatusReplyError> {
+        SuperSpeedPort::parse(reply)
+    }
+
+    fn is_powered(self) -> bool {
+        SuperSpeedPort::is_powered(&self)
+    }
+
+    fn speed(self) -> Option<Speed> {
+        SuperSpeedPort::speed(&self)
+    }
+
+    fn change_bits(self) -> u16 {
+        SuperSpeedPort::change_word(&self)
+    }
+
+    fn has_warm_reset_change(self) -> bool {
+        self.has_changed(SuperSpeedPortChange::WarmReset)
+    }
+
+    fn requires_warm_reset(self) -> bool {
+        self.link_state().requires_warm_reset()
+    }
+
+    fn clear_request(port: NonZeroU8, pending: u16) -> SetupPacket {
+        clear_super_speed_port_change(port, lowest_super_speed_change(pending))
     }
 }
 

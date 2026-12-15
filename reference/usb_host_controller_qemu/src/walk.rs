@@ -4,7 +4,7 @@ use core::num::NonZeroU8;
 
 use universal_serial_bus_host::descriptor::Speed;
 use universal_serial_bus_host::hub::{
-    HubDescriptor, PortAction, PortConnection, PortProgress, clear_port_enable,
+    HighSpeedPortConnection, HighSpeedPortProgress, HubDescriptor, PortAction, clear_port_enable,
 };
 
 use crate::device::{Visit, visit};
@@ -132,7 +132,7 @@ fn enable_root_port<H: ControllerHost>(host: &H, port: u8) -> Option<Speed> {
 /// Run the host crate's port plan on port `number` of the hub at `depth`.
 fn enable_hub_port<H: ControllerHost>(host: &mut H, depth: usize, number: u8) -> Option<Speed> {
     let path = host.device_location(depth)?.path;
-    let mut plan = PortConnection::new(NonZeroU8::new(number)?);
+    let mut plan = HighSpeedPortConnection::new(NonZeroU8::new(number)?);
     let end = deadline(HUB_PORT_TIMEOUT_MILLISECONDS);
     let mut last = [0u8; 4];
     loop {
@@ -161,8 +161,8 @@ fn enable_hub_port<H: ControllerHost>(host: &mut H, depth: usize, number: u8) ->
             println!("usb-host: hub-port {path} port {number} status {status:02x?}");
         }
         match plan.advance(reply) {
-            Ok(PortProgress::Continue(next)) => plan = next,
-            Ok(PortProgress::Enabled { speed }) => {
+            Ok(HighSpeedPortProgress::Continue(next)) => plan = next,
+            Ok(HighSpeedPortProgress::Enabled { speed }) => {
                 println!("usb-host: hub-port {path} port {number} enabled {speed:?}");
                 return Some(speed);
             }

@@ -51,8 +51,9 @@ Nine are about the hub:
   bytes, `find_hub` never panics, and what it accepts is an interrupt `IN` endpoint numbered above
   zero with room for a bitmap.
 - `a_hub_port_step_is_total_and_stays_in_bounds`: from every stage the port plan can stand in, and
-  for every reply of up to 4 bytes, one step of `PortConnection` never panics. Its debounce and
-  reset times never pass their timeouts and stay whole multiples of their step. It clears a change
+  for every reply of up to 4 bytes, one step of `HighSpeedPortConnection` never panics. Its
+  debounce and reset times never pass their timeouts and stay whole multiples of their step. It
+  clears a change
   bit only when the port reported it, and every request goes to its own port. It resets a port
   only after a status read showed a device connected to a powered port. By induction every run of
   the plan stays in bounds. The harness does not prove that a run ends, since a hub may report a
