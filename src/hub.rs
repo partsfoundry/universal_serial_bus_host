@@ -24,10 +24,19 @@
 
 //! # What this module leaves out
 //!
-//! The USB 3 hub descriptor (type 0x2a, USB 3.2 section 10.15.2.1) and the USB 3 port status layout
-//! differ from the USB 2.0 ones, so each has its own parser: [`SuperSpeedHubDescriptor`] and
-//! [`SuperSpeedPort`]. [`HubDescriptor::parse`] refuses the USB 3 descriptor as
-//! [`HubError::SuperSpeedHub`].
+//! A descriptor's and a port status word's dependence on speed are two different things, so the
+//! module answers them two different ways, and that is not an inconsistency. A descriptor's is
+//! *length*: the `SuperSpeed` endpoint companion and the binary object store change what a
+//! configuration holds, while the eighteen leading bytes of a device descriptor mean the same at
+//! every speed. A port status word's is *meaning*: bit 9 is `PORT_LOW_SPEED` in USB 2.0 Table
+//! 11-21 and Port Power in USB 3.2 Table 10-13, and bits 8:5 are the link state in the second.
+//! One type per port status layout is what makes the second difference a compile-time fact
+//! instead of a documented precondition: [`HighSpeedPort`] reads the USB 2.0 words and
+//! [`SuperSpeedPort`] the USB 3 ones, and [`Port`] carries the four questions both answer. The
+//! hub descriptor keeps one entry point instead, [`parse_hub_descriptor`], because a hub's
+//! speed chooses which descriptor it sends, and the answer is a [`HubDescriptors`] of either
+//! generation. A later reader who finds the two treatments inconsistent should change neither
+//! before reading this paragraph.
 
 //! # Transaction translators
 //!
@@ -81,7 +90,7 @@ pub const PROTOCOL_MULTIPLE_TRANSACTION_TRANSLATORS: u8 = 2;
 /// `bDescriptorType` of the hub descriptor (USB 2.0 Table 11-13).
 pub const HUB_DESCRIPTOR_TYPE: u8 = 0x29;
 /// `bDescriptorType` of the USB 3 hub descriptor (USB 3.2 section 10.15.2.1), which
-/// [`HubDescriptor::parse`] refuses as [`HubError::SuperSpeedHub`].
+/// [`SuperSpeedHubDescriptor::parse`] reads and [`parse_hub_descriptor`] reads at [`Speed::Super`].
 pub const SUPER_SPEED_HUB_DESCRIPTOR_TYPE: u8 = 0x2a;
 /// How many bytes of the hub descriptor come before its first bitmap (USB 2.0 Table 11-13):
 /// `bDescLength`, `bDescriptorType`, `bNbrPorts`, `wHubCharacteristics`, `bPwrOn2PwrGood` and
@@ -170,9 +179,6 @@ pub enum HubError {
     /// for its layout ([`DescriptorError::Truncated`]), or not a hub descriptor
     /// ([`DescriptorError::NotThatDescriptor`]).
     Descriptor(DescriptorError),
-    /// The descriptor is the USB 3 hub descriptor (type 0x2a), which [`SuperSpeedHubDescriptor`]
-    /// reads and [`HubDescriptor::parse`] refuses.
-    SuperSpeedHub,
     /// The hub descriptor declares zero ports. No hub has none.
     NoPorts,
     /// The USB 3 hub descriptor declares more ports than its two-byte `DeviceRemovable`
@@ -191,6 +197,13 @@ pub enum HubError {
         /// The interface that had none.
         interface: u8,
     },
+    /// The hub reports a speed this release does not read, so the crate cannot say which port
+    /// layout or which hub descriptor its ports have.
+    #[non_exhaustive]
+    UnknownSpeed {
+        /// The speed word the caller gave, which is not one of the four this release knows.
+        speed: Speed,
+    },
 }
 
 impl From<DescriptorError> for HubError {
@@ -207,9 +220,6 @@ impl core::fmt::Display for HubError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Descriptor(refusal) => refusal.fmt(f),
-            Self::SuperSpeedHub => {
-                f.write_str("a USB 3 hub descriptor, read by SuperSpeedHubDescriptor")
-            }
             Self::NoPorts => f.write_str("hub descriptor declares no ports"),
             Self::SuperSpeedPortsPastMaximum { ports } => write!(
                 f,
@@ -218,6 +228,12 @@ impl core::fmt::Display for HubError {
             Self::NoHub => f.write_str("no hub interface in the configuration"),
             Self::NoInterruptIn { interface } => {
                 write!(f, "hub interface {interface} has no interrupt in endpoint")
+            }
+            Self::UnknownSpeed { speed } => {
+                write!(
+                    f,
+                    "hub at speed {speed:?}, which this release does not read"
+                )
             }
         }
     }
@@ -1139,8 +1155,8 @@ pub(crate) use port::{PORT_CONNECTION, PORT_ENABLE, PORT_OVER_CURRENT, PORT_RESE
 
 mod descriptor;
 pub use descriptor::{
-    HubDescriptor, OverCurrentProtection, PowerSwitching, StatusChange, StatusChanges,
-    SuperSpeedHubDescriptor,
+    HubDescriptor, HubDescriptors, OverCurrentProtection, PowerSwitching, StatusChange,
+    StatusChanges, SuperSpeedHubDescriptor, parse_hub_descriptor,
 };
 
 mod port_connection;

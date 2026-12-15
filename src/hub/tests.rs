@@ -445,6 +445,68 @@ fn the_status_parsers_refuse_short_replies_and_reserved_bits() {
 }
 
 #[test]
+fn a_hub_descriptor_is_read_by_the_speed_its_hub_reports() {
+    let high_speed = HubDescriptor::parse(&QEMU_USB_HUB_DESCRIPTOR).unwrap();
+    for speed in [Speed::Low, Speed::Full, Speed::High] {
+        assert_eq!(
+            parse_hub_descriptor(speed, &QEMU_USB_HUB_DESCRIPTOR),
+            Ok(HubDescriptors::HighSpeed(high_speed)),
+            "{speed:?}"
+        );
+    }
+    let super_speed = SuperSpeedHubDescriptor::parse(&CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR).unwrap();
+    assert_eq!(
+        parse_hub_descriptor(Speed::Super, &CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR),
+        Ok(HubDescriptors::SuperSpeed(super_speed))
+    );
+    // A descriptor of the other generation is refused as every other wrong-type parse is.
+    let not_that = Err(HubError::Descriptor(DescriptorError::NotThatDescriptor));
+    assert_eq!(
+        parse_hub_descriptor(Speed::High, &CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR),
+        not_that
+    );
+    // Twelve bytes of a USB 2.0 descriptor, offered at SuperSpeed.
+    let usb2_twelve = [12, 0x29, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    assert_eq!(parse_hub_descriptor(Speed::Super, &usb2_twelve), not_that);
+}
+
+#[test]
+fn the_hub_descriptor_sum_answers_ports_and_changes() {
+    let high_speed = parse_hub_descriptor(Speed::High, &QEMU_USB_HUB_DESCRIPTOR).unwrap();
+    let super_speed =
+        parse_hub_descriptor(Speed::Super, &CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR).unwrap();
+    assert_eq!(high_speed.ports(), 8);
+    assert_eq!(high_speed.status_change_bitmap_size_bytes(), 2);
+    assert_eq!(super_speed.ports(), 4);
+    assert_eq!(super_speed.status_change_bitmap_size_bytes(), 1);
+    assert_eq!(
+        high_speed
+            .status_changes(&[0x08, 0x00])
+            .unwrap()
+            .collect::<Vec<_>>(),
+        [StatusChange::Port(port(3))]
+    );
+    assert_eq!(
+        super_speed
+            .status_changes(&[0x08])
+            .unwrap()
+            .collect::<Vec<_>>(),
+        [StatusChange::Port(port(3))]
+    );
+    assert_eq!(
+        super_speed.status_changes(&[0x20]).unwrap_err(),
+        StatusChangeBitmapError::PortPastCount { port: 5, ports: 4 }
+    );
+    assert_eq!(
+        high_speed.status_changes(&[0x00]).unwrap_err(),
+        StatusChangeBitmapError::Truncated {
+            received_length_bytes: 1,
+            bitmap_size_bytes: 2
+        }
+    );
+}
+
+#[test]
 fn the_hub_descriptor_parser_refuses_what_is_not_one() {
     let truncated = Err(HubError::Descriptor(DescriptorError::Truncated));
     let not_that = Err(HubError::Descriptor(DescriptorError::NotThatDescriptor));
@@ -463,10 +525,7 @@ fn the_hub_descriptor_parser_refuses_what_is_not_one() {
     assert_eq!(HubDescriptor::parse(&device), not_that);
     let mut super_speed = QEMU_USB_HUB_DESCRIPTOR;
     super_speed[1] = SUPER_SPEED_HUB_DESCRIPTOR_TYPE;
-    assert_eq!(
-        HubDescriptor::parse(&super_speed),
-        Err(HubError::SuperSpeedHub)
-    );
+    assert_eq!(HubDescriptor::parse(&super_speed), not_that);
     let mut none = QEMU_USB_HUB_DESCRIPTOR;
     none[2] = 0;
     assert_eq!(HubDescriptor::parse(&none), Err(HubError::NoPorts));
@@ -832,10 +891,6 @@ fn the_refusals_name_their_fact() {
         (
             HubError::Descriptor(DescriptorError::Truncated),
             DescriptorError::Truncated.to_string(),
-        ),
-        (
-            HubError::SuperSpeedHub,
-            "a USB 3 hub descriptor, read by SuperSpeedHubDescriptor".to_string(),
         ),
         (
             HubError::SuperSpeedPortsPastMaximum { ports: 16 },

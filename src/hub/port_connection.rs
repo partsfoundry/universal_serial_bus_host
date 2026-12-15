@@ -44,7 +44,9 @@ pub const RESET_RECOVERY_MILLISECONDS: u16 = 250;
 /// [`HubDescriptor::ports`], in order (USB 2.0 section 11.11). After the last, the host waits
 /// [`HubDescriptor::power_on_to_power_good_milliseconds`] before it reads a port's status. A hub
 /// that switches no power, or switches all its ports together, accepts the request on each port
-/// all the same (USB 2.0 section 11.24.2.13), so the host sends it to every hub.
+/// all the same (USB 2.0 section 11.24.2.13), so the host sends it to every hub. A USB 3 hub's
+/// ports are powered with [`set_port_power`](super::set_port_power) per port from
+/// [`SuperSpeedHubDescriptor::ports`](super::SuperSpeedHubDescriptor::ports).
 ///
 /// # Examples
 ///

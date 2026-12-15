@@ -112,8 +112,7 @@ impl HubDescriptor {
     /// bytes than the header and the `DeviceRemovable` bitmap for its declared ports, or
     /// [`DescriptorError::NotThatDescriptor`] when `bDescriptorType` is not
     /// [`HUB_DESCRIPTOR_TYPE`] or `bDescLength` is shorter than that layout.
-    /// [`HubError::SuperSpeedHub`] for the USB 3 hub descriptor, and [`HubError::NoPorts`] for a
-    /// hub that declares zero ports.
+    /// [`HubError::NoPorts`] for a hub that declares zero ports.
     ///
     /// # Examples
     ///
@@ -134,9 +133,6 @@ impl HubDescriptor {
     pub fn parse(bytes: &[u8]) -> Result<HubDescriptor, HubError> {
         if bytes.len() < HUB_DESCRIPTOR_HEADER_BYTES {
             return Err(DescriptorError::Truncated.into());
-        }
-        if bytes[1] == SUPER_SPEED_HUB_DESCRIPTOR_TYPE {
-            return Err(HubError::SuperSpeedHub);
         }
         if bytes[1] != HUB_DESCRIPTOR_TYPE {
             return Err(DescriptorError::NotThatDescriptor.into());
@@ -592,6 +588,116 @@ impl SuperSpeedHubDescriptor {
         bitmap: &'a [u8],
     ) -> Result<StatusChanges<'a>, StatusChangeBitmapError> {
         status_changes(self.ports, bitmap)
+    }
+}
+
+/// **A hub descriptor, of either generation**, from [`parse_hub_descriptor`].
+///
+/// A hub descriptor depends on its hub's speed for its *length*: a USB 3 hub sends twelve bytes,
+/// with the header decode latency, the hub delay and a two-byte `DeviceRemovable` bitmap, where a
+/// USB 2.0 hub sends seven header bytes and a bitmap. One entry point reads the one the hub's
+/// speed names, and the sum is exhaustive, with no `#[non_exhaustive]`: a speed word this release
+/// does not read is refused at the parse, so no value of a generation the crate cannot name can
+/// exist.
+///
+/// It carries only what both tables define identically and a host asks before it knows which hub
+/// it has. Everything else, such as the characteristic fields, [`HubDescriptor::is_device_removable`],
+/// [`HubDescriptor::power_on_to_power_good_milliseconds`], and the USB 3 current and latency
+/// fields, stays on the concrete type, reached by matching once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HubDescriptors {
+    /// The descriptor of a low-, full- or high-speed hub ([`HubDescriptor`]).
+    HighSpeed(HubDescriptor),
+    /// The descriptor of a USB 3 hub ([`SuperSpeedHubDescriptor`]).
+    SuperSpeed(SuperSpeedHubDescriptor),
+}
+
+impl HubDescriptors {
+    /// `bNbrPorts`: how many downstream ports the hub has, at least 1.
+    #[must_use]
+    pub const fn ports(&self) -> u8 {
+        match self {
+            HubDescriptors::HighSpeed(hub) => hub.ports(),
+            HubDescriptors::SuperSpeed(hub) => hub.ports(),
+        }
+    }
+
+    /// How many bytes the hub's status change bitmap holds: one bit for the hub and one for each
+    /// port, padded to a whole byte.
+    #[must_use]
+    pub const fn status_change_bitmap_size_bytes(&self) -> usize {
+        match self {
+            HubDescriptors::HighSpeed(hub) => hub.status_change_bitmap_size_bytes(),
+            HubDescriptors::SuperSpeed(hub) => hub.status_change_bitmap_size_bytes(),
+        }
+    }
+
+    /// **Read the status change endpoint's bitmap** (USB 2.0 section 11.12.4, USB 3.2 section
+    /// 10.13.4): bit 0 says the hub's own status changed, and bit `n` that port `n`'s did. The
+    /// iterator yields each change in bit order, the hub first.
+    ///
+    /// # Errors
+    ///
+    /// [`StatusChangeBitmapError::Truncated`] when `bitmap` holds fewer than
+    /// [`HubDescriptors::status_change_bitmap_size_bytes`] bytes, and
+    /// [`StatusChangeBitmapError::PortPastCount`] when a bit past the last port is set.
+    pub fn status_changes<'a>(
+        &self,
+        bitmap: &'a [u8],
+    ) -> Result<StatusChanges<'a>, StatusChangeBitmapError> {
+        match self {
+            HubDescriptors::HighSpeed(hub) => hub.status_changes(bitmap),
+            HubDescriptors::SuperSpeed(hub) => hub.status_changes(bitmap),
+        }
+    }
+}
+
+/// **Read a hub descriptor of a hub at `speed`** (USB 2.0 section 11.23.2.1, USB 3.2 section
+/// 10.15.2.1).
+///
+/// [`Speed::Low`], [`Speed::Full`] and [`Speed::High`] read the USB 2.0 descriptor and answer
+/// [`HubDescriptors::HighSpeed`]; [`Speed::Super`] reads the USB 3 descriptor and answers
+/// [`HubDescriptors::SuperSpeed`]. A host picks the `wValue` type of `GetHubDescriptor` by the
+/// speed it already has, with [`get_hub_descriptor`](super::get_hub_descriptor) and
+/// [`get_super_speed_hub_descriptor`](super::get_super_speed_hub_descriptor).
+///
+/// # Errors
+///
+/// [`HubError::Descriptor`] for what the descriptor's own parse refuses, and
+/// [`HubError::UnknownSpeed`] for a speed word this release does not read, refused before a byte
+/// of the reply is read.
+///
+/// # Examples
+///
+/// QEMU's eight-port `usb-hub`, and the four-port USB 3 hub of `tests/fixtures/0bda-0411`:
+///
+/// ```
+/// use universal_serial_bus_host::descriptor::Speed;
+/// use universal_serial_bus_host::hub::{HubDescriptor, HubDescriptors, parse_hub_descriptor};
+///
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// let high = parse_hub_descriptor(Speed::High, &[10, 0x29, 8, 0x0a, 0, 1, 0, 0, 0, 0xff])?;
+/// assert_eq!(high, HubDescriptors::HighSpeed(HubDescriptor::parse(&[10, 0x29, 8, 0x0a, 0, 1, 0, 0, 0, 0xff])?));
+/// assert_eq!(high.ports(), 8);
+/// let super_speed = parse_hub_descriptor(
+///     Speed::Super,
+///     &[12, 0x2a, 4, 0x09, 0, 50, 2, 2, 0xc8, 0, 0, 0],
+/// )?;
+/// assert_eq!(super_speed.ports(), 4);
+/// # Ok(())
+/// # }
+/// ```
+pub fn parse_hub_descriptor(speed: Speed, bytes: &[u8]) -> Result<HubDescriptors, HubError> {
+    match speed {
+        Speed::Low | Speed::Full | Speed::High => {
+            HubDescriptor::parse(bytes).map(HubDescriptors::HighSpeed)
+        }
+        Speed::Super => SuperSpeedHubDescriptor::parse(bytes).map(HubDescriptors::SuperSpeed),
+        // `Speed` is `non_exhaustive`, so the next variant lands here, and this is the refusal it
+        // lands on: the crate cannot say which port layout or which descriptor its hub has. No
+        // value can reach the arm in this release, so nothing tests it.
+        #[allow(unreachable_patterns)]
+        other => Err(HubError::UnknownSpeed { speed: other }),
     }
 }
 
