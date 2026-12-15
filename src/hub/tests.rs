@@ -4,6 +4,7 @@ extern crate std;
 use std::string::ToString;
 use std::vec::Vec;
 
+use super::port::*;
 use super::*;
 
 // The fixtures below were captured from QEMU 10.2.1's `usb-hub`, attached behind the PIIX3
@@ -23,7 +24,7 @@ const QEMU_USB_HUB_CONFIGURATION: [u8; 25] = [
 /// The hub descriptor, asked for with `S Ci:1:002:0 s a0 06 2900 0000 000f 15 <` and
 /// answered with `C Ci:1:002:0 0 10 = 0a29080a 00010000 00ff`: eight ports, so the
 /// `PortPwrCtrlMask` that should follow `DeviceRemovable` is one byte short.
-const QEMU_USB_HUB_DESCRIPTOR: [u8; 10] = [0x0a, 0x29, 8, 0x0a, 0, 1, 0, 0, 0, 0xff];
+pub(crate) const QEMU_USB_HUB_DESCRIPTOR: [u8; 10] = [0x0a, 0x29, 8, 0x0a, 0, 1, 0, 0, 0, 0xff];
 
 /// The configuration of the real USB 2.0 hub in `tests/fixtures/0bda-5411/configuration.bin`,
 /// captured on 2026-12-09 (UTC). Alternate setting 0 has protocol 1 (one translator) and alternate
@@ -53,7 +54,7 @@ fn usbmon_setup(line: &str) -> [u8; 8] {
     bytes
 }
 
-fn port(number: u8) -> NonZeroU8 {
+pub(crate) fn port(number: u8) -> NonZeroU8 {
     NonZeroU8::new(number).unwrap()
 }
 
@@ -138,7 +139,7 @@ fn a_hub_is_told_each_depth_up_to_four_and_no_other() {
 
 #[test]
 fn the_raw_words_are_the_words_the_hub_sent() {
-    let status = PortStatus::parse(&[0x03, 0x01, 0x12, 0x00]).unwrap();
+    let status = HighSpeedPort::parse(&[0x03, 0x01, 0x12, 0x00]).unwrap();
     assert_eq!(
         (status.status_word(), status.change_word()),
         (0x0103, 0x0012)
@@ -240,7 +241,7 @@ fn the_captured_session_reads_step_by_step() {
     let hub = HubDescriptor::parse(&QEMU_USB_HUB_DESCRIPTOR).unwrap();
 
     // After `SetPortFeature(PORT_POWER)` on every port: `C Ci:1:002:0 0 4 = 00010000`.
-    let powered = PortStatus::parse(&[0x00, 0x01, 0x00, 0x00]).unwrap();
+    let powered = HighSpeedPort::parse(&[0x00, 0x01, 0x00, 0x00]).unwrap();
     assert!(powered.is_powered() && !powered.is_connected());
     assert_eq!(powered.speed(), None);
     assert_eq!(powered.changes().count(), 0);
@@ -249,7 +250,7 @@ fn the_captured_session_reads_step_by_step() {
     let changes: Vec<StatusChange> = hub.status_changes(&[0x08, 0x00]).unwrap().collect();
     assert_eq!(changes, [StatusChange::Port(port(3))]);
     // `C Ci:1:002:0 0 4 = 01010100`
-    let attached = PortStatus::parse(&[0x01, 0x01, 0x01, 0x00]).unwrap();
+    let attached = HighSpeedPort::parse(&[0x01, 0x01, 0x01, 0x00]).unwrap();
     assert!(attached.is_connected() && attached.is_powered());
     assert!(!attached.is_enabled() && !attached.is_resetting());
     assert_eq!(attached.speed(), Some(Speed::Full));
@@ -259,14 +260,14 @@ fn the_captured_session_reads_step_by_step() {
     );
 
     // After `SetPortFeature(PORT_RESET)`: `C Ci:1:002:0 0 4 = 03011200`.
-    let reset = PortStatus::parse(&[0x03, 0x01, 0x12, 0x00]).unwrap();
+    let reset = HighSpeedPort::parse(&[0x03, 0x01, 0x12, 0x00]).unwrap();
     assert!(reset.is_connected() && reset.is_enabled() && !reset.is_resetting());
     assert_eq!(
         reset.changes().collect::<Vec<_>>(),
         [PortChange::Enable, PortChange::Reset]
     );
     // After `ClearPortFeature(C_PORT_RESET)`: `C Ci:1:002:0 0 4 = 03010200`.
-    let enabled = PortStatus::parse(&[0x03, 0x01, 0x02, 0x00]).unwrap();
+    let enabled = HighSpeedPort::parse(&[0x03, 0x01, 0x02, 0x00]).unwrap();
     assert_eq!(enabled.changes().collect::<Vec<_>>(), [PortChange::Enable]);
 
     // The keyboard is unplugged: `C Ii:1:002:1 0:128 2 = 0800`, then
@@ -277,7 +278,7 @@ fn the_captured_session_reads_step_by_step() {
             .collect::<Vec<_>>(),
         [StatusChange::Port(port(3))]
     );
-    let detached = PortStatus::parse(&[0x00, 0x01, 0x03, 0x00]).unwrap();
+    let detached = HighSpeedPort::parse(&[0x00, 0x01, 0x03, 0x00]).unwrap();
     assert!(!detached.is_connected() && !detached.is_enabled() && detached.is_powered());
     assert_eq!(detached.speed(), None);
     assert_eq!(
@@ -286,21 +287,21 @@ fn the_captured_session_reads_step_by_step() {
     );
 }
 
-/// One of [`PortStatus`]'s questions.
-type Predicate = fn(&PortStatus) -> bool;
+/// One of [`HighSpeedPort`]'s questions.
+type Predicate = fn(&HighSpeedPort) -> bool;
 
 #[test]
 fn each_port_status_bit_reads_alone() {
-    let read = |status: u16| PortStatus::parse(&[status as u8, (status >> 8) as u8, 0, 0]);
+    let read = |status: u16| HighSpeedPort::parse(&[status as u8, (status >> 8) as u8, 0, 0]);
     let predicates: [(u16, Predicate); 9] = [
-        (PORT_CONNECTION, PortStatus::is_connected),
-        (PORT_ENABLE, PortStatus::is_enabled),
-        (PORT_SUSPEND, PortStatus::is_suspended),
-        (PORT_OVER_CURRENT, PortStatus::is_over_current),
-        (PORT_RESET, PortStatus::is_resetting),
-        (PORT_POWER, PortStatus::is_powered),
-        (PORT_TEST, PortStatus::is_in_test_mode),
-        (PORT_INDICATOR, PortStatus::is_indicator_set_by_host),
+        (PORT_CONNECTION, HighSpeedPort::is_connected),
+        (PORT_ENABLE, HighSpeedPort::is_enabled),
+        (PORT_SUSPEND, HighSpeedPort::is_suspended),
+        (PORT_OVER_CURRENT, HighSpeedPort::is_over_current),
+        (PORT_RESET, HighSpeedPort::is_resetting),
+        (PORT_POWER, HighSpeedPort::is_powered),
+        (PORT_TEST, HighSpeedPort::is_in_test_mode),
+        (PORT_INDICATOR, HighSpeedPort::is_indicator_set_by_host),
         (0, |_| false),
     ];
     for (bit, _) in predicates {
@@ -330,8 +331,26 @@ fn each_port_status_bit_reads_alone() {
     );
     for change in PortChange::DEFINED {
         let bits = change.bit().to_le_bytes();
-        let status = PortStatus::parse(&[0, 0, bits[0], bits[1]]).unwrap();
+        let status = HighSpeedPort::parse(&[0, 0, bits[0], bits[1]]).unwrap();
         assert_eq!(status.changes().collect::<Vec<_>>(), [change]);
+    }
+}
+
+/// [`Port`] is object safe, so a host that holds a port of each speed in one collection asks both
+/// the same four questions through one type. Bits 0, 1, 3 and 4 mean the same in the two layouts,
+/// so one word answers alike on the two types.
+#[test]
+fn a_mixed_speed_iteration_asks_both_types_the_same_four_questions() {
+    let word = [0x1b, 0x00, 0, 0];
+    let high_speed = HighSpeedPort::parse(&word).unwrap();
+    let super_speed = SuperSpeedPort::parse(&word).unwrap();
+    let ports: [&dyn Port; 2] = [&high_speed, &super_speed];
+    for port in ports {
+        assert!(port.is_connected(), "connected");
+        assert!(port.is_enabled(), "enabled");
+        assert!(port.is_over_current(), "over-current");
+        assert!(port.is_resetting(), "resetting");
+        assert_eq!(port.status_word(), 0x001b);
     }
 }
 
@@ -354,12 +373,12 @@ fn the_status_parsers_refuse_short_replies_and_reserved_bits() {
         let truncated = StatusReplyError::Truncated {
             received_length_bytes: length,
         };
-        assert_eq!(PortStatus::parse(&bytes[..length]), Err(truncated));
+        assert_eq!(HighSpeedPort::parse(&bytes[..length]), Err(truncated));
         assert_eq!(HubStatus::parse(&bytes[..length]), Err(truncated));
     }
     // A longer reply is read for its first four bytes.
     assert!(
-        PortStatus::parse(&[0x01, 0x01, 0x01, 0x00, 0xff])
+        HighSpeedPort::parse(&[0x01, 0x01, 0x01, 0x00, 0xff])
             .unwrap()
             .is_connected()
     );
@@ -372,8 +391,8 @@ fn the_status_parsers_refuse_short_replies_and_reserved_bits() {
     for bit in 0..16 {
         let word = 1u16 << bit;
         let [low, high] = word.to_le_bytes();
-        let port_status = PortStatus::parse(&[low, high, 0, 0]);
-        let port_change = PortStatus::parse(&[0, 0, low, high]);
+        let port_status = HighSpeedPort::parse(&[low, high, 0, 0]);
+        let port_change = HighSpeedPort::parse(&[0, 0, low, high]);
         let hub_status = HubStatus::parse(&[low, high, 0, 0]);
         let hub_change = HubStatus::parse(&[0, 0, low, high]);
         assert_eq!(
@@ -428,10 +447,7 @@ fn the_hub_descriptor_parser_refuses_what_is_not_one() {
     assert_eq!(HubDescriptor::parse(&device), not_that);
     let mut super_speed = QEMU_USB_HUB_DESCRIPTOR;
     super_speed[1] = SUPER_SPEED_HUB_DESCRIPTOR_TYPE;
-    assert_eq!(
-        HubDescriptor::parse(&super_speed),
-        Err(HubError::SuperSpeedHub)
-    );
+    assert_eq!(HubDescriptor::parse(&super_speed), not_that);
     let mut none = QEMU_USB_HUB_DESCRIPTOR;
     none[2] = 0;
     assert_eq!(HubDescriptor::parse(&none), Err(HubError::NoPorts));
@@ -797,10 +813,6 @@ fn the_refusals_name_their_fact() {
         (
             HubError::Descriptor(DescriptorError::Truncated),
             DescriptorError::Truncated.to_string(),
-        ),
-        (
-            HubError::SuperSpeedHub,
-            "a USB 3 hub descriptor, read by SuperSpeedHubDescriptor".to_string(),
         ),
         (
             HubError::SuperSpeedPortsPastMaximum { ports: 16 },
@@ -1400,7 +1412,7 @@ fn each_refusal_prints_one_line() {
 }
 
 /// The USB 3 hub descriptor that the four-port hub in `tests/fixtures/0bda-0411` sent.
-const CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR: [u8; 12] =
+pub(crate) const CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR: [u8; 12] =
     [12, 0x2a, 4, 0x09, 0, 50, 2, 2, 0xc8, 0, 0, 0];
 
 #[test]
@@ -1485,7 +1497,7 @@ fn the_super_speed_hub_descriptor_parser_refuses_what_is_not_one() {
 #[test]
 fn the_captured_super_speed_port_status_reads_its_link_state() {
     // Port 1 of the captured hub: powered, in Rx.Detect, with no device.
-    let idle = SuperSpeedPortStatus::parse(&[0xa0, 0x02, 0, 0]).unwrap();
+    let idle = SuperSpeedPort::parse(&[0xa0, 0x02, 0, 0]).unwrap();
     assert!(!idle.is_connected() && !idle.is_enabled() && idle.is_powered());
     assert_eq!(idle.link_state(), LinkState::ReceiveDetect);
     assert!(!idle.is_suspended());
@@ -1493,13 +1505,13 @@ fn the_captured_super_speed_port_status_reads_its_link_state() {
     assert_eq!(idle.changes().count(), 0);
 
     // Port 4: connected, enabled, powered and in U0.
-    let enabled = SuperSpeedPortStatus::parse(&[0x03, 0x02, 0, 0]).unwrap();
+    let enabled = SuperSpeedPort::parse(&[0x03, 0x02, 0, 0]).unwrap();
     assert!(enabled.is_connected() && enabled.is_enabled() && enabled.is_powered());
     assert_eq!(enabled.link_state(), LinkState::U0);
     assert_eq!(enabled.speed(), Some(Speed::Super));
 
     // U3 is the suspend state of a USB 3 port.
-    let suspended = SuperSpeedPortStatus::parse(&[0x60, 0x02, 0, 0]).unwrap();
+    let suspended = SuperSpeedPort::parse(&[0x60, 0x02, 0, 0]).unwrap();
     assert_eq!(suspended.link_state(), LinkState::U3);
     assert!(suspended.is_suspended());
 }
@@ -1509,8 +1521,8 @@ fn each_super_speed_port_status_and_change_bit_reads_alone() {
     for bit in 0..16 {
         let word = 1u16 << bit;
         let [low, high] = word.to_le_bytes();
-        let status = SuperSpeedPortStatus::parse(&[low, high, 0, 0]);
-        let change = SuperSpeedPortStatus::parse(&[0, 0, low, high]);
+        let status = SuperSpeedPort::parse(&[low, high, 0, 0]);
+        let change = SuperSpeedPort::parse(&[0, 0, low, high]);
         assert_eq!(
             status.is_ok(),
             SUPER_SPEED_PORT_STATUS_DEFINED & word != 0,
@@ -1524,7 +1536,7 @@ fn each_super_speed_port_status_and_change_bit_reads_alone() {
     }
     for change in SuperSpeedPortChange::DEFINED {
         let bits = change.bit().to_le_bytes();
-        let status = SuperSpeedPortStatus::parse(&[0, 0, bits[0], bits[1]]).unwrap();
+        let status = SuperSpeedPort::parse(&[0, 0, bits[0], bits[1]]).unwrap();
         assert_eq!(status.changes().collect::<Vec<_>>(), [change]);
     }
     // The status bit 2 (the USB 2.0 suspend bit) and the speed bits 12:10, whose one defined
@@ -1532,7 +1544,7 @@ fn each_super_speed_port_status_and_change_bit_reads_alone() {
     // changes) and a reserved link state.
     for status_word in [0x0004u16, 0x0400, 0x0800, 0x1000] {
         assert_eq!(
-            SuperSpeedPortStatus::parse(&[status_word as u8, (status_word >> 8) as u8, 0, 0]),
+            SuperSpeedPort::parse(&[status_word as u8, (status_word >> 8) as u8, 0, 0]),
             Err(StatusReplyError::ReservedBits {
                 status_word,
                 change_word: 0
@@ -1540,27 +1552,27 @@ fn each_super_speed_port_status_and_change_bit_reads_alone() {
         );
     }
     assert_eq!(
-        SuperSpeedPortStatus::parse(&[0, 0, 0x02, 0]),
+        SuperSpeedPort::parse(&[0, 0, 0x02, 0]),
         Err(StatusReplyError::ReservedBits {
             status_word: 0,
             change_word: 0x0002
         })
     );
     assert!(matches!(
-        SuperSpeedPortStatus::parse(&[0, 0, 0x04, 0]),
+        SuperSpeedPort::parse(&[0, 0, 0x04, 0]),
         Err(StatusReplyError::ReservedBits { .. })
     ));
     for state in 12..=15u16 {
         let word = state << 5;
         assert_eq!(
-            SuperSpeedPortStatus::parse(&[word as u8, (word >> 8) as u8, 0, 0]),
+            SuperSpeedPort::parse(&[word as u8, (word >> 8) as u8, 0, 0]),
             Err(StatusReplyError::ReservedLinkState {
                 link_state: state as u8
             })
         );
     }
     assert_eq!(
-        PortStatus::parse(&[0x60, 0x02, 0, 0]),
+        HighSpeedPort::parse(&[0x60, 0x02, 0, 0]),
         Err(StatusReplyError::ReservedBits {
             status_word: 0x0260,
             change_word: 0
@@ -1850,15 +1862,14 @@ fn the_super_speed_plan_keeps_its_kind() {
 
 #[test]
 fn each_super_speed_port_status_bit_reads_alone() {
-    let read =
-        |status: u16| SuperSpeedPortStatus::parse(&[status as u8, (status >> 8) as u8, 0, 0]);
-    type Predicate = fn(&SuperSpeedPortStatus) -> bool;
+    let read = |status: u16| SuperSpeedPort::parse(&[status as u8, (status >> 8) as u8, 0, 0]);
+    type Predicate = fn(&SuperSpeedPort) -> bool;
     let predicates: [(u16, Predicate); 5] = [
-        (PORT_CONNECTION, SuperSpeedPortStatus::is_connected),
-        (PORT_ENABLE, SuperSpeedPortStatus::is_enabled),
-        (PORT_OVER_CURRENT, SuperSpeedPortStatus::is_over_current),
-        (PORT_RESET, SuperSpeedPortStatus::is_resetting),
-        (SUPER_SPEED_PORT_POWER, SuperSpeedPortStatus::is_powered),
+        (PORT_CONNECTION, SuperSpeedPort::is_connected),
+        (PORT_ENABLE, SuperSpeedPort::is_enabled),
+        (PORT_OVER_CURRENT, SuperSpeedPort::is_over_current),
+        (PORT_RESET, SuperSpeedPort::is_resetting),
+        (SUPER_SPEED_PORT_POWER, SuperSpeedPort::is_powered),
     ];
     for (bit, _) in predicates {
         let status = read(bit).unwrap();
@@ -1902,7 +1913,7 @@ fn every_super_speed_link_state_reads_from_its_bits() {
     ];
     for (code, state) in states {
         let word = (code as u16) << 5;
-        let status = SuperSpeedPortStatus::parse(&[word as u8, (word >> 8) as u8, 0, 0]).unwrap();
+        let status = SuperSpeedPort::parse(&[word as u8, (word >> 8) as u8, 0, 0]).unwrap();
         assert_eq!(status.link_state(), state, "{code}");
         assert_eq!(status.status_word(), word, "{code}");
         assert_eq!(status.change_word(), 0, "{code}");

@@ -2,10 +2,10 @@
 # Chip part numbers and application note numbers name no words, so no expansion can spell
 # them. Each line covers the first use of one token in one file. Prose the crate writes
 # expands every acronym that abbreviates words.
-README.md AN205 application note number, not an abbreviation of words
-README.md AN232B chip part number, not an abbreviation of words
-README.md CH341 chip part number, not an abbreviation of words
-README.md FT8U232AM chip part number, not an abbreviation of words
+docs/known-limits.md AN205 application note number, not an abbreviation of words
+docs/known-limits.md AN232B chip part number, not an abbreviation of words
+docs/known-limits.md CH341 chip part number, not an abbreviation of words
+docs/known-limits.md FT8U232AM chip part number, not an abbreviation of words
 docs/class-module-proofs.md AN205 application note number, not an abbreviation of words
 docs/class-module-proofs.md AN232B chip part number, not an abbreviation of words
 docs/class-module-proofs.md CH34x chip part number, not an abbreviation of words

@@ -3,7 +3,7 @@
 //! A hub is a device of class 9 whose ports other devices plug into. A host learns how many ports
 //! it has from the hub descriptor ([`HubDescriptor`]), powers and resets each port with the class
 //! requests [`set_port_power`] and [`set_port_reset`], and reads each port's state with
-//! [`get_port_status`] ([`PortStatus`]). It does not poll every port: the hub's one interrupt `IN`
+//! [`get_port_status`] ([`HighSpeedPort`]). It does not poll every port: the hub's one interrupt `IN`
 //! endpoint, the status change endpoint, sends a bitmap of the ports whose state changed
 //! ([`HubDescriptor::status_changes`]), and the host reads only those. Each change bit stays set
 //! until the host clears it with [`clear_port_change`] or [`clear_hub_change`], so every change is
@@ -11,7 +11,7 @@
 //!
 //! A device found behind a port is enumerated the way any device is: after the port is reset and
 //! enabled, the device answers at address 0, and the host follows the plan of
-//! [`crate::enumeration`] at the speed [`PortStatus::speed`] names. This module holds only what
+//! [`crate::enumeration`] at the speed [`HighSpeedPort::speed`] names. This module holds only what
 //! chapter 11 adds, including the timing that brings a port to that point. [`power_on_all_ports`]
 //! powers the ports. [`PortConnection`] takes one port from a connection through the debounce, the
 //! reset and the reset recovery, and names each request and each wait for the host to carry out.
@@ -22,19 +22,26 @@
 //! `GET_STATUS` reply and a [`StatusChangeBitmapError`] for the status change bitmap. Bits the
 //! specification reserves are refused too, rather than read as something they are not.
 
-//! # What this module leaves out
+//! # One type for each port layout
 //!
-//! The USB 3 hub descriptor (type 0x2a, USB 3.2 section 10.15.2.1) and the USB 3 port status layout
-//! differ from the USB 2.0 ones, so each has its own parser: [`SuperSpeedHubDescriptor`] and
-//! [`SuperSpeedPortStatus`]. [`HubDescriptor::parse`] refuses the USB 3 descriptor as
-//! [`HubError::SuperSpeedHub`].
+//! A descriptor's dependence on speed is length: the `SuperSpeed` endpoint companion and the binary
+//! object store change what a configuration holds, while the eighteen leading bytes of a device
+//! descriptor mean the same at every speed, so [`crate::descriptor`] keeps one `Speed` with
+//! optional accessors. A port status word's dependence on speed is meaning: bit 9 is
+//! `PORT_LOW_SPEED` in USB 2.0 Table 11-21 and Port Power in USB 3.2 Table 10-13, and bits 8:5
+//! are the link state in the second. So the two layouts are two types, [`HighSpeedPort`] and
+//! [`SuperSpeedPort`], and a word of the other layout is refused rather than reinterpreted.
+//!
+//! That is not an inconsistency with the descriptor: one type per layout is what makes the second
+//! difference a compile-time fact instead of a documented precondition. A later reader who finds
+//! the two treatments inconsistent should change neither before reading this paragraph.
 
 //! # Transaction translators
 //!
 //! A high-speed hub carries a full-speed or low-speed device's traffic through a transaction
 //! translator (TT). [`Hub::protocol`] says how many translators the hub offers,
 //! [`HubDescriptor::transaction_translator_think_time_bit_times`] how long each needs between
-//! transactions, and [`PortStatus::speed`] which devices need one. A hub with one translator per
+//! transactions, and [`HighSpeedPort::speed`] which devices need one. A hub with one translator per
 //! port offers it at an alternate setting with protocol 2, and
 //! [`select_multiple_transaction_translators`] builds the `SET_INTERFACE` that selects it.
 //!
@@ -81,7 +88,8 @@ pub const PROTOCOL_MULTIPLE_TRANSACTION_TRANSLATORS: u8 = 2;
 /// `bDescriptorType` of the hub descriptor (USB 2.0 Table 11-13).
 pub const HUB_DESCRIPTOR_TYPE: u8 = 0x29;
 /// `bDescriptorType` of the USB 3 hub descriptor (USB 3.2 section 10.15.2.1), which
-/// [`HubDescriptor::parse`] refuses as [`HubError::SuperSpeedHub`].
+/// [`SuperSpeedHubDescriptor::parse`] reads and [`HubDescriptor::parse`] refuses as
+/// [`DescriptorError::NotThatDescriptor`].
 pub const SUPER_SPEED_HUB_DESCRIPTOR_TYPE: u8 = 0x2a;
 /// How many bytes of the hub descriptor come before its first bitmap (USB 2.0 Table 11-13):
 /// `bDescLength`, `bDescriptorType`, `bNbrPorts`, `wHubCharacteristics`, `bPwrOn2PwrGood` and
@@ -126,31 +134,6 @@ pub const SET_HUB_DEPTH: u8 = 12;
 /// root port is at depth 0.
 const MAXIMUM_HUB_DEPTH: u8 = 4;
 
-/// `wPortStatus` bit 0, Current Connect Status (USB 2.0 Table 11-21).
-const PORT_CONNECTION: u16 = 1 << 0;
-/// `wPortStatus` bit 1, Port Enabled/Disabled (USB 2.0 Table 11-21).
-const PORT_ENABLE: u16 = 1 << 1;
-/// `wPortStatus` bit 2, Suspend (USB 2.0 Table 11-21).
-const PORT_SUSPEND: u16 = 1 << 2;
-/// `wPortStatus` bit 3, Over-current (USB 2.0 Table 11-21).
-const PORT_OVER_CURRENT: u16 = 1 << 3;
-/// `wPortStatus` bit 4, Reset (USB 2.0 Table 11-21).
-const PORT_RESET: u16 = 1 << 4;
-/// `wPortStatus` bit 8, Port Power (USB 2.0 Table 11-21).
-const PORT_POWER: u16 = 1 << 8;
-/// `wPortStatus` bit 9, Low-Speed Device Attached (USB 2.0 Table 11-21).
-const PORT_LOW_SPEED: u16 = 1 << 9;
-/// `wPortStatus` bit 10, High-speed Device Attached (USB 2.0 Table 11-21).
-const PORT_HIGH_SPEED: u16 = 1 << 10;
-/// `wPortStatus` bit 11, Port Test Mode (USB 2.0 Table 11-21).
-const PORT_TEST: u16 = 1 << 11;
-/// `wPortStatus` bit 12, Port Indicator Control (USB 2.0 Table 11-21).
-const PORT_INDICATOR: u16 = 1 << 12;
-/// The `wPortStatus` bits USB 2.0 Table 11-21 defines: 0 to 4 and 8 to 12. Bits 5 to 7 and 13 to
-/// 15 are reserved.
-const PORT_STATUS_DEFINED: u16 = 0x1f1f;
-/// The `wPortChange` bits USB 2.0 Table 11-22 defines: 0 to 4. Bits 5 to 15 are reserved.
-const PORT_CHANGE_DEFINED: u16 = 0x001f;
 /// The `wHubStatus` bits USB 2.0 Table 11-19 defines, Local Power Source (bit 0) and Over-current
 /// (bit 1), and the `wHubChange` bits of Table 11-20, which sit at the same places. The rest are
 /// reserved.
@@ -195,9 +178,6 @@ pub enum HubError {
     /// for its layout ([`DescriptorError::Truncated`]), or not a hub descriptor
     /// ([`DescriptorError::NotThatDescriptor`]).
     Descriptor(DescriptorError),
-    /// The descriptor is the USB 3 hub descriptor (type 0x2a), which [`SuperSpeedHubDescriptor`]
-    /// reads and [`HubDescriptor::parse`] refuses.
-    SuperSpeedHub,
     /// The hub descriptor declares zero ports. No hub has none.
     NoPorts,
     /// The USB 3 hub descriptor declares more ports than its two-byte `DeviceRemovable`
@@ -216,6 +196,13 @@ pub enum HubError {
         /// The interface that had none.
         interface: u8,
     },
+    /// The hub reports a speed this release does not read, so the crate cannot say which port layout
+    /// or which hub descriptor its ports have.
+    #[non_exhaustive]
+    UnknownSpeed {
+        /// The speed word the caller gave, which is not one of the four this release knows.
+        speed: Speed,
+    },
 }
 
 impl From<DescriptorError> for HubError {
@@ -232,9 +219,6 @@ impl core::fmt::Display for HubError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Descriptor(refusal) => refusal.fmt(f),
-            Self::SuperSpeedHub => {
-                f.write_str("a USB 3 hub descriptor, read by SuperSpeedHubDescriptor")
-            }
             Self::NoPorts => f.write_str("hub descriptor declares no ports"),
             Self::SuperSpeedPortsPastMaximum { ports } => write!(
                 f,
@@ -244,6 +228,12 @@ impl core::fmt::Display for HubError {
             Self::NoInterruptIn { interface } => {
                 write!(f, "hub interface {interface} has no interrupt in endpoint")
             }
+            Self::UnknownSpeed { speed } => {
+                write!(
+                    f,
+                    "hub at speed {speed:?}, which this release does not read"
+                )
+            }
         }
     }
 }
@@ -252,7 +242,7 @@ impl core::fmt::Display for HubError {
 /// message is not printed twice.
 impl core::error::Error for HubError {}
 
-/// **Why a hub's or a port's `GET_STATUS` reply was refused**, from [`PortStatus::parse`] and
+/// **Why a hub's or a port's `GET_STATUS` reply was refused**, from [`HighSpeedPort::parse`] and
 /// [`HubStatus::parse`].
 ///
 /// A later release may add a refusal, or a field to one, so a `match` on it ends in a wildcard
@@ -524,308 +514,6 @@ fn status_words(
         });
     }
     Ok((status_word, change_word))
-}
-
-/// **A change bit of a port** (USB 2.0 Table 11-22): each stays set until the host clears it with
-/// [`clear_port_change`]. A later release may add a change, such as `C_PORT_L1` from the Link
-/// Power Management addendum to USB 2.0, so a `match` on it ends in a wildcard arm.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum PortChange {
-    /// `C_PORT_CONNECTION`, bit 0: a device was plugged in or unplugged.
-    Connection,
-    /// `C_PORT_ENABLE`, bit 1: the hub disabled the port because of an error on it (USB 2.0
-    /// section 11.24.2.7.2.2). Enabling a port, or disabling it with [`clear_port_enable`], does
-    /// not report this.
-    Enable,
-    /// `C_PORT_SUSPEND`, bit 2: the device finished resuming.
-    Suspend,
-    /// `C_PORT_OVER_CURRENT`, bit 3: the port's over-current state changed.
-    OverCurrent,
-    /// `C_PORT_RESET`, bit 4: the port finished its reset.
-    Reset,
-}
-
-impl PortChange {
-    /// Every change this release reads, in bit order, for [`PortStatus::changes`].
-    pub(crate) const DEFINED: [PortChange; 5] = [
-        PortChange::Connection,
-        PortChange::Enable,
-        PortChange::Suspend,
-        PortChange::OverCurrent,
-        PortChange::Reset,
-    ];
-
-    /// The change's bit in `wPortChange` (USB 2.0 Table 11-22).
-    const fn bit(self) -> u16 {
-        match self {
-            PortChange::Connection => 0x0001,
-            PortChange::Enable => 0x0002,
-            PortChange::Suspend => 0x0004,
-            PortChange::OverCurrent => 0x0008,
-            PortChange::Reset => 0x0010,
-        }
-    }
-
-    /// The feature selector that clears it (USB 2.0 Table 11-17), each named rather than counted
-    /// from the bit: the selectors run 16 to 20 for these five, and `C_PORT_L1`, bit 5 of
-    /// `wPortChange` once that change is read, takes selector 23, past the two selectors
-    /// `PORT_TEST` and `PORT_INDICATOR` hold.
-    const fn selector(self) -> u16 {
-        match self {
-            PortChange::Connection => 16,
-            PortChange::Enable => 17,
-            PortChange::Suspend => 18,
-            PortChange::OverCurrent => 19,
-            PortChange::Reset => 20,
-        }
-    }
-}
-
-/// **A port's status and changes**, the reply to [`get_port_status`] (USB 2.0 section 11.24.2.7,
-/// Tables 11-21 and 11-22). Only [`PortStatus::parse`] builds one, so no reserved bit is set.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PortStatus {
-    /// `wPortStatus`.
-    status: u16,
-    /// `wPortChange`.
-    change: u16,
-}
-
-impl PortStatus {
-    /// Parse the four bytes of a `GET_STATUS` reply for a port. A longer buffer is accepted and
-    /// its tail ignored.
-    ///
-    /// # Errors
-    ///
-    /// [`StatusReplyError::Truncated`] when `bytes` holds fewer than [`STATUS_REPLY_BYTES`] bytes,
-    /// and [`StatusReplyError::ReservedBits`] when `wPortStatus` sets bit 5, 6, 7, 13, 14 or 15, or
-    /// `wPortChange` sets a bit above 4.
-    ///
-    /// # Examples
-    ///
-    /// QEMU's `usb-hub` just after a keyboard was plugged into a powered port:
-    ///
-    /// ```
-    /// use universal_serial_bus_host::hub::{PortChange, PortStatus, StatusReplyError};
-    ///
-    /// # fn main() -> Result<(), StatusReplyError> {
-    /// let port = PortStatus::parse(&[0x01, 0x01, 0x01, 0x00])?;
-    /// assert!(port.is_connected() && port.is_powered() && !port.is_enabled());
-    /// assert!(port.has_changed(PortChange::Connection));
-    /// # Ok(())
-    /// # }
-    /// ```
-    pub fn parse(bytes: &[u8]) -> Result<PortStatus, StatusReplyError> {
-        let (status, change) = status_words(bytes, PORT_STATUS_DEFINED, PORT_CHANGE_DEFINED)?;
-        Ok(PortStatus { status, change })
-    }
-
-    /// Whether a device is plugged into the port (Current Connect Status, bit 0).
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use universal_serial_bus_host::hub::PortStatus;
-    ///
-    /// assert!(PortStatus::parse(&[0x01, 0x01, 0, 0]).unwrap().is_connected());
-    /// ```
-    pub const fn is_connected(&self) -> bool {
-        self.status & PORT_CONNECTION != 0
-    }
-
-    /// Whether the port is enabled and carries traffic (bit 1). Only a reset enables a port.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use universal_serial_bus_host::hub::PortStatus;
-    ///
-    /// assert!(PortStatus::parse(&[0x03, 0x01, 0, 0]).unwrap().is_enabled());
-    /// ```
-    pub const fn is_enabled(&self) -> bool {
-        self.status & PORT_ENABLE != 0
-    }
-
-    /// Whether the port is suspended, or resuming (bit 2).
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use universal_serial_bus_host::hub::PortStatus;
-    ///
-    /// assert!(PortStatus::parse(&[0x07, 0x01, 0, 0]).unwrap().is_suspended());
-    /// ```
-    pub const fn is_suspended(&self) -> bool {
-        self.status & PORT_SUSPEND != 0
-    }
-
-    /// Whether the port is over its current limit (bit 3). A hub that reports over-current only
-    /// globally leaves it clear.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use universal_serial_bus_host::hub::PortStatus;
-    ///
-    /// assert!(PortStatus::parse(&[0x08, 0x00, 0, 0]).unwrap().is_over_current());
-    /// ```
-    pub const fn is_over_current(&self) -> bool {
-        self.status & PORT_OVER_CURRENT != 0
-    }
-
-    /// Whether the port is being reset (bit 4). The bit clears, and [`PortChange::Reset`] is set,
-    /// when the reset finishes.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use universal_serial_bus_host::hub::PortStatus;
-    ///
-    /// assert!(PortStatus::parse(&[0x11, 0x01, 0, 0]).unwrap().is_resetting());
-    /// ```
-    pub const fn is_resetting(&self) -> bool {
-        self.status & PORT_RESET != 0
-    }
-
-    /// Whether the port is powered (Port Power, bit 8). A hub without power switching reports
-    /// every port powered.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use universal_serial_bus_host::hub::PortStatus;
-    ///
-    /// assert!(PortStatus::parse(&[0x00, 0x01, 0, 0]).unwrap().is_powered());
-    /// ```
-    pub const fn is_powered(&self) -> bool {
-        self.status & PORT_POWER != 0
-    }
-
-    /// The speed of the device on the port: low speed when bit 9 is set, else high speed when bit
-    /// 10 is set, else full speed (USB 2.0 Table 11-21). `None` when no device is connected, since
-    /// then neither bit means anything. A low-speed or full-speed device behind a high-speed hub
-    /// is reached through the hub's transaction translator.
-    ///
-    /// # Errors
-    ///
-    /// `None` when no device is connected.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use universal_serial_bus_host::descriptor::Speed;
-    /// use universal_serial_bus_host::hub::PortStatus;
-    ///
-    /// assert_eq!(PortStatus::parse(&[0x03, 0x01, 0, 0]).unwrap().speed(), Some(Speed::Full));
-    /// assert_eq!(PortStatus::parse(&[0x03, 0x03, 0, 0]).unwrap().speed(), Some(Speed::Low));
-    /// assert_eq!(PortStatus::parse(&[0x03, 0x05, 0, 0]).unwrap().speed(), Some(Speed::High));
-    /// assert_eq!(PortStatus::parse(&[0x00, 0x01, 0, 0]).unwrap().speed(), None);
-    /// ```
-    pub const fn speed(&self) -> Option<Speed> {
-        if !self.is_connected() {
-            None
-        } else if self.status & PORT_LOW_SPEED != 0 {
-            Some(Speed::Low)
-        } else if self.status & PORT_HIGH_SPEED != 0 {
-            Some(Speed::High)
-        } else {
-            Some(Speed::Full)
-        }
-    }
-
-    /// Whether the port is in a test mode (Port Test Mode, bit 11).
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use universal_serial_bus_host::hub::PortStatus;
-    ///
-    /// assert!(PortStatus::parse(&[0x00, 0x09, 0, 0]).unwrap().is_in_test_mode());
-    /// ```
-    pub const fn is_in_test_mode(&self) -> bool {
-        self.status & PORT_TEST != 0
-    }
-
-    /// Whether the host sets the port's indicator light, rather than the hub showing its default
-    /// colors (Port Indicator Control, bit 12).
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use universal_serial_bus_host::hub::PortStatus;
-    ///
-    /// assert!(PortStatus::parse(&[0x00, 0x11, 0, 0]).unwrap().is_indicator_set_by_host());
-    /// ```
-    pub const fn is_indicator_set_by_host(&self) -> bool {
-        self.status & PORT_INDICATOR != 0
-    }
-
-    /// Whether `change` is set in `wPortChange`.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use universal_serial_bus_host::hub::{PortChange, PortStatus};
-    ///
-    /// let port = PortStatus::parse(&[0x03, 0x01, 0x12, 0x00]).unwrap();
-    /// assert!(port.has_changed(PortChange::Reset));
-    /// assert!(!port.has_changed(PortChange::Connection));
-    /// ```
-    pub const fn has_changed(&self, change: PortChange) -> bool {
-        self.change & change.bit() != 0
-    }
-
-    /// Every change set in `wPortChange`, in bit order. A host clears each with
-    /// [`clear_port_change`] once it has acted on it.
-    ///
-    /// # Examples
-    ///
-    /// QEMU's `usb-hub` after a keyboard was unplugged from an enabled port:
-    ///
-    /// ```
-    /// use universal_serial_bus_host::hub::{PortChange, PortStatus};
-    ///
-    /// let port = PortStatus::parse(&[0x00, 0x01, 0x03, 0x00]).unwrap();
-    /// let mut changes = port.changes();
-    /// assert_eq!(changes.next(), Some(PortChange::Connection));
-    /// assert_eq!(changes.next(), Some(PortChange::Enable));
-    /// assert_eq!(changes.next(), None);
-    /// ```
-    pub fn changes(&self) -> impl Iterator<Item = PortChange> + use<> {
-        let port = *self;
-        PortChange::DEFINED
-            .into_iter()
-            .filter(move |change| port.has_changed(*change))
-    }
-
-    /// The whole status word, `wPortStatus`, as the hub sent it. No reserved bit is set.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use universal_serial_bus_host::hub::PortStatus;
-    ///
-    /// assert_eq!(PortStatus::parse(&[0x03, 0x01, 0x10, 0x00]).unwrap().status_word(), 0x0103);
-    /// ```
-    #[doc(alias = "wPortStatus")]
-    pub const fn status_word(&self) -> u16 {
-        self.status
-    }
-
-    /// The whole change word, `wPortChange`, as the hub sent it. No reserved bit is set.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use universal_serial_bus_host::hub::PortStatus;
-    ///
-    /// assert_eq!(PortStatus::parse(&[0x03, 0x01, 0x10, 0x00]).unwrap().change_word(), 0x0010);
-    /// ```
-    #[doc(alias = "wPortChange")]
-    pub const fn change_word(&self) -> u16 {
-        self.change
-    }
 }
 
 /// **A change bit of the hub itself** (USB 2.0 Table 11-20): each stays set until the host clears
@@ -1284,7 +972,7 @@ pub const fn get_transaction_translator_state(
 }
 
 /// **`GetPortStatus` of `port`** (USB 2.0 section 11.24.2.7): the port's status and changes, four
-/// bytes that [`PortStatus::parse`] reads.
+/// bytes that [`HighSpeedPort::parse`] reads.
 ///
 /// # Examples
 ///
@@ -1459,10 +1147,14 @@ pub const fn clear_port_change(port: NonZeroU8, change: PortChange) -> SetupPack
     clear_port_feature(port, change.selector())
 }
 
+mod port;
+pub use port::{HighSpeedPort, Port, PortChange};
+pub(crate) use port::{PORT_CONNECTION, PORT_ENABLE, PORT_OVER_CURRENT, PORT_RESET};
+
 mod descriptor;
 pub use descriptor::{
-    HubDescriptor, OverCurrentProtection, PowerSwitching, StatusChange, StatusChanges,
-    SuperSpeedHubDescriptor,
+    HubDescriptor, HubDescriptors, OverCurrentProtection, PowerSwitching, StatusChange,
+    StatusChanges, SuperSpeedHubDescriptor, parse_hub_descriptor,
 };
 
 mod port_connection;
@@ -1477,12 +1169,15 @@ pub(crate) use port_connection::{ObservedStatus, Phase, PortKind, Stage};
 
 mod super_speed;
 pub use super_speed::{
-    LinkState, SuperSpeedPortChange, SuperSpeedPortStatus, clear_super_speed_port_change,
+    LinkState, SuperSpeedPort, SuperSpeedPortChange, clear_super_speed_port_change,
     get_super_speed_hub_descriptor, set_port_link_state, set_port_warm_reset,
 };
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod port_tests;
 
 #[cfg(test)]
 mod accessor_tests {
