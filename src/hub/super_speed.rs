@@ -1,6 +1,6 @@
 //! The USB 3 hub descriptor's port statuses, link states and requests.
 
-use super::port::{PORT_CONNECTION, PORT_ENABLE, PORT_OVER_CURRENT, PORT_RESET};
+use super::port::{PORT_CONNECTION, PORT_ENABLE, Port};
 use super::*;
 
 /// **The link state of a USB 3 port**, `wPortStatus` bits 8:5 (USB 3.2 Table 10-13). The states
@@ -183,7 +183,7 @@ impl SuperSpeedPort {
     /// Port 4 of a four-port hub, with a device connected and enabled in U0 (USB 3.2 Table 10-13):
     ///
     /// ```
-    /// use universal_serial_bus_host::hub::{LinkState, SuperSpeedPort};
+    /// use universal_serial_bus_host::hub::{LinkState, Port, SuperSpeedPort};
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let port = SuperSpeedPort::parse(&[0x03, 0x02, 0, 0])?;
@@ -203,27 +203,6 @@ impl SuperSpeedPort {
             return Err(StatusReplyError::ReservedLinkState { link_state: code });
         }
         Ok(SuperSpeedPort { status, change })
-    }
-
-    /// Whether a device is plugged into the port (Current Connect Status, bit 0).
-    pub const fn is_connected(&self) -> bool {
-        self.status & PORT_CONNECTION != 0
-    }
-
-    /// Whether the port is enabled and carries traffic (bit 1).
-    pub const fn is_enabled(&self) -> bool {
-        self.status & PORT_ENABLE != 0
-    }
-
-    /// Whether the port is over its current limit (bit 3).
-    pub const fn is_over_current(&self) -> bool {
-        self.status & PORT_OVER_CURRENT != 0
-    }
-
-    /// Whether the port is being reset (bit 4). The bit clears, and
-    /// [`SuperSpeedPortChange::Reset`] is set, when the reset finishes.
-    pub const fn is_resetting(&self) -> bool {
-        self.status & PORT_RESET != 0
     }
 
     /// Whether the port is powered (Port Power, bit 9).
@@ -248,7 +227,7 @@ impl SuperSpeedPort {
     /// The speed of the device on the port: `Super` when the port is enabled, since every USB 3
     /// speed enumerates as [`Speed::Super`]. `None` when no enabled device is connected.
     pub const fn speed(&self) -> Option<Speed> {
-        if self.is_connected() && self.is_enabled() {
+        if self.status & PORT_CONNECTION != 0 && self.status & PORT_ENABLE != 0 {
             Some(Speed::Super)
         } else {
             None
@@ -267,12 +246,6 @@ impl SuperSpeedPort {
         SuperSpeedPortChange::DEFINED
             .into_iter()
             .filter(move |change| port.has_changed(*change))
-    }
-
-    /// The whole status word, `wPortStatus`, as the hub sent it. No reserved bit is set.
-    #[doc(alias = "wPortStatus")]
-    pub const fn status_word(&self) -> u16 {
-        self.status
     }
 
     /// The whole change word, `wPortChange`, as the hub sent it. No reserved bit is set.
@@ -386,4 +359,11 @@ pub const fn clear_super_speed_port_change(
     change: SuperSpeedPortChange,
 ) -> SetupPacket {
     clear_port_feature(port, change.selector())
+}
+
+/// A USB 3 port answers the four shared questions from its own `wPortStatus`.
+impl Port for SuperSpeedPort {
+    fn status_word(&self) -> u16 {
+        self.status
+    }
 }

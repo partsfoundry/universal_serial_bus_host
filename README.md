@@ -190,8 +190,8 @@ status:
 ```rust
 use core::num::NonZeroU8;
 use universal_serial_bus_host::hub::{
-    HubDescriptor, PortChange, HighSpeedPort, StatusChange, clear_port_change, get_port_status,
-    set_port_reset,
+    HubDescriptor, Port, PortChange, HighSpeedPort, StatusChange, clear_port_change,
+    get_port_status, set_port_reset,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

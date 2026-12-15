@@ -20,11 +20,12 @@ use super::enumeration::{DEFAULT_BUS_ADDRESS, Enumeration, EnumerationProgress, 
 use super::hub::{
     CLEAR_TRANSACTION_TRANSLATOR_BUFFER, CONNECTION_DEBOUNCE_MILLISECONDS,
     CONNECTION_DEBOUNCE_TIMEOUT_MILLISECONDS, GET_TRANSACTION_TRANSLATOR_STATE, HighSpeedPort,
-    HubDescriptor, HubStatus, ObservedStatus, Phase, PortAction, PortChange, PortConnection,
-    PortKind, PortProgress, RESET_POLL_MILLISECONDS, RESET_TIMEOUT_MILLISECONDS,
-    RESET_TRANSACTION_TRANSLATOR, Stage, StatusChange, SuperSpeedHubDescriptor, SuperSpeedPort,
-    SuperSpeedPortChange, WARM_RESET_TIMEOUT_MILLISECONDS, clear_transaction_translator_buffer,
-    find_hub, get_transaction_translator_state, reset_transaction_translator,
+    HubDescriptor, HubStatus, ObservedStatus, PORT_CONNECTION, PORT_ENABLE, PORT_OVER_CURRENT,
+    PORT_RESET, Phase, Port, PortAction, PortChange, PortConnection, PortKind, PortProgress,
+    RESET_POLL_MILLISECONDS, RESET_TIMEOUT_MILLISECONDS, RESET_TRANSACTION_TRANSLATOR, Stage,
+    StatusChange, SuperSpeedHubDescriptor, SuperSpeedPort, SuperSpeedPortChange,
+    WARM_RESET_TIMEOUT_MILLISECONDS, clear_transaction_translator_buffer, find_hub,
+    get_transaction_translator_state, reset_transaction_translator,
 };
 use super::request::{DeviceStatus, EndpointStatus, SET_BUS_ADDRESS, SetupPacket};
 
@@ -976,6 +977,84 @@ fn the_super_speed_hub_parsers_are_total() {
     kani::cover!(
         matches!(descriptor, Ok(hub) if hub.ports() == super::hub::MAXIMUM_SUPER_SPEED_PORTS)
     );
+}
+
+/// Falsification: replayable `falsifications/verification.the_two_port_layouts_answer_the_four_questions_from_the_same_bits.patch`
+/// **The two port status layouts answer the four questions of [`Port`] from the same bits**, for
+/// every four-byte reply both parsers accept. The four answers agree on the two types, and
+/// setting or clearing bit 0, 1, 3 or 4 in the word flips exactly that one answer and no other,
+/// on both. A reply both parsers accept exists, so the proof is not vacuous.
+#[kani::proof]
+#[kani::unwind(6)]
+fn the_two_port_layouts_answer_the_four_questions_from_the_same_bits() {
+    let bytes: [u8; 4] = kani::any();
+    let (Ok(high_speed), Ok(super_speed)) =
+        (HighSpeedPort::parse(&bytes), SuperSpeedPort::parse(&bytes))
+    else {
+        return;
+    };
+    kani::cover!(true, "a reply both parsers accept");
+    let high = [
+        high_speed.is_connected(),
+        high_speed.is_enabled(),
+        high_speed.is_over_current(),
+        high_speed.is_resetting(),
+    ];
+    let super_speed_trait = [
+        super_speed.is_connected(),
+        super_speed.is_enabled(),
+        super_speed.is_over_current(),
+        super_speed.is_resetting(),
+    ];
+    assert!(high == super_speed_trait, "the four answers agree");
+    // The four bits both tables define, in the order the answers are read.
+    let shared: [u16; 4] = [PORT_CONNECTION, PORT_ENABLE, PORT_OVER_CURRENT, PORT_RESET];
+    for index in 0..4 {
+        let word = high_speed.status_word() ^ shared[index];
+        let flipped = [word as u8, (word >> 8) as u8, bytes[2], bytes[3]];
+        assert!(
+            HighSpeedPort::parse(&flipped).is_ok(),
+            "the USB 2.0 layout reads a word with the shared bits changed"
+        );
+        assert!(
+            SuperSpeedPort::parse(&flipped).is_ok(),
+            "the USB 3 layout reads a word with the shared bits changed"
+        );
+        let (Ok(flipped_high), Ok(flipped_super)) = (
+            HighSpeedPort::parse(&flipped),
+            SuperSpeedPort::parse(&flipped),
+        ) else {
+            return;
+        };
+        let after_high = [
+            flipped_high.is_connected(),
+            flipped_high.is_enabled(),
+            flipped_high.is_over_current(),
+            flipped_high.is_resetting(),
+        ];
+        let after_super = [
+            flipped_super.is_connected(),
+            flipped_super.is_enabled(),
+            flipped_super.is_over_current(),
+            flipped_super.is_resetting(),
+        ];
+        assert!(
+            after_high == after_super,
+            "the flipped word still answers alike"
+        );
+        for answer in 0..4 {
+            assert_eq!(
+                after_high[answer] != high[answer],
+                answer == index,
+                "the bit flips exactly its own answer"
+            );
+            assert_eq!(
+                after_super[answer] != super_speed_trait[answer],
+                answer == index,
+                "the bit flips exactly its own answer on the USB 3 layout"
+            );
+        }
+    }
 }
 
 /// Falsification: replayable `falsifications/verification.the_status_change_bitmap_names_no_port_past_the_count.patch`

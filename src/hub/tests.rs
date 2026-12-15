@@ -341,6 +341,36 @@ fn each_port_status_bit_reads_alone() {
 }
 
 #[test]
+fn a_mixed_speed_iteration_asks_both_types_the_same_four_questions() {
+    // Connected, enabled, over-current and resetting: the four bits both status tables define.
+    let high_speed = HighSpeedPort::parse(&[0x1b, 0x00, 0x00, 0x00]).unwrap();
+    let super_speed = SuperSpeedPort::parse(&[0x1b, 0x00, 0x00, 0x00]).unwrap();
+    let ports: [&dyn Port; 2] = [&high_speed, &super_speed];
+    for port in ports {
+        assert_eq!(port.status_word(), 0x001b);
+        assert!(port.is_connected(), "connected");
+        assert!(port.is_enabled(), "enabled");
+        assert!(port.is_over_current(), "over-current");
+        assert!(port.is_resetting(), "resetting");
+    }
+    // The same word read by either type answers the four the same way, and it is the word both
+    // parsers accept.
+    let high_speed: [bool; 4] = [
+        high_speed.is_connected(),
+        high_speed.is_enabled(),
+        high_speed.is_over_current(),
+        high_speed.is_resetting(),
+    ];
+    let super_speed: [bool; 4] = [
+        super_speed.is_connected(),
+        super_speed.is_enabled(),
+        super_speed.is_over_current(),
+        super_speed.is_resetting(),
+    ];
+    assert_eq!(high_speed, super_speed);
+}
+
+#[test]
 fn each_hub_status_bit_reads_alone() {
     let lost = HubStatus::parse(&[1, 0, 1, 0]).unwrap();
     assert!(lost.is_local_power_lost() && !lost.is_over_current());

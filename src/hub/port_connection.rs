@@ -148,7 +148,7 @@ pub(crate) enum ObservedStatus {
 
 impl ObservedStatus {
     /// Whether a device is plugged into the port.
-    pub(crate) const fn is_connected(self) -> bool {
+    pub(crate) fn is_connected(self) -> bool {
         match self {
             ObservedStatus::Usb2(status) => status.is_connected(),
             ObservedStatus::SuperSpeed(status) => status.is_connected(),
@@ -164,7 +164,7 @@ impl ObservedStatus {
     }
 
     /// Whether the port is enabled and carries traffic.
-    pub(crate) const fn is_enabled(self) -> bool {
+    pub(crate) fn is_enabled(self) -> bool {
         match self {
             ObservedStatus::Usb2(status) => status.is_enabled(),
             ObservedStatus::SuperSpeed(status) => status.is_enabled(),
