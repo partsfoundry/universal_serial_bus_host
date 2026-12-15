@@ -63,14 +63,15 @@ Each device class is a module of its own:
   along X and Y as signed bytes (`boot_mouse::BootReport`). A host configures it with the keyboard
   module's `set_boot_protocol` and `set_idle_forever`, which build the same requests for any boot
   interface.
-- `hub`, a USB 2.0 or USB 3 hub. It parses both hub descriptors, `HubDescriptor` and
-  `SuperSpeedHubDescriptor`: the port count, how the hub switches power and reports over-current,
-  how long a port takes to power up, and which ports hold a device the user cannot remove. It
-  builds the class requests as functions, including `get_hub_descriptor`, `get_super_speed_hub_descriptor`,
-  `get_port_status`, `set_hub_depth`, `set_port_reset`, `set_port_link_state`,
-  `set_port_warm_reset` and the change clears. It parses the hub's and a port's status and
-  change bits (`HubStatus`, `HighSpeedPort`, `SuperSpeedPort` with its `LinkState`), and reads
-  the status change bitmap the hub's interrupt endpoint sends. `find_hub` finds that endpoint.
+- `hub`, a USB 2.0 or USB 3 hub. It reads either hub descriptor by its hub's speed
+  (`parse_hub_descriptor`): `HubDescriptor` or `SuperSpeedHubDescriptor`. Both give the port count,
+  how the hub switches power and reports over-current, how long a port takes to power up, and
+  which ports hold a device the user cannot remove. It builds the class requests as functions,
+  including `get_hub_descriptor`, `get_super_speed_hub_descriptor`, `get_port_status`,
+  `set_hub_depth`, `set_port_reset`, `set_port_link_state`, `set_port_warm_reset` and the change
+  clears. It parses the hub's and a port's status and change bits (`HubStatus`, `HighSpeedPort`,
+  `SuperSpeedPort` with its `LinkState`), and reads the status change bitmap the hub's interrupt
+  endpoint sends. `find_hub` finds that endpoint.
   `PortConnection` brings one port from a connection to a device at address 0: it debounces,
   warm-resets a USB 3 link that needs it, resets, and waits for the device to recover. Its
   refusals are `HubError`, `StatusReplyError`, `StatusChangeBitmapError` and
@@ -292,10 +293,10 @@ fn main() {
 
 ## What is proven
 
-Eighty-two [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
+Eighty-six [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
 input up to its bound. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the fourteen about
 chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/class-module-proofs.md) the other
-sixty-eight.
+seventy-two.
 
 What lies outside the proofs is in [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md#what-lies-outside-the-proofs).
 
@@ -332,10 +333,10 @@ cargo kani --harness verification::the_header_parsers_are_total --exact   # one 
 patch -p1 --no-backup-if-mismatch < falsifications/verification.the_header_parsers_are_total.patch
 cargo kani --harness verification::the_header_parsers_are_total --exact   # now fails
 git checkout -- src
-cargo kani                                                                # all eighty-two
+cargo kani                                                                # all eighty-six
 ```
 
-All eighty-two take about 50 to 55 minutes on one core of a Linux `x86_64` host and peak near 4
+All eighty-six take about 50 to 55 minutes on one core of a Linux `x86_64` host and peak near 4
 gigabytes of memory, so cap them, as in `systemd-run --user --scope -p MemoryMax=8G cargo kani`.
 [docs/running-the-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/running-the-proofs.md) says how to read a passing run's warnings.
 
@@ -396,20 +397,20 @@ QEMU's xHCI or, given `ehci`, its EHCI model; [details](https://github.com/parts
   has acknowledged it, and does not check a `SET_CONFIGURATION` value against the device's
   configuration descriptors. It does not wait out reset recovery or the settle time after
   `SET_ADDRESS`, and models no device detached from its port: a caller drops the state then.
-- Hubs, read but not driven on hardware: `HubDescriptor::parse` still refuses the USB 3
-  descriptor, which `SuperSpeedHubDescriptor` reads, and no run has brought a USB 3 port up. No
-  test has sent `set_hub_depth` to a real hub. The hub module builds the transaction translator's
-  buffer clear, reset and debug-state requests, and `select_multiple_transaction_translators`
-  chooses one translator per port, but it builds no `STOP_TT` and schedules no split transaction.
-  It reads no `PortPwrCtrlMask`, builds neither the port test nor the port indicator request, and
-  leaves power budgeting to the host. `PortConnection` clears every change bit it reads, but
-  reports a change other than a connection change only when no connection change came with it,
-  and only in `PortProgress`. It clears a change that comes during a debounce or reset, such as an
-  over-current, unreported. It repowers, suspends and resumes no port. The specification sets no
-  limit on a debounce or reset, so the plan's limits are its own: ten debounce intervals, the 500
-  milliseconds OpenBSD's `usbd_reset_port` gives a reset, and 1000 for a warm reset. The plan
-  resets a port without end when its connection changes during every reset. `HighSpeedPort::parse`
-  refuses bit 5, the L1 sleep state of the Link Power Management addendum.
+- Hubs, read but not driven on hardware: `parse_hub_descriptor` reads a descriptor of either
+  generation, and no run has brought a USB 3 port up. No test has sent `set_hub_depth` to a real
+  hub. The hub module builds the transaction translator's buffer clear, reset and debug-state
+  requests, and `select_multiple_transaction_translators` chooses one translator per port, but it
+  builds no `STOP_TT` and schedules no split transaction. It reads no `PortPwrCtrlMask`, builds
+  neither the port test nor the port indicator request, and leaves power budgeting to the host.
+  `PortConnection` clears every change bit it reads, but reports a change other than a connection
+  change only when no connection change came with it, and only in `PortProgress`. It clears a
+  change that comes during a debounce or reset, such as an over-current, unreported. It repowers,
+  suspends and resumes no port. The specification sets no limit on a debounce or reset, so the
+  plan's limits are its own: ten debounce intervals, the 500 milliseconds OpenBSD's
+  `usbd_reset_port` gives a reset, and 1000 for a warm reset. The plan resets a port without end
+  when its connection changes during every reset. `HighSpeedPort::parse` refuses bit 5, the L1
+  sleep state of the Link Power Management addendum.
 - Boot protocol only: `find_boot_keyboard` finds a keyboard by its interface triple (class 3,
   subclass 1, protocol 1), parses no HID report descriptor (`human_interface_device` reads one), and
   refuses a device with no boot interface as `BootKeyboardError::NoBootKeyboard`.
