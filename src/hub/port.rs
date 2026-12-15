@@ -11,6 +11,7 @@
 //! questions whose bit moves with the speed, and the ones only one layout asks, stay with the type
 //! that asks them.
 
+use super::port_connection::lowest_change;
 use super::*;
 
 /// **The questions both port status layouts answer**, from the four bits USB 2.0 Table 11-21 and
@@ -53,6 +54,64 @@ pub trait Port {
     }
 }
 
+/// **How one port status layout parses its words and reads the bits only it defines**, for the
+/// port plan that is generic over it.
+///
+/// Each implementation is a table of one-line calls into that type's own inherent methods, so a
+/// bit has one expression in the crate: `parse`, `is_powered`, `speed` and `change_bits` have one
+/// body each, and [`HighSpeedPort::is_powered`] and [`SuperSpeedPort::is_powered`] stay the
+/// only place either layout reads its power bit.
+///
+/// The trait is sealed, and only [`HighSpeedPort`] and [`SuperSpeedPort`] implement it. That is
+/// what makes the plan's four provided steps total over a closed set of layouts: a layout this
+/// crate cannot name cannot be handed to a plan.
+///
+/// [`Speed`] and the change word differ by layout, so `speed` and `change_bits` are here and not
+/// on [`Port`]: the speed bits are three fields in USB 2.0 and a constant in USB 3, and a change
+/// is read and cleared through the layout the port has. `has_warm_reset_change` and
+/// `requires_warm_reset` answer `false` for a layout with no warm reset, which is USB 2.0's.
+pub trait PortStatusLayout: Port + sealed::Sealed + Copy + PartialEq + core::fmt::Debug {
+    /// [`HighSpeedPortProgress`] or [`SuperSpeedPortProgress`]. A plan re-exports it as its own
+    /// `Progress`, so a plan and its status cannot name different endings.
+    type Progress;
+    /// The change bits this layout defines: `PORT_CHANGE_DEFINED` (0x001f) or
+    /// `SUPER_SPEED_PORT_CHANGE_DEFINED` (0x00f9).
+    const CHANGE_MASK: u16;
+
+    /// Parse the four bytes of a `GET_STATUS` reply for a port of this layout.
+    fn parse(reply: &[u8]) -> Result<Self, StatusReplyError>;
+
+    /// Whether the port is powered: bit 8 in USB 2.0 and bit 9 in USB 3.
+    fn is_powered(self) -> bool;
+
+    /// The device's speed as this layout reports it.
+    fn speed(self) -> Option<Speed>;
+
+    /// The change bits the hub set, `wPortChange` as this layout reads it.
+    fn change_bits(self) -> u16;
+
+    /// Whether the hub reported the end of a warm reset. Only a USB 3 port has one.
+    fn has_warm_reset_change(self) -> bool {
+        false
+    }
+
+    /// Whether the port's link state needs a warm reset before a hot reset. Only a USB 3 port has
+    /// a link to retrain.
+    fn requires_warm_reset(self) -> bool {
+        false
+    }
+
+    /// The request that clears the lowest change bit set in `pending`, which this layout read.
+    fn clear_request(port: NonZeroU8, pending: u16) -> SetupPacket;
+}
+
+/// The seal on [`PortStatusLayout`]: a trait other crates cannot implement, so the plan's
+/// provided steps are total over the two layouts this crate defines.
+pub(crate) mod sealed {
+    /// Implemented by any type that may be a [`super::PortStatusLayout`].
+    pub trait Sealed {}
+}
+
 /// `wPortStatus` bit 0, Current Connect Status (USB 2.0 Table 11-21).
 pub(crate) const PORT_CONNECTION: u16 = 0x0001;
 /// `wPortStatus` bit 1, Port Enabled/Disabled (USB 2.0 Table 11-21).
@@ -78,6 +137,13 @@ pub(crate) const PORT_INDICATOR: u16 = 1 << 12;
 pub(crate) const PORT_STATUS_DEFINED: u16 = 0x1f1f;
 /// The `wPortChange` bits USB 2.0 Table 11-22 defines: 0 to 4. Bits 5 to 15 are reserved.
 pub(crate) const PORT_CHANGE_DEFINED: u16 = 0x001f;
+/// `wPortChange` bit 0, `C_PORT_CONNECTION` in USB 2.0 Table 11-22 and USB 3.2 Table 10-14: the
+/// one bit both change words define for a connection change. The plan reads it here because the
+/// body that decides a step is generic over the layout and cannot name a family's change enum.
+pub(crate) const CONNECTION_CHANGE: u16 = 1 << 0;
+/// `wPortChange` bit 4, `C_PORT_RESET` in USB 2.0 Table 11-22 and USB 3.2 Table 10-14: the one
+/// bit both change words define for the end of a reset.
+pub(crate) const RESET_CHANGE: u16 = 1 << 4;
 
 /// **A change bit of a port** (USB 2.0 Table 11-22): each stays set until the host clears it with
 /// [`clear_port_change`]. A later release may add a change, such as `C_PORT_L1` from the Link
@@ -415,5 +481,35 @@ impl Port for HighSpeedPort {
 
     fn is_resetting(&self) -> bool {
         HighSpeedPort::is_resetting(self)
+    }
+}
+
+impl sealed::Sealed for HighSpeedPort {}
+
+/// Each answer is the inherent `const fn` or the inherent method of the same name, so a bit has
+/// one expression and the layout hook adds no second reading of it. The two warm-reset hooks take
+/// the trait's defaults, because a USB 2.0 port has no warm reset and no link state.
+impl PortStatusLayout for HighSpeedPort {
+    type Progress = HighSpeedPortProgress;
+    const CHANGE_MASK: u16 = PORT_CHANGE_DEFINED;
+
+    fn parse(reply: &[u8]) -> Result<HighSpeedPort, StatusReplyError> {
+        HighSpeedPort::parse(reply)
+    }
+
+    fn is_powered(self) -> bool {
+        HighSpeedPort::is_powered(&self)
+    }
+
+    fn speed(self) -> Option<Speed> {
+        HighSpeedPort::speed(&self)
+    }
+
+    fn change_bits(self) -> u16 {
+        HighSpeedPort::change_word(&self)
+    }
+
+    fn clear_request(port: NonZeroU8, pending: u16) -> SetupPacket {
+        clear_port_change(port, lowest_change(pending))
     }
 }

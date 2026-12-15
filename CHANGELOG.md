@@ -11,7 +11,20 @@ sentence beside it.
   `is_resetting` and `status_word` need it in scope; every inherent form of the five stays, and
   no accessor is removed. `hub::HubError::SuperSpeedHub` is gone: `hub::parse_hub_descriptor(speed,
   bytes)` reads a descriptor of either generation as `hub::HubDescriptors`, and a speed this
-  release does not read is refused as `hub::HubError::UnknownSpeed`.
+  release does not read is refused as `hub::HubError::UnknownSpeed`. The plan splits with them:
+  `hub::PortConnection` is `hub::HighSpeedPortConnection` for a Universal Serial Bus (USB) 2.0 port
+  and `hub::SuperSpeedPortConnection` for a USB 3 port. `PortConnection::new` and
+  `PortConnection::after_status_change` are `HighSpeedPortConnection::new` and
+  `HighSpeedPortConnection::after_status_change`; `PortConnection::new_super_speed` and
+  `PortConnection::after_status_change_super_speed` are `SuperSpeedPortConnection::new` and
+  `SuperSpeedPortConnection::after_status_change`. The split removes
+  `PortConnection::is_super_speed` with no replacement: the type is the family, and a host with
+  both writes one enum over the two plan types and one loop, which `hub::HighSpeedPortProgress`
+  and `hub::SuperSpeedPortProgress` make exhaustive. `PortConnection::action` is no longer a
+  `const fn`. `hub::PortProgress` is `hub::HighSpeedPortProgress`, and
+  `hub::PortProgress::SuperSpeedOtherChange` is `hub::SuperSpeedPortProgress::OtherChange`, which
+  carries a `SuperSpeedPort`. `hub::PortPlan` is the sealed trait that writes the four steps both
+  families perform once, and `hub::PortStatusLayout` is the seam each port type implements for it.
 
 ## 0.1.1 (2026-12-15)
 

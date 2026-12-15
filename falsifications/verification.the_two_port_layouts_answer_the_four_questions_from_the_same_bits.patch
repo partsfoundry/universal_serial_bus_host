@@ -11,7 +11,7 @@ diff --git a/src/hub/super_speed.rs b/src/hub/super_speed.rs
 index 3bea829..e8eb5bd 100644
 --- a/src/hub/super_speed.rs
 +++ b/src/hub/super_speed.rs
-@@ -302,7 +302,7 @@ impl Port for SuperSpeedPort {
+@@ -304,7 +304,7 @@ impl Port for SuperSpeedPort {
      }
  
      fn is_enabled(&self) -> bool {

@@ -72,10 +72,11 @@ Each device class is a module of its own:
   clears. It parses the hub's and a port's status and change bits (`HubStatus`, `HighSpeedPort`,
   `SuperSpeedPort` with its `LinkState`), and reads the status change bitmap the hub's interrupt
   endpoint sends. `find_hub` finds that endpoint.
-  `PortConnection` brings one port from a connection to a device at address 0: it debounces,
-  warm-resets a USB 3 link that needs it, resets, and waits for the device to recover. Its
-  refusals are `HubError`, `StatusReplyError`, `StatusChangeBitmapError` and
-  `PortConnectionError`.
+  `HighSpeedPortConnection` brings one USB 2.0 port from a connection to a device at address 0: it
+  debounces, resets, and waits for the device to recover. `SuperSpeedPortConnection` does the same
+  for a USB 3 port, warm-resetting a link that needs it before the hot reset, and `PortPlan`
+  writes the four steps both perform once. The plans refuse with `HubError`, `StatusReplyError`,
+  `StatusChangeBitmapError` and `PortConnectionError`.
 - `mass_storage`, a storage device on the bulk-only transport. It finds the interface's bulk `IN`
   and bulk `OUT` endpoints on the configuration walk (`find_mass_storage`), reports the command set
   the device names, and refuses with its own error, `MassStorageError`. It builds the transport's
@@ -211,7 +212,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert!(status.is_connected() && status.has_changed(PortChange::Connection));
 
     // Acknowledge the change, then reset the port so the device answers at address 0.
-    // `PortConnection::after_status_change(port)` carries out these steps, with the debounce and the waits.
+    // `HighSpeedPortConnection::after_status_change(port)` carries out these steps, with the debounce and the waits.
     let _acknowledge = clear_port_change(port, PortChange::Connection);
     let _reset = set_port_reset(port);
     Ok(())

@@ -918,7 +918,10 @@ impl FakePort {
     }
 
     /// Drive `plan` to its end, answering as this port.
-    fn run(&mut self, mut plan: PortConnection) -> Result<PortProgress, PortConnectionError> {
+    fn run(
+        &mut self,
+        mut plan: HighSpeedPortConnection,
+    ) -> Result<HighSpeedPortProgress, PortConnectionError> {
         for _ in 0..1000 {
             let mut reply = [0u8; 4];
             let bytes: &[u8] = match plan.action() {
@@ -959,7 +962,7 @@ impl FakePort {
                 }
             };
             match plan.advance(bytes)? {
-                PortProgress::Continue(next) => plan = next,
+                HighSpeedPortProgress::Continue(next) => plan = next,
                 ended => return Ok(ended),
             }
         }
@@ -986,8 +989,8 @@ fn power_on_sets_port_power_on_every_port_in_order() {
 #[test]
 fn a_steady_connection_is_debounced_reset_and_enabled() {
     let mut hub = FakePort::new(0x0101, 0x0001);
-    let ended = hub.run(PortConnection::new(port(3))).unwrap();
-    assert_eq!(ended, PortProgress::Enabled { speed: Speed::Full });
+    let ended = hub.run(HighSpeedPortConnection::new(port(3))).unwrap();
+    assert_eq!(ended, HighSpeedPortProgress::Enabled { speed: Speed::Full });
     assert_eq!(hub.resets, 1);
     assert_eq!(hub.change, 0, "every change bit cleared");
     // Two reads one debounce interval apart, then the reset's polls and the recovery.
@@ -1004,7 +1007,7 @@ fn a_steady_connection_is_debounced_reset_and_enabled() {
 /// before it resets.
 #[test]
 fn a_change_within_the_interval_restarts_it() {
-    let mut plan = PortConnection::new(port(1));
+    let mut plan = HighSpeedPortConnection::new(port(1));
     let mut reads = 0;
     let mut waited = 0u32;
     let mut steps = 0;
@@ -1030,7 +1033,7 @@ fn a_change_within_the_interval_restarts_it() {
             PortAction::Request(_) => &[],
         };
         match plan.advance(reply).unwrap() {
-            PortProgress::Continue(next) => plan = next,
+            HighSpeedPortProgress::Continue(next) => plan = next,
             other => panic!("{other:?}"),
         }
     };
@@ -1057,8 +1060,8 @@ fn the_speed_comes_from_the_status_after_the_reset() {
         let mut hub = FakePort::new(0x0101, 0x0001);
         hub.after_reset = (status, 0x0010);
         assert_eq!(
-            hub.run(PortConnection::new(port(1))).unwrap(),
-            PortProgress::Enabled { speed }
+            hub.run(HighSpeedPortConnection::new(port(1))).unwrap(),
+            HighSpeedPortProgress::Enabled { speed }
         );
     }
 }
@@ -1067,8 +1070,8 @@ fn the_speed_comes_from_the_status_after_the_reset() {
 fn an_empty_port_is_debounced_and_never_reset() {
     let mut hub = FakePort::new(0x0100, 0);
     assert_eq!(
-        hub.run(PortConnection::new(port(2))).unwrap(),
-        PortProgress::Empty
+        hub.run(HighSpeedPortConnection::new(port(2))).unwrap(),
+        HighSpeedPortProgress::Empty
     );
     assert_eq!(hub.resets, 0);
     assert_eq!(hub.waited, u32::from(CONNECTION_DEBOUNCE_MILLISECONDS));
@@ -1078,7 +1081,7 @@ fn an_empty_port_is_debounced_and_never_reset() {
 fn an_unpowered_port_is_refused() {
     let mut hub = FakePort::new(0x0001, 0x0001);
     assert_eq!(
-        hub.run(PortConnection::new(port(2))),
+        hub.run(HighSpeedPortConnection::new(port(2))),
         Err(PortConnectionError::NotPowered)
     );
     assert_eq!(hub.resets, 0);
@@ -1091,7 +1094,7 @@ fn a_reset_ending_without_its_change_bit_times_out() {
     let mut hub = FakePort::new(0x0101, 0x0001);
     hub.after_reset = (0x0101, 0);
     assert_eq!(
-        hub.run(PortConnection::new(port(1))),
+        hub.run(HighSpeedPortConnection::new(port(1))),
         Err(PortConnectionError::ResetTimedOut)
     );
     assert_eq!(hub.resets, 1);
@@ -1104,7 +1107,7 @@ fn an_enabled_port_without_its_reset_change_is_waited_on() {
     let mut hub = FakePort::new(0x0101, 0x0001);
     hub.after_reset = (0x0103, 0);
     assert_eq!(
-        hub.run(PortConnection::new(port(1))),
+        hub.run(HighSpeedPortConnection::new(port(1))),
         Err(PortConnectionError::ResetTimedOut)
     );
     assert_eq!(hub.resets, 1);
@@ -1117,8 +1120,14 @@ fn an_enabled_port_without_its_reset_change_is_waited_on() {
 /// Drive a plan from power-on against a port that is connected and powered until it is reset,
 /// then answers the status reads after reset `n` from `after_reset[n - 1]`, repeating the
 /// last reply. Returns how the plan ended, the number of resets and the total wait.
-fn scripted(after_reset: &[&[[u8; 4]]]) -> (Result<PortProgress, PortConnectionError>, usize, u32) {
-    let mut plan = PortConnection::new(port(1));
+fn scripted(
+    after_reset: &[&[[u8; 4]]],
+) -> (
+    Result<HighSpeedPortProgress, PortConnectionError>,
+    usize,
+    u32,
+) {
+    let mut plan = HighSpeedPortConnection::new(port(1));
     let (mut resets, mut reads, mut waited) = (0usize, 0usize, 0u32);
     for _ in 0..1000 {
         let reply: [u8; 4];
@@ -1146,7 +1155,7 @@ fn scripted(after_reset: &[&[[u8; 4]]]) -> (Result<PortProgress, PortConnectionE
             PortAction::Request(_) => &[],
         };
         match plan.advance(bytes) {
-            Ok(PortProgress::Continue(next)) => plan = next,
+            Ok(HighSpeedPortProgress::Continue(next)) => plan = next,
             ended => return (ended, resets, waited),
         }
     }
@@ -1159,7 +1168,10 @@ fn a_reset_change_arriving_late_enables_the_port() {
     let enabled = [0x03, 0x01, 0, 0];
     let reset_ended = [0x03, 0x01, 0x10, 0];
     let (ended, resets, waited) = scripted(&[&[enabled, enabled, enabled, reset_ended]]);
-    assert_eq!(ended, Ok(PortProgress::Enabled { speed: Speed::Full }));
+    assert_eq!(
+        ended,
+        Ok(HighSpeedPortProgress::Enabled { speed: Speed::Full })
+    );
     assert_eq!(resets, 1);
     assert_eq!(
         waited,
@@ -1175,7 +1187,10 @@ fn a_reset_change_arriving_late_enables_the_port() {
 #[test]
 fn a_reset_change_ends_the_reset_whatever_the_reset_bit_reads() {
     let (ended, resets, waited) = scripted(&[&[[0x13, 0x01, 0x10, 0]]]);
-    assert_eq!(ended, Ok(PortProgress::Enabled { speed: Speed::Full }));
+    assert_eq!(
+        ended,
+        Ok(HighSpeedPortProgress::Enabled { speed: Speed::Full })
+    );
     assert_eq!(resets, 1);
     assert_eq!(
         waited,
@@ -1198,7 +1213,10 @@ fn a_connection_change_during_the_reset_wins_over_the_reset() {
         // After the replug read, the debounce reads see the reset over, then the second
         // reset ends normally.
         let (ended, resets, _) = scripted(&[&[replug, [0x01, 0x01, 0, 0]], &[enabled]]);
-        assert_eq!(ended, Ok(PortProgress::Enabled { speed: Speed::Full }));
+        assert_eq!(
+            ended,
+            Ok(HighSpeedPortProgress::Enabled { speed: Speed::Full })
+        );
         assert_eq!(resets, 2, "{replug:?}");
     }
 }
@@ -1207,7 +1225,7 @@ fn a_connection_change_during_the_reset_wins_over_the_reset() {
 /// change, debounces the connection again and resets the port a second time.
 #[test]
 fn a_device_replugged_during_the_reset_is_debounced_again() {
-    let mut plan = PortConnection::new(port(1));
+    let mut plan = HighSpeedPortConnection::new(port(1));
     let mut resets = 0;
     let mut reads_since_reset = 0;
     let mut waited = 0u32;
@@ -1238,11 +1256,11 @@ fn a_device_replugged_during_the_reset_is_debounced_again() {
             PortAction::Request(_) => &[],
         };
         match plan.advance(reply).unwrap() {
-            PortProgress::Continue(next) => plan = next,
+            HighSpeedPortProgress::Continue(next) => plan = next,
             other => break other,
         }
     };
-    assert_eq!(ended, PortProgress::Enabled { speed: Speed::Full });
+    assert_eq!(ended, HighSpeedPortProgress::Enabled { speed: Speed::Full });
     assert_eq!(resets, 2);
     assert_eq!(
         waited,
@@ -1256,7 +1274,7 @@ fn a_device_replugged_during_the_reset_is_debounced_again() {
 /// timeout without resetting.
 #[test]
 fn a_bouncing_connection_times_out_without_a_reset() {
-    let mut plan = PortConnection::new(port(1));
+    let mut plan = HighSpeedPortConnection::new(port(1));
     let mut waited = 0u32;
     let mut steps = 0;
     let ended = loop {
@@ -1274,7 +1292,7 @@ fn a_bouncing_connection_times_out_without_a_reset() {
             }
         };
         match plan.advance(reply) {
-            Ok(PortProgress::Continue(next)) => plan = next,
+            Ok(HighSpeedPortProgress::Continue(next)) => plan = next,
             other => break other,
         }
     };
@@ -1287,7 +1305,7 @@ fn a_reset_that_never_ends_times_out() {
     let mut hub = FakePort::new(0x0101, 0x0001);
     hub.reset_reads = u8::MAX;
     assert_eq!(
-        hub.run(PortConnection::new(port(1))),
+        hub.run(HighSpeedPortConnection::new(port(1))),
         Err(PortConnectionError::ResetTimedOut)
     );
     assert_eq!(
@@ -1301,7 +1319,7 @@ fn a_reset_that_ends_disabled_is_refused() {
     let mut hub = FakePort::new(0x0101, 0x0001);
     hub.after_reset = (0x0101, 0x0010);
     assert_eq!(
-        hub.run(PortConnection::new(port(1))),
+        hub.run(HighSpeedPortConnection::new(port(1))),
         Err(PortConnectionError::NotEnabled)
     );
 }
@@ -1311,8 +1329,8 @@ fn a_device_unplugged_during_the_reset_leaves_the_port_empty() {
     let mut hub = FakePort::new(0x0101, 0x0001);
     hub.after_reset = (0x0100, 0x0011);
     assert_eq!(
-        hub.run(PortConnection::new(port(1))).unwrap(),
-        PortProgress::Empty
+        hub.run(HighSpeedPortConnection::new(port(1))).unwrap(),
+        HighSpeedPortProgress::Empty
     );
     assert_eq!(hub.change, 0);
 }
@@ -1323,9 +1341,9 @@ fn a_device_unplugged_during_the_reset_leaves_the_port_empty() {
 fn a_port_the_hub_disabled_is_reported_with_its_status() {
     let mut hub = FakePort::new(0x0101, 0x0002);
     let ended = hub
-        .run(PortConnection::after_status_change(port(2)))
+        .run(HighSpeedPortConnection::after_status_change(port(2)))
         .unwrap();
-    assert!(matches!(ended, PortProgress::OtherChange(status)
+    assert!(matches!(ended, HighSpeedPortProgress::OtherChange(status)
         if status.has_changed(PortChange::Enable) && !status.is_enabled()));
     assert_eq!((hub.change, hub.resets, hub.waited), (0, 0, 0));
 }
@@ -1336,9 +1354,9 @@ fn a_port_the_hub_disabled_is_reported_with_its_status() {
 fn a_change_without_a_connection_change_is_cleared_and_reported() {
     let mut hub = FakePort::new(0x0103, 0x0004 | 0x0008);
     let ended = hub
-        .run(PortConnection::after_status_change(port(5)))
+        .run(HighSpeedPortConnection::after_status_change(port(5)))
         .unwrap();
-    assert!(matches!(ended, PortProgress::OtherChange(status)
+    assert!(matches!(ended, HighSpeedPortProgress::OtherChange(status)
         if status.has_changed(PortChange::Suspend) && status.has_changed(PortChange::OverCurrent)));
     assert_eq!((hub.change, hub.resets, hub.waited), (0, 0, 0));
 }
@@ -1347,22 +1365,22 @@ fn a_change_without_a_connection_change_is_cleared_and_reported() {
 fn a_connection_change_reported_by_the_bitmap_brings_the_port_up() {
     let mut hub = FakePort::new(0x0101, 0x0001);
     assert_eq!(
-        hub.run(PortConnection::after_status_change(port(5)))
+        hub.run(HighSpeedPortConnection::after_status_change(port(5)))
             .unwrap(),
-        PortProgress::Enabled { speed: Speed::Full }
+        HighSpeedPortProgress::Enabled { speed: Speed::Full }
     );
     let mut gone = FakePort::new(0x0100, 0x0001 | 0x0002);
     assert_eq!(
-        gone.run(PortConnection::after_status_change(port(5)))
+        gone.run(HighSpeedPortConnection::after_status_change(port(5)))
             .unwrap(),
-        PortProgress::Empty
+        HighSpeedPortProgress::Empty
     );
     assert_eq!(gone.change, 0);
 }
 
 #[test]
 fn a_refused_status_reply_ends_the_plan() {
-    let plan = PortConnection::new(port(1));
+    let plan = HighSpeedPortConnection::new(port(1));
     assert_eq!(
         plan.advance(&[1, 1]),
         Err(PortConnectionError::StatusReply(
@@ -1697,7 +1715,10 @@ impl FakeSuperSpeedPort {
     }
 
     /// Drive `plan` to its end, answering as this port.
-    fn run(&mut self, mut plan: PortConnection) -> Result<PortProgress, PortConnectionError> {
+    fn run(
+        &mut self,
+        mut plan: SuperSpeedPortConnection,
+    ) -> Result<SuperSpeedPortProgress, PortConnectionError> {
         for _ in 0..3000 {
             let mut reply = [0u8; 4];
             let bytes: &[u8] = match plan.action() {
@@ -1755,7 +1776,7 @@ impl FakeSuperSpeedPort {
                 }
             };
             match plan.advance(bytes)? {
-                PortProgress::Continue(next) => plan = next,
+                SuperSpeedPortProgress::Continue(next) => plan = next,
                 ended => return Ok(ended),
             }
         }
@@ -1767,10 +1788,10 @@ impl FakeSuperSpeedPort {
 #[test]
 fn a_super_speed_port_in_u3_is_warmed_then_reset_and_enabled() {
     let mut hub = FakeSuperSpeedPort::new(0x0261, 0x0001);
-    let ended = hub.run(PortConnection::new_super_speed(port(1))).unwrap();
+    let ended = hub.run(SuperSpeedPortConnection::new(port(1))).unwrap();
     assert_eq!(
         ended,
-        PortProgress::Enabled {
+        SuperSpeedPortProgress::Enabled {
             speed: Speed::Super
         }
     );
@@ -1788,10 +1809,10 @@ fn a_super_speed_port_in_u3_is_warmed_then_reset_and_enabled() {
 #[test]
 fn a_super_speed_port_in_u0_is_reset_without_a_warm_reset() {
     let mut hub = FakeSuperSpeedPort::new(0x0203, 0x0001);
-    let ended = hub.run(PortConnection::new_super_speed(port(1))).unwrap();
+    let ended = hub.run(SuperSpeedPortConnection::new(port(1))).unwrap();
     assert_eq!(
         ended,
-        PortProgress::Enabled {
+        SuperSpeedPortProgress::Enabled {
             speed: Speed::Super
         }
     );
@@ -1804,11 +1825,11 @@ fn a_super_speed_port_in_u0_is_reset_without_a_warm_reset() {
 fn a_super_speed_link_state_change_is_cleared_and_reported() {
     let mut hub = FakeSuperSpeedPort::new(0x0263, 0x0040);
     let ended = hub
-        .run(PortConnection::after_status_change_super_speed(port(2)))
+        .run(SuperSpeedPortConnection::after_status_change(port(2)))
         .unwrap();
     assert!(matches!(
         ended,
-        PortProgress::SuperSpeedOtherChange(status)
+        SuperSpeedPortProgress::OtherChange(status)
             if status.link_state() == LinkState::U3 && status.has_changed(SuperSpeedPortChange::LinkState)
     ));
     assert_eq!(
@@ -1823,7 +1844,7 @@ fn a_super_speed_warm_reset_that_never_ends_times_out() {
     let mut hub = FakeSuperSpeedPort::new(0x0261, 0x0001);
     hub.warm_reads = u8::MAX;
     assert_eq!(
-        hub.run(PortConnection::new_super_speed(port(1))),
+        hub.run(SuperSpeedPortConnection::new(port(1))),
         Err(PortConnectionError::WarmResetTimedOut)
     );
     assert_eq!((hub.warms, hub.resets), (1, 0));
@@ -1843,21 +1864,12 @@ fn the_super_speed_plan_clears_each_change_bit_it_can_read() {
         }
         let mut hub = FakeSuperSpeedPort::new(0x0203, change.bit());
         let ended = hub
-            .run(PortConnection::after_status_change_super_speed(port(1)))
+            .run(SuperSpeedPortConnection::after_status_change(port(1)))
             .unwrap();
-        assert!(matches!(ended, PortProgress::SuperSpeedOtherChange(_)));
+        assert!(matches!(ended, SuperSpeedPortProgress::OtherChange(_)));
         assert_eq!(hub.change, 0, "{change:?}");
         assert_eq!((hub.warms, hub.resets), (0, 0), "{change:?}");
     }
-}
-
-#[test]
-fn the_super_speed_plan_keeps_its_kind() {
-    let plan = PortConnection::new_super_speed(port(3));
-    assert!(plan.is_super_speed());
-    let plan = PortConnection::after_status_change_super_speed(port(3));
-    assert!(plan.is_super_speed());
-    assert!(!PortConnection::new(port(3)).is_super_speed());
 }
 
 #[test]
