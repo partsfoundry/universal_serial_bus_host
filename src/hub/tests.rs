@@ -1452,6 +1452,11 @@ fn the_super_speed_hub_descriptor_parser_refuses_what_is_not_one() {
     short_length[0] = 11;
     assert_eq!(SuperSpeedHubDescriptor::parse(&short_length), not_that);
 
+    // A length that claims more bytes than the buffer holds is refused the same way.
+    let mut long_length = CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR;
+    long_length[0] = 13;
+    assert_eq!(SuperSpeedHubDescriptor::parse(&long_length), not_that);
+
     let mut none = CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR;
     none[2] = 0;
     assert_eq!(

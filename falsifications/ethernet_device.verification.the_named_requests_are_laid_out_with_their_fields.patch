@@ -1,0 +1,19 @@
+Falsifies `universal_serial_bus_host::ethernet_device.verification.the_named_requests_are_laid_out_with_their_fields`.
+
+The defect: `get_ethernet_statistic` writes the packet filter request code, so every statistic
+request asks the device for the wrong operation.
+
+Expected to fail: the harness's `"GET_ETHERNET_STATISTIC"` assertion.
+
+diff --git a/src/ethernet_device/requests.rs b/src/ethernet_device/requests.rs
+--- a/src/ethernet_device/requests.rs
++++ b/src/ethernet_device/requests.rs
+@@ -162,7 +162,7 @@
+             RequestKind::Class,
+             Recipient::Interface,
+         ),
+-        request: GET_ETHERNET_STATISTIC,
++        request: SET_ETHERNET_PACKET_FILTER,
+         value: selector as u16,
+         index: interface as u16,
+         length: 4,
