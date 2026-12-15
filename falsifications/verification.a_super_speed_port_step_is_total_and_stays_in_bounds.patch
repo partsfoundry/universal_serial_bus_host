@@ -6,10 +6,10 @@ when it reaches it, so it waits one more poll, past the 1000 milliseconds it pro
 Expected to fail: the harness's `assert!(stage_in_bounds(next.kind, next.stage), ...)`.
 
 diff --git a/src/hub/port_connection.rs b/src/hub/port_connection.rs
-index cc21cbf..b67d6d9 100644
+index 904fd6e..08b9f52 100644
 --- a/src/hub/port_connection.rs
 +++ b/src/hub/port_connection.rs
-@@ -640,7 +640,7 @@ fn decide(
+@@ -642,7 +642,7 @@ fn decide(
                  // FreeBSD's usbd_req_warm_reset_port clears C_BH_PORT_RESET and then performs the
                  // hot reset, so the plan goes on to it.
                  next(Stage::Reset)
