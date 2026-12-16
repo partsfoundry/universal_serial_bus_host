@@ -70,16 +70,19 @@ Each device class is a module of its own:
   how the hub switches power and reports over-current, how long a port takes to power up, and
   which ports hold a device the user cannot remove. A USB 3 hub's `power_switching()` returns
   `Option<SuperSpeedPowerSwitching>`, `None` for the reserved `1X` in `wHubCharacteristics` bits
-  1:0, and `characteristics()` carries the word as sent. It builds the class requests as functions,
-  including `get_hub_descriptor`, `get_super_speed_hub_descriptor`, `get_port_status`,
-  `set_hub_depth`, `set_port_reset`, `set_port_link_state`, `set_port_warm_reset` and the change
-  clears. It parses the hub's and a port's status and change bits (`HubStatus`, `HighSpeedPort`,
-  `SuperSpeedPort` with its `LinkState`), and reads the status change bitmap the hub's interrupt
-  endpoint sends. `find_hub` finds that endpoint. `find_super_speed_hub` takes the device
-  descriptor too, refuses a function whose `bDeviceProtocol` is not 3 (`PROTOCOL_SUPER_SPEED_HUB`)
-  or is not class 9 subclass 0, and reads the same endpoint. On a `SuperSpeed` function
-  `Hub::protocol` returns 0, the same value `PROTOCOL_FULL_SPEED_HUB` carries, so that accessor
-  does not identify one.
+  1:0, and `characteristics()` carries the word as sent. `power_on_all_ports` and
+  `power_on_all_super_speed_ports` build the `SetPortFeature(PORT_POWER)` request for each port of
+  a hub descriptor of either speed. It builds the class requests as functions, including
+  `get_hub_descriptor`, `get_super_speed_hub_descriptor`, `get_port_status`, `set_hub_depth`,
+  `set_port_reset`, `set_port_link_state`, `set_port_warm_reset` and the change clears.
+  `set_port_link_state` answers `Some` only for the seven link states the request can set and
+  `None` for the other five. It parses the hub's and a port's status and change bits (`HubStatus`,
+  `HighSpeedPort`, `SuperSpeedPort` with its `LinkState`), and reads the status change bitmap the
+  hub's interrupt endpoint sends. `find_hub` finds that endpoint. `find_super_speed_hub` takes the
+  device descriptor too, refuses a function whose `bDeviceProtocol` is not 3
+  (`PROTOCOL_SUPER_SPEED_HUB`) or is not class 9 subclass 0, and reads the same endpoint. On a
+  `SuperSpeed` function `Hub::protocol` returns 0, the same value `PROTOCOL_FULL_SPEED_HUB`
+  carries, so that accessor does not identify one.
   `HighSpeedPortConnection` brings one USB 2.0 port from a connection to a device at address 0: it
   debounces, resets, and waits for the device to recover. `SuperSpeedPortConnection` does the same
   for a USB 3 port, warm-resetting a link that needs it before the hot reset, and `PortPlan`
@@ -304,10 +307,10 @@ fn main() {
 
 ## What is proven
 
-Ninety [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
+Ninety-two [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
 input up to its bound. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the fourteen about
 chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/class-module-proofs.md) the other
-seventy-six.
+seventy-eight.
 
 What lies outside the proofs is in [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md#what-lies-outside-the-proofs).
 
@@ -344,10 +347,10 @@ cargo kani --harness verification::the_header_parsers_are_total --exact   # one 
 patch -p1 --no-backup-if-mismatch < falsifications/verification.the_header_parsers_are_total.patch
 cargo kani --harness verification::the_header_parsers_are_total --exact   # now fails
 git checkout -- src
-cargo kani                                                                # all ninety
+cargo kani                                                                # all ninety-two
 ```
 
-All ninety take about 50 to 55 minutes on one core of a Linux `x86_64` host and peak near 4
+All ninety-two take about 50 to 55 minutes on one core of a Linux `x86_64` host and peak near 4
 gigabytes of memory, so cap them, as in `systemd-run --user --scope -p MemoryMax=8G cargo kani`.
 [docs/running-the-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/running-the-proofs.md) says how to read a passing run's warnings.
 

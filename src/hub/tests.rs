@@ -1656,11 +1656,15 @@ fn the_super_speed_requests_follow_the_tables() {
         [0x23, 3, 28, 0, 2, 0, 0, 0]
     );
     assert_eq!(
-        set_port_link_state(two, LinkState::U3).to_le_bytes(),
+        set_port_link_state(two, LinkState::U3)
+            .unwrap()
+            .to_le_bytes(),
         [0x23, 3, 5, 0, 2, 3, 0, 0]
     );
     assert_eq!(
-        set_port_link_state(two, LinkState::U0).to_le_bytes(),
+        set_port_link_state(two, LinkState::U0)
+            .unwrap()
+            .to_le_bytes(),
         [0x23, 3, 5, 0, 2, 0, 0, 0]
     );
     let cases = [

@@ -1,0 +1,20 @@
+Falsifies `universal_serial_bus_host::verification::every_super_speed_port_power_request_names_a_port_of_the_hub`.
+
+The defect: `power_on_ports` starts its range at zero, so `power_on_all_super_speed_ports` skips
+port one and yields one request fewer than the hub has ports.
+
+Expected to fail: the harness's `assert_eq!(count, ports, "one request for each port")`.
+
+Region: 1 src/hub/port_connection.rs power_on_ports sha256:0fe8489660fb345ee162e0b0795b04ca90cbee1b51171334f6c8084f68215edf
+
+diff --git a/src/hub/port_connection.rs b/src/hub/port_connection.rs
+--- a/src/hub/port_connection.rs
++++ b/src/hub/port_connection.rs
+@@ -104,6 +104,6 @@
+ /// `SetPortFeature(PORT_POWER)` for ports 1 to `ports`, in order.
+ fn power_on_ports(ports: u8) -> impl Iterator<Item = SetupPacket> + use<> {
+-    (1..=ports).filter_map(NonZeroU8::new).map(set_port_power)
++    (0..ports).filter_map(NonZeroU8::new).map(set_port_power)
+ }
+ 
+ /// **What a plan's [`PortPlan::action`] asks the host to do.**

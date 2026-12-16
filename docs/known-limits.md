@@ -36,7 +36,11 @@ README links to it. Each entry names the module, the type or the plan it bounds.
   connection change only when no connection change came with it, and only in
   `HighSpeedPortProgress`, or `SuperSpeedPortProgress` on a USB 3 port. It clears a
   change that comes during a debounce or reset, such as an over-current, unreported. It repowers,
-  suspends and resumes no port. The specification sets no limit on a debounce or reset, so the
+  suspends and resumes no port. `set_port_link_state` builds only the seven link states
+  `SetPortFeature(PORT_LINK_STATE)` can set and answers `None` for the other five; it does not
+  check the port's state, so a caller checks the preconditions for `ComplianceMode` and
+  `ReceiveDetect`. `power_on_all_super_speed_ports` builds the power-on requests for a USB 3 hub.
+  The specification sets no limit on a debounce or reset, so the
   plan's limits are its own: ten debounce intervals, the 500 milliseconds OpenBSD's
   `usbd_reset_port` gives a reset, and 1000 for a warm reset. The plan resets a port without end
   when its connection changes during every reset. `HighSpeedPort::parse` refuses bit 5, the L1

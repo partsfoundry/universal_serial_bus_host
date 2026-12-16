@@ -4,6 +4,8 @@
 //! These sit beside `tests.rs`, which holds the hub module's shared checks and stands at the
 //! 2,000-line cap, as `plan_tests.rs` is declared beside it.
 
+use core::num::NonZeroU8;
+
 use super::*;
 use crate::descriptor::DeviceDescriptor;
 
@@ -113,6 +115,53 @@ fn the_captured_super_speed_hub_descriptor_still_reads_as_it_did() {
     );
     assert_eq!(hub.header_decode_latency_code(), 2);
     assert_eq!(hub.header_decode_latency_nanoseconds(), 200);
+}
+
+#[test]
+fn the_super_speed_power_on_iterator_names_every_port_once() {
+    for ports in 1..=15u8 {
+        let hub = descriptor_with(0, 0, ports);
+        let mut count = 0u8;
+        for packet in power_on_all_super_speed_ports(&hub) {
+            count += 1;
+            assert_eq!(
+                packet.to_le_bytes(),
+                [0x23, 3, 8, 0, count, 0, 0, 0],
+                "{ports} ports, port {count}"
+            );
+        }
+        assert_eq!(count, ports, "{ports}");
+    }
+}
+
+#[test]
+fn only_the_link_states_the_request_can_set_are_built() {
+    let port = NonZeroU8::new(2).unwrap();
+    for (state, code) in [
+        (LinkState::U0, 0),
+        (LinkState::U1, 1),
+        (LinkState::U2, 2),
+        (LinkState::U3, 3),
+        (LinkState::Disabled, 4),
+        (LinkState::ReceiveDetect, 5),
+        (LinkState::ComplianceMode, 10),
+    ] {
+        let packet = set_port_link_state(port, state).unwrap();
+        assert_eq!(
+            packet.to_le_bytes(),
+            [0x23, 3, 5, 0, 2, code, 0, 0],
+            "{state:?}"
+        );
+    }
+    for state in [
+        LinkState::Inactive,
+        LinkState::Polling,
+        LinkState::Recovery,
+        LinkState::HotReset,
+        LinkState::Loopback,
+    ] {
+        assert_eq!(set_port_link_state(port, state), None, "{state:?}");
+    }
 }
 
 #[test]

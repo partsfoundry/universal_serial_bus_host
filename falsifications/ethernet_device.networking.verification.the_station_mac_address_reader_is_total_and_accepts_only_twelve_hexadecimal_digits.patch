@@ -11,7 +11,7 @@ Region: 1 src/ethernet_device/networking.rs StationMacAddress::parse sha256:eefb
 diff --git a/src/ethernet_device/networking.rs b/src/ethernet_device/networking.rs
 --- a/src/ethernet_device/networking.rs
 +++ b/src/ethernet_device/networking.rs
-@@ -80,10 +80,7 @@
+@@ -86,10 +86,7 @@
          }
          let mut octets = [0u8; OCTETS];
          for (index, code_unit) in descriptor.code_units().enumerate() {

@@ -57,6 +57,14 @@ sentence beside it.
   `find_super_speed_hub` is how a caller knows. The names `PROTOCOL_SUPER_SPEED_HUB`,
   `find_super_speed_hub` and `HubError::NotSuperSpeedHub` are provisional until the names round on
   #95 ratifies them.
+- **Breaking**, for 0.2.0. `hub::set_port_link_state` returns `Option<SetupPacket>`: `Some` for
+  the link state values 0, 1, 2, 3, 4, 5 and 10 that `SetPortFeature(PORT_LINK_STATE)` can set,
+  and `None` for `LinkState::Inactive`, `Polling`, `Recovery`, `HotReset` and `Loopback`, which
+  the request cannot set (USB 3.2 section 10.16.2.10).
+- **Addition**, for 0.2.0. `hub::power_on_all_super_speed_ports` builds the
+  `SetPortFeature(PORT_POWER)` request for each port of a USB 3 hub descriptor, as
+  `hub::power_on_all_ports` does for a USB 2.0 hub. The name `power_on_all_super_speed_ports` is
+  provisional until the names round on #95 ratifies it.
 
 ## 0.1.1 (2026-12-15)
 
