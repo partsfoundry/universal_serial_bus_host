@@ -1,7 +1,7 @@
 # The class modules' proofs
 
 [The chapter 9 page](chapter-9-proofs.md) lists the fourteen proofs about chapter 9. These are the
-other seventy-four, about the class modules. Each holds for every input up to the bound it names.
+other seventy-five, about the class modules. Each holds for every input up to the bound it names.
 The boot keyboard's and the hub's are in `src/verification.rs`, the bulk-only transaction's in
 `src/mass_storage/transaction/verification.rs`, the audio class's in `src/audio/verification.rs`,
 and each other later module's in a `verification` module at the end of its own file.
@@ -262,7 +262,7 @@ Eight are about an Ethernet function, in `src/ethernet_device.rs`:
   transfer block format, each named request places its request type, request code, value, index and
   length where ECM 1.2 table 6 and NCM 1.0 table 7-2 put them.
 
-Two are about the station address reader and the link, in `src/ethernet_device/networking.rs`:
+Three are about the station address reader, the link and the packet filter, in `src/ethernet_device/networking.rs`:
 
 - `the_station_mac_address_reader_is_total_and_accepts_only_twelve_hexadecimal_digits`: for every string
   descriptor of up to 40 bytes, with its `bLength` and every code-unit byte the solver's, and every
@@ -274,6 +274,9 @@ Two are about the station address reader and the link, in `src/ethernet_device/n
   arbitrary notifications, `EthernetLink::apply` never panics, a `NETWORK_CONNECTION` sets the
   connection and clears both rates on a disconnect, and a `CONNECTION_SPEED_CHANGE` sets both rates
   without changing the connection. A concrete witness opens the harness.
+- `the_packet_filter_is_total_and_accepts_only_the_five_packet_type_bits`: for every `u16`,
+  `PacketFilter::from_bits` never panics, answers `Ok` only when no bit above `0x0010` is set and
+  `Err` with the whole word otherwise, checking `to_bits`, `accepts`, `with` and `is_empty`.
 
 Four are about a 16-bit transfer block, in `src/ethernet_device/transfer_block16.rs`:
 

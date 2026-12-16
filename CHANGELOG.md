@@ -44,6 +44,10 @@ sentence beside it.
   `CONNECTION_SPEED_CHANGE` sets both rates without changing the connection. The type is local to
   this crate, which keeps its empty dependency list, and the names are provisional until the names
   round ratifies them.
+- **Addition**, for 0.2.0. `ethernet_device::PacketFilter` is the accepted-frame bitmap of ECM 1.2
+  section 6.2.4, with `PacketType`, six typed methods and `PacketFilterError` refusing reserved
+  bits; `set_packet_filter` builds the same request as `set_ethernet_packet_filter`, which stays.
+  The names are provisional until the names round ratifies them.
 
 ## 0.1.1 (2026-12-15)
 

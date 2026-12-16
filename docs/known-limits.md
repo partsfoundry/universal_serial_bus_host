@@ -88,7 +88,8 @@ README links to it. Each entry names the module, the type or the plan it bounds.
 - Vendor serial: published ids only; no FT8U232AM, `CH34x` break or 1.5 stop bits; no
   fixture yet ([#113](https://github.com/partsfoundry/universal_serial_bus_host/issues/113)).
 - Ethernet: one function, control at setting 0, no `SET_INTERFACE`, no split notification, no
-  request sent, and the `iMACAddress` string is the caller's to fetch and send.
+  request sent, the packet filter request is the caller's to send, and the `iMACAddress` string is
+  the caller's to fetch and send.
 
 References: the USB 2.0 and 3.2 specifications for descriptors and requests, and the HID
 1.11 specification and Usage Tables 1.5 for the boot keyboard, boot mouse and any human
