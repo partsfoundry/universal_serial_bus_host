@@ -44,6 +44,15 @@ sentence beside it.
   `CONNECTION_SPEED_CHANGE` sets both rates without changing the connection. The type is local to
   this crate, which keeps its empty dependency list, and the names are provisional until the names
   round ratifies them.
+- **Addition**, for 0.2.0. `hub::find_super_speed_hub` matches a `SuperSpeed` hub's status change
+  endpoint from a device descriptor and a configuration. It answers `hub::HubError::NoHub` for a
+  device that is not class 9 subclass 0, and `hub::HubError::NotSuperSpeedHub { protocol }` for a
+  hub whose `bDeviceProtocol` is not 3. `hub::PROTOCOL_SUPER_SPEED_HUB` names that `bDeviceProtocol`
+  value. `hub::Hub::protocol` reads the interface protocol, which is 0 on a `SuperSpeed` function,
+  the same value `hub::PROTOCOL_FULL_SPEED_HUB` carries, so it names nothing there and
+  `find_super_speed_hub` is how a caller knows. The names `PROTOCOL_SUPER_SPEED_HUB`,
+  `find_super_speed_hub` and `HubError::NotSuperSpeedHub` are provisional until the names round on
+  #95 ratifies them.
 
 ## 0.1.1 (2026-12-15)
 

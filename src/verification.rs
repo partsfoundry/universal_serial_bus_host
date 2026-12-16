@@ -20,13 +20,13 @@ use super::enumeration::{DEFAULT_BUS_ADDRESS, Enumeration, EnumerationProgress, 
 use super::hub::{
     CLEAR_TRANSACTION_TRANSLATOR_BUFFER, CONNECTION_DEBOUNCE_MILLISECONDS,
     CONNECTION_DEBOUNCE_TIMEOUT_MILLISECONDS, GET_TRANSACTION_TRANSLATOR_STATE, HighSpeedPort,
-    HighSpeedPortConnection, HighSpeedPortProgress, HubDescriptor, HubStatus, PORT_CONNECTION,
-    PORT_ENABLE, PORT_OVER_CURRENT, PORT_RESET, Phase, Port, PortAction, PortStatusLayout,
-    RESET_POLL_MILLISECONDS, RESET_TIMEOUT_MILLISECONDS, RESET_TRANSACTION_TRANSLATOR, Stage,
-    StatusChange, SuperSpeedHubDescriptor, SuperSpeedPort, SuperSpeedPortConnection,
-    SuperSpeedPortProgress, SuperSpeedPowerSwitching, WARM_RESET_TIMEOUT_MILLISECONDS,
-    clear_transaction_translator_buffer, find_hub, get_transaction_translator_state,
-    reset_transaction_translator,
+    HighSpeedPortConnection, HighSpeedPortProgress, HubDescriptor, HubError, HubStatus,
+    PORT_CONNECTION, PORT_ENABLE, PORT_OVER_CURRENT, PORT_RESET, PROTOCOL_SUPER_SPEED_HUB, Phase,
+    Port, PortAction, PortStatusLayout, RESET_POLL_MILLISECONDS, RESET_TIMEOUT_MILLISECONDS,
+    RESET_TRANSACTION_TRANSLATOR, Stage, StatusChange, SuperSpeedHubDescriptor, SuperSpeedPort,
+    SuperSpeedPortConnection, SuperSpeedPortProgress, SuperSpeedPowerSwitching,
+    WARM_RESET_TIMEOUT_MILLISECONDS, clear_transaction_translator_buffer, find_hub,
+    find_super_speed_hub, get_transaction_translator_state, reset_transaction_translator,
 };
 use super::request::{DeviceStatus, EndpointStatus, SET_BUS_ADDRESS, SetupPacket};
 
@@ -1161,6 +1161,55 @@ fn the_hub_match_is_total_and_accepts_only_an_interrupt_in() {
     }
     // Not vacuous: some 25-byte configuration is accepted.
     kani::cover!(found.is_ok());
+}
+
+/// Falsification: replayable `falsifications/verification.the_super_speed_hub_match_accepts_only_a_protocol_three_hub.patch`
+/// **The `SuperSpeed` hub match accepts exactly a class 9, subclass 0, protocol 3 device**, for every
+/// class, subclass and protocol byte in the device descriptor and a fixed valid 31-byte
+/// configuration. The 31 bytes hold a configuration header, an interface, an endpoint and its
+/// six-byte companion (9 + 9 + 7 + 6). Every `Ok` has an interrupt `IN` endpoint numbered above
+/// zero with room for a bitmap, and a hub of class 9 and subclass 0 whose protocol is not 3 is
+/// refused as `HubError::NotSuperSpeedHub { protocol }`.
+#[kani::proof]
+#[kani::unwind(11)]
+fn the_super_speed_hub_match_accepts_only_a_protocol_three_hub() {
+    let configuration: [u8; 31] = [
+        9, 2, 31, 0, 1, 1, 0, 0xe0, 0, // configuration 1, 31 bytes, one interface
+        9, 4, 0, 0, 1, 9, 0, 0, 0, // interface 0: hub, one endpoint
+        7, 5, 0x81, 3, 1, 0, 12, // endpoint 1 IN, interrupt, 1 byte, every 12 frames
+        6, 0x30, 0, 0, 0, 0, // SuperSpeed endpoint companion
+    ];
+    let mut device_bytes = [18, 1, 0, 3, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1];
+    let class: u8 = kani::any();
+    let subclass: u8 = kani::any();
+    let protocol: u8 = kani::any();
+    device_bytes[4] = class;
+    device_bytes[5] = subclass;
+    device_bytes[6] = protocol;
+    let Ok(device) = DeviceDescriptor::parse(&device_bytes) else {
+        return;
+    };
+    let found = find_super_speed_hub(&device, &configuration);
+    if class == 9 && subclass == 0 && protocol != PROTOCOL_SUPER_SPEED_HUB {
+        assert_eq!(
+            found,
+            Err(HubError::NotSuperSpeedHub { protocol }),
+            "a hub whose bDeviceProtocol is not three is refused as HubError::NotSuperSpeedHub"
+        );
+    }
+    assert_eq!(
+        found.is_ok(),
+        (class, subclass, protocol) == (9, 0, PROTOCOL_SUPER_SPEED_HUB),
+        "the match accepts exactly class 9, subclass 0, protocol 3"
+    );
+    if let Ok(hub) = found {
+        assert!(hub.endpoint() & 0x80 != 0, "an IN endpoint");
+        assert!(hub.endpoint() & 0x0f != 0, "never endpoint zero");
+        assert!(hub.maximum_packet_size_bytes() >= 1, "room for a bitmap");
+    }
+    // Not vacuous: the fixed walk is accepted for a SuperSpeed hub and refused for another protocol.
+    kani::cover!(found.is_ok());
+    kani::cover!(matches!(found, Err(HubError::NotSuperSpeedHub { .. })));
 }
 
 /// A phase whose counters hold what the plan's own steps can give them. A debounce's time is a
