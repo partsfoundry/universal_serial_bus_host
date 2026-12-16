@@ -6,10 +6,10 @@ endpoint some keyboards carry) is returned as the keyboard's input endpoint.
 Expected to fail: the harness's `assert!(k.endpoint & 0x80 != 0, "an IN endpoint")`.
 
 diff --git a/src/boot_keyboard.rs b/src/boot_keyboard.rs
-index 9e42d95..c45c32e 100644
+index 45d5756..c45802a 100644
 --- a/src/boot_keyboard.rs
 +++ b/src/boot_keyboard.rs
-@@ -255,7 +255,6 @@
+@@ -230,7 +230,6 @@ pub fn find_boot_keyboard(configuration: &[u8]) -> Result<BootKeyboard, BootKeyb
                  ..
              } if is_boot_keyboard(&interface)
                  && endpoint.transfer_type() == TransferType::Interrupt
