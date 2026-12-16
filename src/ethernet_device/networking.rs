@@ -1,6 +1,5 @@
-//! **What an Ethernet function's own state carries**: the station address it owns and the link its
-//! notifications report, for both models the parent module matches: the Ethernet control model
-//! (ECM 1.2) and the network control model (NCM 1.0).
+//! **What an Ethernet function's own state carries**: the station address it owns, the packet
+//! filter it accepts frames by, and the link, for the Ethernet control model (ECM 1.2) and NCM 1.0.
 //!
 //! A function's address is in no descriptor. The Ethernet networking functional descriptor carries
 //! `iMACAddress`, a string index (ECM 1.2 section 5.4), and the device answers the string when the
@@ -23,7 +22,10 @@
 //! Nothing here sends a request and nothing here reads an endpoint. The address string is the
 //! caller's to fetch: this crate computes the bytes and touches no device.
 
-use super::{EthernetDevice, Notification};
+use super::{
+    EthernetDevice, Notification, PACKET_TYPE_ALL_MULTICAST, PACKET_TYPE_BROADCAST,
+    PACKET_TYPE_DIRECTED, PACKET_TYPE_MULTICAST, PACKET_TYPE_PROMISCUOUS,
+};
 use crate::descriptor::StringDescriptor;
 
 /// How many UTF-16 code units the address string holds: twelve hexadecimal digits, which is 24
@@ -473,6 +475,164 @@ impl EthernetLink {
         }
     }
 }
+
+/// **The frames an Ethernet function accepts**: the packet filter word of ECM 1.2 table 12.
+///
+/// # Examples
+///
+/// ```
+/// use universal_serial_bus_host::ethernet_device::{PacketFilter, PacketType};
+/// let filter = PacketFilter::new().with(PacketType::Directed).with(PacketType::Broadcast);
+/// assert!(filter.accepts(PacketType::Directed) && !filter.accepts(PacketType::Multicast));
+/// assert_eq!(PacketFilter::from_bits(filter.to_bits()), Ok(filter));
+/// assert!(!filter.is_empty() && PacketFilter::from_bits(0x0020).is_err());
+/// assert_eq!(PacketFilter::default(), PacketFilter::new());
+/// ```
+///
+/// Name: provisional. `PacketFilter`, the accepted-frame bitmap of ECM 1.2 section 6.2.4.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PacketFilter(u16);
+
+impl PacketFilter {
+    /// **The empty filter**: no frame class accepted.
+    ///
+    /// Name: provisional. `PacketFilter::new`, the empty accepted-frame bitmap.
+    #[must_use]
+    pub const fn new() -> PacketFilter {
+        PacketFilter(0)
+    }
+    /// **The filter with `packet_type` added**: sets that frame class's bit.
+    ///
+    /// Name: provisional. `PacketFilter::with`, adding one frame class to the accepted-frame bitmap.
+    #[must_use]
+    pub const fn with(self, packet_type: PacketType) -> PacketFilter {
+        PacketFilter(self.0 | packet_type.bit())
+    }
+    /// **Whether `packet_type` is accepted**: that frame class's bit is set.
+    ///
+    /// Name: provisional. `PacketFilter::accepts`, whether a frame class is in the bitmap.
+    #[must_use]
+    pub const fn accepts(&self, packet_type: PacketType) -> bool {
+        self.0 & packet_type.bit() != 0
+    }
+    /// **The `u16` word** the request's `wValue` carries.
+    ///
+    /// Name: provisional. `PacketFilter::to_bits`, returning the accepted-frame bitmap word.
+    #[must_use]
+    pub const fn to_bits(&self) -> u16 {
+        self.0
+    }
+    /// **A filter from a word**, refusing any reserved bit.
+    ///
+    /// # Errors
+    ///
+    /// [`PacketFilterError::ReservedBits`] carrying the whole word when a reserved bit is set.
+    ///
+    /// Name: provisional. `PacketFilter::from_bits`, reading the accepted-frame bitmap from a word.
+    #[must_use = "the result refuses reserved bits and must be handled"]
+    pub const fn from_bits(bits: u16) -> Result<PacketFilter, PacketFilterError> {
+        if bits
+            & !(PACKET_TYPE_PROMISCUOUS
+                | PACKET_TYPE_ALL_MULTICAST
+                | PACKET_TYPE_DIRECTED
+                | PACKET_TYPE_BROADCAST
+                | PACKET_TYPE_MULTICAST)
+            != 0
+        {
+            return Err(PacketFilterError::ReservedBits { bits });
+        }
+        Ok(PacketFilter(bits))
+    }
+    /// **Whether no frame class is accepted**: the word is 0.
+    ///
+    /// Name: provisional. `PacketFilter::is_empty`, whether the accepted-frame bitmap is empty.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.0 == 0
+    }
+}
+/// **One frame class an Ethernet function can accept**: one bit of the packet filter word.
+///
+/// # Examples
+///
+/// ```
+/// use universal_serial_bus_host::ethernet_device::{PacketFilter, PacketType};
+/// assert!(PacketFilter::new().with(PacketType::Promiscuous).accepts(PacketType::Promiscuous));
+/// ```
+///
+/// Name: provisional. `PacketType`, one frame class of the packet filter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum PacketType {
+    /// Every frame.
+    ///
+    /// Name: provisional. `PacketType::Promiscuous`, every frame.
+    Promiscuous,
+    /// Every multicast frame, without the filter's list.
+    ///
+    /// Name: provisional. `PacketType::AllMulticast`, every multicast frame.
+    AllMulticast,
+    /// The frames addressed to the device's MAC address.
+    ///
+    /// Name: provisional. `PacketType::Directed`, frames addressed to the device.
+    Directed,
+    /// The broadcast frames.
+    ///
+    /// Name: provisional. `PacketType::Broadcast`, broadcast frames.
+    Broadcast,
+    /// The multicast frames the device's list names.
+    ///
+    /// Name: provisional. `PacketType::Multicast`, listed multicast frames.
+    Multicast,
+}
+impl PacketType {
+    /// The `PACKET_TYPE_*` bit this frame class names.
+    const fn bit(self) -> u16 {
+        match self {
+            Self::Promiscuous => PACKET_TYPE_PROMISCUOUS,
+            Self::AllMulticast => PACKET_TYPE_ALL_MULTICAST,
+            Self::Directed => PACKET_TYPE_DIRECTED,
+            Self::Broadcast => PACKET_TYPE_BROADCAST,
+            Self::Multicast => PACKET_TYPE_MULTICAST,
+        }
+    }
+}
+/// **Why a word is not a packet filter**: a bit outside the five frame classes is set.
+///
+/// # Examples
+///
+/// ```
+/// use universal_serial_bus_host::ethernet_device::PacketFilter;
+/// let error = PacketFilter::from_bits(0x0020).unwrap_err();
+/// assert_eq!(error.to_string(), "packet filter sets reserved bits: 0x0020");
+/// ```
+///
+/// Name: provisional. `PacketFilterError`, the refusal of a packet filter word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum PacketFilterError {
+    /// The word sets at least one reserved bit, above bit 4.
+    ///
+    /// Name: provisional. `PacketFilterError::ReservedBits`, the refusal of reserved bits.
+    #[non_exhaustive]
+    ReservedBits {
+        /// The whole word passed to `from_bits`, with no masking.
+        ///
+        /// Name: provisional. `PacketFilterError::ReservedBits::bits`, the refused word.
+        bits: u16,
+    },
+}
+/// One line in lower case with no closing period, naming what broke the rule.
+impl core::fmt::Display for PacketFilterError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::ReservedBits { bits } => {
+                write!(f, "packet filter sets reserved bits: {bits:#06x}")
+            }
+        }
+    }
+}
+impl core::error::Error for PacketFilterError {}
 
 #[cfg(test)]
 mod tests;

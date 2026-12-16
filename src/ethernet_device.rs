@@ -19,7 +19,8 @@
 //!   every field of the two functional descriptors, including the statistics the device collects,
 //!   its multicast and power management filter counts, and the NCM release and capabilities.
 //! - [`set_ethernet_packet_filter`] builds the class request of ECM 1.2 section 6.2 that tells the
-//!   device which frames to accept, and [`get_ethernet_statistic`] asks for one of its counters.
+//!   device which frames to accept, [`set_packet_filter`] builds the same request from a typed
+//!   [`PacketFilter`], and [`get_ethernet_statistic`] asks for one of its counters.
 //!   The request constants of both subclasses are here, with builders where the value fits the
 //!   setup packet: the NCM network address, transfer block format, input size, maximum datagram
 //!   size and cyclic redundancy check (CRC) mode requests.
@@ -44,7 +45,10 @@ mod networking;
 mod requests;
 
 pub use descriptors::{EthernetNetworkingDescriptor, NetworkControlModelDescriptor};
-pub use networking::{EthernetLink, StationMacAddress, StationMacAddressError};
+pub use networking::{
+    EthernetLink, PacketFilter, PacketFilterError, PacketType, StationMacAddress,
+    StationMacAddressError,
+};
 pub use requests::*;
 
 use crate::communications_device::{
