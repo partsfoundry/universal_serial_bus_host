@@ -140,6 +140,9 @@ const MAXIMUM_HUB_DEPTH: u8 = 4;
 /// The `wHubStatus` bits USB 2.0 Table 11-19 defines, Local Power Source (bit 0) and Over-current
 /// (bit 1), and the `wHubChange` bits of Table 11-20, which sit at the same places. The rest are
 /// reserved.
+///
+/// USB 3.2 Tables 10-10 and 10-11 define bits 0 and 1 and reserve 2 to 15, the same mask, so
+/// [`HubStatus`] is one type for both speeds and is not split into a sibling.
 const HUB_STATUS_DEFINED: u16 = 0x0003;
 
 /// `wPortStatus` bits 8:5, the USB 3 link state (USB 3.2 Table 10-13).
@@ -1157,7 +1160,7 @@ pub(crate) use port::{PORT_CONNECTION, PORT_ENABLE, PORT_OVER_CURRENT, PORT_RESE
 mod descriptor;
 pub use descriptor::{
     HubDescriptor, HubDescriptors, OverCurrentProtection, PowerSwitching, StatusChange,
-    StatusChanges, SuperSpeedHubDescriptor, parse_hub_descriptor,
+    StatusChanges, SuperSpeedHubDescriptor, SuperSpeedPowerSwitching, parse_hub_descriptor,
 };
 
 mod port_connection;
@@ -1179,6 +1182,9 @@ pub use super_speed::{
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod super_speed_tests;
 
 #[cfg(test)]
 mod plan_tests;

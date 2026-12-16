@@ -1,0 +1,25 @@
+Falsifies `universal_serial_bus_host::verification::the_super_speed_hub_parsers_are_total`.
+
+The defect: `SuperSpeedHubDescriptor::power_switching` maps the reserved `1X` value of
+`wHubCharacteristics` bits 1:0 to `Ganged` instead of answering `None`, so a caller reads a
+reserved mode as a real one.
+
+Expected to fail: the harness's `assert_eq!(..., "00 is Ganged, 01 is Individual, and the reserved 1X is None")`.
+
+Region: 1 src/hub/descriptor.rs SuperSpeedHubDescriptor::power_switching sha256:19f636acc1b2c2e390b5bf349f89fb85a22c49b218ac3d2118395ba2287e9a86
+
+diff --git a/src/hub/descriptor.rs b/src/hub/descriptor.rs
+--- a/src/hub/descriptor.rs
++++ b/src/hub/descriptor.rs
+@@ -552,10 +552,10 @@
+     pub const fn power_switching(&self) -> Option<SuperSpeedPowerSwitching> {
+         match self.characteristics & 0x3 {
+             0 => Some(SuperSpeedPowerSwitching::Ganged),
+             1 => Some(SuperSpeedPowerSwitching::Individual),
+-            _ => None,
++            _ => Some(SuperSpeedPowerSwitching::Ganged),
+         }
+     }
+ 
+     /// Whether the hub is part of a compound device (`wHubCharacteristics` bit 2).
+     pub const fn is_compound_device(&self) -> bool {
