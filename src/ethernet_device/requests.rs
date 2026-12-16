@@ -4,6 +4,8 @@
 
 use crate::request::{Direction, Recipient, RequestKind, RequestType, SetupPacket};
 
+use super::networking::PacketFilter;
+
 use super::{
     GET_CRC_MODE, GET_ETHERNET_STATISTIC, GET_MAXIMUM_DATAGRAM_SIZE, GET_NETWORK_ADDRESS,
     GET_TRANSFER_BLOCK_FORMAT, GET_TRANSFER_BLOCK_INPUT_SIZE, GET_TRANSFER_BLOCK_PARAMETERS,
@@ -134,6 +136,24 @@ pub const fn set_ethernet_packet_filter(interface: u8, filter: u16) -> SetupPack
         index: interface as u16,
         length: 0,
     }
+}
+
+/// **`SET_ETHERNET_PACKET_FILTER` on `interface` from a typed [`PacketFilter`]** (ECM 1.2 section
+/// 6.2.4): the bytes are exactly those of [`set_ethernet_packet_filter`].
+///
+/// # Examples
+///
+/// ```
+/// use universal_serial_bus_host::ethernet_device::{PacketFilter, PacketType, set_packet_filter};
+/// assert_eq!(
+///     set_packet_filter(0, PacketFilter::new().with(PacketType::Directed)).to_le_bytes(),
+///     [0x21, 0x43, 4, 0, 0, 0, 0, 0]
+/// );
+/// ```
+///
+/// Name: provisional. `set_packet_filter`, building `SET_ETHERNET_PACKET_FILTER` from a typed filter.
+pub const fn set_packet_filter(interface: u8, filter: PacketFilter) -> SetupPacket {
+    set_ethernet_packet_filter(interface, filter.to_bits())
 }
 
 /// **`GET_ETHERNET_STATISTIC`, on the communications interface `interface`** (ECM 1.2 section

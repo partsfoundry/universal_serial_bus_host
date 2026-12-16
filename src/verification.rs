@@ -1201,8 +1201,8 @@ fn every_super_speed_port_power_request_names_a_port_of_the_hub() {
 /// Falsification: replayable `falsifications/verification.only_a_link_state_the_request_can_set_is_built.patch`
 /// **`set_port_link_state` builds only a link state that `SetPortFeature(PORT_LINK_STATE)` can
 /// set**, for every nonzero port and each of the twelve [`LinkState`] values. It answers `Some`
-/// exactly for U0, U1, U2, U3, Disabled, ReceiveDetect and ComplianceMode, and `None` for
-/// Inactive, Polling, Recovery, HotReset and Loopback. Each `Some` carries the state's code in the
+/// exactly for `U0`, `U1`, `U2`, `U3`, `Disabled`, `ReceiveDetect` and `ComplianceMode`, and `None` for
+/// `Inactive`, `Polling`, `Recovery`, `HotReset` and `Loopback`. Each `Some` carries the state's code in the
 /// high byte of `wIndex` and the port in the low byte.
 #[kani::proof]
 fn only_a_link_state_the_request_can_set_is_built() {
