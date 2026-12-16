@@ -6,11 +6,13 @@ the buffer holds the twelve-byte descriptor, so a short buffer is an out-of-boun
 Expected to fail: the two bounds checks on `bytes[1]` and `bytes[2]` in
 `SuperSpeedHubDescriptor::parse`.
 
+Region: 1 src/hub/descriptor.rs SuperSpeedHubDescriptor::parse sha256:76c86371de1474112fe659b83015ea286941b628c939302d99d340c9f8e5d810
+
 diff --git a/src/hub/descriptor.rs b/src/hub/descriptor.rs
 index 0cbff06..2a92359 100644
 --- a/src/hub/descriptor.rs
 +++ b/src/hub/descriptor.rs
-@@ -435,9 +435,6 @@ impl SuperSpeedHubDescriptor {
+@@ -450,9 +450,6 @@
      /// # }
      /// ```
      pub fn parse(bytes: &[u8]) -> Result<SuperSpeedHubDescriptor, HubError> {

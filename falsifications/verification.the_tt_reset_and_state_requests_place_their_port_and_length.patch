@@ -5,11 +5,13 @@ different translator than the one the host named.
 
 Expected to fail: the translator port assertion in the harness.
 
+Region: 1 src/hub.rs reset_transaction_translator sha256:218bcbcd815b46a548bce0d6c8bcd126c3b08e8790dc01442b0e857e135415f2
+
 diff --git a/src/hub.rs b/src/hub.rs
 index 05849d0..4179d75 100644
 --- a/src/hub.rs
 +++ b/src/hub.rs
-@@ -930,7 +930,7 @@ pub const fn reset_transaction_translator(translator_port: NonZeroU8) -> SetupPa
+@@ -933,7 +933,7 @@
          request_type: to_port(Direction::HostToDevice),
          request: RESET_TRANSACTION_TRANSLATOR,
          value: 0,

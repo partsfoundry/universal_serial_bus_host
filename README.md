@@ -66,7 +66,9 @@ Each device class is a module of its own:
 - `hub`, a USB 2.0 or USB 3 hub. It reads either hub descriptor by its hub's speed
   (`parse_hub_descriptor`): `HubDescriptor` or `SuperSpeedHubDescriptor`. Both give the port count,
   how the hub switches power and reports over-current, how long a port takes to power up, and
-  which ports hold a device the user cannot remove. It builds the class requests as functions,
+  which ports hold a device the user cannot remove. A USB 3 hub's `power_switching()` returns
+  `Option<SuperSpeedPowerSwitching>`, `None` for the reserved `1X` in `wHubCharacteristics` bits
+  1:0, and `characteristics()` carries the word as sent. It builds the class requests as functions,
   including `get_hub_descriptor`, `get_super_speed_hub_descriptor`, `get_port_status`,
   `set_hub_depth`, `set_port_reset`, `set_port_link_state`, `set_port_warm_reset` and the change
   clears. It parses the hub's and a port's status and change bits (`HubStatus`, `HighSpeedPort`,

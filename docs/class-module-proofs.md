@@ -40,6 +40,8 @@ Nine are about the hub:
 - `the_super_speed_hub_parsers_are_total`: for every byte string of up to 39 bytes, the Universal
   Serial Bus (USB) 3 hub descriptor and port status parsers never panic. 39 bytes holds the
   twelve-byte descriptor and a tail the parser ignores, and it reads a hub of 15 ports whole.
+  A parsed descriptor keeps its port count within 15, and `power_switching()` answers
+  `Some(Ganged)` for `00`, `Some(Individual)` for `01` and `None` for the reserved `1X`.
 - `the_two_port_layouts_answer_the_four_questions_from_the_same_bits`: for every four-byte reply
   both port status parsers accept, the two types answer connected, enabled, over-current and
   resetting alike. Flipping bit 0, 1, 3 or 4 in a word both accept changes that one answer and no
