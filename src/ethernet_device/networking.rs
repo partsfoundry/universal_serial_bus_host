@@ -266,3 +266,92 @@ impl core::error::Error for StationMacAddressError {}
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(kani)]
+mod verification {
+    use super::*;
+    use crate::descriptor::STRING;
+
+    /// The digit mapping again, written here so the harness spells the bytes back from its own
+    /// reading of the digits and not from the reader's.
+    fn nibble(code_unit: u16) -> u8 {
+        match code_unit {
+            0x30..=0x39 => (code_unit - 0x30) as u8,
+            0x41..=0x46 => (code_unit - 0x41) as u8 + 10,
+            _ => (code_unit - 0x61) as u8 + 10,
+        }
+    }
+
+    /// Whether `code_unit` is a hexadecimal digit.
+    fn is_digit(code_unit: u16) -> bool {
+        matches!(code_unit, 0x30..=0x39 | 0x41..=0x46 | 0x61..=0x66)
+    }
+
+    /// Falsification: replayable `falsifications/ethernet_device.networking.verification.the_station_mac_address_reader_is_total_and_accepts_only_twelve_hexadecimal_digits.patch`
+    /// **Neither parser panics, and the address reader accepts exactly the strings of twelve
+    /// hexadecimal digits, which it answers as the six bytes those digits name**: for every string
+    /// descriptor of up to 40 bytes, with its `bLength` and every code-unit byte the solver's, and
+    /// every prefix of one. Forty bytes is nineteen code units, so the 26-byte accept path lies
+    /// inside the bound. The harness opens with a concrete witness, so its accept path is not a
+    /// premise the solver may never satisfy.
+    #[kani::proof]
+    #[kani::unwind(24)]
+    fn the_station_mac_address_reader_is_total_and_accepts_only_twelve_hexadecimal_digits() {
+        // The witness: `001122334455`, the 26-byte descriptor a device sends for it.
+        let mut witness = [0u8; 26];
+        witness[0] = 26;
+        witness[1] = STRING;
+        for (index, digit) in b"001122334455".iter().enumerate() {
+            witness[2 + index * 2] = *digit;
+        }
+        let descriptor = StringDescriptor::parse(&witness).unwrap();
+        let station_mac = StationMacAddress::parse(&descriptor).unwrap();
+        assert!(
+            station_mac.to_bytes() == [0x00, 0x11, 0x22, 0x33, 0x44, 0x55],
+            "the witness is accepted and spelled back"
+        );
+
+        // The symbolic half.
+        let mut bytes: [u8; 40] = kani::any();
+        bytes[1] = STRING;
+        let length: usize = kani::any();
+        kani::assume(length <= bytes.len());
+        let Ok(descriptor) = StringDescriptor::parse(&bytes[..length]) else {
+            return;
+        };
+        let count = descriptor.code_units().count();
+        let all_digits = descriptor.code_units().all(is_digit);
+        match StationMacAddress::parse(&descriptor) {
+            Ok(station_mac) => {
+                assert!(count == 12, "only twelve code units are accepted");
+                assert!(all_digits, "only hexadecimal digits are accepted");
+                let mut named = [0u8; 6];
+                for (index, code_unit) in descriptor.code_units().enumerate() {
+                    if index % 2 == 0 {
+                        named[index / 2] = nibble(code_unit) << 4;
+                    } else {
+                        named[index / 2] |= nibble(code_unit);
+                    }
+                }
+                assert!(station_mac.to_bytes() == named, "the bytes the digits name");
+            }
+            Err(StationMacAddressError::WrongLength { code_units }) => {
+                assert!(code_units == count, "the count it read");
+                assert!(count != 12, "a length that is not twelve");
+            }
+            Err(StationMacAddressError::NotHexadecimal { code_unit_index }) => {
+                assert!(count == 12, "the digits are read only at twelve code units");
+                assert!(code_unit_index < 12, "an index inside the string");
+                assert!(
+                    !is_digit(descriptor.code_units().nth(code_unit_index).unwrap()),
+                    "the unit at that index is not a digit"
+                );
+                assert!(
+                    descriptor.code_units().take(code_unit_index).all(is_digit),
+                    "every earlier unit is a digit"
+                );
+            }
+            Err(_) => panic!("a refusal this release does not answer"),
+        }
+    }
+}
