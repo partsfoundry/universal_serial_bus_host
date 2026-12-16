@@ -162,6 +162,28 @@ fn the_group_and_broadcast_answers() {
 }
 
 #[test]
+fn an_address_one_octet_short_of_all_ones_is_not_broadcast() {
+    // Every octet is compared with 0xff, so a single octet that is not 0xff has to answer false.
+    // One case per octet rather than one, because a mutant that turns a single `&&` into `||`
+    // hides behind the conjuncts after it and is only reached by the octet that sits before it.
+    let nearby = [
+        "00ffffffffff",
+        "ff00ffffffff",
+        "ffff00ffffff",
+        "ffffff00ffff",
+        "ffffffff00ff",
+        "ffffffffff00",
+    ];
+    for address in nearby {
+        let parsed = parsed(address).unwrap();
+        assert!(
+            !parsed.is_broadcast(),
+            "{address} is not the broadcast address"
+        );
+    }
+}
+
+#[test]
 fn the_station_mac_address_and_its_refusals_read_as_text() {
     assert_eq!(parsed("001A2B3C4D5E").unwrap().to_string(), "001a2b3c4d5e");
     assert_eq!(
