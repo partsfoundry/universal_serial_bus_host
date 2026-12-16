@@ -19,12 +19,9 @@ extend-ignore-re = [
     "(?m)^@@ -[0-9]+(,[0-9]+)? \\+[0-9]+(,[0-9]+)? @@.*$",
 ]
 
-# `KEY_102ND` is the name of an evdev input event code (`input-event-codes.h`), quoted as the
-# table's source. Its suffix reads as a misspelling of `AND`, and the name cannot change.
-[default.extend-identifiers]
-KEY_102ND = "KEY_102ND"
 # Field names of the USB Audio Device Class specifications, quoted as those documents spell them.
 # The `ba` prefix means "array of bytes", not a misspelling.
+[default.extend-identifiers]
 baInterfaceNr = "baInterfaceNr"
 baSourceID = "baSourceID"
 baCSourceID = "baCSourceID"

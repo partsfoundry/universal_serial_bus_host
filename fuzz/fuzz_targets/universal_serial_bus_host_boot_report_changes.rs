@@ -8,7 +8,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use universal_serial_bus_host::boot_keyboard::{BootReport, REPORT_BYTES, changes, evdev_code};
+use universal_serial_bus_host::boot_keyboard::{BootReport, REPORT_BYTES, changes};
 
 fuzz_target!(|data: &[u8]| {
     if data.len() < REPORT_BYTES * 2 {
@@ -21,12 +21,10 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
 
-    // Eight modifiers, six releases and six presses at the most, and every event names a usage the
-    // keyboard page defines or reports no mapping.
+    // Eight modifiers, six releases and six presses at the most.
     let mut events = 0usize;
-    for change in changes(&before, &after) {
+    for _ in changes(&before, &after) {
         events += 1;
-        let _ = evdev_code(change.usage());
     }
     assert!(events <= 20);
 

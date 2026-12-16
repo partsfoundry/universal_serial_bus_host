@@ -54,9 +54,7 @@ Each device class is a module of its own:
   the keyboard's interrupt `IN` (device to host) endpoint on the configuration walk
   (`find_boot_keyboard`), and refuses with its own error, `BootKeyboardError`. It builds the class
   requests `SET_PROTOCOL` and `SET_IDLE`, and `SET_REPORT` for the lights (`set_lights`, `Lights`). It parses the eight-byte boot report and computes the
-  difference of two reports as an iterator of press and release events in HID usages. `evdev_code`
-  maps a usage to an evdev key code, the `KEY_*` numbers of FreeBSD's
-  `sys/dev/evdev/input-event-codes.h`.
+  difference of two reports as an iterator of press and release events in HID usages.
 - `boot_mouse`, a mouse that speaks the HID boot protocol. It finds the mouse's interrupt `IN`
   endpoint on the configuration walk (`find_boot_mouse`) and refuses with its own error,
   `BootMouseError`. It parses the boot report of at least three bytes: the buttons, then the moves
@@ -143,7 +141,7 @@ changes:
 
 ```rust
 use universal_serial_bus_host::boot_keyboard::{
-    BootKeyboardError, BootReport, KeyAction, changes, evdev_code, find_boot_keyboard,
+    BootKeyboardError, BootReport, KeyAction, changes, find_boot_keyboard,
 };
 
 fn main() -> Result<(), BootKeyboardError> {
@@ -165,7 +163,6 @@ fn main() -> Result<(), BootKeyboardError> {
             .map(|change| (change.usage(), change.action()))
             .collect();
         assert_eq!(seen, [(0xe1, KeyAction::Press), (0x0b, KeyAction::Press)]);
-        assert_eq!(evdev_code(0xe1), Some(42)); // KEY_LEFTSHIFT
     }
     Ok(())
 }
@@ -313,11 +310,6 @@ chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/uni
 seventy-eight.
 
 What lies outside the proofs is in [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md#what-lies-outside-the-proofs).
-
-The usage table of `evdev_code` takes its usages and names from the USB Implementers Forum's
-HID Usage Tables 1.5 and its numbers from the `KEY_*` names of FreeBSD's `input-event-codes.h`. It
-copies no driver text. A unit test cross-checks it against Linux's `hid_keyboard[]`: 140 of 144 rows
-agree. `evdev_code` lists six things the sources leave open and how this crate chose them.
 
 ## Building and testing
 

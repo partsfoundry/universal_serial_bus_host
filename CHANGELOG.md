@@ -5,6 +5,10 @@ sentence beside it.
 
 ## Unreleased
 
+- **Breaking**, for 0.2.0. `boot_keyboard::evdev_code` is removed, with its table mapping Human
+  Interface Device (HID) usages to Linux's evdev key codes. The crate's keyboard vocabulary is
+  HID usages, which `changes` returns; a consumer that speaks Linux's evdev interface owns the
+  translation. No other `boot_keyboard` name changes.
 - **Breaking**, for 0.2.0. The port surface is one type per speed. `hub::PortStatus` is
   `hub::HighSpeedPort`, `hub::SuperSpeedPortStatus` is `hub::SuperSpeedPort`, and `hub::Port`
   carries the four questions both answer, so `is_connected`, `is_enabled`, `is_over_current`,
