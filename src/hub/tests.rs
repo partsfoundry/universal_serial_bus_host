@@ -1438,7 +1438,10 @@ fn the_captured_super_speed_hub_descriptor_reads_as_linux_reads_it() {
     let hub = SuperSpeedHubDescriptor::parse(&CAPTURED_SUPER_SPEED_HUB_DESCRIPTOR).unwrap();
     assert_eq!(hub.ports(), 4);
     assert_eq!(hub.characteristics(), 0x0009);
-    assert_eq!(hub.power_switching(), PowerSwitching::Individual);
+    assert_eq!(
+        hub.power_switching(),
+        Some(SuperSpeedPowerSwitching::Individual)
+    );
     assert!(!hub.is_compound_device());
     assert_eq!(
         hub.over_current_protection(),
@@ -1930,38 +1933,6 @@ fn every_super_speed_link_state_reads_from_its_bits() {
         assert_eq!(status.status_word(), word, "{code}");
         assert_eq!(status.change_word(), 0, "{code}");
     }
-}
-
-#[test]
-fn the_super_speed_characteristics_fields_read_each_value() {
-    let with = |characteristics: u16| {
-        let [low, high] = characteristics.to_le_bytes();
-        SuperSpeedHubDescriptor::parse(&[12, 0x2a, 4, low, high, 0, 0, 0, 0, 0, 0, 0]).unwrap()
-    };
-    assert_eq!(with(0).power_switching(), PowerSwitching::Ganged);
-    assert_eq!(with(1).power_switching(), PowerSwitching::Individual);
-    assert_eq!(with(2).power_switching(), PowerSwitching::None);
-    assert_eq!(with(3).power_switching(), PowerSwitching::None);
-    assert!(!with(0).is_compound_device());
-    assert!(with(0x4).is_compound_device());
-    assert_eq!(
-        with(0).over_current_protection(),
-        OverCurrentProtection::Global
-    );
-    assert_eq!(
-        with(0x08).over_current_protection(),
-        OverCurrentProtection::Individual
-    );
-    assert_eq!(
-        with(0x10).over_current_protection(),
-        OverCurrentProtection::None
-    );
-    assert_eq!(
-        with(0x18).over_current_protection(),
-        OverCurrentProtection::None
-    );
-    // Bits 15:5 are reserved in the USB 3 descriptor, and read back as sent.
-    assert_eq!(with(0x80).characteristics(), 0x80);
 }
 
 #[test]

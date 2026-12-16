@@ -24,8 +24,9 @@ use super::hub::{
     PORT_ENABLE, PORT_OVER_CURRENT, PORT_RESET, Phase, Port, PortAction, PortStatusLayout,
     RESET_POLL_MILLISECONDS, RESET_TIMEOUT_MILLISECONDS, RESET_TRANSACTION_TRANSLATOR, Stage,
     StatusChange, SuperSpeedHubDescriptor, SuperSpeedPort, SuperSpeedPortConnection,
-    SuperSpeedPortProgress, WARM_RESET_TIMEOUT_MILLISECONDS, clear_transaction_translator_buffer,
-    find_hub, get_transaction_translator_state, reset_transaction_translator,
+    SuperSpeedPortProgress, SuperSpeedPowerSwitching, WARM_RESET_TIMEOUT_MILLISECONDS,
+    clear_transaction_translator_buffer, find_hub, get_transaction_translator_state,
+    reset_transaction_translator,
 };
 use super::request::{DeviceStatus, EndpointStatus, SET_BUS_ADDRESS, SetupPacket};
 
@@ -966,6 +967,11 @@ fn the_hub_parsers_are_total() {
 /// **The USB 3 hub descriptor and port status parsers are total**, for every buffer of up to 39
 /// bytes the solver can choose. 39 bytes holds the twelve-byte descriptor and leaves a tail the
 /// descriptor parser must ignore, and every port status reply of four bytes and every shorter one.
+/// When the descriptor parses, its port count stays within `MAXIMUM_SUPER_SPEED_PORTS`, and
+/// `power_switching()` is `Some(Ganged)` when the characteristics word's low two bits are `00`,
+/// `Some(Individual)` when they are `01`, and `None` when they are the reserved `1X`, `10` or `11`.
+/// A second patch, `falsifications/verification.the_super_speed_hub_parsers_are_total.power_switching.patch`,
+/// maps `1X` to `Ganged` and makes this harness fail at the reserved `1X` assertion.
 #[kani::proof]
 fn the_super_speed_hub_parsers_are_total() {
     let bytes: [u8; 39] = kani::any();
@@ -973,10 +979,31 @@ fn the_super_speed_hub_parsers_are_total() {
     kani::assume(len <= bytes.len());
     let descriptor = SuperSpeedHubDescriptor::parse(&bytes[..len]);
     let _ = SuperSpeedPort::parse(&bytes[..len]);
-    // Not vacuous: the widest USB 3 hub is read whole.
+    if let Ok(hub) = descriptor {
+        assert!(
+            hub.ports() <= super::hub::MAXIMUM_SUPER_SPEED_PORTS,
+            "a parsed USB 3 hub descriptor stays within the port limit"
+        );
+        let expected = match hub.characteristics() & 0x3 {
+            0 => Some(SuperSpeedPowerSwitching::Ganged),
+            1 => Some(SuperSpeedPowerSwitching::Individual),
+            _ => None,
+        };
+        assert_eq!(
+            hub.power_switching(),
+            expected,
+            "00 is Ganged, 01 is Individual, and the reserved 1X is None"
+        );
+    }
+    // Not vacuous: the widest USB 3 hub is read whole, and each power-switching answer is read.
     kani::cover!(
         matches!(descriptor, Ok(hub) if hub.ports() == super::hub::MAXIMUM_SUPER_SPEED_PORTS)
     );
+    kani::cover!(matches!(descriptor, Ok(hub) if hub.power_switching()
+            == Some(SuperSpeedPowerSwitching::Ganged)));
+    kani::cover!(matches!(descriptor, Ok(hub) if hub.power_switching()
+            == Some(SuperSpeedPowerSwitching::Individual)));
+    kani::cover!(matches!(descriptor, Ok(hub) if hub.power_switching().is_none()));
 }
 
 /// Falsification: replayable `falsifications/verification.the_two_port_layouts_answer_the_four_questions_from_the_same_bits.patch`

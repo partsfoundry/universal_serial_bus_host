@@ -34,7 +34,9 @@ README links to it. Each entry names the module, the type or the plan it bounds.
   plan's limits are its own: ten debounce intervals, the 500 milliseconds OpenBSD's
   `usbd_reset_port` gives a reset, and 1000 for a warm reset. The plan resets a port without end
   when its connection changes during every reset. `HighSpeedPort::parse` refuses bit 5, the L1
-  sleep state of the Link Power Management addendum.
+  sleep state of the Link Power Management addendum. USB 3.2 reserves `1X` and bits 15:5 of a USB
+  3 hub's `wHubCharacteristics`; `power_switching()` answers `None` for `1X`, and the descriptor
+  carries those bits and a `bHubHdrDecLat` above `0x0A` as sent rather than refusing them.
 - Boot protocol only: `find_boot_keyboard` finds a keyboard by its interface triple (class 3,
   subclass 1, protocol 1), parses no Human Interface Device (HID) report descriptor
   (`human_interface_device` reads one), and

@@ -14,6 +14,18 @@ pub enum PowerSwitching {
     None,
 }
 
+/// **How a USB 3 hub switches its ports' power**: `wHubCharacteristics` bits 1:0 (USB 3.2
+/// Table 10-5). It is the sibling of [`PowerSwitching`], because USB 3.2 reserves `1X` rather than
+/// giving it the USB 1.0 meaning of no power switching, so there is no `None` variant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum SuperSpeedPowerSwitching {
+    /// 00: all ports are powered at once.
+    Ganged,
+    /// 01: each port is powered on its own.
+    Individual,
+}
+
 /// **How a hub reports an over-current condition**: `wHubCharacteristics` bits 4:3 (USB 2.0
 /// Table 11-13).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -416,9 +428,9 @@ impl SuperSpeedHubDescriptor {
     ///
     /// The USB 3 hub descriptor of a four-port hub, as it sent it:
     ///
-    /// ```
+    /// ```rust
     /// use universal_serial_bus_host::hub::{
-    ///     OverCurrentProtection, PowerSwitching, SuperSpeedHubDescriptor,
+    ///     OverCurrentProtection, SuperSpeedHubDescriptor, SuperSpeedPowerSwitching,
     /// };
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -426,7 +438,10 @@ impl SuperSpeedHubDescriptor {
     ///     12, 0x2a, 4, 0x09, 0, 50, 2, 2, 0xc8, 0, 0, 0,
     /// ])?;
     /// assert_eq!(hub.ports(), 4);
-    /// assert_eq!(hub.power_switching(), PowerSwitching::Individual);
+    /// assert_eq!(
+    ///     hub.power_switching(),
+    ///     Some(SuperSpeedPowerSwitching::Individual)
+    /// );
     /// assert_eq!(hub.over_current_protection(), OverCurrentProtection::Individual);
     /// assert_eq!(hub.controller_current_milliamperes(), 8);
     /// assert_eq!(hub.header_decode_latency_nanoseconds(), 200);
@@ -471,9 +486,10 @@ impl SuperSpeedHubDescriptor {
         self.ports
     }
 
-    /// `wHubCharacteristics` as the hub sent it. Bits 15:5 are reserved in the USB 3 descriptor
-    /// (USB 3.2 Table 10-5): the USB 2.0 descriptor's think time and port indicator bits have no
-    /// meaning here.
+    /// `wHubCharacteristics` as the hub sent it. Bits 15:5 and `1X` in bits 1:0 are reserved in
+    /// the USB 3 descriptor (USB 3.2 Table 10-5): the USB 2.0 descriptor's think time and port
+    /// indicator bits have no meaning here. The word is carried as sent, so a caller can print a
+    /// reserved value; [`SuperSpeedHubDescriptor::power_switching`] answers `None` for `1X`.
     #[doc(alias = "wHubCharacteristics")]
     #[must_use]
     pub const fn characteristics(&self) -> u16 {
@@ -509,7 +525,8 @@ impl SuperSpeedHubDescriptor {
         self.controller_current_code as u16 * 4
     }
 
-    /// `bHubHdrDecLat`: the hub's header decode latency, in units of 0.1 microsecond.
+    /// `bHubHdrDecLat`: the hub's header decode latency, in units of 0.1 microsecond. Values above
+    /// `0x0A` are reserved (USB 3.2 Table 10-5, page 438); the byte is carried as sent.
     #[doc(alias = "bHubHdrDecLat")]
     #[must_use]
     pub const fn header_decode_latency_code(&self) -> u8 {
@@ -529,12 +546,14 @@ impl SuperSpeedHubDescriptor {
         self.hub_delay_nanoseconds
     }
 
-    /// How the hub switches its ports' power (`wHubCharacteristics` bits 1:0).
-    pub const fn power_switching(&self) -> PowerSwitching {
+    /// How the hub switches its ports' power (`wHubCharacteristics` bits 1:0, USB 3.2 Table 10-5).
+    /// `Some(Ganged)` for `00` and `Some(Individual)` for `01`; `None` for the reserved `1X`, `10`
+    /// or `11`.
+    pub const fn power_switching(&self) -> Option<SuperSpeedPowerSwitching> {
         match self.characteristics & 0x3 {
-            0 => PowerSwitching::Ganged,
-            1 => PowerSwitching::Individual,
-            _ => PowerSwitching::None,
+            0 => Some(SuperSpeedPowerSwitching::Ganged),
+            1 => Some(SuperSpeedPowerSwitching::Individual),
+            _ => None,
         }
     }
 
