@@ -598,7 +598,6 @@ mod verification {
 
         // The symbolic half, against a model of the two notifications.
         let mut link = EthernetLink::disconnected();
-        let mut model = EthernetLink::disconnected();
         let mut connected = false;
         let mut downlink: Option<u32> = None;
         let mut uplink: Option<u32> = None;
@@ -628,9 +627,13 @@ mod verification {
                     downlink = Some(change.downlink_bits_per_second());
                     uplink = Some(change.uplink_bits_per_second());
                 }
+                #[expect(
+                    unreachable_patterns,
+                    reason = "Notification is defined in this crate, so a local match is exhaustive today; the arm is what a new notification meets first"
+                )]
                 _ => panic!("a notification this release does not answer"),
             }
-            model = EthernetLink {
+            let model = EthernetLink {
                 connected,
                 downlink_bits_per_second: downlink,
                 uplink_bits_per_second: uplink,
