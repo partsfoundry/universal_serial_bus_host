@@ -154,6 +154,34 @@ impl EthernetDevice {
     ///
     /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
     ///
+    /// # Examples
+    ///
+    /// ```
+    /// use universal_serial_bus_host::descriptor::StringDescriptor;
+    /// use universal_serial_bus_host::ethernet_device::{find_ethernet_device, StationMacAddress};
+    ///
+    /// # fn main() -> Result<(), Box<dyn core::error::Error>> {
+    /// let configuration = [
+    ///     0x09, 0x02, 0x47, 0x00, 0x02, 0x01, 0x00, 0xc0, 0x32, 0x09, 0x04, 0x00, 0x00, 0x01,
+    ///     0x02, 0x06, 0x00, 0x05, 0x05, 0x24, 0x00, 0x10, 0x01, 0x05, 0x24, 0x06, 0x00,
+    ///     0x01, 0x0d, 0x24, 0x0f, 0x07, 0x00, 0x00, 0x00, 0x00, 0xea, 0x05, 0x00, 0x00,
+    ///     0x00, 0x07, 0x05, 0x81, 0x03, 0x10, 0x00, 0x20, 0x09, 0x04, 0x01, 0x00, 0x02,
+    ///     0x0a, 0x00, 0x00, 0x00, 0x07, 0x05, 0x82, 0x02, 0x40, 0x00, 0x00, 0x07, 0x05,
+    ///     0x02, 0x02, 0x40, 0x00, 0x00,
+    /// ];
+    /// let device = find_ethernet_device(&configuration)?;
+    /// let mut bytes = [0u8; 26];
+    /// bytes[0] = 26;
+    /// bytes[1] = 3;
+    /// for (index, digit) in b"001A2B3C4D5E".iter().enumerate() {
+    ///     bytes[2 + index * 2] = *digit;
+    /// }
+    /// let descriptor = StringDescriptor::parse(&bytes)?;
+    /// assert_eq!(device.station_mac_address(&descriptor)?.to_bytes()[5], 0x5e);
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
     /// # Errors
     ///
     /// [`StationMacAddressError::NoMacAddressString`] for the zero index, and otherwise what
