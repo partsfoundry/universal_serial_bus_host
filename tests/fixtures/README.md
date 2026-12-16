@@ -100,7 +100,9 @@ A difference stays here with its reason. None is erased.
   their run tags and the waited run under `w1`. With `delay_use` set to 0, Linux sent `GET_MAX_LUN`
   2348 microseconds after `SET_CONFIGURATION` completed and the device answered in 70 microseconds
   (`linux-usbmon-delay-use-0.txt`). What lies between a back-to-back request and 2.3 ms, and whether
-  the failure sits in the device or in the probe control path, is not established.
+  the failure sits in the device or in the probe control path, is not established. The session's
+  serial logs are in nifeos/nife under
+  [`bench/xenon-2026-12-13/`](https://github.com/nifeos/nife/blob/main/bench/xenon-2026-12-13/README.md).
 - CH343 (`1a86-55d3`): it was not attached when Linux booted on 2026-12-09, so that boot left no
   reading of it. A Linux session on 2026-12-13 (UTC) recorded `linux-descriptors.bin`, equal to
   `device.bin` followed by `configuration.bin`, and the three line coding files above, taken after
