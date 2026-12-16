@@ -801,4 +801,63 @@ mod verification {
             assert!(link == model, "the link after each notification");
         }
     }
+
+    /// Falsification: replayable `falsifications/ethernet_device.networking.verification.the_packet_filter_is_total_and_accepts_only_the_five_packet_type_bits.patch`
+    /// **The packet filter is total and accepts only the five packet type bits**: for every `u16`,
+    /// `PacketFilter::from_bits` never panics, answers `Ok` only without reserved bits and `Err`
+    /// with the whole word, checking `to_bits`, `accepts`, `with` and `is_empty`.
+    #[kani::proof]
+    fn the_packet_filter_is_total_and_accepts_only_the_five_packet_type_bits() {
+        // The witness: Directed and Broadcast.
+        assert!(PacketFilter::new().is_empty());
+        let filter = PacketFilter::new()
+            .with(PacketType::Directed)
+            .with(PacketType::Broadcast);
+        assert!(filter.to_bits() == 0x000c);
+        assert!(filter.accepts(PacketType::Directed) && filter.accepts(PacketType::Broadcast));
+        assert!(
+            !filter.accepts(PacketType::Promiscuous)
+                && !filter.accepts(PacketType::AllMulticast)
+                && !filter.accepts(PacketType::Multicast)
+        );
+        // The symbolic half. The mapping uses the five constants, not the private helper.
+        let types = [
+            (PacketType::Promiscuous, PACKET_TYPE_PROMISCUOUS),
+            (PacketType::AllMulticast, PACKET_TYPE_ALL_MULTICAST),
+            (PacketType::Directed, PACKET_TYPE_DIRECTED),
+            (PacketType::Broadcast, PACKET_TYPE_BROADCAST),
+            (PacketType::Multicast, PACKET_TYPE_MULTICAST),
+        ];
+        let known = PACKET_TYPE_PROMISCUOUS
+            | PACKET_TYPE_ALL_MULTICAST
+            | PACKET_TYPE_DIRECTED
+            | PACKET_TYPE_BROADCAST
+            | PACKET_TYPE_MULTICAST;
+        let bits: u16 = kani::any();
+        match PacketFilter::from_bits(bits) {
+            Ok(filter) => {
+                assert!(
+                    bits & !known == 0,
+                    "only the five packet type bits are accepted"
+                );
+                assert!(
+                    filter.to_bits() == bits,
+                    "an accepted word answers its own bits"
+                );
+                for (packet_type, constant) in types {
+                    assert!(filter.accepts(packet_type) == (bits & constant != 0));
+                    assert!(filter.with(packet_type).to_bits() == (bits | constant));
+                }
+                assert!(filter.is_empty() == (bits == 0), "empty exactly at zero");
+            }
+            Err(PacketFilterError::ReservedBits { bits: refused }) => {
+                assert!(
+                    bits & !known != 0,
+                    "only a word with a reserved bit is refused"
+                );
+                assert!(refused == bits, "the refusal carries the whole word");
+            }
+            Err(_) => panic!("a refusal this release does not answer"),
+        }
+    }
 }

@@ -1,0 +1,24 @@
+Falsifies `universal_serial_bus_host::ethernet_device.networking.verification.the_packet_filter_is_total_and_accepts_only_the_five_packet_type_bits`.
+
+The defect: `PacketFilter::from_bits` accepts every `u16`, dropping the reserved-bit refusal.
+Expected to fail: the symbolic half's `"only the five packet type bits are accepted"` assertion.
+
+Region: 1 src/ethernet_device/networking.rs PacketFilter::from_bits sha256:7c23db6735d950b504a2c8333ea1df93728f6946203c1227606530d3b0fade21
+
+diff --git a/src/ethernet_device/networking.rs b/src/ethernet_device/networking.rs
+--- a/src/ethernet_device/networking.rs
++++ b/src/ethernet_device/networking.rs
+@@ -533,13 +533,3 @@
+     pub const fn from_bits(bits: u16) -> Result<PacketFilter, PacketFilterError> {
+-        if bits
+-            & !(PACKET_TYPE_PROMISCUOUS
+-                | PACKET_TYPE_ALL_MULTICAST
+-                | PACKET_TYPE_DIRECTED
+-                | PACKET_TYPE_BROADCAST
+-                | PACKET_TYPE_MULTICAST)
+-            != 0
+-        {
+-            return Err(PacketFilterError::ReservedBits { bits });
+-        }
+         Ok(PacketFilter(bits))
+     }
