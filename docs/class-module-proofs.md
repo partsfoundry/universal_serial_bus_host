@@ -1,7 +1,7 @@
 # The class modules' proofs
 
 [The chapter 9 page](chapter-9-proofs.md) lists the fourteen proofs about chapter 9. These are the
-other seventy-five, about the class modules. Each holds for every input up to the bound it names.
+other seventy-six, about the class modules. Each holds for every input up to the bound it names.
 The boot keyboard's and the hub's are in `src/verification.rs`, the bulk-only transaction's in
 `src/mass_storage/transaction/verification.rs`, the audio class's in `src/audio/verification.rs`,
 and each other later module's in a `verification` module at the end of its own file.
@@ -33,7 +33,7 @@ One is about the boot keyboard's lights:
   number, `set_lights` builds the eight bytes Human Interface Device (HID) 1.11 section 7.2.2
   gives.
 
-Nine are about the hub:
+Ten are about the hub:
 
 - `the_hub_parsers_are_total`: for every byte string of up to 39 bytes, the hub descriptor, port
   status and hub status parsers never panic. 39 bytes holds the descriptor of a hub of 255 ports.
@@ -52,6 +52,11 @@ Nine are about the hub:
 - `the_hub_match_is_total_and_accepts_only_an_interrupt_in`: for every configuration of up to 25
   bytes, `find_hub` never panics, and what it accepts is an interrupt `IN` endpoint numbered above
   zero with room for a bitmap.
+- `the_super_speed_hub_match_accepts_only_a_protocol_three_hub`: for every device class, subclass
+  and protocol byte with a fixed valid 31-byte configuration, `find_super_speed_hub` never panics
+  and answers `Ok` exactly for class 9, subclass 0 and protocol 3. Every `Ok` names an interrupt
+  `IN` endpoint above zero with room for a bitmap. A hub of class 9 and subclass 0 whose protocol
+  is not 3 answers `HubError::NotSuperSpeedHub { protocol }`.
 - `a_hub_port_step_is_total_and_stays_in_bounds`: from every stage the port plan can stand in, and
   for every reply of up to 4 bytes, one step of `HighSpeedPortConnection` never panics. Its
   debounce and reset times never pass their timeouts and stay whole multiples of their step. It
