@@ -2,7 +2,9 @@
 //! device's address string is not among the transcribed fixtures.
 
 use super::*;
-use crate::ethernet_device::find_ethernet_device;
+use crate::ethernet_device::{
+    ConnectionSpeedChange, NetworkConnection, Notification, find_ethernet_device,
+};
 
 extern crate std;
 use std::string::ToString;
@@ -198,4 +200,85 @@ fn the_station_mac_address_and_its_refusals_read_as_text() {
         StationMacAddressError::NoMacAddressString.to_string(),
         "the device names no address string"
     );
+}
+
+/// A `NETWORK_CONNECTION` notification, on interface 0, reporting `connected`.
+fn network_connection(connected: bool) -> Notification {
+    let value = u8::from(connected);
+    Notification::NetworkConnection(
+        NetworkConnection::parse(&[0xa1, 0x00, value, 0, 0, 0, 0, 0]).unwrap(),
+    )
+}
+
+/// A `CONNECTION_SPEED_CHANGE` notification, on interface 0, reporting both rates.
+fn connection_speed_change(downlink: u32, uplink: u32) -> Notification {
+    let mut bytes = [0xa1, 0x2a, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    bytes[8..12].copy_from_slice(&downlink.to_le_bytes());
+    bytes[12..16].copy_from_slice(&uplink.to_le_bytes());
+    Notification::ConnectionSpeedChange(ConnectionSpeedChange::parse(&bytes).unwrap())
+}
+
+#[test]
+fn a_network_connection_sets_the_connection_and_a_disconnect_clears_the_rates() {
+    let mut link = EthernetLink::disconnected();
+    link.apply(network_connection(true));
+    assert!(link.is_connected());
+    link.apply(connection_speed_change(100_000_000, 10_000_000));
+    assert_eq!(link.downlink_bits_per_second(), Some(100_000_000));
+    assert_eq!(link.uplink_bits_per_second(), Some(10_000_000));
+    // A second connected notification leaves the rates alone.
+    link.apply(network_connection(true));
+    assert_eq!(link.downlink_bits_per_second(), Some(100_000_000));
+    assert_eq!(link.uplink_bits_per_second(), Some(10_000_000));
+    link.apply(network_connection(false));
+    assert!(!link.is_connected());
+    assert_eq!(link.downlink_bits_per_second(), None);
+    assert_eq!(link.uplink_bits_per_second(), None);
+}
+
+#[test]
+fn a_connection_speed_change_sets_both_rates_and_never_changes_the_connection() {
+    let mut connected = EthernetLink::disconnected();
+    connected.apply(network_connection(true));
+    connected.apply(connection_speed_change(100_000_000, 10_000_000));
+    assert!(connected.is_connected());
+    assert_eq!(connected.downlink_bits_per_second(), Some(100_000_000));
+    assert_eq!(connected.uplink_bits_per_second(), Some(10_000_000));
+
+    // A speed change while disconnected sets the rates and keeps the link disconnected.
+    let mut disconnected = EthernetLink::disconnected();
+    disconnected.apply(connection_speed_change(1_000, 2_000));
+    assert!(!disconnected.is_connected());
+    assert_eq!(disconnected.downlink_bits_per_second(), Some(1_000));
+    assert_eq!(disconnected.uplink_bits_per_second(), Some(2_000));
+
+    // Each direction is read from its own field.
+    connected.apply(connection_speed_change(1_000, 2_000));
+    assert_eq!(connected.downlink_bits_per_second(), Some(1_000));
+    assert_eq!(connected.uplink_bits_per_second(), Some(2_000));
+}
+
+#[test]
+fn a_zero_rate_is_a_known_zero_and_no_speed_change_is_none() {
+    let mut link = EthernetLink::disconnected();
+    link.apply(connection_speed_change(0, 0));
+    assert_eq!(link.downlink_bits_per_second(), Some(0));
+    assert_eq!(link.uplink_bits_per_second(), Some(0));
+
+    // A disconnect clears the reported zeros back to unknown.
+    link.apply(network_connection(false));
+    assert_eq!(link.downlink_bits_per_second(), None);
+    assert_eq!(link.uplink_bits_per_second(), None);
+}
+
+#[test]
+fn the_notifications_fold_in_the_order_they_arrive() {
+    let mut link = EthernetLink::disconnected();
+    link.apply(network_connection(true));
+    link.apply(connection_speed_change(10_000_000, 20_000_000));
+    link.apply(network_connection(false));
+    link.apply(connection_speed_change(1_000, 2_000));
+    assert!(!link.is_connected());
+    assert_eq!(link.downlink_bits_per_second(), Some(1_000));
+    assert_eq!(link.uplink_bits_per_second(), Some(2_000));
 }

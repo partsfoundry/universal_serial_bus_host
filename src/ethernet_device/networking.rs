@@ -1,5 +1,6 @@
-//! **The station address an Ethernet function owns**, for both models the parent module matches:
-//! the Ethernet control model (ECM 1.2) and the network control model (NCM 1.0).
+//! **What an Ethernet function's own state carries**: the station address it owns and the link its
+//! notifications report, for both models the parent module matches: the Ethernet control model
+//! (ECM 1.2) and the network control model (NCM 1.0).
 //!
 //! A function's address is in no descriptor. The Ethernet networking functional descriptor carries
 //! `iMACAddress`, a string index (ECM 1.2 section 5.4), and the device answers the string when the
@@ -11,13 +12,18 @@
 //! Sixteen hexadecimal digits are not twelve, and the reader refuses a string of any other length
 //! before it reads a digit, so a caller that sent the wrong index sees a length and not a byte.
 //!
+//! [`EthernetLink`] folds the two notifications of ECM 1.2 section 6.3 into the connected flag and
+//! the two rates a caller keeps: `NETWORK_CONNECTION` sets the connection and clears the rates on
+//! a disconnect, `CONNECTION_SPEED_CHANGE` sets both rates and never changes the connection, and a
+//! notification kind this release does not read leaves the link as it was.
+//!
 //! The names in this module are provisional: the names round on `#95` ratifies each one before a
 //! release publishes it.
 //!
 //! Nothing here sends a request and nothing here reads an endpoint. The address string is the
 //! caller's to fetch: this crate computes the bytes and touches no device.
 
-use super::EthernetDevice;
+use super::{EthernetDevice, Notification};
 use crate::descriptor::StringDescriptor;
 
 /// How many UTF-16 code units the address string holds: twelve hexadecimal digits, which is 24
@@ -264,6 +270,210 @@ impl core::fmt::Display for StationMacAddressError {
 
 impl core::error::Error for StationMacAddressError {}
 
+/// **The link an Ethernet function reports**, folded from the two notifications of ECM 1.2 section
+/// 6.3: whether the link is connected, and the downlink and uplink rates when a rate is known.
+///
+/// The link starts disconnected with no rate known ([`EthernetLink::disconnected`]). A
+/// `NETWORK_CONNECTION` sets the connection and clears both rates on a disconnect, because a rate
+/// of a link that is down describes nothing. A `CONNECTION_SPEED_CHANGE` sets both rates and never
+/// changes the connection, because the notification reports a rate and not a state. A rate the
+/// notification reports as 0 answers `Some(0)`; `None` is a rate no `CONNECTION_SPEED_CHANGE` has
+/// reported since the last disconnect. A notification kind this release does not read leaves the
+/// link as it was.
+///
+/// Provisional: the names round on `#95` ratifies this name before a release publishes it.
+///
+/// # Examples
+///
+/// ```
+/// use universal_serial_bus_host::ethernet_device::{
+///     EthernetLink, NetworkConnection, Notification,
+/// };
+///
+/// # fn main() -> Result<(), Box<dyn core::error::Error>> {
+/// let connection = NetworkConnection::parse(&[0xa1, 0x00, 1, 0, 0, 0, 0, 0])?;
+/// let mut link = EthernetLink::disconnected();
+/// link.apply(Notification::NetworkConnection(connection));
+/// assert!(link.is_connected());
+/// assert_eq!(link.downlink_bits_per_second(), None);
+/// # Ok(())
+/// # }
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EthernetLink {
+    /// Whether the last `NETWORK_CONNECTION` read reported a connected link.
+    connected: bool,
+    /// The downlink rate of the last `CONNECTION_SPEED_CHANGE` since a disconnect, in bits per
+    /// second.
+    downlink_bits_per_second: Option<u32>,
+    /// The uplink rate of the last `CONNECTION_SPEED_CHANGE` since a disconnect, in bits per
+    /// second.
+    uplink_bits_per_second: Option<u32>,
+}
+
+impl EthernetLink {
+    /// **A link before any notification**: disconnected, with neither rate known.
+    ///
+    /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use universal_serial_bus_host::ethernet_device::EthernetLink;
+    ///
+    /// let link = EthernetLink::disconnected();
+    /// assert!(!link.is_connected());
+    /// assert_eq!(link.downlink_bits_per_second(), None);
+    /// assert_eq!(link.uplink_bits_per_second(), None);
+    /// ```
+    #[must_use]
+    pub const fn disconnected() -> EthernetLink {
+        EthernetLink {
+            connected: false,
+            downlink_bits_per_second: None,
+            uplink_bits_per_second: None,
+        }
+    }
+
+    /// **Whether the link is connected**: what the last `NETWORK_CONNECTION` reported, and false
+    /// before any.
+    ///
+    /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use universal_serial_bus_host::ethernet_device::{
+    ///     EthernetLink, NetworkConnection, Notification,
+    /// };
+    ///
+    /// # fn main() -> Result<(), Box<dyn core::error::Error>> {
+    /// let mut link = EthernetLink::disconnected();
+    /// let connection = NetworkConnection::parse(&[0xa1, 0x00, 1, 0, 0, 0, 0, 0])?;
+    /// link.apply(Notification::NetworkConnection(connection));
+    /// assert!(link.is_connected());
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[must_use]
+    pub const fn is_connected(&self) -> bool {
+        self.connected
+    }
+
+    /// **The downlink rate**, in bits per second, of the last `CONNECTION_SPEED_CHANGE` read since
+    /// the last disconnect, or `None` when none has reported one.
+    ///
+    /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use universal_serial_bus_host::ethernet_device::{
+    ///     ConnectionSpeedChange, EthernetLink, Notification,
+    /// };
+    ///
+    /// # fn main() -> Result<(), Box<dyn core::error::Error>> {
+    /// let change = ConnectionSpeedChange::parse(&[
+    ///     0xa1, 0x2a, 0, 0, 0, 0, 8, 0, //
+    ///     0x00, 0xe1, 0xf5, 0x05, 0x00, 0xe1, 0xf5, 0x05,
+    /// ])?;
+    /// let mut link = EthernetLink::disconnected();
+    /// link.apply(Notification::ConnectionSpeedChange(change));
+    /// assert_eq!(link.downlink_bits_per_second(), Some(100_000_000));
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[must_use]
+    pub const fn downlink_bits_per_second(&self) -> Option<u32> {
+        self.downlink_bits_per_second
+    }
+
+    /// **The uplink rate**, in bits per second, of the last `CONNECTION_SPEED_CHANGE` read since
+    /// the last disconnect, or `None` when none has reported one.
+    ///
+    /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use universal_serial_bus_host::ethernet_device::{
+    ///     ConnectionSpeedChange, EthernetLink, Notification,
+    /// };
+    ///
+    /// # fn main() -> Result<(), Box<dyn core::error::Error>> {
+    /// let change = ConnectionSpeedChange::parse(&[
+    ///     0xa1, 0x2a, 0, 0, 0, 0, 8, 0, //
+    ///     0x00, 0xe1, 0xf5, 0x05, 0x00, 0xe1, 0xf5, 0x05,
+    /// ])?;
+    /// let mut link = EthernetLink::disconnected();
+    /// link.apply(Notification::ConnectionSpeedChange(change));
+    /// assert_eq!(link.uplink_bits_per_second(), Some(100_000_000));
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[must_use]
+    pub const fn uplink_bits_per_second(&self) -> Option<u32> {
+        self.uplink_bits_per_second
+    }
+
+    /// **Fold one notification into the link**, keeping what the last notification this release
+    /// reads said.
+    ///
+    /// A `NETWORK_CONNECTION` sets the connection and clears both rates on a disconnect. A
+    /// `CONNECTION_SPEED_CHANGE` sets both rates, including a reported 0 as `Some(0)`, and never
+    /// changes the connection. A notification kind this release does not read is ignored.
+    ///
+    /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use universal_serial_bus_host::ethernet_device::{
+    ///     ConnectionSpeedChange, EthernetLink, NetworkConnection, Notification,
+    /// };
+    ///
+    /// # fn main() -> Result<(), Box<dyn core::error::Error>> {
+    /// let mut link = EthernetLink::disconnected();
+    /// let connection = NetworkConnection::parse(&[0xa1, 0x00, 1, 0, 0, 0, 0, 0])?;
+    /// link.apply(Notification::NetworkConnection(connection));
+    /// let change = ConnectionSpeedChange::parse(&[
+    ///     0xa1, 0x2a, 0, 0, 0, 0, 8, 0, //
+    ///     0x00, 0xe1, 0xf5, 0x05, 0x00, 0xe1, 0xf5, 0x05,
+    /// ])?;
+    /// link.apply(Notification::ConnectionSpeedChange(change));
+    /// assert!(link.is_connected());
+    /// assert_eq!(link.downlink_bits_per_second(), Some(100_000_000));
+    ///
+    /// let disconnect = NetworkConnection::parse(&[0xa1, 0x00, 0, 0, 0, 0, 0, 0])?;
+    /// link.apply(Notification::NetworkConnection(disconnect));
+    /// assert_eq!(link.downlink_bits_per_second(), None);
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn apply(&mut self, notification: Notification) {
+        match notification {
+            Notification::NetworkConnection(connection) => {
+                self.connected = connection.is_connected();
+                if !self.connected {
+                    self.downlink_bits_per_second = None;
+                    self.uplink_bits_per_second = None;
+                }
+            }
+            Notification::ConnectionSpeedChange(change) => {
+                self.downlink_bits_per_second = Some(change.downlink_bits_per_second());
+                self.uplink_bits_per_second = Some(change.uplink_bits_per_second());
+            }
+            // `Notification` is `non_exhaustive`, so a later notification lands here and leaves
+            // the link as the last one read set it.
+            #[expect(
+                unreachable_patterns,
+                reason = "Notification is defined in this crate, so a local match is exhaustive today; the arm is what a new notification meets first"
+            )]
+            _ => {}
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests;
 
@@ -271,6 +481,7 @@ mod tests;
 mod verification {
     use super::*;
     use crate::descriptor::STRING;
+    use crate::ethernet_device::{ConnectionSpeedChange, NetworkConnection};
 
     /// The digit mapping again, written here so the harness spells the bytes back from its own
     /// reading of the digits and not from the reader's.
@@ -352,6 +563,79 @@ mod verification {
                 );
             }
             Err(_) => panic!("a refusal this release does not answer"),
+        }
+    }
+
+    /// Falsification: replayable `falsifications/ethernet_device.networking.verification.the_ethernet_link_folds_the_two_notifications_into_its_state.patch`
+    /// **The link folds the two notifications into its state**: a `NETWORK_CONNECTION` sets the
+    /// connection and clears both rates on a disconnect, a `CONNECTION_SPEED_CHANGE` sets both
+    /// rates and leaves the connection alone, a reported 0 is `Some(0)`, and neither notification
+    /// panics. A concrete witness opens the harness, and the symbolic half runs four arbitrary
+    /// notifications through both the link and a model written here, checking the link after each.
+    #[kani::proof]
+    #[kani::unwind(5)]
+    fn the_ethernet_link_folds_the_two_notifications_into_its_state() {
+        // The witness: connect, report 100 megabits each way, then disconnect.
+        let mut link = EthernetLink::disconnected();
+        assert!(!link.is_connected());
+        assert_eq!(link.downlink_bits_per_second(), None);
+        assert_eq!(link.uplink_bits_per_second(), None);
+        let connected = NetworkConnection::parse(&[0xa1, 0x00, 1, 0, 0, 0, 0, 0]).unwrap();
+        link.apply(Notification::NetworkConnection(connected));
+        assert!(link.is_connected());
+        let mut change_bytes = [0xa1, 0x2a, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        change_bytes[8..12].copy_from_slice(&100_000_000u32.to_le_bytes());
+        change_bytes[12..16].copy_from_slice(&100_000_000u32.to_le_bytes());
+        let change = ConnectionSpeedChange::parse(&change_bytes).unwrap();
+        link.apply(Notification::ConnectionSpeedChange(change));
+        assert_eq!(link.downlink_bits_per_second(), Some(100_000_000));
+        assert_eq!(link.uplink_bits_per_second(), Some(100_000_000));
+        let disconnected = NetworkConnection::parse(&[0xa1, 0x00, 0, 0, 0, 0, 0, 0]).unwrap();
+        link.apply(Notification::NetworkConnection(disconnected));
+        assert!(!link.is_connected());
+        assert_eq!(link.downlink_bits_per_second(), None);
+        assert_eq!(link.uplink_bits_per_second(), None);
+
+        // The symbolic half, against a model of the two notifications.
+        let mut link = EthernetLink::disconnected();
+        let mut model = EthernetLink::disconnected();
+        let mut connected = false;
+        let mut downlink: Option<u32> = None;
+        let mut uplink: Option<u32> = None;
+        for _ in 0..4 {
+            let notification = if kani::any() {
+                Notification::NetworkConnection(NetworkConnection {
+                    interface: kani::any(),
+                    connected: kani::any(),
+                })
+            } else {
+                Notification::ConnectionSpeedChange(ConnectionSpeedChange {
+                    interface: kani::any(),
+                    downlink_bits_per_second: kani::any(),
+                    uplink_bits_per_second: kani::any(),
+                })
+            };
+            link.apply(notification);
+            match notification {
+                Notification::NetworkConnection(connection) => {
+                    connected = connection.is_connected();
+                    if !connected {
+                        downlink = None;
+                        uplink = None;
+                    }
+                }
+                Notification::ConnectionSpeedChange(change) => {
+                    downlink = Some(change.downlink_bits_per_second());
+                    uplink = Some(change.uplink_bits_per_second());
+                }
+                _ => panic!("a notification this release does not answer"),
+            }
+            model = EthernetLink {
+                connected,
+                downlink_bits_per_second: downlink,
+                uplink_bits_per_second: uplink,
+            };
+            assert!(link == model, "the link after each notification");
         }
     }
 }
