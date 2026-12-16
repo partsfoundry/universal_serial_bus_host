@@ -1,0 +1,21 @@
+Falsifies `universal_serial_bus_host::ethernet_device.networking.verification.the_ethernet_link_folds_the_two_notifications_into_its_state`.
+
+The defect: a `NETWORK_CONNECTION` reporting a disconnect leaves both rates in place, so a link
+that is down still reports the last rates it carried.
+
+Expected to fail: the concrete witness's `assert_eq!(link.downlink_bits_per_second(), None)` after
+the disconnect.
+
+Region: 1 src/ethernet_device/networking.rs EthernetLink::apply sha256:6f00cdf5869e561abea900aa8a871fca2c4ab6c9093d200b44c6ed22a6019915
+
+diff --git a/src/ethernet_device/networking.rs b/src/ethernet_device/networking.rs
+--- a/src/ethernet_device/networking.rs
++++ b/src/ethernet_device/networking.rs
+@@ -455,7 +455,3 @@
+             Notification::NetworkConnection(connection) => {
+                 self.connected = connection.is_connected();
+-                if !self.connected {
+-                    self.downlink_bits_per_second = None;
+-                    self.uplink_bits_per_second = None;
+-                }
+             }
