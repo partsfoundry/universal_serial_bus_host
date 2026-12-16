@@ -162,7 +162,7 @@ fn the_group_and_broadcast_answers() {
 }
 
 #[test]
-fn an_address_one_octet_short_of_all_ones_is_not_broadcast() {
+fn one_octet_short_of_all_ones_is_not_broadcast() {
     // Every octet is compared with 0xff, so a single octet that is not 0xff has to answer false.
     // One case per octet rather than one, because a mutant that turns a single `&&` into `||`
     // hides behind the conjuncts after it and is only reached by the octet that sits before it.
@@ -174,11 +174,11 @@ fn an_address_one_octet_short_of_all_ones_is_not_broadcast() {
         "ffffffff00ff",
         "ffffffffff00",
     ];
-    for address in nearby {
-        let parsed = parsed(address).unwrap();
+    for candidate in nearby {
+        let parsed = parsed(candidate).unwrap();
         assert!(
             !parsed.is_broadcast(),
-            "{address} is not the broadcast address"
+            "{candidate} is not the broadcast address"
         );
     }
 }
