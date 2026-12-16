@@ -6,12 +6,13 @@ that is down still reports the last rates it carried.
 Expected to fail: the concrete witness's `assert_eq!(link.downlink_bits_per_second(), None)` after
 the disconnect.
 
-Region: 1 src/ethernet_device/networking.rs EthernetLink::apply sha256:6f00cdf5869e561abea900aa8a871fca2c4ab6c9093d200b44c6ed22a6019915
+Region: 1 src/ethernet_device/networking.rs EthernetLink::apply sha256:e9776d1ffca708469a68c132e35b1f3d126a046982dce43609109bea8fb99ebd
 
 diff --git a/src/ethernet_device/networking.rs b/src/ethernet_device/networking.rs
 --- a/src/ethernet_device/networking.rs
 +++ b/src/ethernet_device/networking.rs
-@@ -455,7 +455,3 @@
+@@ -454,10 +454,6 @@
+         match notification {
              Notification::NetworkConnection(connection) => {
                  self.connected = connection.is_connected();
 -                if !self.connected {
@@ -19,3 +20,5 @@ diff --git a/src/ethernet_device/networking.rs b/src/ethernet_device/networking.
 -                    self.uplink_bits_per_second = None;
 -                }
              }
+             Notification::ConnectionSpeedChange(change) => {
+                 self.downlink_bits_per_second = Some(change.downlink_bits_per_second());
