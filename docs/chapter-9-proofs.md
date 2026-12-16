@@ -1,9 +1,9 @@
 # The chapter 9 proofs
 
-The README names the ninety harnesses. These fourteen are about chapter 9 of the Universal
-Serial Bus (USB) 2.0 specification. Twelve are in `src/verification.rs`, with the sixteen class
+The README names the ninety-one harnesses. These fourteen are about chapter 9 of the Universal
+Serial Bus (USB) 2.0 specification. Twelve are in `src/verification.rs`, with the seventeen class
 harnesses that the [class module page](class-module-proofs.md) lists: five for the boot keyboard
-and eleven for the hub.
+and twelve for the hub.
 
 The other two are in `src/device_state.rs`. Each holds for every input up to the bound it names.
 

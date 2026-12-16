@@ -20,8 +20,14 @@ README links to it. Each entry names the module, the type or the plan it bounds.
   has acknowledged it, and does not check a `SET_CONFIGURATION` value against the device's
   configuration descriptors. It does not wait out reset recovery or the settle time after
   `SET_ADDRESS`, and models no device detached from its port: a caller drops the state then.
-- Hubs, read but not driven on hardware: `parse_hub_descriptor` reads a descriptor of either
-  generation, and no run has brought a USB 3 port up. No test has sent `set_hub_depth` to a real
+- Hubs, read but not driven on hardware: `parse_hub_descriptor` reads the descriptor of either
+  generation, and no run has brought a USB 3 port up. `find_super_speed_hub` checks the
+  SuperSpeed claim in the device descriptor, accepting only class 9, subclass 0 and
+  `bDeviceProtocol` 3 (`PROTOCOL_SUPER_SPEED_HUB`), and refuses any other with `HubError::NoHub`
+  or `HubError::NotSuperSpeedHub { protocol }`. On a SuperSpeed function `Hub::protocol` returns
+  0, the same value `PROTOCOL_FULL_SPEED_HUB` carries, so a caller must use
+  `find_super_speed_hub`, not that accessor, to identify the function as `SuperSpeed`. No test has sent
+  `set_hub_depth` to a real
   hub. The hub module builds the transaction translator's buffer clear, reset and debug-state
   requests, and `select_multiple_transaction_translators` chooses one translator per port, but it
   builds no `STOP_TT` and schedules no split transaction. It reads no `PortPwrCtrlMask`, builds

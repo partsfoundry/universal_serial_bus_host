@@ -5,13 +5,13 @@ returned as the hub's status change endpoint.
 
 Expected to fail: the harness's `assert!(hub.endpoint & 0x80 != 0, "an IN endpoint")`.
 
-Region: 1 src/hub.rs find_hub sha256:095646610e7fc2dd0006ad03e510ec30b85b3d26ebe16fc694638ad03b98046e
+Region: 1 src/hub.rs hub_status_change_endpoint sha256:095646610e7fc2dd0006ad03e510ec30b85b3d26ebe16fc694638ad03b98046e
 
 diff --git a/src/hub.rs b/src/hub.rs
 index 05849d0..6913a3d 100644
 --- a/src/hub.rs
 +++ b/src/hub.rs
-@@ -466,7 +466,6 @@
+@@ -529,7 +529,6 @@
                  ..
              } if is_hub(&interface)
                  && endpoint.transfer_type() == TransferType::Interrupt

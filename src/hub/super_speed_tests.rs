@@ -7,6 +7,25 @@
 use core::num::NonZeroU8;
 
 use super::*;
+use crate::descriptor::DeviceDescriptor;
+
+/// A fixed 31-byte configuration of one hub interface at alternate setting 0 with an interrupt
+/// `IN` endpoint 1 and its six-byte companion.
+const SUPER_SPEED_HUB_CONFIGURATION: [u8; 31] = [
+    9, 2, 31, 0, 1, 1, 0, 0xe0, 0, // configuration 1, 31 bytes, one interface
+    9, 4, 0, 0, 1, 9, 0, 0, 0, // interface 0: hub, one endpoint
+    7, 5, 0x81, 3, 1, 0, 12, // endpoint 1 IN, interrupt, 1 byte, every 12 frames
+    6, 0x30, 0, 0, 0, 0, // SuperSpeed endpoint companion
+];
+
+/// A device descriptor of class `class`, subclass `subclass` and protocol `protocol`, with every
+/// other field fixed.
+fn device_with(class: u8, subclass: u8, protocol: u8) -> DeviceDescriptor {
+    let bytes = [
+        18, 1, 0, 3, class, subclass, protocol, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+    ];
+    DeviceDescriptor::parse(&bytes).unwrap()
+}
 
 /// The USB 3 hub descriptor with `characteristics` in `wHubCharacteristics`, `latency` in
 /// `bHubHdrDecLat` and `ports` in `bNbrPorts`.
@@ -142,5 +161,54 @@ fn only_the_link_states_the_request_can_set_are_built() {
         LinkState::Loopback,
     ] {
         assert_eq!(set_port_link_state(port, state), None, "{state:?}");
+    }
+}
+
+#[test]
+fn the_super_speed_hub_match_accepts_class_nine_subclass_zero_protocol_three() {
+    let hub = find_super_speed_hub(
+        &device_with(CLASS_HUB, SUBCLASS_HUB, PROTOCOL_SUPER_SPEED_HUB),
+        &SUPER_SPEED_HUB_CONFIGURATION,
+    )
+    .unwrap();
+    assert_eq!(
+        (hub.configuration(), hub.interface(), hub.protocol()),
+        (1, 0, PROTOCOL_FULL_SPEED_HUB)
+    );
+    assert_eq!(
+        (
+            hub.endpoint(),
+            hub.maximum_packet_size_bytes(),
+            hub.interval()
+        ),
+        (0x81, 1, 12)
+    );
+}
+
+#[test]
+fn the_super_speed_hub_match_refuses_a_protocol_other_than_three() {
+    for protocol in [0, 1, 2, 4, 255] {
+        assert_eq!(
+            find_super_speed_hub(
+                &device_with(CLASS_HUB, SUBCLASS_HUB, protocol),
+                &SUPER_SPEED_HUB_CONFIGURATION,
+            ),
+            Err(HubError::NotSuperSpeedHub { protocol }),
+            "{protocol}"
+        );
+    }
+}
+
+#[test]
+fn the_super_speed_hub_match_refuses_a_non_hub_device_descriptor() {
+    for (class, subclass) in [(0, 0), (9, 1), (8, 0)] {
+        assert_eq!(
+            find_super_speed_hub(
+                &device_with(class, subclass, PROTOCOL_SUPER_SPEED_HUB),
+                &SUPER_SPEED_HUB_CONFIGURATION,
+            ),
+            Err(HubError::NoHub),
+            "class {class}, subclass {subclass}"
+        );
     }
 }
