@@ -38,6 +38,12 @@ sentence beside it.
   it for a device the match found. `StationMacAddressError` refuses a string of another length, a
   code unit that is not a hexadecimal digit, and a device that names no string. The names are
   provisional until the names round ratifies them.
+- **Addition**, for 0.2.0. `ethernet_device::EthernetLink` folds the Ethernet control model (ECM)
+  and network control model (NCM) notifications into the connected flag and the two rates.
+  `NETWORK_CONNECTION` sets the connection and clears the rates on a disconnect.
+  `CONNECTION_SPEED_CHANGE` sets both rates without changing the connection. The type is local to
+  this crate, which keeps its empty dependency list, and the names are provisional until the names
+  round ratifies them.
 
 ## 0.1.1 (2026-12-15)
 
