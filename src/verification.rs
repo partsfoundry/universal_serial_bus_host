@@ -1164,7 +1164,7 @@ fn the_hub_match_is_total_and_accepts_only_an_interrupt_in() {
 }
 
 /// Falsification: replayable `falsifications/verification.the_super_speed_hub_match_accepts_only_a_protocol_three_hub.patch`
-/// **The SuperSpeed hub match accepts exactly a class 9, subclass 0, protocol 3 device**, for every
+/// **The `SuperSpeed` hub match accepts exactly a class 9, subclass 0, protocol 3 device**, for every
 /// class, subclass and protocol byte in the device descriptor and a fixed valid 31-byte
 /// configuration. The 31 bytes hold a configuration header, an interface, an endpoint and its
 /// six-byte companion (9 + 9 + 7 + 6). Every `Ok` has an interrupt `IN` endpoint numbered above
