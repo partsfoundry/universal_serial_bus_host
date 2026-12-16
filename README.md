@@ -105,7 +105,7 @@ Each device class is a module of its own:
 - `vendor_serial`: the match, line requests and status bytes of `ftdi`, `cp210x` and `ch34x`
   adapters.
 - `ethernet_device`, an Ethernet control model (ECM) or network control model (NCM) adapter,
-  with NCM's transfer blocks.
+  with NCM's transfer blocks and the station address its `iMACAddress` string names.
 - `audio`, a USB audio function (`find_audio_function`), its class-specific descriptors, and its
   sampling frequency, mute and volume requests. Refusals are `AudioFunctionError`;
   [docs/audio.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/audio.md).
@@ -294,10 +294,10 @@ fn main() {
 
 ## What is proven
 
-Eighty-six [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
+Eighty-seven [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
 input up to its bound. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the fourteen about
 chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/class-module-proofs.md) the other
-seventy-two.
+seventy-three.
 
 What lies outside the proofs is in [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md#what-lies-outside-the-proofs).
 

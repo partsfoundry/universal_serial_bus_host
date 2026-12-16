@@ -5,10 +5,12 @@ every accepted function reports its segment size with the two bytes swapped.
 
 Expected to fail: the harness's `"wMaxSegmentSize"` assertion.
 
+Region: 1 src/ethernet_device.rs Control::finish sha256:cb87885465068016de3ee194666dc82cf1f003ca0971f9923b0a173925f70b4f
+
 diff --git a/src/ethernet_device.rs b/src/ethernet_device.rs
 --- a/src/ethernet_device.rs
 +++ b/src/ethernet_device.rs
-@@ -535,7 +535,7 @@
+@@ -537,7 +537,7 @@
              model: self.model,
              data_interface,
              mac_address_string_index: ethernet.mac_address_string_index(),

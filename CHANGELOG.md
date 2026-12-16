@@ -25,6 +25,11 @@ sentence beside it.
   `hub::PortProgress::SuperSpeedOtherChange` is `hub::SuperSpeedPortProgress::OtherChange`, which
   carries a `SuperSpeedPort`. `hub::PortPlan` is the sealed trait that writes the four steps both
   families perform once, and `hub::PortStatusLayout` is the seam each port type implements for it.
+- **Addition**, for 0.2.0. `ethernet_device::StationMacAddress` reads a function's six-byte
+  station address from its `iMACAddress` string, and `EthernetDevice::station_mac_address` answers
+  it for a device the match found. `StationMacAddressError` refuses a string of another length, a
+  code unit that is not a hexadecimal digit, and a device that names no string. The names are
+  provisional until the names round ratifies them.
 
 ## 0.1.1 (2026-12-15)
 

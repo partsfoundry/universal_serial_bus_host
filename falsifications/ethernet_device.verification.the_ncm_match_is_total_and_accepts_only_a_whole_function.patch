@@ -5,10 +5,12 @@ every accepted function reports a version other than the one the device sent.
 
 Expected to fail: the harness's `"bcdNcmVersion"` assertion.
 
+Region: 1 src/ethernet_device.rs Control::finish sha256:e2a38b563a26a3dc386fa3012417f9bd5db4710f40cb51faf8d561b42a87b05b
+
 diff --git a/src/ethernet_device.rs b/src/ethernet_device.rs
 --- a/src/ethernet_device.rs
 +++ b/src/ethernet_device.rs
-@@ -536,7 +536,8 @@
+@@ -538,7 +538,8 @@
              data_interface,
              mac_address_string_index: ethernet.mac_address_string_index(),
              maximum_segment_size_bytes: ethernet.maximum_segment_size_bytes(),

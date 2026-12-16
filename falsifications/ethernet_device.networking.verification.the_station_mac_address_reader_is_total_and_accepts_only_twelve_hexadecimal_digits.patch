@@ -1,0 +1,25 @@
+Falsifies `universal_serial_bus_host::ethernet_device.networking.verification.the_station_mac_address_reader_is_total_and_accepts_only_twelve_hexadecimal_digits`.
+
+The defect: the reader drops the hexadecimal check, so a string of twelve code units that is not
+an address is accepted and its low bits are read as digits. A device that answered `00:1A:2B:3C:4D`
+would program the bytes the reader invented rather than the address the device named.
+
+Expected to fail: the harness's `"only hexadecimal digits are accepted"` assertion.
+
+Region: 1 src/ethernet_device/networking.rs StationMacAddress::parse sha256:eefb1f29967b59a4ad0489a1f182b9341290192c313763687e7345fdee3ee5a8
+
+diff --git a/src/ethernet_device/networking.rs b/src/ethernet_device/networking.rs
+--- a/src/ethernet_device/networking.rs
++++ b/src/ethernet_device/networking.rs
+@@ -80,10 +80,7 @@
+         }
+         let mut octets = [0u8; OCTETS];
+         for (index, code_unit) in descriptor.code_units().enumerate() {
+-            let nibble =
+-                hexadecimal_digit(code_unit).ok_or(StationMacAddressError::NotHexadecimal {
+-                    code_unit_index: index,
+-                })?;
++            let nibble = hexadecimal_digit(code_unit).unwrap_or(0);
+             if index % 2 == 0 {
+                 octets[index / 2] = nibble << 4;
+             } else {
