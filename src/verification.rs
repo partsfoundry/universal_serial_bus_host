@@ -20,13 +20,14 @@ use super::enumeration::{DEFAULT_BUS_ADDRESS, Enumeration, EnumerationProgress, 
 use super::hub::{
     CLEAR_TRANSACTION_TRANSLATOR_BUFFER, CONNECTION_DEBOUNCE_MILLISECONDS,
     CONNECTION_DEBOUNCE_TIMEOUT_MILLISECONDS, GET_TRANSACTION_TRANSLATOR_STATE, HighSpeedPort,
-    HighSpeedPortConnection, HighSpeedPortProgress, HubDescriptor, HubStatus, PORT_CONNECTION,
-    PORT_ENABLE, PORT_OVER_CURRENT, PORT_RESET, Phase, Port, PortAction, PortStatusLayout,
-    RESET_POLL_MILLISECONDS, RESET_TIMEOUT_MILLISECONDS, RESET_TRANSACTION_TRANSLATOR, Stage,
-    StatusChange, SuperSpeedHubDescriptor, SuperSpeedPort, SuperSpeedPortConnection,
-    SuperSpeedPortProgress, SuperSpeedPowerSwitching, WARM_RESET_TIMEOUT_MILLISECONDS,
-    clear_transaction_translator_buffer, find_hub, get_transaction_translator_state,
-    reset_transaction_translator,
+    HighSpeedPortConnection, HighSpeedPortProgress, HubDescriptor, HubStatus, LinkState,
+    PORT_CONNECTION, PORT_ENABLE, PORT_OVER_CURRENT, PORT_RESET, Phase, Port, PortAction,
+    PortStatusLayout, RESET_POLL_MILLISECONDS, RESET_TIMEOUT_MILLISECONDS,
+    RESET_TRANSACTION_TRANSLATOR, Stage, StatusChange, SuperSpeedHubDescriptor, SuperSpeedPort,
+    SuperSpeedPortConnection, SuperSpeedPortProgress, SuperSpeedPowerSwitching,
+    WARM_RESET_TIMEOUT_MILLISECONDS, clear_transaction_translator_buffer, find_hub,
+    get_transaction_translator_state, power_on_all_super_speed_ports, reset_transaction_translator,
+    set_port_link_state,
 };
 use super::request::{DeviceStatus, EndpointStatus, SET_BUS_ADDRESS, SetupPacket};
 
@@ -1161,6 +1162,106 @@ fn the_hub_match_is_total_and_accepts_only_an_interrupt_in() {
     }
     // Not vacuous: some 25-byte configuration is accepted.
     kani::cover!(found.is_ok());
+}
+
+/// Falsification: replayable `falsifications/verification.every_super_speed_port_power_request_names_a_port_of_the_hub.patch`
+/// **Every port of a USB 3 hub gets its own `SetPortFeature(PORT_POWER)` request**, for every
+/// port count from 1 to 15 the solver can choose. `power_on_all_super_speed_ports` yields exactly
+/// `ports` requests in order; the `n`th has `wIndex` `n`, `wValue` 8, `bRequest` 3,
+/// `bmRequestType` `0x23` and `wLength` 0.
+#[kani::proof]
+#[kani::unwind(20)]
+fn every_super_speed_port_power_request_names_a_port_of_the_hub() {
+    let ports: u8 = kani::any();
+    kani::assume((1..=super::hub::MAXIMUM_SUPER_SPEED_PORTS).contains(&ports));
+    let [low, high] = 0u16.to_le_bytes();
+    let hub =
+        SuperSpeedHubDescriptor::parse(&[12, 0x2a, ports, low, high, 0, 0, 0, 0, 0, 0, 0]).unwrap();
+    let mut count = 0u8;
+    for packet in power_on_all_super_speed_ports(&hub) {
+        count += 1;
+        assert_eq!(
+            packet.index,
+            u16::from(count),
+            "each request names its own port"
+        );
+        assert_eq!(packet.value, 8, "SetPortFeature(PORT_POWER)");
+        assert_eq!(packet.request, 3, "SET_FEATURE");
+        assert_eq!(
+            packet.request_type.get(),
+            0x23,
+            "host to device, class, other"
+        );
+        assert_eq!(packet.length, 0, "no data stage");
+    }
+    assert_eq!(count, ports, "one request for each port");
+    kani::cover!(ports == super::hub::MAXIMUM_SUPER_SPEED_PORTS);
+}
+
+/// Falsification: replayable `falsifications/verification.only_a_link_state_the_request_can_set_is_built.patch`
+/// **`set_port_link_state` builds only a link state that `SetPortFeature(PORT_LINK_STATE)` can
+/// set**, for every nonzero port and each of the twelve [`LinkState`] values. It answers `Some`
+/// exactly for U0, U1, U2, U3, Disabled, ReceiveDetect and ComplianceMode, and `None` for
+/// Inactive, Polling, Recovery, HotReset and Loopback. Each `Some` carries the state's code in the
+/// high byte of `wIndex` and the port in the low byte.
+#[kani::proof]
+fn only_a_link_state_the_request_can_set_is_built() {
+    let port_number: u8 = kani::any();
+    kani::assume(port_number != 0);
+    let port = NonZeroU8::new(port_number).unwrap();
+    let code: u8 = kani::any();
+    kani::assume(code < 12);
+    let state = match code {
+        0 => LinkState::U0,
+        1 => LinkState::U1,
+        2 => LinkState::U2,
+        3 => LinkState::U3,
+        4 => LinkState::Disabled,
+        5 => LinkState::ReceiveDetect,
+        6 => LinkState::Inactive,
+        7 => LinkState::Polling,
+        8 => LinkState::Recovery,
+        9 => LinkState::HotReset,
+        10 => LinkState::ComplianceMode,
+        _ => LinkState::Loopback,
+    };
+    let expected = matches!(
+        state,
+        LinkState::U0
+            | LinkState::U1
+            | LinkState::U2
+            | LinkState::U3
+            | LinkState::Disabled
+            | LinkState::ReceiveDetect
+            | LinkState::ComplianceMode
+    );
+    let packet = set_port_link_state(port, state);
+    assert_eq!(
+        packet.is_some(),
+        expected,
+        "{state:?} is a link state the request can set or it is refused"
+    );
+    if let Some(packet) = packet {
+        assert_eq!(
+            packet.request_type.get(),
+            0x23,
+            "host to device, class, other"
+        );
+        assert_eq!(packet.request, 3, "SET_FEATURE");
+        assert_eq!(packet.value, 5, "PORT_LINK_STATE");
+        assert_eq!(
+            packet.index & 0xff,
+            u16::from(port_number),
+            "the port in the low byte"
+        );
+        assert_eq!(
+            packet.index >> 8,
+            u16::from(code),
+            "the state's code in the high byte"
+        );
+        assert_eq!(packet.length, 0, "no data stage");
+    }
+    kani::cover!(state == LinkState::HotReset);
 }
 
 /// A phase whose counters hold what the plan's own steps can give them. A debounce's time is a

@@ -1,7 +1,7 @@
 # The class modules' proofs
 
 [The chapter 9 page](chapter-9-proofs.md) lists the fourteen proofs about chapter 9. These are the
-other seventy-four, about the class modules. Each holds for every input up to the bound it names.
+other seventy-six, about the class modules. Each holds for every input up to the bound it names.
 The boot keyboard's and the hub's are in `src/verification.rs`, the bulk-only transaction's in
 `src/mass_storage/transaction/verification.rs`, the audio class's in `src/audio/verification.rs`,
 and each other later module's in a `verification` module at the end of its own file.
@@ -33,7 +33,7 @@ One is about the boot keyboard's lights:
   number, `set_lights` builds the eight bytes Human Interface Device (HID) 1.11 section 7.2.2
   gives.
 
-Nine are about the hub:
+Eleven are about the hub:
 
 - `the_hub_parsers_are_total`: for every byte string of up to 39 bytes, the hub descriptor, port
   status and hub status parsers never panic. 39 bytes holds the descriptor of a hub of 255 ports.
@@ -64,6 +64,13 @@ Nine are about the hub:
   stage its plan can stand in and for every reply of up to four bytes. Its warm-reset and reset
   times stay in bounds, it clears a change bit only when the port reported it, and a warm reset
   follows only a connected, powered port. By induction every run stays in bounds.
+- `every_super_speed_port_power_request_names_a_port_of_the_hub`: for every port count from 1 to
+  15, `power_on_all_super_speed_ports` yields exactly that many requests in order; each names its
+  port in `wIndex`, sets `PORT_POWER` (8), and is a zero-length class `SET_FEATURE`.
+- `only_a_link_state_the_request_can_set_is_built`: for every nonzero port and each of the twelve
+  `LinkState` values, `set_port_link_state` answers `Some` exactly for U0, U1, U2, U3, Disabled,
+  ReceiveDetect and ComplianceMode and `None` for Inactive, Polling, Recovery, HotReset and
+  Loopback; each `Some` puts the state's code in the high byte of `wIndex` and the port in the low.
 - `the_tt_buffer_request_places_each_field_at_its_bits`: for every device address of up to 127,
   every endpoint number in either direction, both transfer types `CLEAR_TT_BUFFER` defines, and
   every port, `clear_transaction_translator_buffer` places the endpoint number, address, type and

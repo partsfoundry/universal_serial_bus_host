@@ -1169,7 +1169,7 @@ pub use port_connection::{
     HighSpeedPortConnection, HighSpeedPortProgress, PortAction, PortConnectionError, PortPlan,
     RESET_POLL_MILLISECONDS, RESET_RECOVERY_MILLISECONDS, RESET_TIMEOUT_MILLISECONDS,
     SuperSpeedPortConnection, SuperSpeedPortProgress, WARM_RESET_TIMEOUT_MILLISECONDS,
-    power_on_all_ports,
+    power_on_all_ports, power_on_all_super_speed_ports,
 };
 #[cfg(kani)]
 pub(crate) use port_connection::{Phase, Stage};

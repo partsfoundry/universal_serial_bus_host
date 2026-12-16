@@ -1,0 +1,22 @@
+Falsifies `universal_serial_bus_host::verification::only_a_link_state_the_request_can_set_is_built`.
+
+The defect: `set_port_link_state` lets `LinkState::HotReset` through, so it builds a request with
+value 9 in the high byte of `wIndex` that the hub answers with a Request Error.
+
+Expected to fail: the harness assertion whose message names `HotReset` as a link state the request
+cannot set.
+
+Region: 1 src/hub/super_speed.rs set_port_link_state sha256:ca162e4220ae9c775607723e1e2dca864fadf6f5a4c17852aa16192ceb3632f7
+
+diff --git a/src/hub/super_speed.rs b/src/hub/super_speed.rs
+--- a/src/hub/super_speed.rs
++++ b/src/hub/super_speed.rs
+@@ -422,7 +422,7 @@
+             | LinkState::U3
+             | LinkState::Disabled
+             | LinkState::ReceiveDetect
+-            | LinkState::ComplianceMode
++            | LinkState::ComplianceMode | LinkState::HotReset
+     );
+     if !settable {
+         return None;

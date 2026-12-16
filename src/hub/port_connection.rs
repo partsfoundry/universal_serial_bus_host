@@ -55,8 +55,8 @@ pub const RESET_RECOVERY_MILLISECONDS: u16 = 250;
 /// that switches no power, or switches all its ports together, accepts the request on each port
 /// all the same (USB 2.0 section 11.24.2.13), so the host sends it to every hub.
 ///
-/// A USB 3 hub's ports are powered one at a time with [`set_port_power`] over the count
-/// [`SuperSpeedHubDescriptor::ports`] gives, which is the same request.
+/// A USB 3 hub's ports are powered by [`power_on_all_super_speed_ports`], which sends the same
+/// request over the count [`SuperSpeedHubDescriptor::ports`] gives.
 ///
 /// # Examples
 ///
@@ -72,9 +72,38 @@ pub const RESET_RECOVERY_MILLISECONDS: u16 = 250;
 /// ```
 #[doc(alias = "PORT_POWER")]
 pub fn power_on_all_ports(descriptor: &HubDescriptor) -> impl Iterator<Item = SetupPacket> + use<> {
-    (1..=descriptor.ports())
-        .filter_map(NonZeroU8::new)
-        .map(set_port_power)
+    power_on_ports(descriptor.ports())
+}
+
+/// **Power on every port of a USB 3 hub**: `SetPortFeature(PORT_POWER)` for ports 1 to
+/// [`SuperSpeedHubDescriptor::ports`], in order (USB 3.2 section 10.16.2.10). After the last, the
+/// host waits [`SuperSpeedHubDescriptor::power_on_to_power_good_milliseconds`] before it reads a
+/// port's status. A hub that switches no power, or switches all its ports together, accepts the
+/// request on each port all the same, as a USB 2.0 hub does.
+///
+/// # Examples
+///
+/// A four-port USB 3 hub:
+///
+/// ```
+/// use universal_serial_bus_host::hub::{SuperSpeedHubDescriptor, power_on_all_super_speed_ports};
+///
+/// let hub = SuperSpeedHubDescriptor::parse(&[12, 0x2a, 4, 0x09, 0, 0, 0, 2, 0, 0, 0, 0]).unwrap();
+/// let requests: Vec<_> =
+///     power_on_all_super_speed_ports(&hub).map(|p| p.to_le_bytes()).collect();
+/// assert_eq!(requests.len(), 4);
+/// assert_eq!(requests[3], [0x23, 3, 8, 0, 4, 0, 0, 0]);
+/// ```
+#[doc(alias = "PORT_POWER")]
+pub fn power_on_all_super_speed_ports(
+    descriptor: &SuperSpeedHubDescriptor,
+) -> impl Iterator<Item = SetupPacket> + use<> {
+    power_on_ports(descriptor.ports())
+}
+
+/// `SetPortFeature(PORT_POWER)` for ports 1 to `ports`, in order.
+fn power_on_ports(ports: u8) -> impl Iterator<Item = SetupPacket> + use<> {
+    (1..=ports).filter_map(NonZeroU8::new).map(set_port_power)
 }
 
 /// **What a plan's [`PortPlan::action`] asks the host to do.**
@@ -179,7 +208,8 @@ pub enum SuperSpeedPortProgress {
 pub enum PortConnectionError {
     /// A `GET_STATUS` reply was refused.
     StatusReply(StatusReplyError),
-    /// The port has no power. Power it with [`power_on_all_ports`] first.
+    /// The port has no power. Power it with [`power_on_all_ports`] for a USB 2.0 port or
+    /// [`power_on_all_super_speed_ports`] for a USB 3 port first.
     NotPowered,
     /// The connection did not hold still for [`CONNECTION_DEBOUNCE_MILLISECONDS`] within
     /// [`CONNECTION_DEBOUNCE_TIMEOUT_MILLISECONDS`].

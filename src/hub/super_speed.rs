@@ -384,7 +384,14 @@ pub const fn get_super_speed_hub_descriptor(length_bytes: u16) -> SetupPacket {
 /// the hub to drive the link into `state`. The state goes in the high byte of `wIndex`: U3
 /// suspends the port, and U0 starts a resume from U3. [`LinkState::Disabled`] disables the port
 /// and is valid at all times; [`LinkState::ReceiveDetect`] is valid only on a port so disabled, and
-/// returns it to looking for a device.
+/// returns it to looking for a device. [`LinkState::ComplianceMode`] is valid only while the port
+/// is disconnected, and this builder does not check the port's state, so the caller does.
+///
+/// The request can set link state values 0, 1, 2, 3, 4, 5 and 10 only, and a hub answers a Request
+/// Error for any other value in the high byte of `wIndex` (USB 3.2 section 10.16.2.10, page 454).
+/// So this builder answers `None` for [`LinkState::Inactive`], [`LinkState::Polling`],
+/// [`LinkState::Recovery`], [`LinkState::HotReset`] and [`LinkState::Loopback`], and `Some` for
+/// the seven states it may ask for.
 ///
 /// # Examples
 ///
@@ -396,24 +403,37 @@ pub const fn get_super_speed_hub_descriptor(length_bytes: u16) -> SetupPacket {
 ///
 /// let port = NonZeroU8::new(2).unwrap();
 /// assert_eq!(
-///     set_port_link_state(port, LinkState::U3).to_le_bytes(),
+///     set_port_link_state(port, LinkState::U3).unwrap().to_le_bytes(),
 ///     [0x23, 3, 5, 0, 2, 3, 0, 0]
 /// );
 /// assert_eq!(
-///     set_port_link_state(port, LinkState::U0).to_le_bytes(),
+///     set_port_link_state(port, LinkState::U0).unwrap().to_le_bytes(),
 ///     [0x23, 3, 5, 0, 2, 0, 0, 0]
 /// );
 /// ```
 #[doc(alias = "SetPortFeature")]
 #[doc(alias = "PORT_LINK_STATE")]
-pub const fn set_port_link_state(port: NonZeroU8, state: LinkState) -> SetupPacket {
-    SetupPacket {
+pub const fn set_port_link_state(port: NonZeroU8, state: LinkState) -> Option<SetupPacket> {
+    let settable = matches!(
+        state,
+        LinkState::U0
+            | LinkState::U1
+            | LinkState::U2
+            | LinkState::U3
+            | LinkState::Disabled
+            | LinkState::ReceiveDetect
+            | LinkState::ComplianceMode
+    );
+    if !settable {
+        return None;
+    }
+    Some(SetupPacket {
         request_type: to_port(Direction::HostToDevice),
         request: SET_FEATURE,
         value: PORT_LINK_STATE_SELECTOR,
         index: (port.get() as u16) + ((state.code() as u16) << 8),
         length: 0,
-    }
+    })
 }
 
 /// **`SetPortFeature(BH_PORT_RESET)` on a USB 3 `port`** (USB 3.2 section 10.16.2.10): starts a
