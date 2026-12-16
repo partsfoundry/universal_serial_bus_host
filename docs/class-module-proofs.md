@@ -1,7 +1,7 @@
 # The class modules' proofs
 
 [The chapter 9 page](chapter-9-proofs.md) lists the fourteen proofs about chapter 9. These are the
-other seventy-three, about the class modules. Each holds for every input up to the bound it names.
+other seventy-four, about the class modules. Each holds for every input up to the bound it names.
 The boot keyboard's and the hub's are in `src/verification.rs`, the bulk-only transaction's in
 `src/mass_storage/transaction/verification.rs`, the audio class's in `src/audio/verification.rs`,
 and each other later module's in a `verification` module at the end of its own file.
@@ -262,7 +262,7 @@ Eight are about an Ethernet function, in `src/ethernet_device.rs`:
   transfer block format, each named request places its request type, request code, value, index and
   length where ECM 1.2 table 6 and NCM 1.0 table 7-2 put them.
 
-One is about the station address reader, in `src/ethernet_device/networking.rs`:
+Two are about the station address reader and the link, in `src/ethernet_device/networking.rs`:
 
 - `the_station_mac_address_reader_is_total_and_accepts_only_twelve_hexadecimal_digits`: for every string
   descriptor of up to 40 bytes, with its `bLength` and every code-unit byte the solver's, and every
@@ -270,6 +270,10 @@ One is about the station address reader, in `src/ethernet_device/networking.rs`:
   accepts exactly the strings of twelve hexadecimal digits, in either case, and answers the six
   bytes they name. A concrete 26-byte descriptor opens the harness, so its accept path is not a
   premise the solver may never satisfy.
+- `the_ethernet_link_folds_the_two_notifications_into_its_state`: for every sequence of four
+  arbitrary notifications, `EthernetLink::apply` never panics, a `NETWORK_CONNECTION` sets the
+  connection and clears both rates on a disconnect, and a `CONNECTION_SPEED_CHANGE` sets both rates
+  without changing the connection. A concrete witness opens the harness.
 
 Four are about a 16-bit transfer block, in `src/ethernet_device/transfer_block16.rs`:
 

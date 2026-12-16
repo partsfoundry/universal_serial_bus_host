@@ -107,7 +107,8 @@ Each device class is a module of its own:
 - `vendor_serial`: the match, line requests and status bytes of `ftdi`, `cp210x` and `ch34x`
   adapters.
 - `ethernet_device`, an Ethernet control model (ECM) or network control model (NCM) adapter,
-  with NCM's transfer blocks and the station address its `iMACAddress` string names.
+  with NCM's transfer blocks, the station address its `iMACAddress` string names, and the link
+  its two notifications report (`EthernetLink`).
 - `audio`, a USB audio function (`find_audio_function`), its class-specific descriptors, and its
   sampling frequency, mute and volume requests. Refusals are `AudioFunctionError`;
   [docs/audio.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/audio.md).
@@ -296,10 +297,10 @@ fn main() {
 
 ## What is proven
 
-Eighty-seven [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
+Eighty-eight [Kani](https://github.com/model-checking/kani) harnesses. Each proof holds for every
 input up to its bound. [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md) lists the fourteen about
 chapter 9, and [docs/class-module-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/class-module-proofs.md) the other
-seventy-three.
+seventy-four.
 
 What lies outside the proofs is in [docs/chapter-9-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/chapter-9-proofs.md#what-lies-outside-the-proofs).
 
@@ -336,10 +337,10 @@ cargo kani --harness verification::the_header_parsers_are_total --exact   # one 
 patch -p1 --no-backup-if-mismatch < falsifications/verification.the_header_parsers_are_total.patch
 cargo kani --harness verification::the_header_parsers_are_total --exact   # now fails
 git checkout -- src
-cargo kani                                                                # all eighty-six
+cargo kani                                                                # all eighty-eight
 ```
 
-All eighty-six take about 50 to 55 minutes on one core of a Linux `x86_64` host and peak near 4
+All eighty-eight take about 50 to 55 minutes on one core of a Linux `x86_64` host and peak near 4
 gigabytes of memory, so cap them, as in `systemd-run --user --scope -p MemoryMax=8G cargo kani`.
 [docs/running-the-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/running-the-proofs.md) says how to read a passing run's warnings.
 
