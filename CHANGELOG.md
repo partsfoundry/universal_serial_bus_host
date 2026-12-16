@@ -44,6 +44,10 @@ sentence beside it.
   `CONNECTION_SPEED_CHANGE` sets both rates without changing the connection. The type is local to
   this crate, which keeps its empty dependency list, and the names are provisional until the names
   round ratifies them.
+- **Addition**, for 0.2.0. `ethernet_device::PacketFilter` is the accepted-frame bitmap of ECM 1.2
+  section 6.2.4, with `PacketType`, six typed methods and `PacketFilterError` refusing reserved
+  bits; `set_packet_filter` builds the same request as `set_ethernet_packet_filter`, which stays.
+  The names are provisional until the names round ratifies them.
 - **Addition**, for 0.2.0. `hub::find_super_speed_hub` matches a `SuperSpeed` hub's status change
   endpoint from a device descriptor and a configuration. It answers `hub::HubError::NoHub` for a
   device that is not class 9 subclass 0, and `hub::HubError::NotSuperSpeedHub { protocol }` for a

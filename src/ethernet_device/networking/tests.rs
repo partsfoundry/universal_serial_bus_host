@@ -3,7 +3,9 @@
 
 use super::*;
 use crate::ethernet_device::{
-    ConnectionSpeedChange, NetworkConnection, Notification, find_ethernet_device,
+    ConnectionSpeedChange, NetworkConnection, Notification, PACKET_TYPE_ALL_MULTICAST,
+    PACKET_TYPE_BROADCAST, PACKET_TYPE_DIRECTED, PACKET_TYPE_MULTICAST, PACKET_TYPE_PROMISCUOUS,
+    find_ethernet_device, set_ethernet_packet_filter, set_packet_filter,
 };
 
 extern crate std;
@@ -281,4 +283,90 @@ fn the_notifications_fold_in_the_order_they_arrive() {
     assert!(!link.is_connected());
     assert_eq!(link.downlink_bits_per_second(), Some(1_000));
     assert_eq!(link.uplink_bits_per_second(), Some(2_000));
+}
+#[test]
+fn the_packet_filter_accepts_exactly_its_five_types() {
+    let types = [
+        (PacketType::Promiscuous, PACKET_TYPE_PROMISCUOUS),
+        (PacketType::AllMulticast, PACKET_TYPE_ALL_MULTICAST),
+        (PacketType::Directed, PACKET_TYPE_DIRECTED),
+        (PacketType::Broadcast, PACKET_TYPE_BROADCAST),
+        (PacketType::Multicast, PACKET_TYPE_MULTICAST),
+    ];
+    for (packet_type, constant) in types {
+        let filter = PacketFilter::new().with(packet_type);
+        assert_eq!(filter.to_bits(), constant);
+        assert!(filter.accepts(packet_type));
+        assert_eq!(filter.with(packet_type), filter);
+        for (other, _) in types {
+            assert_eq!(filter.accepts(other), other == packet_type);
+        }
+    }
+    let both = PacketFilter::new().with(PacketType::Directed);
+    let both = both.with(PacketType::Broadcast);
+    assert_eq!(both.to_bits(), PACKET_TYPE_DIRECTED | PACKET_TYPE_BROADCAST);
+    assert!(both.accepts(PacketType::Directed) && both.accepts(PacketType::Broadcast));
+    for packet_type in [
+        PacketType::Promiscuous,
+        PacketType::AllMulticast,
+        PacketType::Multicast,
+    ] {
+        assert!(!both.accepts(packet_type));
+    }
+    let all = types
+        .iter()
+        .fold(PacketFilter::new(), |f, (t, _)| f.with(*t));
+    assert_eq!(all.to_bits(), 0x001f);
+    let empty = PacketFilter::new();
+    assert!(empty.is_empty() && PacketFilter::default() == PacketFilter::new());
+    assert_eq!(empty.to_bits(), 0);
+    for (packet_type, _) in types {
+        assert!(!empty.accepts(packet_type));
+    }
+}
+#[test]
+fn the_packet_filter_refuses_reserved_bits() {
+    for bits in 0u16..=0x001f {
+        assert_eq!(PacketFilter::from_bits(bits).unwrap().to_bits(), bits);
+    }
+    for index in 5..=15u16 {
+        let bits = 1u16 << index;
+        assert_eq!(
+            PacketFilter::from_bits(bits),
+            Err(PacketFilterError::ReservedBits { bits })
+        );
+    }
+    for bits in [0x0031, 0xffff] {
+        assert_eq!(
+            PacketFilter::from_bits(bits),
+            Err(PacketFilterError::ReservedBits { bits })
+        );
+    }
+}
+#[test]
+fn the_packet_filter_and_its_refusal_read_as_text() {
+    let refusal = PacketFilterError::ReservedBits { bits: 0x0020 };
+    assert_eq!(
+        refusal.to_string(),
+        "packet filter sets reserved bits: 0x0020"
+    );
+}
+#[test]
+fn the_packet_filter_builder_lays_out_the_same_request_as_the_word_builder() {
+    let filters = [
+        PacketFilter::new(),
+        PacketFilter::new().with(PacketType::Directed),
+        PacketFilter::new().with(PacketType::Broadcast),
+        PacketFilter::from_bits(0x001f).unwrap(),
+    ];
+    for interface in [0u8, 1, 7, 255] {
+        for filter in filters {
+            assert_eq!(
+                set_packet_filter(interface, filter).to_le_bytes(),
+                set_ethernet_packet_filter(interface, filter.to_bits()).to_le_bytes()
+            );
+        }
+    }
+    let directed = set_packet_filter(0, PacketFilter::new().with(PacketType::Directed));
+    assert_eq!(directed.to_le_bytes(), [0x21, 0x43, 4, 0, 0, 0, 0, 0]);
 }

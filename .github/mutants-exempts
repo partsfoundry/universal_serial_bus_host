@@ -23,3 +23,4 @@ src/audio.rs: replace | with ^ in feature_unit_request # the control selector fi
 src/audio/descriptor.rs: replace | with ^ in SampleRates<'a>::discrete (2 mutants) # the three bytes fill bits 7:0, 15:8 and 23:16, which never overlap, so | and ^ build the same rate
 src/audio/descriptor.rs: replace | with ^ in u24_at (2 mutants) # the three bytes fill bits 7:0, 15:8 and 23:16, which never overlap, so | and ^ build the same value
 src/audio/descriptor.rs: replace AudioFormat<'a>::format_type -> u8 with 1 # both parsers refuse a format other than Type I, so every parsed format answers 1
+src/ethernet_device/networking.rs: replace | with ^ in PacketFilter::from_bits (4 mutants) # the five packet type bits never overlap, so | and ^ build the same word
