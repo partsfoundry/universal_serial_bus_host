@@ -63,7 +63,7 @@
 use core::num::NonZeroU8;
 
 use crate::descriptor::{
-    ConfigurationWalk, DescriptorError, Speed, TransferType, WalkedDescriptor,
+    ConfigurationWalk, DescriptorError, DeviceDescriptor, Speed, TransferType, WalkedDescriptor,
 };
 use crate::device_state::MAXIMUM_BUS_ADDRESS;
 use crate::request::{
@@ -87,6 +87,15 @@ pub const PROTOCOL_SINGLE_TRANSACTION_TRANSLATOR: u8 = 1;
 /// 11.23.1), offered at alternate setting 1 of its interface.
 #[doc(alias = "multiple TT")]
 pub const PROTOCOL_MULTIPLE_TRANSACTION_TRANSLATORS: u8 = 2;
+/// The `bDeviceProtocol` of a `SuperSpeed` hub function (USB 3.2 section 10.15.1, page 432).
+///
+/// This is a `bDeviceProtocol` value in a device descriptor, not a `bInterfaceProtocol` value:
+/// [`PROTOCOL_FULL_SPEED_HUB`], [`PROTOCOL_SINGLE_TRANSACTION_TRANSLATOR`] and
+/// [`PROTOCOL_MULTIPLE_TRANSACTION_TRANSLATORS`] are the `bInterfaceProtocol` values that
+/// [`Hub::protocol`] reads, and 3 is invalid there. On a `SuperSpeed` function the interface
+/// protocol is 0, the same value [`PROTOCOL_FULL_SPEED_HUB`] carries. FreeBSD names the same value
+/// `UDPROTO_SSHUB` (`sys/dev/usb/usb.h`).
+pub const PROTOCOL_SUPER_SPEED_HUB: u8 = 3;
 
 /// `bDescriptorType` of the hub descriptor (USB 2.0 Table 11-13).
 pub const HUB_DESCRIPTOR_TYPE: u8 = 0x29;
@@ -193,8 +202,16 @@ pub enum HubError {
         /// How many ports the hub declares.
         ports: u8,
     },
-    /// The configuration has no interface of class 9, subclass 0 at alternate setting 0.
+    /// The device descriptor is not class 9, subclass 0 for [`find_super_speed_hub`], or the
+    /// configuration has no interface of class 9, subclass 0 at alternate setting 0.
     NoHub,
+    /// The device descriptor has class 9, subclass 0 and a `bDeviceProtocol` other than
+    /// [`PROTOCOL_SUPER_SPEED_HUB`], so the hub is not a `SuperSpeed` function.
+    #[non_exhaustive]
+    NotSuperSpeedHub {
+        /// The `bDeviceProtocol` the device descriptor carried.
+        protocol: u8,
+    },
     /// The hub interface has no interrupt `IN` endpoint that can carry a bitmap, so the hub
     /// cannot report a change.
     #[non_exhaustive]
@@ -231,6 +248,10 @@ impl core::fmt::Display for HubError {
                 "a USB 3 hub descriptor declares {ports} ports, past the bitmap's {MAXIMUM_SUPER_SPEED_PORTS}"
             ),
             Self::NoHub => f.write_str("no hub interface in the configuration"),
+            Self::NotSuperSpeedHub { protocol } => write!(
+                f,
+                "hub device protocol {protocol} is not {PROTOCOL_SUPER_SPEED_HUB}, the SuperSpeed hub value"
+            ),
             Self::NoInterruptIn { interface } => {
                 write!(f, "hub interface {interface} has no interrupt in endpoint")
             }
@@ -355,8 +376,8 @@ impl core::fmt::Display for StatusChangeBitmapError {
 impl core::error::Error for StatusChangeBitmapError {}
 
 /// **A hub, and where its status changes arrive.** Everything the driver needs to configure the
-/// hub and the host controller's endpoint. Only [`find_hub`] builds one, so every value describes
-/// an endpoint a device sent, and
+/// hub and the host controller's endpoint. Only [`find_hub`] and [`find_super_speed_hub`] build
+/// one, so every value describes an endpoint a device sent, and
 /// its fields are private, each read through a method of the same name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -396,6 +417,12 @@ impl Hub {
     /// [`PROTOCOL_SINGLE_TRANSACTION_TRANSLATOR`]. A hub with a translator per port offers
     /// [`PROTOCOL_MULTIPLE_TRANSACTION_TRANSLATORS`] at another alternate setting, which
     /// [`select_multiple_transaction_translators`] selects.
+    ///
+    /// On a `SuperSpeed` function the interface protocol is 0, the same value
+    /// [`PROTOCOL_FULL_SPEED_HUB`] carries, so the answer is 0 and names nothing: a caller must not
+    /// read a hub's protocol without also reading its speed. [`find_super_speed_hub`] is how a
+    /// caller knows that a hub is a `SuperSpeed` function, and [`PROTOCOL_SUPER_SPEED_HUB`] is its
+    /// `bDeviceProtocol`.
     #[must_use]
     pub const fn protocol(&self) -> u8 {
         self.protocol
@@ -430,7 +457,8 @@ impl Hub {
 ///
 /// [`HubError::Descriptor`] for what [`ConfigurationWalk`] refuses before the endpoint is found.
 /// With none found: [`HubError::NoInterruptIn`] if a hub interface came first, else
-/// [`HubError::NoHub`].
+/// [`HubError::NoHub`]. [`find_super_speed_hub`] is the sibling that also reads the device
+/// descriptor and accepts only a `SuperSpeed` hub function.
 ///
 /// # Examples
 ///
@@ -452,6 +480,41 @@ impl Hub {
 /// # }
 /// ```
 pub fn find_hub(configuration: &[u8]) -> Result<Hub, HubError> {
+    hub_status_change_endpoint(configuration)
+}
+
+/// **Find a `SuperSpeed` hub's status change endpoint** (USB 3.2 section 10.15.1): the first
+/// endpoint, in the order the device sent them, that is interrupt `IN`, numbered above 0, at least
+/// one byte wide, and beneath an interface of class 9, subclass 0 at alternate setting 0. The
+/// device descriptor must name a hub function that claims `SuperSpeed`, and this function checks
+/// that claim before it reads a configuration byte. The walk and the endpoint match are
+/// [`find_hub`]'s.
+///
+/// # Errors
+///
+/// [`HubError::NoHub`] when `device`'s class and subclass are not [`CLASS_HUB`] and
+/// [`SUBCLASS_HUB`], [`HubError::NotSuperSpeedHub`] when `device`'s protocol is not
+/// [`PROTOCOL_SUPER_SPEED_HUB`], [`HubError::Descriptor`] for what [`ConfigurationWalk`] refuses
+/// before the endpoint is found, and with none found [`HubError::NoInterruptIn`] if a hub
+/// interface came first, else [`HubError::NoHub`].
+pub fn find_super_speed_hub(
+    device: &DeviceDescriptor,
+    configuration: &[u8],
+) -> Result<Hub, HubError> {
+    if device.class() != CLASS_HUB || device.subclass() != SUBCLASS_HUB {
+        return Err(HubError::NoHub);
+    }
+    if device.protocol() != PROTOCOL_SUPER_SPEED_HUB {
+        return Err(HubError::NotSuperSpeedHub {
+            protocol: device.protocol(),
+        });
+    }
+    hub_status_change_endpoint(configuration)
+}
+
+/// Match the hub's status change endpoint in `configuration`, the walk [`find_hub`] and
+/// [`find_super_speed_hub`] share.
+fn hub_status_change_endpoint(configuration: &[u8]) -> Result<Hub, HubError> {
     let walk = ConfigurationWalk::new(configuration)?;
     let header = walk.header();
     let mut first_hub_interface: Option<u8> = None;

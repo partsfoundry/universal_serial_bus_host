@@ -1,0 +1,26 @@
+Falsifies `universal_serial_bus_host::verification::the_super_speed_hub_match_accepts_only_a_protocol_three_hub`.
+
+The defect: `find_super_speed_hub` stops comparing the device descriptor's `bDeviceProtocol`
+with `PROTOCOL_SUPER_SPEED_HUB`, so a hub whose protocol is not 3 returns the endpoint match's
+answer instead of `Err(HubError::NotSuperSpeedHub { protocol })`.
+
+Expected to fail: the harness's `assert_eq!(found, Err(HubError::NotSuperSpeedHub { protocol }), ...)`.
+
+Region: 1 src/hub.rs find_super_speed_hub sha256:c22cc3dd546273400a1c8323f82a9fbd5a24fcb61c40771e1fe5fe3000e8c7a9
+
+diff --git a/src/hub.rs b/src/hub.rs
+--- a/src/hub.rs
++++ b/src/hub.rs
+@@ -504,12 +504,7 @@
+     if device.class() != CLASS_HUB || device.subclass() != SUBCLASS_HUB {
+         return Err(HubError::NoHub);
+     }
+-    if device.protocol() != PROTOCOL_SUPER_SPEED_HUB {
+-        return Err(HubError::NotSuperSpeedHub {
+-            protocol: device.protocol(),
+-        });
+-    }
+     hub_status_change_endpoint(configuration)
+ }
+ 
+ /// Match the hub's status change endpoint in `configuration`, the walk [`find_hub`] and
