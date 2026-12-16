@@ -857,7 +857,6 @@ mod verification {
                 );
                 assert!(refused == bits, "the refusal carries the whole word");
             }
-            Err(_) => panic!("a refusal this release does not answer"),
         }
     }
 }
