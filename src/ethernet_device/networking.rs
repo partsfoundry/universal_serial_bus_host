@@ -1,0 +1,268 @@
+//! **The station address an Ethernet function owns**, for both models the parent module matches:
+//! the Ethernet control model (ECM 1.2) and the network control model (NCM 1.0).
+//!
+//! A function's address is in no descriptor. The Ethernet networking functional descriptor carries
+//! `iMACAddress`, a string index (ECM 1.2 section 5.4), and the device answers the string when the
+//! host asks for it with [`crate::request::get_string_descriptor`]. This module turns that string,
+//! once the caller has fetched and parsed it as a [`StringDescriptor`], into the six bytes the
+//! caller's own state carries, and answers [`EthernetDevice::station_mac_address`] for a device the
+//! match already found.
+//!
+//! Sixteen hexadecimal digits are not twelve, and the reader refuses a string of any other length
+//! before it reads a digit, so a caller that sent the wrong index sees a length and not a byte.
+//!
+//! The names in this module are provisional: the names round on `#95` ratifies each one before a
+//! release publishes it.
+//!
+//! Nothing here sends a request and nothing here reads an endpoint. The address string is the
+//! caller's to fetch: this crate computes the bytes and touches no device.
+
+use super::EthernetDevice;
+use crate::descriptor::StringDescriptor;
+
+/// How many UTF-16 code units the address string holds: twelve hexadecimal digits, which is 24
+/// bytes of text and a 26-byte string descriptor (ECM 1.2 section 5.4).
+const CODE_UNITS: usize = 12;
+
+/// How many bytes those twelve digits name.
+const OCTETS: usize = 6;
+
+/// **The station address of an Ethernet function**: the six bytes of `iMACAddress`'s string, in
+/// transmission order.
+///
+/// The only way to make one is [`StationMacAddress::parse`], so every address a caller programs was
+/// twelve hexadecimal digits in the string the device answered.
+///
+/// Provisional: the names round on `#95` ratifies this name before a release publishes it.
+///
+/// # Examples
+///
+/// ```
+/// use universal_serial_bus_host::descriptor::StringDescriptor;
+/// use universal_serial_bus_host::ethernet_device::StationMacAddress;
+///
+/// # fn main() -> Result<(), Box<dyn core::error::Error>> {
+/// let mut bytes = [0u8; 26];
+/// bytes[0] = 26;
+/// bytes[1] = 3;
+/// for (index, digit) in b"001A2B3C4D5E".iter().enumerate() {
+///     bytes[2 + index * 2] = *digit;
+/// }
+/// let descriptor = StringDescriptor::parse(&bytes)?;
+/// let address = StationMacAddress::parse(&descriptor)?;
+/// assert_eq!(address.to_bytes(), [0x00, 0x1a, 0x2b, 0x3c, 0x4d, 0x5e]);
+/// # Ok(())
+/// # }
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StationMacAddress([u8; OCTETS]);
+
+impl StationMacAddress {
+    /// **The address the string names**, in transmission order, high digit of each byte first.
+    ///
+    /// The count is read before any digit, so a string of another length answers
+    /// [`StationMacAddressError::WrongLength`] whatever its length holds. Both fields count UTF-16
+    /// code units and not decoded `char`s, since the descriptor holds code units: the count is the
+    /// one a caller can check against `bLength`.
+    ///
+    /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
+    ///
+    /// # Errors
+    ///
+    /// A [`StationMacAddressError`], naming how many code units there were, which one is not a
+    /// hexadecimal digit, or that the device names no string at all.
+    pub fn parse(
+        descriptor: &StringDescriptor<'_>,
+    ) -> Result<StationMacAddress, StationMacAddressError> {
+        let count = descriptor.code_units().count();
+        if count != CODE_UNITS {
+            return Err(StationMacAddressError::WrongLength { code_units: count });
+        }
+        let mut octets = [0u8; OCTETS];
+        for (index, code_unit) in descriptor.code_units().enumerate() {
+            let nibble =
+                hexadecimal_digit(code_unit).ok_or(StationMacAddressError::NotHexadecimal {
+                    code_unit_index: index,
+                })?;
+            if index % 2 == 0 {
+                octets[index / 2] = nibble << 4;
+            } else {
+                octets[index / 2] |= nibble;
+            }
+        }
+        Ok(StationMacAddress(octets))
+    }
+
+    /// The six bytes, in transmission order.
+    ///
+    /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
+    #[must_use]
+    pub const fn to_bytes(&self) -> [u8; OCTETS] {
+        self.0
+    }
+
+    /// Whether the address is a group address: bit 0 of the first byte, which the Institute of
+    /// Electrical and Electronics Engineers (IEEE) 802 standard leaves clear for an individual
+    /// address and sets for a group one.
+    ///
+    /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
+    #[must_use]
+    pub const fn is_group_mac_address(&self) -> bool {
+        self.0[0] & 0x01 != 0
+    }
+
+    /// Whether the address is the broadcast address, six bytes of `0xff`.
+    ///
+    /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use universal_serial_bus_host::descriptor::StringDescriptor;
+    /// use universal_serial_bus_host::ethernet_device::StationMacAddress;
+    ///
+    /// # fn main() -> Result<(), Box<dyn core::error::Error>> {
+    /// let mut bytes = [0u8; 26];
+    /// bytes[0] = 26;
+    /// bytes[1] = 3;
+    /// for (index, digit) in b"030000000001".iter().enumerate() {
+    ///     bytes[2 + index * 2] = *digit;
+    /// }
+    /// let descriptor = StringDescriptor::parse(&bytes)?;
+    /// let station_mac = StationMacAddress::parse(&descriptor)?;
+    /// assert!(station_mac.is_group_mac_address() && !station_mac.is_broadcast());
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[must_use]
+    pub const fn is_broadcast(&self) -> bool {
+        self.0[0] == 0xff
+            && self.0[1] == 0xff
+            && self.0[2] == 0xff
+            && self.0[3] == 0xff
+            && self.0[4] == 0xff
+            && self.0[5] == 0xff
+    }
+}
+
+impl EthernetDevice {
+    /// **The station address of this device**, from the string at its `iMACAddress` index that the
+    /// caller fetched and parsed.
+    ///
+    /// A device whose index is 0 is refused before the descriptor is read: ECM 1.2 section 5.4 says
+    /// the field is never zero, and a zero index names no string.
+    ///
+    /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
+    ///
+    /// # Errors
+    ///
+    /// [`StationMacAddressError::NoMacAddressString`] for the zero index, and otherwise what
+    /// [`StationMacAddress::parse`] answers.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use universal_serial_bus_host::descriptor::StringDescriptor;
+    /// use universal_serial_bus_host::ethernet_device::{find_ethernet_device, StationMacAddress};
+    ///
+    /// # fn main() -> Result<(), Box<dyn core::error::Error>> {
+    /// let configuration = [
+    ///     0x09, 0x02, 0x47, 0x00, 0x02, 0x01, 0x00, 0xc0, 0x32, 0x09, 0x04, 0x00, 0x00, 0x01,
+    ///     0x02, 0x06, 0x00, 0x05, 0x05, 0x24, 0x00, 0x10, 0x01, 0x05, 0x24, 0x06, 0x00,
+    ///     0x01, 0x0d, 0x24, 0x0f, 0x07, 0x00, 0x00, 0x00, 0x00, 0xea, 0x05, 0x00, 0x00,
+    ///     0x00, 0x07, 0x05, 0x81, 0x03, 0x10, 0x00, 0x20, 0x09, 0x04, 0x01, 0x00, 0x02,
+    ///     0x0a, 0x00, 0x00, 0x00, 0x07, 0x05, 0x82, 0x02, 0x40, 0x00, 0x00, 0x07, 0x05,
+    ///     0x02, 0x02, 0x40, 0x00, 0x00,
+    /// ];
+    /// let device = find_ethernet_device(&configuration)?;
+    /// let mut bytes = [0u8; 26];
+    /// bytes[0] = 26;
+    /// bytes[1] = 3;
+    /// for (index, digit) in b"001A2B3C4D5E".iter().enumerate() {
+    ///     bytes[2 + index * 2] = *digit;
+    /// }
+    /// let descriptor = StringDescriptor::parse(&bytes)?;
+    /// assert_eq!(device.station_mac_address(&descriptor)?.to_bytes()[5], 0x5e);
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn station_mac_address(
+        &self,
+        descriptor: &StringDescriptor<'_>,
+    ) -> Result<StationMacAddress, StationMacAddressError> {
+        if self.mac_address_string_index() == 0 {
+            return Err(StationMacAddressError::NoMacAddressString);
+        }
+        StationMacAddress::parse(descriptor)
+    }
+}
+
+/// The value of a hexadecimal digit, or `None` for any other code unit.
+fn hexadecimal_digit(code_unit: u16) -> Option<u8> {
+    match code_unit {
+        0x30..=0x39 => Some((code_unit - 0x30) as u8),
+        0x41..=0x46 => Some((code_unit - 0x41) as u8 + 10),
+        0x61..=0x66 => Some((code_unit - 0x61) as u8 + 10),
+        _ => None,
+    }
+}
+
+/// The twelve digits, in lower case, in the form the descriptor gives them.
+impl core::fmt::Display for StationMacAddress {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        for octet in self.0 {
+            write!(f, "{octet:02x}")?;
+        }
+        Ok(())
+    }
+}
+
+impl core::error::Error for StationMacAddress {}
+
+/// **Why a string is not a station address.** Each names what broke the rule.
+///
+/// A later release may add a refusal, so a `match` on it ends in a wildcard arm.
+///
+/// Provisional: the names round on `#95` ratifies these names before a release publishes them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum StationMacAddressError {
+    /// Not the twelve code units an address string holds.
+    #[non_exhaustive]
+    WrongLength {
+        /// How many UTF-16 code units there were, not decoded `char`s: a surrogate pair is two.
+        code_units: usize,
+    },
+    /// A code unit that is not a hexadecimal digit: not `0` to `9`, `A` to `F` or `a` to `f`.
+    #[non_exhaustive]
+    NotHexadecimal {
+        /// The index of the first such code unit, counting from 0. A surrogate pair reports the
+        /// index of its high half, and an unpaired surrogate its own.
+        code_unit_index: usize,
+    },
+    /// The device names no address string: `iMACAddress` is 0, which names none.
+    NoMacAddressString,
+}
+
+/// One line in lower case with no closing period, naming what broke the rule.
+impl core::fmt::Display for StationMacAddressError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::WrongLength { code_units } => {
+                write!(
+                    f,
+                    "a station address string of {code_units} code units, not 12"
+                )
+            }
+            Self::NotHexadecimal { code_unit_index } => {
+                write!(f, "code unit {code_unit_index} is not a hexadecimal digit")
+            }
+            Self::NoMacAddressString => f.write_str("the device names no address string"),
+        }
+    }
+}
+
+impl core::error::Error for StationMacAddressError {}
+
+#[cfg(test)]
+mod tests;

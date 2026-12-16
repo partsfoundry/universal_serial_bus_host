@@ -5,10 +5,12 @@ lay out its blocks by the alignment where the device asked for the remainder.
 
 Expected to fail: the harness's `"the out layout"` assertion.
 
+Region: 1 src/ethernet_device.rs TransferBlockParameters::parse sha256:ee7797ed1d9b4695e3cc8dbb4f719f23d1e15c3e13b257415f10a6f095825255
+
 diff --git a/src/ethernet_device.rs b/src/ethernet_device.rs
 --- a/src/ethernet_device.rs
 +++ b/src/ethernet_device.rs
-@@ -890,7 +890,7 @@
+@@ -892,7 +892,7 @@
              in_maximum_block_size_bytes: long(4),
              in_layout: [word(8), word(10), word(12)],
              out_maximum_block_size_bytes: long(16),

@@ -40,9 +40,11 @@
 pub mod transfer_block16;
 
 mod descriptors;
+mod networking;
 mod requests;
 
 pub use descriptors::{EthernetNetworkingDescriptor, NetworkControlModelDescriptor};
+pub use networking::{StationMacAddress, StationMacAddressError};
 pub use requests::*;
 
 use crate::communications_device::{

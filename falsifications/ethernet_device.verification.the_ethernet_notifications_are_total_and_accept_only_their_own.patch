@@ -5,10 +5,12 @@ where ECM 1.2 section 6.3.1 defines only 0 and 1.
 
 Expected to fail: the harness's `"a defined wValue"` assertion.
 
+Region: 1 src/ethernet_device.rs NetworkConnection::parse sha256:4d4f38e91333727dee76617dc47676603f2f3d18a5d96585e8678f4b8cc98480
+
 diff --git a/src/ethernet_device.rs b/src/ethernet_device.rs
 --- a/src/ethernet_device.rs
 +++ b/src/ethernet_device.rs
-@@ -1063,11 +1063,7 @@
+@@ -1065,11 +1065,7 @@
          if request_type != NOTIFICATION_REQUEST_TYPE || notification != NETWORK_CONNECTION {
              return Err(NotificationError::NotThisNotification);
          }
