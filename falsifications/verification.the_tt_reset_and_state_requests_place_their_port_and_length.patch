@@ -11,7 +11,7 @@ diff --git a/src/hub.rs b/src/hub.rs
 index 05849d0..4179d75 100644
 --- a/src/hub.rs
 +++ b/src/hub.rs
-@@ -933,7 +933,7 @@
+@@ -996,7 +996,7 @@
          request_type: to_port(Direction::HostToDevice),
          request: RESET_TRANSACTION_TRANSLATOR,
          value: 0,
