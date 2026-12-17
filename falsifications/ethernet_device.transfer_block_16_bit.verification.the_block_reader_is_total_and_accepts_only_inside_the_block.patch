@@ -1,0 +1,19 @@
+Falsifies `universal_serial_bus_host::ethernet_device.transfer_block_16_bit.verification.the_block_reader_is_total_and_accepts_only_inside_the_block`.
+
+The defect: a datagram is refused only when it starts in the first four bytes, so one that starts
+inside the rest of the transfer header is accepted and the header is read as frame bytes.
+
+Expected to fail: the harness's `"after the header"` assertion.
+
+diff --git a/src/ethernet_device/transfer_block_16_bit.rs b/src/ethernet_device/transfer_block_16_bit.rs
+--- a/src/ethernet_device/transfer_block_16_bit.rs
++++ b/src/ethernet_device/transfer_block_16_bit.rs
+@@ -629,7 +629,7 @@
+         });
+     }
+     let start = usize::from(index);
+-    if start < TRANSFER_HEADER_16_BIT_BYTES {
++    if start < 4 {
+         return Err(TransferBlock16BitError::DatagramInHeader {
+             offset_bytes: index,
+         });

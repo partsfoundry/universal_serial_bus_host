@@ -5,18 +5,18 @@ every accepted function reports a version other than the one the device sent.
 
 Expected to fail: the harness's `"bcdNcmVersion"` assertion.
 
-Region: 1 src/ethernet_device.rs Control::finish sha256:e2a38b563a26a3dc386fa3012417f9bd5db4710f40cb51faf8d561b42a87b05b
+Region: 1 src/ethernet_device.rs Control::finish sha256:613c445aad83a68fcea889bc6433ef7a96e95d043d08b83d150860d0903527f6
 
 diff --git a/src/ethernet_device.rs b/src/ethernet_device.rs
 --- a/src/ethernet_device.rs
 +++ b/src/ethernet_device.rs
-@@ -538,7 +538,8 @@
+@@ -542,7 +542,8 @@
              data_interface,
              mac_address_string_index: ethernet.mac_address_string_index(),
              maximum_segment_size_bytes: ethernet.maximum_segment_size_bytes(),
--            ncm_version: network_control_model.map(|ncm| ncm.version_binary_coded_decimal()),
+-            ncm_version: network_control_model.map(|ncm| ncm.release_binary_coded_decimal()),
 +            ncm_version: network_control_model
-+                .map(|ncm| ncm.version_binary_coded_decimal().swap_bytes()),
++                .map(|ncm| ncm.release_binary_coded_decimal().swap_bytes()),
              ncm_capabilities: network_control_model.map(|ncm| ncm.capabilities()),
              notification,
          })

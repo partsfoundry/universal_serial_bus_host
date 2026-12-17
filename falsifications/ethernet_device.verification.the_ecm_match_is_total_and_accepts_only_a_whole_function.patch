@@ -5,17 +5,17 @@ every accepted function reports its segment size with the two bytes swapped.
 
 Expected to fail: the harness's `"wMaxSegmentSize"` assertion.
 
-Region: 1 src/ethernet_device.rs Control::finish sha256:cb87885465068016de3ee194666dc82cf1f003ca0971f9923b0a173925f70b4f
+Region: 1 src/ethernet_device.rs Control::finish sha256:a8094f7d36c03caec006e4b77e45fa5996ae9f60e7381b774926ba9ac1f65cce
 
 diff --git a/src/ethernet_device.rs b/src/ethernet_device.rs
 --- a/src/ethernet_device.rs
 +++ b/src/ethernet_device.rs
-@@ -537,7 +537,7 @@
+@@ -541,7 +541,7 @@
              model: self.model,
              data_interface,
              mac_address_string_index: ethernet.mac_address_string_index(),
 -            maximum_segment_size_bytes: ethernet.maximum_segment_size_bytes(),
 +            maximum_segment_size_bytes: ethernet.maximum_segment_size_bytes().swap_bytes(),
-             ncm_version: network_control_model.map(|ncm| ncm.version_binary_coded_decimal()),
+             ncm_version: network_control_model.map(|ncm| ncm.release_binary_coded_decimal()),
              ncm_capabilities: network_control_model.map(|ncm| ncm.capabilities()),
              notification,
