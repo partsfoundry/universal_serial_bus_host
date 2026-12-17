@@ -357,7 +357,7 @@ pub fn find_mass_storage(configuration: &[u8]) -> Result<MassStorage, MassStorag
                 ));
                 if let (Some(bulk_in), Some(bulk_out)) = (found.bulk_in, found.bulk_out) {
                     return Ok(MassStorage {
-                        configuration: header.value(),
+                        configuration: header.configuration_value(),
                         interface: found.interface.number(),
                         subclass: found.interface.subclass(),
                         bulk_in_endpoint: bulk_in.0,
@@ -402,7 +402,7 @@ pub const fn bulk_only_mass_storage_reset(interface: u8) -> SetupPacket {
         request: BULK_ONLY_MASS_STORAGE_RESET,
         value: 0,
         index: interface as u16,
-        length: 0,
+        length_bytes: 0,
     }
 }
 
@@ -433,7 +433,7 @@ pub const fn get_maximum_logical_unit(interface: u8) -> SetupPacket {
         request: GET_MAXIMUM_LOGICAL_UNIT,
         value: 0,
         index: interface as u16,
-        length: 1,
+        length_bytes: 1,
     }
 }
 

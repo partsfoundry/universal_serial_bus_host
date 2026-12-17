@@ -534,7 +534,7 @@ fn hub_status_change_endpoint(configuration: &[u8]) -> Result<Hub, HubError> {
                 && endpoint.maximum_packet_size_bytes() != 0 =>
             {
                 return Ok(Hub {
-                    configuration: header.value(),
+                    configuration: header.configuration_value(),
                     interface: interface.number(),
                     protocol: interface.protocol(),
                     endpoint: endpoint.number_and_direction(),
@@ -752,7 +752,7 @@ pub const fn get_hub_descriptor(length_bytes: u16) -> SetupPacket {
         request: GET_DESCRIPTOR,
         value: (HUB_DESCRIPTOR_TYPE as u16) << 8,
         index: 0,
-        length: length_bytes,
+        length_bytes,
     }
 }
 
@@ -773,7 +773,7 @@ pub const fn get_hub_status() -> SetupPacket {
         request: GET_STATUS,
         value: 0,
         index: 0,
-        length: STATUS_REPLY_BYTES as u16,
+        length_bytes: STATUS_REPLY_BYTES as u16,
     }
 }
 
@@ -794,7 +794,7 @@ pub const fn clear_hub_change(change: HubChange) -> SetupPacket {
         request: CLEAR_FEATURE,
         value: change.selector(),
         index: 0,
-        length: 0,
+        length_bytes: 0,
     }
 }
 
@@ -824,7 +824,7 @@ pub const fn set_hub_depth(depth: u8) -> Option<SetupPacket> {
         request: SET_HUB_DEPTH,
         value: depth as u16,
         index: 0,
-        length: 0,
+        length_bytes: 0,
     })
 }
 
@@ -953,7 +953,7 @@ pub const fn clear_transaction_translator_buffer(
             | (endpoint_type << 11)
             | direction,
         index: translator_port.get() as u16,
-        length: 0,
+        length_bytes: 0,
     })
 }
 
@@ -997,7 +997,7 @@ pub const fn reset_transaction_translator(translator_port: NonZeroU8) -> SetupPa
         request: RESET_TRANSACTION_TRANSLATOR,
         value: 0,
         index: translator_port.get() as u16,
-        length: 0,
+        length_bytes: 0,
     }
 }
 
@@ -1036,7 +1036,7 @@ pub const fn get_transaction_translator_state(
         request: GET_TRANSACTION_TRANSLATOR_STATE,
         value: 0,
         index: translator_port.get() as u16,
-        length: length_bytes,
+        length_bytes,
     }
 }
 
@@ -1059,7 +1059,7 @@ pub const fn get_port_status(port: NonZeroU8) -> SetupPacket {
         request: GET_STATUS,
         value: 0,
         index: port.get() as u16,
-        length: STATUS_REPLY_BYTES as u16,
+        length_bytes: STATUS_REPLY_BYTES as u16,
     }
 }
 
@@ -1071,7 +1071,7 @@ const fn set_port_feature(port: NonZeroU8, selector: u16) -> SetupPacket {
         request: SET_FEATURE,
         value: selector,
         index: port.get() as u16,
-        length: 0,
+        length_bytes: 0,
     }
 }
 
@@ -1082,7 +1082,7 @@ const fn clear_port_feature(port: NonZeroU8, selector: u16) -> SetupPacket {
         request: CLEAR_FEATURE,
         value: selector,
         index: port.get() as u16,
-        length: 0,
+        length_bytes: 0,
     }
 }
 

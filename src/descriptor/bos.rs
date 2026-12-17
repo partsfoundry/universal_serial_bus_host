@@ -39,12 +39,12 @@ pub enum BinaryObjectStoreError {
     /// The bytes are not a BOS descriptor, or its `bLength` is shorter than the header.
     NotThatDescriptor,
     /// A capability descriptor inside the BOS has a length of zero or one, runs past
-    /// `wTotalLength`, or is a device capability too short to hold its capability type. `offset`
+    /// `wTotalLength`, or is a device capability too short to hold its capability type. `offset_bytes`
     /// is the byte offset of the bad descriptor within the BOS.
     #[non_exhaustive]
     Malformed {
         /// Byte offset of the bad descriptor within the binary object store.
-        offset: u16,
+        offset_bytes: u16,
     },
     /// The buffer holds fewer bytes than the BOS's `wTotalLength`: the read was cut short, or the
     /// buffer it was read into is too small.
@@ -52,10 +52,10 @@ pub enum BinaryObjectStoreError {
     Incomplete {
         /// How many bytes the buffer holds.
         received_length_bytes: u16,
-        /// (`total_length`, `wTotalLength` in USB 3.2 Table 9-12): the BOS's length in bytes, as
+        /// (`total_length_bytes`, `wTotalLength` in USB 3.2 Table 9-12): the BOS's length in bytes, as
         /// its header declares it.
         #[doc(alias = "wTotalLength")]
-        total_length: u16,
+        total_length_bytes: u16,
     },
 }
 
@@ -65,19 +65,19 @@ impl core::fmt::Display for BinaryObjectStoreError {
         match self {
             Self::Truncated => f.write_str("descriptor shorter than its fixed header"),
             Self::NotThatDescriptor => f.write_str("not the descriptor that was asked for"),
-            Self::Malformed { offset } => {
+            Self::Malformed { offset_bytes } => {
                 write!(
                     f,
-                    "malformed descriptor at byte offset {offset} of the binary object store"
+                    "malformed descriptor at byte offset {offset_bytes} of the binary object store"
                 )
             }
             Self::Incomplete {
                 received_length_bytes,
-                total_length,
+                total_length_bytes,
             } => write!(
                 f,
                 "binary object store of {received_length_bytes} bytes is shorter than its total \
-                 length of {total_length} bytes"
+                 length of {total_length_bytes} bytes"
             ),
         }
     }
@@ -91,7 +91,7 @@ impl core::error::Error for BinaryObjectStoreError {}
 /// for with `GET_DESCRIPTOR` of type [`BINARY_OBJECT_STORE`] at index 0, and its `wTotalLength`
 /// covers the header and every capability descriptor beneath it. Only
 /// [`BinaryObjectStoreDescriptor::parse`] builds one, and its fields are private, each read through
-/// a method of the same name.
+/// a method named for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 #[doc(alias = "BOS")]
@@ -109,11 +109,11 @@ pub struct BinaryObjectStoreDescriptor<'a> {
 }
 
 impl<'a> BinaryObjectStoreDescriptor<'a> {
-    /// (`total_length`, `wTotalLength` in USB 3.2 Table 9-12): the header plus every capability
+    /// (`total_length_bytes`, `wTotalLength` in USB 3.2 Table 9-12): the header plus every capability
     /// descriptor.
     #[doc(alias = "wTotalLength")]
     #[must_use]
-    pub const fn total_length(&self) -> u16 {
+    pub const fn total_length_bytes(&self) -> u16 {
         self.total_length
     }
 
@@ -179,7 +179,7 @@ impl BinaryObjectStoreDescriptor<'_> {
     /// use universal_serial_bus_host::BinaryObjectStoreError;
     ///
     /// let bos = BinaryObjectStoreDescriptor::parse(&[5, 0x0f, 5, 0, 0]).unwrap();
-    /// assert_eq!((bos.total_length(), bos.device_capabilities()), (5, 0));
+    /// assert_eq!((bos.total_length_bytes(), bos.device_capabilities()), (5, 0));
     /// assert_eq!(
     ///     BinaryObjectStoreDescriptor::parse(&[5, 0x0f]),
     ///     Err(BinaryObjectStoreError::Truncated)
@@ -195,12 +195,12 @@ impl BinaryObjectStoreDescriptor<'_> {
         }
         let total_length = u16::from_le_bytes([bytes[2], bytes[3]]);
         if usize::from(total_length) < usize::from(bytes[0]) {
-            return Err(BinaryObjectStoreError::Malformed { offset: 0 });
+            return Err(BinaryObjectStoreError::Malformed { offset_bytes: 0 });
         }
         if bytes.len() < usize::from(total_length) {
             return Err(BinaryObjectStoreError::Incomplete {
                 received_length_bytes: u16::try_from(bytes.len()).unwrap_or(u16::MAX),
-                total_length,
+                total_length_bytes: total_length,
             });
         }
         Ok(BinaryObjectStoreDescriptor {
@@ -235,7 +235,7 @@ impl<'a> DeviceCapabilities<'a> {
     ) -> Option<Result<DeviceCapability<'a>, BinaryObjectStoreError>> {
         self.done = true;
         Some(Err(BinaryObjectStoreError::Malformed {
-            offset: u16::try_from(at).unwrap_or(u16::MAX),
+            offset_bytes: u16::try_from(at).unwrap_or(u16::MAX),
         }))
     }
 }
@@ -465,7 +465,10 @@ mod tests {
             0, // SuperSpeed capability: LTM, high speed up
         ];
         let bos = BinaryObjectStoreDescriptor::parse(&bytes).unwrap();
-        assert_eq!((bos.total_length(), bos.device_capabilities()), (22, 2));
+        assert_eq!(
+            (bos.total_length_bytes(), bos.device_capabilities()),
+            (22, 2)
+        );
         let capabilities: Vec<_> = bos.capabilities().collect::<Result<_, _>>().unwrap();
         let DeviceCapability::Usb20Extension(extension) = capabilities[0] else {
             panic!("a USB 2.0 extension");
@@ -515,13 +518,13 @@ mod tests {
         );
         assert_eq!(
             BinaryObjectStoreDescriptor::parse(&[5, 0x0f, 4, 0, 0]),
-            Err(BinaryObjectStoreError::Malformed { offset: 0 })
+            Err(BinaryObjectStoreError::Malformed { offset_bytes: 0 })
         );
         assert_eq!(
             BinaryObjectStoreDescriptor::parse(&[5, 0x0f, 22, 0, 2]),
             Err(BinaryObjectStoreError::Incomplete {
                 received_length_bytes: 5,
-                total_length: 22,
+                total_length_bytes: 22,
             })
         );
         // A capability of length 1 ends the walk with its offset, and one that is not a device
@@ -530,7 +533,7 @@ mod tests {
         let bos = BinaryObjectStoreDescriptor::parse(&malformed).unwrap();
         assert_eq!(
             bos.capabilities().next(),
-            Some(Err(BinaryObjectStoreError::Malformed { offset: 5 }))
+            Some(Err(BinaryObjectStoreError::Malformed { offset_bytes: 5 }))
         );
         let other = [5, 0x0f, 7, 0, 1, 2, 0xff];
         let bos = BinaryObjectStoreDescriptor::parse(&other).unwrap();
@@ -546,13 +549,13 @@ mod tests {
         let bos = BinaryObjectStoreDescriptor::parse(&overrun).unwrap();
         assert_eq!(
             bos.capabilities().next(),
-            Some(Err(BinaryObjectStoreError::Malformed { offset: 5 }))
+            Some(Err(BinaryObjectStoreError::Malformed { offset_bytes: 5 }))
         );
         let short = [5, 0x0f, 7, 0, 1, 2, 0x10];
         let bos = BinaryObjectStoreDescriptor::parse(&short).unwrap();
         assert_eq!(
             bos.capabilities().next(),
-            Some(Err(BinaryObjectStoreError::Malformed { offset: 5 }))
+            Some(Err(BinaryObjectStoreError::Malformed { offset_bytes: 5 }))
         );
         // A device capability this release does not read is yielded whole, at its minimum
         // three-byte length too.
@@ -641,13 +644,13 @@ mod tests {
                 "not the descriptor that was asked for",
             ),
             (
-                BinaryObjectStoreError::Malformed { offset: 9 },
+                BinaryObjectStoreError::Malformed { offset_bytes: 9 },
                 "malformed descriptor at byte offset 9 of the binary object store",
             ),
             (
                 BinaryObjectStoreError::Incomplete {
                     received_length_bytes: 5,
-                    total_length: 22,
+                    total_length_bytes: 22,
                 },
                 "binary object store of 5 bytes is shorter than its total length of 22 bytes",
             ),

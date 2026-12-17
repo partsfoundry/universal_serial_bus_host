@@ -235,7 +235,7 @@ fn a_directory_is_named_for_its_devices_vendor_and_product() {
             DeviceDescriptor::parse(&bytes(&directory, "device.bin")).expect("a device descriptor");
         assert_eq!(
             name,
-            format!("{:04x}-{:04x}", device.vendor(), device.product())
+            format!("{:04x}-{:04x}", device.vendor_id(), device.product_id())
         );
         assert_eq!(
             usize::from(device.configurations()),
@@ -260,7 +260,7 @@ fn every_configuration_walks_to_its_end() {
                 fs::read(&file).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
             let walk = ConfigurationWalk::new(&configuration).expect("a configuration header");
             assert_eq!(
-                usize::from(walk.header().total_length()),
+                usize::from(walk.header().total_length_bytes()),
                 configuration.len(),
                 "{}",
                 file.display()
@@ -316,12 +316,12 @@ fn each_transcribed_ethernet_function_gets_its_recorded_answer() {
             DeviceDescriptor::parse(&bytes(directory, "device.bin")).expect("a device descriptor");
         assert_eq!(
             directory.file_name().and_then(|name| name.to_str()),
-            Some(format!("{:04x}-{:04x}", device.vendor(), device.product()).as_str())
+            Some(format!("{:04x}-{:04x}", device.vendor_id(), device.product_id()).as_str())
         );
         let configuration = bytes(directory, "configuration.bin");
         let walk = ConfigurationWalk::new(&configuration).expect("a configuration header");
         assert_eq!(
-            usize::from(walk.header().total_length()),
+            usize::from(walk.header().total_length_bytes()),
             configuration.len()
         );
         for descriptor in walk {
@@ -658,19 +658,24 @@ fn the_vendor_serial_matches_refuse_every_fixture() {
         let configuration = bytes(&directory, "configuration.bin");
         let release = device.device_release_binary_coded_decimal();
         assert_eq!(
-            ftdi::find(device.vendor(), device.product(), release, &configuration),
+            ftdi::find(
+                device.vendor_id(),
+                device.product_id(),
+                release,
+                &configuration
+            ),
             Err(ftdi::FtdiError::NotFtdi),
             "{}",
             directory.display()
         );
         assert_eq!(
-            cp210x::find(device.vendor(), device.product(), &configuration),
+            cp210x::find(device.vendor_id(), device.product_id(), &configuration),
             Err(cp210x::Cp210xError::NotCp210x),
             "{}",
             directory.display()
         );
         assert_eq!(
-            ch34x::find(device.vendor(), device.product(), &configuration),
+            ch34x::find(device.vendor_id(), device.product_id(), &configuration),
             Err(ch34x::Ch34xError::NotCh34x),
             "{}",
             directory.display()
@@ -688,10 +693,15 @@ fn the_vendor_serial_adapters_match_their_captures() {
         let device = DeviceDescriptor::parse(&bytes(&directory, "device.bin")).expect("a device");
         let configuration = bytes(&directory, "configuration.bin");
         let release = device.device_release_binary_coded_decimal();
-        matched[0] |=
-            ftdi::find(device.vendor(), device.product(), release, &configuration).is_ok();
-        matched[1] |= cp210x::find(device.vendor(), device.product(), &configuration).is_ok();
-        matched[2] |= ch34x::find(device.vendor(), device.product(), &configuration).is_ok();
+        matched[0] |= ftdi::find(
+            device.vendor_id(),
+            device.product_id(),
+            release,
+            &configuration,
+        )
+        .is_ok();
+        matched[1] |= cp210x::find(device.vendor_id(), device.product_id(), &configuration).is_ok();
+        matched[2] |= ch34x::find(device.vendor_id(), device.product_id(), &configuration).is_ok();
     }
     assert_eq!(
         matched, [true; 3],
@@ -781,7 +791,10 @@ fn an_interface_association_groups_the_interfaces_it_covers() {
 fn the_bos_reads_its_capability_descriptors() {
     let bos_bytes = bytes(&fixture("46f4-0001"), "bos.bin");
     let bos = BinaryObjectStoreDescriptor::parse(&bos_bytes).expect("a BOS");
-    assert_eq!((bos.total_length(), bos.device_capabilities()), (22, 2));
+    assert_eq!(
+        (bos.total_length_bytes(), bos.device_capabilities()),
+        (22, 2)
+    );
     let capabilities: Vec<_> = bos
         .capabilities()
         .map(|capability| capability.expect("a capability"))
@@ -849,7 +862,9 @@ fn every_configuration_the_device_counts_is_read_at_its_index() {
                 }
                 _ => &[],
             };
-            let reply = &reply[..reply.len().min(usize::from(transfer.setup_packet.length))];
+            let reply = &reply[..reply
+                .len()
+                .min(usize::from(transfer.setup_packet.length_bytes))];
             match enumeration.advance(reply).expect("the plan's replies") {
                 EnumerationProgress::Continue(next) => enumeration = next,
                 EnumerationProgress::Enumerated(enumerated) => return enumerated,
@@ -872,17 +887,15 @@ fn every_configuration_the_device_counts_is_read_at_its_index() {
         };
         assert_eq!(enumerated.configuration_index(), index);
         let header = enumerated.configuration_header();
-        values.push(header.value());
+        values.push(header.configuration_value());
+        let configuration = &configurations[usize::from(index)];
         assert_eq!(
-            usize::from(header.total_length()),
-            configurations[usize::from(index)].len(),
+            usize::from(header.total_length_bytes()),
+            configuration.len(),
         );
         assert_eq!(
-            u16::from_le_bytes([
-                configurations[usize::from(index)][2],
-                configurations[usize::from(index)][3],
-            ]),
-            header.total_length(),
+            u16::from_le_bytes([configuration[2], configuration[3]]),
+            header.total_length_bytes(),
         );
     }
     assert_eq!(values, [2, 1]);

@@ -228,10 +228,10 @@ pub struct SetupPacket {
     pub value: u16,
     /// `wIndex`.
     pub index: u16,
-    /// (`length`, `wLength` in USB 2.0 Table 9-2): how many bytes the data stage carries, zero for
+    /// (`length_bytes`, `wLength` in USB 2.0 Table 9-2): how many bytes the data stage carries, zero for
     /// none.
     #[doc(alias = "wLength")]
-    pub length: u16,
+    pub length_bytes: u16,
 }
 
 impl SetupPacket {
@@ -261,7 +261,7 @@ impl SetupPacket {
             request: GET_DESCRIPTOR,
             value: (kind as u16) << 8 | index as u16,
             index: 0,
-            length: length_bytes,
+            length_bytes,
         }
     }
 
@@ -311,7 +311,7 @@ impl SetupPacket {
             request: SET_BUS_ADDRESS,
             value: bus_address as u16,
             index: 0,
-            length: 0,
+            length_bytes: 0,
         }
     }
 
@@ -334,7 +334,7 @@ impl SetupPacket {
             request: SET_CONFIGURATION,
             value: value as u16,
             index: 0,
-            length: 0,
+            length_bytes: 0,
         }
     }
 
@@ -542,14 +542,14 @@ impl SetupPacket {
         request: u8,
         value: u16,
         index: u8,
-        length: u16,
+        length_bytes: u16,
     ) -> SetupPacket {
         SetupPacket {
             request_type: RequestType::new(direction, RequestKind::Standard, recipient),
             request,
             value,
             index: index as u16,
-            length,
+            length_bytes,
         }
     }
 
@@ -597,7 +597,7 @@ impl SetupPacket {
     pub const fn to_le_bytes(&self) -> [u8; SETUP_PACKET_BYTES] {
         let value = self.value.to_le_bytes();
         let index = self.index.to_le_bytes();
-        let length = self.length.to_le_bytes();
+        let length = self.length_bytes.to_le_bytes();
         [
             self.request_type.get(),
             self.request,
@@ -646,7 +646,7 @@ impl SetupPacket {
             request: bytes[1],
             value: u16::from_le_bytes([bytes[2], bytes[3]]),
             index: u16::from_le_bytes([bytes[4], bytes[5]]),
-            length: u16::from_le_bytes([bytes[6], bytes[7]]),
+            length_bytes: u16::from_le_bytes([bytes[6], bytes[7]]),
         })
     }
 }

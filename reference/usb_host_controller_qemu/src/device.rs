@@ -177,8 +177,8 @@ fn enumerate<H: ControllerHost>(
             Ok(EnumerationProgress::Enumerated(enumerated)) => {
                 println!(
                     "usb-host: enumeration {path} ok vendor {:04x} product {:04x}",
-                    enumerated.device_descriptor().vendor(),
-                    enumerated.device_descriptor().product()
+                    enumerated.device_descriptor().vendor_id(),
+                    enumerated.device_descriptor().product_id()
                 );
                 return Some(enumerated.device_descriptor());
             }
@@ -208,7 +208,9 @@ fn find_classes<H: ControllerHost>(
         )
         .ok()?;
     let header = ConfigurationHeader::parse(host.control_buffer(moved)).ok()?;
-    let total = header.total_length().min(crate::memory::PAGE_BYTES as u16);
+    let total = header
+        .total_length_bytes()
+        .min(crate::memory::PAGE_BYTES as u16);
     let moved = host
         .transfer(d, SetupPacket::get_descriptor(CONFIGURATION, 0, total))
         .ok()?;
@@ -241,7 +243,7 @@ fn find_classes<H: ControllerHost>(
             None
         }
     };
-    Some((header.value(), keyboard, hub))
+    Some((header.configuration_value(), keyboard, hub))
 }
 
 /// Configure the keyboard and listen for reports. How many reports arrived.

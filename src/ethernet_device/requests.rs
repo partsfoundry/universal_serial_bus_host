@@ -134,7 +134,7 @@ pub const fn set_ethernet_packet_filter(interface: u8, filter: u16) -> SetupPack
         request: SET_ETHERNET_PACKET_FILTER,
         value: filter,
         index: interface as u16,
-        length: 0,
+        length_bytes: 0,
     }
 }
 
@@ -185,7 +185,7 @@ pub const fn get_ethernet_statistic(interface: u8, selector: u8) -> SetupPacket 
         request: GET_ETHERNET_STATISTIC,
         value: selector as u16,
         index: interface as u16,
-        length: 4,
+        length_bytes: 4,
     }
 }
 
@@ -215,7 +215,7 @@ pub const fn get_transfer_block_parameters(interface: u8) -> SetupPacket {
         request: GET_TRANSFER_BLOCK_PARAMETERS,
         value: 0,
         index: interface as u16,
-        length: TRANSFER_BLOCK_PARAMETERS_BYTES as u16,
+        length_bytes: TRANSFER_BLOCK_PARAMETERS_BYTES as u16,
     }
 }
 
@@ -232,7 +232,7 @@ pub const fn get_network_address(interface: u8) -> SetupPacket {
         request: GET_NETWORK_ADDRESS,
         value: 0,
         index: interface as u16,
-        length: 6,
+        length_bytes: 6,
     }
 }
 
@@ -250,7 +250,7 @@ pub const fn set_network_address(interface: u8) -> SetupPacket {
         request: SET_NETWORK_ADDRESS,
         value: 0,
         index: interface as u16,
-        length: 6,
+        length_bytes: 6,
     }
 }
 
@@ -267,7 +267,7 @@ pub const fn get_transfer_block_format(interface: u8) -> SetupPacket {
         request: GET_TRANSFER_BLOCK_FORMAT,
         value: 0,
         index: interface as u16,
-        length: 2,
+        length_bytes: 2,
     }
 }
 
@@ -285,7 +285,7 @@ pub const fn set_transfer_block_format(interface: u8, format: u16) -> SetupPacke
         request: SET_TRANSFER_BLOCK_FORMAT,
         value: format,
         index: interface as u16,
-        length: 0,
+        length_bytes: 0,
     }
 }
 
@@ -303,7 +303,7 @@ pub const fn get_transfer_block_input_size(interface: u8) -> SetupPacket {
         request: GET_TRANSFER_BLOCK_INPUT_SIZE,
         value: 0,
         index: interface as u16,
-        length: TRANSFER_BLOCK_INPUT_SIZE_BYTES as u16,
+        length_bytes: TRANSFER_BLOCK_INPUT_SIZE_BYTES as u16,
     }
 }
 
@@ -322,7 +322,7 @@ pub const fn set_transfer_block_input_size(interface: u8) -> SetupPacket {
         request: SET_TRANSFER_BLOCK_INPUT_SIZE,
         value: 0,
         index: interface as u16,
-        length: 4,
+        length_bytes: 4,
     }
 }
 
@@ -339,7 +339,7 @@ pub const fn get_maximum_datagram_size(interface: u8) -> SetupPacket {
         request: GET_MAXIMUM_DATAGRAM_SIZE,
         value: 0,
         index: interface as u16,
-        length: 2,
+        length_bytes: 2,
     }
 }
 
@@ -357,7 +357,7 @@ pub const fn set_maximum_datagram_size(interface: u8) -> SetupPacket {
         request: SET_MAXIMUM_DATAGRAM_SIZE,
         value: 0,
         index: interface as u16,
-        length: 2,
+        length_bytes: 2,
     }
 }
 
@@ -375,7 +375,7 @@ pub const fn get_crc_mode(interface: u8) -> SetupPacket {
         request: GET_CRC_MODE,
         value: 0,
         index: interface as u16,
-        length: 2,
+        length_bytes: 2,
     }
 }
 
@@ -393,6 +393,6 @@ pub const fn set_crc_mode(interface: u8, appends_crc: bool) -> SetupPacket {
         request: SET_CRC_MODE,
         value: appends_crc as u16,
         index: interface as u16,
-        length: 0,
+        length_bytes: 0,
     }
 }
