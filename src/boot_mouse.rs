@@ -246,7 +246,7 @@ pub fn find_boot_mouse(configuration: &[u8]) -> Result<BootMouse, BootMouseError
                     too_small = Some(endpoint.maximum_packet_size_bytes());
                 } else {
                     return Ok(BootMouse {
-                        configuration: header.value(),
+                        configuration: header.configuration_value(),
                         interface: interface.number(),
                         endpoint: endpoint.number_and_direction(),
                         maximum_packet_size_bytes: endpoint.maximum_packet_size_bytes(),
@@ -589,7 +589,7 @@ mod tests {
                 find_boot_mouse(&QEMU_USB_MOUSE[..len]),
                 Err(BootMouseError::Descriptor(DescriptorError::Incomplete {
                     received_length_bytes: len as u16,
-                    total_length: 34,
+                    total_length_bytes: 34,
                 }))
             );
         }
@@ -598,7 +598,7 @@ mod tests {
         assert_eq!(
             find_boot_mouse(&configuration),
             Err(BootMouseError::Descriptor(DescriptorError::Malformed {
-                offset: 9
+                offset_bytes: 9
             }))
         );
     }

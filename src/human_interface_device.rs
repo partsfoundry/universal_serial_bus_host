@@ -213,7 +213,7 @@ pub struct HumanInterfaceDevice {
     /// The interface's protocol: 1 for a boot keyboard, 2 for a boot mouse, else 0 (section 4.3).
     protocol: u8,
     /// The report descriptor's length in bytes (`wDescriptorLength` of its entry in the class
-    /// descriptor), at least 1: the `length` to ask [`get_report_descriptor`] for.
+    /// descriptor), at least 1: the `length_bytes` to ask [`get_report_descriptor`] for.
     #[doc(alias = "wDescriptorLength")]
     report_descriptor_length_bytes: u16,
     /// The interrupt `IN` endpoint's number and direction (`0x81` for endpoint 1 `IN`).
@@ -250,7 +250,7 @@ impl HumanInterfaceDevice {
     }
 
     /// The report descriptor's length in bytes (`wDescriptorLength` of its entry in the class
-    /// descriptor), at least 1: the `length` to ask [`get_report_descriptor`] for.
+    /// descriptor), at least 1: the `length_bytes` to ask [`get_report_descriptor`] for.
     #[doc(alias = "wDescriptorLength")]
     #[must_use]
     pub const fn report_descriptor_length_bytes(&self) -> u16 {
@@ -414,7 +414,7 @@ pub fn find_human_interface_device(
         }) = candidate
         {
             return Ok(HumanInterfaceDevice {
-                configuration: header.value(),
+                configuration: header.configuration_value(),
                 interface: interface.number(),
                 subclass: interface.subclass(),
                 protocol: interface.protocol(),
@@ -450,7 +450,7 @@ pub const fn get_report_descriptor(interface: u8, length_bytes: u16) -> SetupPac
         request: GET_DESCRIPTOR,
         value: (REPORT_DESCRIPTOR_TYPE as u16) << 8,
         index: interface as u16,
-        length: length_bytes,
+        length_bytes,
     }
 }
 

@@ -351,14 +351,14 @@ impl Serial {
         request: u8,
         value: u16,
         index: u16,
-        length: u16,
+        length_bytes: u16,
     ) -> SetupPacket {
         SetupPacket {
             request_type: RequestType::new(direction, RequestKind::Vendor, Recipient::Device),
             request,
             value,
             index,
-            length,
+            length_bytes,
         }
     }
 

@@ -79,24 +79,24 @@ pub enum DescriptorError {
     /// `wTotalLength`, is an interface, endpoint, interface association or endpoint companion
     /// descriptor too short for its layout, or is a
     /// lone byte left before `wTotalLength` with no room for a type. A configuration header whose
-    /// own `bLength` runs past `wTotalLength` is malformed at offset 0. `offset` is the byte offset
+    /// own `bLength` runs past `wTotalLength` is malformed at offset 0. `offset_bytes` is the byte offset
     /// of the bad descriptor, for the bench transcript.
     #[non_exhaustive]
     Malformed {
         /// Byte offset of the bad descriptor within the configuration.
-        offset: u16,
+        offset_bytes: u16,
     },
     /// The buffer holds fewer bytes than the configuration's `wTotalLength`: the read was cut
     /// short, or the buffer it was read into is too small. Read the configuration again with a
-    /// buffer of `total_length` bytes.
+    /// buffer of `total_length_bytes` bytes.
     #[non_exhaustive]
     Incomplete {
         /// How many bytes the buffer holds.
         received_length_bytes: u16,
-        /// (`total_length`, `wTotalLength` in USB 2.0 Table 9-10): the configuration's length in
+        /// (`total_length_bytes`, `wTotalLength` in USB 2.0 Table 9-10): the configuration's length in
         /// bytes, as its header declares it.
         #[doc(alias = "wTotalLength")]
-        total_length: u16,
+        total_length_bytes: u16,
     },
 }
 
@@ -107,19 +107,19 @@ impl core::fmt::Display for DescriptorError {
         match self {
             Self::Truncated => f.write_str("descriptor shorter than its fixed header"),
             Self::NotThatDescriptor => f.write_str("not the descriptor that was asked for"),
-            Self::Malformed { offset } => {
+            Self::Malformed { offset_bytes } => {
                 write!(
                     f,
-                    "malformed descriptor at byte offset {offset} of the configuration"
+                    "malformed descriptor at byte offset {offset_bytes} of the configuration"
                 )
             }
             Self::Incomplete {
                 received_length_bytes,
-                total_length,
+                total_length_bytes,
             } => write!(
                 f,
                 "configuration of {received_length_bytes} bytes is shorter than its total length of \
-                 {total_length} bytes"
+                 {total_length_bytes} bytes"
             ),
         }
     }
@@ -129,7 +129,7 @@ impl core::fmt::Display for DescriptorError {
 impl core::error::Error for DescriptorError {}
 
 /// **The device descriptor**, the fields a driver uses from it. Only [`DeviceDescriptor::parse`]
-/// builds one, and its fields are private, each read through a method of the same name.
+/// builds one, and its fields are private, each read through a method named for it.
 ///
 /// Each field names its offset in USB 2.0 Table 9-8, which USB 3.2 section 9.6.1 keeps. Bytes 0 and
 /// 1, `bLength` and `bDescriptorType`, are checked by the parser and not kept.
@@ -263,13 +263,13 @@ impl DeviceDescriptor {
 
     /// `idVendor`, bytes 8 and 9: the vendor identifier the USB Implementers Forum assigns.
     #[must_use]
-    pub const fn vendor(&self) -> u16 {
+    pub const fn vendor_id(&self) -> u16 {
         self.vendor
     }
 
     /// `idProduct`, bytes 10 and 11: the product identifier the vendor assigns.
     #[must_use]
-    pub const fn product(&self) -> u16 {
+    pub const fn product_id(&self) -> u16 {
         self.product
     }
 
@@ -333,7 +333,7 @@ impl DeviceDescriptor {
     ///     // A USB 2.0 device, vendor 0x0627, product 0x0001, a 64-byte control endpoint.
     ///     let bytes = [18, 1, 0, 2, 0, 0, 0, 64, 0x27, 0x06, 1, 0, 0, 0, 1, 2, 3, 1];
     ///     let device = DeviceDescriptor::parse(&bytes)?;
-    ///     assert_eq!((device.vendor(), device.product()), (0x0627, 0x0001));
+    ///     assert_eq!((device.vendor_id(), device.product_id()), (0x0627, 0x0001));
     ///     assert_eq!(DeviceDescriptor::parse(&bytes[..8]), Err(DescriptorError::Truncated));
     ///     Ok(())
     /// }
@@ -572,7 +572,7 @@ impl<'a> StringDescriptor<'a> {
 
 /// **The configuration descriptor's header**: how long the whole configuration is, and the value
 /// `SET_CONFIGURATION` selects it with. Only [`ConfigurationHeader::parse`] builds one, and
-/// its fields are private, each read through a method of the same name.
+/// its fields are private, each read through a method named for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ConfigurationHeader {
@@ -596,11 +596,11 @@ pub struct ConfigurationHeader {
 }
 
 impl ConfigurationHeader {
-    /// (`total_length`, `wTotalLength` in USB 2.0 Table 9-10): the bytes of the header plus every
+    /// (`total_length_bytes`, `wTotalLength` in USB 2.0 Table 9-10): the bytes of the header plus every
     /// descriptor beneath it.
     #[doc(alias = "wTotalLength")]
     #[must_use]
-    pub const fn total_length(&self) -> u16 {
+    pub const fn total_length_bytes(&self) -> u16 {
         self.total_length
     }
 
@@ -612,7 +612,7 @@ impl ConfigurationHeader {
 
     /// `bConfigurationValue`, the argument to `SET_CONFIGURATION`.
     #[must_use]
-    pub const fn value(&self) -> u8 {
+    pub const fn configuration_value(&self) -> u8 {
         self.value
     }
 
@@ -651,7 +651,7 @@ impl ConfigurationHeader {
     ///
     /// fn main() -> Result<(), DescriptorError> {
     ///     let header = ConfigurationHeader::parse(&[9, 2, 34, 0, 1, 1, 0, 0xa0, 50])?;
-    ///     assert_eq!((header.total_length(), header.interfaces(), header.value()), (34, 1, 1));
+    ///     assert_eq!((header.total_length_bytes(), header.interfaces(), header.configuration_value()), (34, 1, 1));
     ///     Ok(())
     /// }
     /// ```
@@ -1043,7 +1043,7 @@ impl<'a> Descriptors<'a> {
             return Err(DescriptorError::Incomplete {
                 // Shorter than a `u16` total, so it fits.
                 received_length_bytes: u16::try_from(configuration.len()).unwrap_or(u16::MAX),
-                total_length: header.total_length,
+                total_length_bytes: header.total_length,
             });
         }
         Ok(Descriptors {
@@ -1064,7 +1064,7 @@ impl<'a> Descriptors<'a> {
     ///
     /// fn main() -> Result<(), DescriptorError> {
     ///     let walk = Descriptors::new(&[9, 2, 9, 0, 0, 1, 0, 0x80, 50])?;
-    ///     assert_eq!(walk.header().value(), 1);
+    ///     assert_eq!(walk.header().configuration_value(), 1);
     ///     assert_eq!(walk.count(), 0); // a header with nothing beneath it
     ///     Ok(())
     /// }
@@ -1077,7 +1077,7 @@ impl<'a> Descriptors<'a> {
     fn malformed(&mut self, at: usize) -> Option<Result<&'a [u8], DescriptorError>> {
         self.done = true;
         Some(Err(DescriptorError::Malformed {
-            offset: u16::try_from(at).unwrap_or(u16::MAX),
+            offset_bytes: u16::try_from(at).unwrap_or(u16::MAX),
         }))
     }
 }
@@ -1238,7 +1238,7 @@ impl<'a> ConfigurationWalk<'a> {
     ///
     /// fn main() -> Result<(), DescriptorError> {
     ///     let walk = ConfigurationWalk::new(&[9, 2, 9, 0, 0, 2, 0, 0x80, 50])?;
-    ///     assert_eq!(walk.header().value(), 2);
+    ///     assert_eq!(walk.header().configuration_value(), 2);
     ///     Ok(())
     /// }
     /// ```
@@ -1322,13 +1322,13 @@ mod tests {
                 "not the descriptor that was asked for",
             ),
             (
-                DescriptorError::Malformed { offset: 18 },
+                DescriptorError::Malformed { offset_bytes: 18 },
                 "malformed descriptor at byte offset 18 of the configuration",
             ),
             (
                 DescriptorError::Incomplete {
                     received_length_bytes: 20,
-                    total_length: 34,
+                    total_length_bytes: 34,
                 },
                 "configuration of 20 bytes is shorter than its total length of 34 bytes",
             ),
@@ -1370,7 +1370,7 @@ mod tests {
         assert_eq!(walk.by_ref().take(3).filter(Result::is_ok).count(), 3);
         assert_eq!(
             walk.next(),
-            Some(Err(DescriptorError::Malformed { offset: 34 }))
+            Some(Err(DescriptorError::Malformed { offset_bytes: 34 }))
         );
         assert_eq!(walk.next(), None);
 
@@ -1378,7 +1378,7 @@ mod tests {
         let mut walk = Descriptors::new(&header).unwrap();
         assert_eq!(
             walk.next(),
-            Some(Err(DescriptorError::Malformed { offset: 0 }))
+            Some(Err(DescriptorError::Malformed { offset_bytes: 0 }))
         );
         assert_eq!(walk.next(), None);
     }
@@ -1482,7 +1482,7 @@ mod tests {
         assert!(matches!(walk.next(), Some(Ok(_))));
         assert_eq!(
             walk.next(),
-            Some(Err(DescriptorError::Malformed { offset: 18 }))
+            Some(Err(DescriptorError::Malformed { offset_bytes: 18 }))
         );
         assert_eq!(walk.next(), None);
     }
@@ -1507,7 +1507,7 @@ mod tests {
         let mut walk = Descriptors::new(&configuration).unwrap();
         assert_eq!(
             walk.next(),
-            Some(Err(DescriptorError::Malformed { offset: 9 }))
+            Some(Err(DescriptorError::Malformed { offset_bytes: 9 }))
         );
 
         // An interface association and a companion are refused short by their own layouts too.
@@ -1518,7 +1518,7 @@ mod tests {
             let mut walk = Descriptors::new(&configuration).unwrap();
             assert_eq!(
                 walk.next(),
-                Some(Err(DescriptorError::Malformed { offset: 9 })),
+                Some(Err(DescriptorError::Malformed { offset_bytes: 9 })),
                 "type {descriptor_type:#04x}"
             );
         }
@@ -1683,7 +1683,7 @@ mod tests {
         assert!(matches!(walk.next(), Some(Ok(WalkedDescriptor::Other(_)))));
         assert_eq!(
             walk.next(),
-            Some(Err(DescriptorError::Malformed { offset: 27 }))
+            Some(Err(DescriptorError::Malformed { offset_bytes: 27 }))
         );
         assert_eq!(walk.next(), None);
         assert_eq!(walk.header().value, 1);
@@ -1692,7 +1692,7 @@ mod tests {
             ConfigurationWalk::new(&configuration).err(),
             Some(DescriptorError::Incomplete {
                 received_length_bytes: 34,
-                total_length: 0x122,
+                total_length_bytes: 0x122,
             })
         );
     }
@@ -1770,8 +1770,8 @@ mod accessor_tests {
         assert_eq!(value.subclass(), 24);
         assert_eq!(value.protocol(), 31);
         assert_eq!(value.control_packet_size_code(), 38);
-        assert_eq!(value.vendor(), 335);
-        assert_eq!(value.product(), 342);
+        assert_eq!(value.vendor_id(), 335);
+        assert_eq!(value.product_id(), 342);
         assert_eq!(value.device_release_binary_coded_decimal(), 349);
         assert_eq!(value.manufacturer_string_index(), 66);
         assert_eq!(value.product_string_index(), 73);
@@ -1789,9 +1789,9 @@ mod accessor_tests {
             attributes: 31,
             maximum_power_code: 38,
         };
-        assert_eq!(value.total_length(), 300);
+        assert_eq!(value.total_length_bytes(), 300);
         assert_eq!(value.interfaces(), 17);
-        assert_eq!(value.value(), 24);
+        assert_eq!(value.configuration_value(), 24);
         assert_eq!(value.attributes(), 31);
         assert_eq!(value.maximum_power_code(), 38);
     }

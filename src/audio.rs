@@ -657,7 +657,7 @@ pub fn find_audio_function<'a>(
     configuration: &'a [u8],
 ) -> Result<AudioFunction<'a>, AudioFunctionError> {
     let walk = ConfigurationWalk::new(configuration)?;
-    let mut finder = Finder::new(walk.header().value());
+    let mut finder = Finder::new(walk.header().configuration_value());
     for descriptor in walk {
         finder.step(descriptor?)?;
     }
@@ -1234,7 +1234,7 @@ const fn class_request(
         request,
         value,
         index,
-        length,
+        length_bytes: length,
     }
 }
 

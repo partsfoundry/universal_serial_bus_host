@@ -358,7 +358,7 @@ fn the_audio_requests_are_laid_out() {
         "version 1.0 sets to an endpoint"
     );
     assert!(
-        set.value == 0x0100 && set.length == 3,
+        set.value == 0x0100 && set.length_bytes == 3,
         "three bytes, frequency control"
     );
     assert!(set.index == u16::from(address), "the endpoint address");
@@ -368,7 +368,7 @@ fn the_audio_requests_are_laid_out() {
         "version 1.0 reads from an endpoint"
     );
     assert!(
-        get.index == u16::from(address) && get.length == 3,
+        get.index == u16::from(address) && get.length_bytes == 3,
         "the same endpoint"
     );
 
@@ -379,7 +379,7 @@ fn the_audio_requests_are_laid_out() {
         "version 2.0 sets to an interface"
     );
     assert!(
-        set.value == 0x0100 && set.length == 4,
+        set.value == 0x0100 && set.length_bytes == 4,
         "four bytes, frequency control"
     );
     assert!(set.index == index, "the clock source, then its interface");
@@ -388,7 +388,10 @@ fn the_audio_requests_are_laid_out() {
         get.request_type.get() == 0xa1 && get.request == 0x01,
         "version 2.0 reads with CUR"
     );
-    assert!(get.index == index && get.length == 4, "the same clock");
+    assert!(
+        get.index == index && get.length_bytes == 4,
+        "the same clock"
+    );
 
     let version = if kani::any() {
         AudioVersion::One
@@ -427,7 +430,10 @@ fn the_audio_requests_are_laid_out() {
                 "the control and the channel"
             );
             assert!(packet.index == index, "the unit, then its interface");
-            assert!(packet.length == length, "one byte of mute, two of volume");
+            assert!(
+                packet.length_bytes == length,
+                "one byte of mute, two of volume"
+            );
         }
     }
 }

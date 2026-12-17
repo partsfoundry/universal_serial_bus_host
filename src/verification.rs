@@ -217,7 +217,7 @@ fn the_bos_parser_and_capability_walk_are_total_and_yield_whole_capabilities() {
     let Ok(bos) = BinaryObjectStoreDescriptor::parse(&bytes[..len]) else {
         return;
     };
-    let total = usize::from(bos.total_length());
+    let total = usize::from(bos.total_length_bytes());
     assert!(len >= total, "a walk begins only over the whole BOS");
     let mut end = usize::from(bytes[0]);
     let mut refused = false;
@@ -356,7 +356,7 @@ fn the_descriptor_walk_is_total_and_yields_whole_descriptors() {
     kani::assume(len <= bytes.len());
     let configuration = &bytes[..len];
     if let Ok(mut walk) = Descriptors::new(configuration) {
-        let total = usize::from(walk.header().total_length());
+        let total = usize::from(walk.header().total_length_bytes());
         assert!(
             len >= total,
             "a walk begins only over the whole configuration"
@@ -527,7 +527,7 @@ fn two_boot_keyboard_interfaces_are_matched_as_two() {
             result
                 == Err(BootKeyboardError::Descriptor(DescriptorError::Incomplete {
                     received_length_bytes: len as u16,
-                    total_length: u16::from(total),
+                    total_length_bytes: u16::from(total),
                 })),
             "a buffer short of its total is refused whole"
         );
@@ -717,8 +717,8 @@ fn the_device_descriptor_parser_is_total_and_reads_each_field_from_its_byte() {
         device.control_packet_size_code() == bytes[7],
         "bMaxPacketSize0"
     );
-    assert!(device.vendor() == word(8), "idVendor");
-    assert!(device.product() == word(10), "idProduct");
+    assert!(device.vendor_id() == word(8), "idVendor");
+    assert!(device.product_id() == word(10), "idProduct");
     assert!(
         device.device_release_binary_coded_decimal() == word(12),
         "bcdDevice"
@@ -1192,7 +1192,7 @@ fn every_super_speed_port_power_request_names_a_port_of_the_hub() {
             0x23,
             "host to device, class, other"
         );
-        assert_eq!(packet.length, 0, "no data stage");
+        assert_eq!(packet.length_bytes, 0, "no data stage");
     }
     assert_eq!(count, ports, "one request for each port");
     kani::cover!(ports == super::hub::MAXIMUM_SUPER_SPEED_PORTS);
@@ -1259,7 +1259,7 @@ fn only_a_link_state_the_request_can_set_is_built() {
             u16::from(code),
             "the state's code in the high byte"
         );
-        assert_eq!(packet.length, 0, "no data stage");
+        assert_eq!(packet.length_bytes, 0, "no data stage");
     }
     kani::cover!(state == LinkState::HotReset);
 }
@@ -1656,7 +1656,7 @@ fn the_tt_buffer_request_places_each_field_at_its_bits() {
         "direction"
     );
     assert_eq!(packet.index, u16::from(port_number), "translator port");
-    assert_eq!(packet.length, 0, "no data stage");
+    assert_eq!(packet.length_bytes, 0, "no data stage");
     // Not vacuous: both directions, both types and both ends of the address field are built.
     kani::cover!(packet.value & 0x8000 != 0);
     kani::cover!(packet.value & 0x8000 == 0);
@@ -1686,7 +1686,7 @@ fn the_tt_reset_and_state_requests_place_their_port_and_length() {
     assert_eq!(reset.request, RESET_TRANSACTION_TRANSLATOR);
     assert_eq!(reset.value, 0, "wValue is zero");
     assert_eq!(reset.index, u16::from(port_number), "translator port");
-    assert_eq!(reset.length, 0, "no data stage");
+    assert_eq!(reset.length_bytes, 0, "no data stage");
     let state = get_transaction_translator_state(translator_port, length);
     assert_eq!(
         state.request_type.get(),
@@ -1696,7 +1696,10 @@ fn the_tt_reset_and_state_requests_place_their_port_and_length() {
     assert_eq!(state.request, GET_TRANSACTION_TRANSLATOR_STATE);
     assert_eq!(state.value, 0, "TT_Flags bits 7:0 are reserved and zero");
     assert_eq!(state.index, u16::from(port_number), "translator port");
-    assert_eq!(state.length, length, "the length the caller asked for");
+    assert_eq!(
+        state.length_bytes, length,
+        "the length the caller asked for"
+    );
     // Not vacuous: a port number of one and of 255, and a state request with and without data.
     kani::cover!(port_number == 1);
     kani::cover!(port_number == 255);

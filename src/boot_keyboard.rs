@@ -237,7 +237,7 @@ pub fn find_boot_keyboard(configuration: &[u8]) -> Result<BootKeyboard, BootKeyb
                     too_small = Some(endpoint.maximum_packet_size_bytes());
                 } else {
                     return Ok(BootKeyboard {
-                        configuration: header.value(),
+                        configuration: header.configuration_value(),
                         interface: interface.number(),
                         endpoint: endpoint.number_and_direction(),
                         maximum_packet_size_bytes: endpoint.maximum_packet_size_bytes(),
@@ -287,7 +287,7 @@ pub const fn set_boot_protocol(interface: u8) -> SetupPacket {
         request: SET_PROTOCOL,
         value: BOOT_PROTOCOL,
         index: interface as u16,
-        length: 0,
+        length_bytes: 0,
     }
 }
 
@@ -311,7 +311,7 @@ pub const fn set_idle_forever(interface: u8) -> SetupPacket {
         request: SET_IDLE,
         value: 0,
         index: interface as u16,
-        length: 0,
+        length_bytes: 0,
     }
 }
 
@@ -400,7 +400,7 @@ pub const fn set_lights(interface: u8) -> SetupPacket {
         request: SET_REPORT,
         value: OUTPUT_REPORT << 8,
         index: interface as u16,
-        length: LIGHTS_BYTES as u16,
+        length_bytes: LIGHTS_BYTES as u16,
     }
 }
 
@@ -928,7 +928,7 @@ mod tests {
         assert_eq!(
             find_boot_keyboard(&configuration),
             Err(BootKeyboardError::Descriptor(DescriptorError::Malformed {
-                offset: 9
+                offset_bytes: 9
             }))
         );
         let mut configuration = QEMU_USB_KEYBOARD;
@@ -936,7 +936,7 @@ mod tests {
         assert_eq!(
             find_boot_keyboard(&configuration),
             Err(BootKeyboardError::Descriptor(DescriptorError::Malformed {
-                offset: 27
+                offset_bytes: 27
             }))
         );
     }
@@ -960,7 +960,7 @@ mod tests {
                 find_boot_keyboard(&QEMU_USB_KEYBOARD[..len]),
                 Err(BootKeyboardError::Descriptor(DescriptorError::Incomplete {
                     received_length_bytes: len as u16,
-                    total_length: 34,
+                    total_length_bytes: 34,
                 }))
             );
         }
@@ -971,7 +971,7 @@ mod tests {
             Descriptors::new(&configuration).err(),
             Some(DescriptorError::Incomplete {
                 received_length_bytes: 34,
-                total_length: 0xffff,
+                total_length_bytes: 0xffff,
             })
         );
         assert_eq!(
@@ -1018,7 +1018,7 @@ mod tests {
         assert_eq!(
             find_boot_keyboard(&short_interface),
             Err(BootKeyboardError::Descriptor(DescriptorError::Malformed {
-                offset: 18
+                offset_bytes: 18
             }))
         );
         let short_endpoint = [
@@ -1029,7 +1029,7 @@ mod tests {
         assert_eq!(
             find_boot_keyboard(&short_endpoint),
             Err(BootKeyboardError::Descriptor(DescriptorError::Malformed {
-                offset: 18
+                offset_bytes: 18
             }))
         );
     }

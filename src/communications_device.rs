@@ -515,7 +515,12 @@ pub fn find_abstract_control_model(
                         bulk_out.get_or_insert(endpoint);
                     }
                     if let (Some(bulk_in), Some(bulk_out)) = (*bulk_in, *bulk_out) {
-                        return Ok(serial_port(header.value(), ready, bulk_in, bulk_out));
+                        return Ok(serial_port(
+                            header.configuration_value(),
+                            ready,
+                            bulk_in,
+                            bulk_out,
+                        ));
                     }
                 }
                 _ => {}
@@ -562,14 +567,14 @@ const fn class_request(
     request: u8,
     value: u16,
     interface: u8,
-    length: u16,
+    length_bytes: u16,
 ) -> SetupPacket {
     SetupPacket {
         request_type: RequestType::new(direction, RequestKind::Class, Recipient::Interface),
         request,
         value,
         index: interface as u16,
-        length,
+        length_bytes,
     }
 }
 

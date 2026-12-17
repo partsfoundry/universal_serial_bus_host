@@ -654,7 +654,7 @@ fn find_hub_refuses_a_configuration_without_one() {
     assert_eq!(
         find_hub(&malformed),
         Err(HubError::Descriptor(DescriptorError::Malformed {
-            offset: 18
+            offset_bytes: 18
         }))
     );
 }
@@ -934,7 +934,7 @@ impl FakePort {
                     assert_eq!(packet.index, u16::from(plan.port().get()));
                     match (packet.request, packet.value) {
                         (GET_STATUS, 0) => {
-                            assert_eq!(packet.length, 4);
+                            assert_eq!(packet.length_bytes, 4);
                             if self.resets > 0 && self.status & PORT_RESET != 0 {
                                 if self.reset_reads == 0 {
                                     (self.status, self.change) = self.after_reset;
@@ -1737,7 +1737,7 @@ impl FakeSuperSpeedPort {
                     assert_eq!(packet.index & 0xff, u16::from(plan.port().get()));
                     match (packet.request, packet.value) {
                         (GET_STATUS, 0) => {
-                            assert_eq!(packet.length, 4);
+                            assert_eq!(packet.length_bytes, 4);
                             if self.warming && self.warm_reads == 0 {
                                 (self.status, self.change) = self.after_warm;
                                 self.warming = false;

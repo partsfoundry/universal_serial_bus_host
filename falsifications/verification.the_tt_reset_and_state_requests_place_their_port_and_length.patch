@@ -5,7 +5,7 @@ different translator than the one the host named.
 
 Expected to fail: the translator port assertion in the harness.
 
-Region: 1 src/hub.rs reset_transaction_translator sha256:218bcbcd815b46a548bce0d6c8bcd126c3b08e8790dc01442b0e857e135415f2
+Region: 1 src/hub.rs reset_transaction_translator sha256:71e4fba36322892308f5a4e18ded91979f666322f4bbe6ef730351db0aa6af33
 
 diff --git a/src/hub.rs b/src/hub.rs
 index 05849d0..4179d75 100644
@@ -17,6 +17,6 @@ index 05849d0..4179d75 100644
          value: 0,
 -        index: translator_port.get() as u16,
 +        index: (translator_port.get() as u16) + 1,
-         length: 0,
+         length_bytes: 0,
      }
  }

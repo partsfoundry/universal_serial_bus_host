@@ -553,7 +553,7 @@ impl Host {
             .copied()
             .flatten()
             .ok_or(Fail::Gone)?;
-        let length = usize::from(setup.length).min(PAGE_BYTES as usize);
+        let length = usize::from(setup.length_bytes).min(PAGE_BYTES as usize);
         if length > 0 && !setup.is_device_to_host() {
             return Err(Fail::HostToDeviceData);
         }

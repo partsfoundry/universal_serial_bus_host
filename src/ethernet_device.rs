@@ -730,7 +730,7 @@ pub fn find_ethernet_device(configuration: &[u8]) -> Result<EthernetDevice, Ethe
                     }
                     if let (Some(bulk_in), Some(bulk_out)) = (*bulk_in, *bulk_out) {
                         return Ok(ethernet_device(
-                            header.value(),
+                            header.configuration_value(),
                             ready,
                             *alternate_setting,
                             bulk_in,

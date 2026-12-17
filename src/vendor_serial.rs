@@ -238,7 +238,7 @@ pub(crate) fn find_serial_interface(
     use crate::descriptor::{ConfigurationWalk, WalkedDescriptor};
 
     let walk = ConfigurationWalk::new(configuration)?;
-    let configuration_value = walk.header().value();
+    let configuration_value = walk.header().configuration_value();
     let mut interface: Option<u8> = None;
     let mut bulk_in: Option<EndpointDescriptor> = None;
     let mut bulk_out: Option<EndpointDescriptor> = None;

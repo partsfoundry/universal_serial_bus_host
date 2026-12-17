@@ -383,7 +383,7 @@ impl Serial {
             } else {
                 (divisor.high_bits() << 8) + u16::from(self.port)
             },
-            length: 0,
+            length_bytes: 0,
         })
     }
 
@@ -399,7 +399,7 @@ impl Serial {
             request: SET_DATA,
             value,
             index: u16::from(self.port),
-            length: 0,
+            length_bytes: 0,
         }
     }
 
@@ -422,7 +422,7 @@ impl Serial {
             request: SET_FLOW_CONTROL,
             value,
             index: handshake + u16::from(self.port),
-            length: 0,
+            length_bytes: 0,
         }
     }
 
@@ -449,7 +449,7 @@ impl Serial {
             request: MODEM_CONTROL,
             value,
             index: u16::from(self.port),
-            length: 0,
+            length_bytes: 0,
         }
     }
 
@@ -461,7 +461,7 @@ impl Serial {
             request: RESET,
             value: 0,
             index: u16::from(self.port),
-            length: 0,
+            length_bytes: 0,
         }
     }
 
@@ -477,7 +477,7 @@ impl Serial {
             request: GET_MODEM_STATUS,
             value: 0,
             index: u16::from(self.port),
-            length: STATUS_BYTES as u16,
+            length_bytes: STATUS_BYTES as u16,
         }
     }
 }
@@ -1469,7 +1469,7 @@ mod verification {
         };
         let packet = serial.set_line_settings(&settings, true);
         assert!(packet.value == value | 0x4000, "the break is bit 14");
-        assert!(packet.index == u16::from(port) && packet.length == 0);
+        assert!(packet.index == u16::from(port) && packet.length_bytes == 0);
         // 14,400 sets divisor bit 16 on the 48 MHz generator, and 115,200 bit 17 on the 120 MHz.
         let rate = if chip == Chip::Ft232 { 14_400 } else { 115_200 };
         let baud = serial.set_baud_rate(rate).unwrap();
@@ -1493,7 +1493,7 @@ mod verification {
         assert!(lines.index == u16::from(port), "the port");
         assert!(serial.reset().value == 0 && serial.reset().index == u16::from(port));
         let status = serial.get_modem_status();
-        assert!(status.length == 2 && status.index == u16::from(port));
+        assert!(status.length_bytes == 2 && status.index == u16::from(port));
         kani::cover!(data_value(&settings) == u16::from(data_bits));
     }
 

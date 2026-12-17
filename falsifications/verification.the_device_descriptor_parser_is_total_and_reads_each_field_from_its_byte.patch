@@ -3,7 +3,7 @@ Falsifies `universal_serial_bus_host::verification::the_device_descriptor_parser
 The defect: `DeviceDescriptor::parse` reads `idProduct` from bytes 8 and 9, the bytes of `idVendor`, so
 every device reports its vendor number as its product number.
 
-Expected to fail: the harness's `assert!(device.product == word(10), "idProduct")`.
+Expected to fail: the harness's `device.product_id() == word(10)` assertion.
 
 diff --git a/src/descriptor.rs b/src/descriptor.rs
 index 935a1dd..20c9376 100644

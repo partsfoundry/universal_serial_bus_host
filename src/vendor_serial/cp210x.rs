@@ -324,14 +324,14 @@ impl Serial {
         direction: Direction,
         request: u8,
         value: u16,
-        length: u16,
+        length_bytes: u16,
     ) -> SetupPacket {
         SetupPacket {
             request_type: request_type(direction),
             request,
             value,
             index: self.interface as u16,
-            length,
+            length_bytes,
         }
     }
 }
@@ -1237,11 +1237,11 @@ mod verification {
         };
         let packet = serial.set_line_control(&settings);
         assert!(packet.request_type.get() == 0x41);
-        assert!(packet.value == value && packet.index == 2 && packet.length == 0);
-        assert!(serial.set_baud_rate().length == 4);
-        assert!(serial.get_modem_status().length == 1);
-        assert!(serial.get_flow_control().length == 16);
-        assert!(serial.set_flow_control().length == 16);
+        assert!(packet.value == value && packet.index == 2 && packet.length_bytes == 0);
+        assert!(serial.set_baud_rate().length_bytes == 4);
+        assert!(serial.get_modem_status().length_bytes == 1);
+        assert!(serial.get_flow_control().length_bytes == 16);
+        assert!(serial.set_flow_control().length_bytes == 16);
         kani::cover!(value == 0x0800);
     }
 

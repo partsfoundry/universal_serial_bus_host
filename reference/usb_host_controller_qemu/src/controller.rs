@@ -360,7 +360,7 @@ impl Host {
         setup: universal_serial_bus_host::request::SetupPacket,
     ) -> Result<usize, Fail> {
         let base = device_base(d) + CONTROL_RING_OFFSET_BYTES;
-        let length = setup.length.min(PAGE_BYTES as u16);
+        let length = setup.length_bytes.min(PAGE_BYTES as u16);
         if length > 0 && !setup.is_device_to_host() {
             return Err(Fail::HostToDeviceData);
         }

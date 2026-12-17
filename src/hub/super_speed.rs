@@ -376,7 +376,7 @@ pub const fn get_super_speed_hub_descriptor(length_bytes: u16) -> SetupPacket {
         request: GET_DESCRIPTOR,
         value: (SUPER_SPEED_HUB_DESCRIPTOR_TYPE as u16) << 8,
         index: 0,
-        length: length_bytes,
+        length_bytes,
     }
 }
 
@@ -432,7 +432,7 @@ pub const fn set_port_link_state(port: NonZeroU8, state: LinkState) -> Option<Se
         request: SET_FEATURE,
         value: PORT_LINK_STATE_SELECTOR,
         index: (port.get() as u16) + ((state.code() as u16) << 8),
-        length: 0,
+        length_bytes: 0,
     })
 }
 
