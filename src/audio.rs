@@ -231,7 +231,7 @@ impl AudioVersion {
 
     /// How many bytes a sampling frequency carries in this version.
     #[must_use]
-    pub const fn sampling_frequency_bytes(self) -> usize {
+    pub const fn sampling_frequency_size_bytes(self) -> usize {
         match self {
             Self::One => VERSION_1_SAMPLING_FREQUENCY_BYTES,
             Self::Two => VERSION_2_SAMPLING_FREQUENCY_BYTES,
@@ -389,7 +389,7 @@ impl<'a> StreamingAlternate<'a> {
 
     /// The stream's general descriptor.
     #[must_use]
-    pub const fn general(&self) -> Option<StreamingGeneral> {
+    pub const fn general_descriptor(&self) -> Option<StreamingGeneral> {
         self.general
     }
 
@@ -499,7 +499,7 @@ pub enum AudioControlDescriptor<'a> {
 
 /// **An audio function**: its control interface, its topology and its streams. Only
 /// [`find_audio_function`] builds one, so every value describes interfaces a device sent, and its
-/// fields are private, each read through a method of the same name.
+/// fields are private, each read through a method named for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AudioFunction<'a> {
     configuration: u8,
@@ -512,7 +512,7 @@ pub struct AudioFunction<'a> {
 impl<'a> AudioFunction<'a> {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
     #[must_use]
-    pub const fn configuration(&self) -> u8 {
+    pub const fn configuration_value(&self) -> u8 {
         self.configuration
     }
 
@@ -686,7 +686,7 @@ fn read_control<'a>(
         AUDIO_CONTROL_HEADER => {
             let header = AudioControlHeader::parse(bytes, version)?;
             return Ok(ControlRead::Header {
-                collections: header.collections(),
+                collections: header.streaming_interface_numbers(),
                 descriptor: AudioControlDescriptor::Header(header),
             });
         }
@@ -1260,7 +1260,7 @@ const fn sampling_frequency_request(
         request,
         SAMPLING_FREQUENCY_CONTROL << 8,
         index,
-        version.sampling_frequency_bytes() as u16,
+        version.sampling_frequency_size_bytes() as u16,
     )
 }
 

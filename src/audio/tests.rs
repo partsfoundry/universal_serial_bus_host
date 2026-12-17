@@ -239,13 +239,20 @@ fn the_control_and_terminal_descriptors_read_their_own_fields() {
         AudioControlHeader::parse(&[10, 0x24, 1, 0, 1, 0x83, 0, 2, 1, 2], AudioVersion::One)
             .unwrap();
     assert_eq!(
-        (header.total_length(), header.collections()),
+        (
+            header.total_length_bytes(),
+            header.streaming_interface_numbers()
+        ),
         (0x83, &[1, 2][..])
     );
     let header =
         AudioControlHeader::parse(&[9, 0x24, 1, 0, 2, 8, 0x36, 0, 5], AudioVersion::Two).unwrap();
     assert_eq!(
-        (header.category(), header.controls(), header.total_length()),
+        (
+            header.category(),
+            header.controls(),
+            header.total_length_bytes()
+        ),
         (Some(8), Some(5), 0x36)
     );
 
@@ -385,8 +392,8 @@ fn the_streaming_descriptors_read_their_own_fields() {
     assert_eq!(
         continuous.sample_rates(),
         SampleRates::Continuous {
-            minimum: 44_100,
-            maximum: 48_000
+            minimum_hertz: 44_100,
+            maximum_hertz: 48_000
         }
     );
 
@@ -549,7 +556,7 @@ fn the_terminal_accessors_answer_their_fields() {
     assert_eq!(terminal.controls(), Some(52));
 }
 
-/// **Each accessor of `AudioControlHeader` answers the field it is named for.**
+/// **Each accessor of `AudioControlHeader` answers its field.**
 #[test]
 fn the_header_accessors_answer_their_fields() {
     let header = AudioControlHeader {
@@ -560,8 +567,8 @@ fn the_header_accessors_answer_their_fields() {
         controls: Some(0),
     };
     assert_eq!(header.version(), AudioVersion::Two);
-    assert_eq!(header.total_length(), 300);
-    assert_eq!(header.collections(), &[1, 2]);
+    assert_eq!(header.total_length_bytes(), 300);
+    assert_eq!(header.streaming_interface_numbers(), &[1, 2]);
     assert_eq!(header.category(), Some(8));
     assert_eq!(header.controls(), Some(0));
 }
@@ -798,7 +805,7 @@ fn a_stream_is_an_audio_streaming_interface_at_a_nonzero_setting() {
         &isochronous_endpoint(0x85),
     ]);
     let function = find_audio_function(&configuration).expect("the function is found");
-    assert_eq!(function.configuration(), 3);
+    assert_eq!(function.configuration_value(), 3);
     assert_eq!(streams_of(&configuration), [(1, 1)]);
     let stream = function.streams().next().expect("one stream");
     assert_eq!(
@@ -918,7 +925,7 @@ fn the_endpoint_and_stream_accessors_answer_their_fields() {
     stream.general = Some(general);
     assert_eq!(
         (
-            stream.general(),
+            stream.general_descriptor(),
             stream.terminal_link(),
             stream.channel_configuration()
         ),
@@ -981,8 +988,8 @@ fn the_parsers_hold_their_layouts_to_the_byte() {
     assert_eq!(
         AudioFormat::parse(&one_rate, AudioVersion::One).map(|format| format.sample_rates()),
         Ok(SampleRates::Continuous {
-            minimum: 192_000,
-            maximum: 192_000
+            minimum_hertz: 192_000,
+            maximum_hertz: 192_000
         })
     );
     let high_rate = [11, 0x24, 2, 1, 2, 2, 16, 1, 0, 0xee, 2];

@@ -20,16 +20,16 @@ fn the_audio_control_header_reader_is_total() {
             assert!(header.version() == version, "the version asked for");
             if version == AudioVersion::One {
                 assert!(
-                    header.total_length() == u16::from_le_bytes([bytes[5], bytes[6]]),
+                    header.total_length_bytes() == u16::from_le_bytes([bytes[5], bytes[6]]),
                     "the total from its field"
                 );
                 assert!(
-                    header.collections().len() == usize::from(bytes[7]),
+                    header.streaming_interface_numbers().len() == usize::from(bytes[7]),
                     "the collections from their field"
                 );
             } else {
                 assert!(
-                    header.total_length() == u16::from_le_bytes([bytes[6], bytes[7]]),
+                    header.total_length_bytes() == u16::from_le_bytes([bytes[6], bytes[7]]),
                     "the total from its field"
                 );
                 assert!(header.category() == Some(bytes[5]), "the category");
