@@ -188,7 +188,7 @@ pub struct Serial {
 impl Serial {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
     #[must_use]
-    pub const fn configuration(&self) -> u8 {
+    pub const fn configuration_value(&self) -> u8 {
         self.configuration
     }
 
@@ -614,16 +614,16 @@ impl FlowControl {
         self.flow_replace
     }
 
-    /// `ulXonLimit`, counted in characters: in Windows' `SERIAL_HANDFLOW`, whose four words this
-    /// block carries, the receive queue level below which the sender is told to resume.
+    /// `ulXonLimit`, counted in characters: the receive queue level below which the sender is told
+    /// to resume, in the 16-byte flow control block of Silicon Labs' AN571.
     #[doc(alias = "ulXonLimit")]
     #[must_use]
     pub const fn xon_limit_characters(&self) -> u32 {
         self.xon_limit
     }
 
-    /// `ulXoffLimit`, counted in characters: in Windows' `SERIAL_HANDFLOW`, the receive queue
-    /// level at which the sender is told to stop.
+    /// `ulXoffLimit`, counted in characters: the receive queue level at which the sender is told
+    /// to stop, in the 16-byte flow control block of Silicon Labs' AN571.
     #[doc(alias = "ulXoffLimit")]
     #[must_use]
     pub const fn xoff_limit_characters(&self) -> u32 {
@@ -814,7 +814,7 @@ mod tests {
     #[test]
     fn the_finder_answers_the_interface() {
         let serial = find(0x10c4, 0xea60, &SERIAL).unwrap();
-        assert_eq!(serial.configuration(), 1);
+        assert_eq!(serial.configuration_value(), 1);
         assert_eq!(serial.interface(), 0);
         assert_eq!(serial.bulk_in_endpoint(), 0x82);
         assert_eq!(serial.bulk_in_maximum_packet_size_bytes(), 64);
@@ -1395,7 +1395,7 @@ mod accessor_tests {
             bulk_out_endpoint: 0x05,
             bulk_out_maximum_packet_size_bytes: 513,
         };
-        assert_eq!(value.configuration(), 3);
+        assert_eq!(value.configuration_value(), 3);
         assert_eq!(value.interface(), 4);
         assert_eq!(value.bulk_in_endpoint(), 0x85);
         assert_eq!(value.bulk_in_maximum_packet_size_bytes(), 512);
