@@ -11,12 +11,12 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use universal_serial_bus_host::ethernet_device::transfer_block16::{
-    TransferBlock16, TransferHeader16,
+use universal_serial_bus_host::ethernet_device::transfer_block_16_bit::{
+    TransferBlock16Bit, TransferHeader16Bit,
 };
 
 fuzz_target!(|data: &[u8]| {
-    let _ = TransferHeader16::parse(data);
+    let _ = TransferHeader16Bit::parse(data);
     read(data);
     if data.len() >= 10 {
         let mut whole = data.to_vec();
@@ -29,7 +29,7 @@ fuzz_target!(|data: &[u8]| {
 /// The properties the reader exists for: every datagram lies after the header, inside the block
 /// and clear of every datagram pointer in the chain, and names its own bytes.
 fn read(block: &[u8]) {
-    let Ok(transfer) = TransferBlock16::parse(block) else {
+    let Ok(transfer) = TransferBlock16Bit::parse(block) else {
         return;
     };
     let block_length = if transfer.header().block_length_bytes() == 0 {

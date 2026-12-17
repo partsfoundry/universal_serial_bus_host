@@ -30,7 +30,7 @@
 //! - [`NetworkConnection::parse`] and [`ConnectionSpeedChange::parse`] read the two notifications
 //!   of ECM 1.2 section 6.3, [`Notification::parse`] reads either, and [`notifications`] reads
 //!   each notification of a transfer that holds several.
-//! - [`transfer_block16`] reads and builds the 16-bit transfer blocks of NCM 1.0 section 3, which
+//! - [`transfer_block_16_bit`] reads and builds the 16-bit transfer blocks of NCM 1.0 section 3, which
 //!   carry the frames themselves.
 //!
 //! The frames on the data interface and the transfers themselves are the caller's. The class
@@ -38,7 +38,7 @@
 //! behavior.
 
 #[doc(alias = "NTB16")]
-pub mod transfer_block16;
+pub mod transfer_block_16_bit;
 
 mod descriptors;
 mod networking;
@@ -59,7 +59,7 @@ use crate::descriptor::{
     WalkedDescriptor,
 };
 use crate::request::Direction;
-use transfer_block16::{BlockLayout, TransferBlock16BuildError};
+use transfer_block_16_bit::{BlockLayout, TransferBlock16BitBuildError};
 
 /// The Ethernet networking control model subclass (ECM 1.2 section 3.3, table 4).
 #[doc(alias = "ECM")]
@@ -119,7 +119,7 @@ pub const SET_NETWORK_ADDRESS: u8 = 0x82;
 #[doc(alias = "GET_NTB_FORMAT")]
 pub const GET_TRANSFER_BLOCK_FORMAT: u8 = 0x83;
 /// The class request `SET_NTB_FORMAT` (NCM 1.0 section 7.2.5), whose `wValue` is one of the
-/// [`TRANSFER_BLOCK_FORMAT_`](TRANSFER_BLOCK_FORMAT_16) codes.
+/// [`TRANSFER_BLOCK_FORMAT_`](TRANSFER_BLOCK_FORMAT_16_BIT) codes.
 #[doc(alias = "SET_NTB_FORMAT")]
 pub const SET_TRANSFER_BLOCK_FORMAT: u8 = 0x84;
 /// The class request `GET_NTB_INPUT_SIZE` (NCM 1.0 section 7.2.6): the transfer block input size
@@ -155,10 +155,10 @@ pub const TRANSFER_BLOCK_INPUT_SIZE_BYTES: usize = 8;
 /// Transfer block format `NTB-16`, the format every NCM function supports (NCM 1.0 section
 /// 7.2.5).
 #[doc(alias = "NTB-16")]
-pub const TRANSFER_BLOCK_FORMAT_16: u16 = 0x0000;
+pub const TRANSFER_BLOCK_FORMAT_16_BIT: u16 = 0x0000;
 /// Transfer block format `NTB-32` (NCM 1.0 section 7.2.5).
 #[doc(alias = "NTB-32")]
-pub const TRANSFER_BLOCK_FORMAT_32: u16 = 0x0001;
+pub const TRANSFER_BLOCK_FORMAT_32_BIT: u16 = 0x0001;
 
 /// Bit 0 of a packet filter (ECM 1.2 table 12): every frame.
 pub const PACKET_TYPE_PROMISCUOUS: u16 = 0x0001;
@@ -283,7 +283,7 @@ impl core::error::Error for EthernetDeviceError {}
 
 /// **An Ethernet function: its two interfaces and three endpoints.** Only
 /// [`find_ethernet_device`] builds one, so every value describes interfaces a device sent, and its
-/// fields are private, each read through a method of the same name.
+/// fields are private, each read through a method named for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct EthernetDevice {
@@ -328,7 +328,7 @@ pub struct EthernetDevice {
 impl EthernetDevice {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
     #[must_use]
-    pub const fn configuration(&self) -> u8 {
+    pub const fn configuration_value(&self) -> u8 {
         self.configuration
     }
 
@@ -542,7 +542,7 @@ impl Control {
             data_interface,
             mac_address_string_index: ethernet.mac_address_string_index(),
             maximum_segment_size_bytes: ethernet.maximum_segment_size_bytes(),
-            ncm_version: network_control_model.map(|ncm| ncm.version_binary_coded_decimal()),
+            ncm_version: network_control_model.map(|ncm| ncm.release_binary_coded_decimal()),
             ncm_capabilities: network_control_model.map(|ncm| ncm.capabilities()),
             notification,
         })
@@ -868,8 +868,8 @@ impl TransferBlockParameters {
     ///     0, 0x40, 0, 0, 4, 0, 2, 0, 4, 0, 32, 0,
     /// ])
     /// .unwrap();
-    /// assert!(parameters.supports_transfer_block16());
-    /// assert!(!parameters.supports_transfer_block32());
+    /// assert!(parameters.supports_transfer_block_16_bit());
+    /// assert!(!parameters.supports_transfer_block_32_bit());
     /// assert_eq!(parameters.out_maximum_block_size_bytes(), 16_384);
     /// assert_eq!(parameters.out_maximum_datagrams(), 32);
     /// let layout = parameters.out_layout().unwrap();
@@ -905,7 +905,7 @@ impl TransferBlockParameters {
     /// requires of every device.
     #[doc(alias = "bmNtbFormatsSupported")]
     #[must_use]
-    pub const fn supports_transfer_block16(&self) -> bool {
+    pub const fn supports_transfer_block_16_bit(&self) -> bool {
         self.formats & 0x0001 != 0
     }
 
@@ -913,7 +913,7 @@ impl TransferBlockParameters {
     /// crate does not read or build.
     #[doc(alias = "bmNtbFormatsSupported")]
     #[must_use]
-    pub const fn supports_transfer_block32(&self) -> bool {
+    pub const fn supports_transfer_block_32_bit(&self) -> bool {
         self.formats & 0x0002 != 0
     }
 
@@ -942,7 +942,7 @@ impl TransferBlockParameters {
     }
 
     /// `wNdpInDivisor`, `wNdpInPayloadRemainder` and `wNdpInAlignment`: where the device places
-    /// the frames and datagram pointers of the blocks it sends. [`transfer_block16`]'s reader takes
+    /// the frames and datagram pointers of the blocks it sends. [`transfer_block_16_bit`]'s reader takes
     /// a frame wherever it lies, so a host needs this only to check the device.
     ///
     /// # Errors
@@ -951,14 +951,14 @@ impl TransferBlockParameters {
     #[doc(alias = "wNdpInDivisor")]
     #[doc(alias = "wNdpInPayloadRemainder")]
     #[doc(alias = "wNdpInAlignment")]
-    pub const fn in_layout(&self) -> Result<BlockLayout, TransferBlock16BuildError> {
+    pub const fn in_layout(&self) -> Result<BlockLayout, TransferBlock16BitBuildError> {
         let [divisor, remainder, alignment] = self.in_layout;
         BlockLayout::new(divisor, remainder, alignment)
     }
 
     /// `wNdpOutDivisor`, `wNdpOutPayloadRemainder` and `wNdpOutAlignment`: where the device asks
     /// the host to place the frames and datagram pointers of the blocks it sends, the layout
-    /// [`build_transfer_block16`](transfer_block16::build_transfer_block16) takes.
+    /// [`build_transfer_block_16_bit`](transfer_block_16_bit::build_transfer_block_16_bit) takes.
     ///
     /// # Errors
     ///
@@ -967,7 +967,7 @@ impl TransferBlockParameters {
     #[doc(alias = "wNdpOutDivisor")]
     #[doc(alias = "wNdpOutPayloadRemainder")]
     #[doc(alias = "wNdpOutAlignment")]
-    pub const fn out_layout(&self) -> Result<BlockLayout, TransferBlock16BuildError> {
+    pub const fn out_layout(&self) -> Result<BlockLayout, TransferBlock16BitBuildError> {
         let [divisor, remainder, alignment] = self.out_layout;
         BlockLayout::new(divisor, remainder, alignment)
     }
@@ -1631,8 +1631,8 @@ mod verification {
         if let Ok(parameters) = read {
             assert!(len == 28 && word(0) == 28, "28 bytes that state 28");
             assert!(
-                parameters.supports_transfer_block16() == (bytes[2] & 1 != 0)
-                    && parameters.supports_transfer_block32() == (bytes[2] & 2 != 0),
+                parameters.supports_transfer_block_16_bit() == (bytes[2] & 1 != 0)
+                    && parameters.supports_transfer_block_32_bit() == (bytes[2] & 2 != 0),
                 "bmNtbFormatsSupported"
             );
             assert!(
@@ -1790,7 +1790,7 @@ mod verification {
                 "bFunctionLength"
             );
             assert_eq!(
-                descriptor.version_binary_coded_decimal(),
+                descriptor.release_binary_coded_decimal(),
                 u16::from_le_bytes([bytes[3], bytes[4]]),
                 "bcdNcmVersion"
             );
