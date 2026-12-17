@@ -118,18 +118,18 @@ impl<'a> AudioControlHeader<'a> {
         self.version
     }
 
-    /// (`total_length`, `wTotalLength` in version 1.0 section 4.3.2 and version 2.0 section 4.3.2): the bytes
+    /// (`total_length_bytes`, `wTotalLength` in version 1.0 section 4.3.2 and version 2.0 section 4.3.2): the bytes
     /// of the class-specific control descriptors, header included.
     #[doc(alias = "wTotalLength")]
     #[must_use]
-    pub const fn total_length(&self) -> u16 {
+    pub const fn total_length_bytes(&self) -> u16 {
         self.total_length_bytes
     }
 
     /// `baInterfaceNr`: the streaming interfaces that belong to this function, in version 1.0.
     #[doc(alias = "baInterfaceNr")]
     #[must_use]
-    pub const fn collections(&self) -> &'a [u8] {
+    pub const fn streaming_interface_numbers(&self) -> &'a [u8] {
         self.collections
     }
 
@@ -163,7 +163,7 @@ impl<'a> AudioControlHeader<'a> {
     ///
     /// # fn main() -> Result<(), universal_serial_bus_host::DescriptorError> {
     /// let header = AudioControlHeader::parse(&[10, 0x24, 1, 0, 1, 0x83, 0, 2, 1, 2], AudioVersion::One)?;
-    /// assert_eq!((header.total_length(), header.collections()), (0x83, &[1, 2][..]));
+    /// assert_eq!((header.total_length_bytes(), header.streaming_interface_numbers()), (0x83, &[1, 2][..]));
     /// # Ok(())
     /// # }
     /// ```
@@ -1015,9 +1015,9 @@ pub enum SampleRates<'a> {
     /// A continuous range, in Hz.
     Continuous {
         /// `tSamFreq[1]`, the lowest rate.
-        minimum: u32,
+        minimum_hertz: u32,
         /// `tSamFreq[2]`, the highest rate.
-        maximum: u32,
+        maximum_hertz: u32,
     },
     /// Discrete rates, each three bytes little-endian, in Hz.
     Discrete(&'a [u8]),
@@ -1122,12 +1122,15 @@ impl<'a> AudioFormat<'a> {
                         if descriptor.len() < 14 {
                             return Err(DescriptorError::NotThatDescriptor);
                         }
-                        let minimum = u24_at(descriptor, 8);
-                        let maximum = u24_at(descriptor, 11);
-                        if minimum > maximum {
+                        let minimum_hertz = u24_at(descriptor, 8);
+                        let maximum_hertz = u24_at(descriptor, 11);
+                        if minimum_hertz > maximum_hertz {
                             return Err(DescriptorError::NotThatDescriptor);
                         }
-                        SampleRates::Continuous { minimum, maximum }
+                        SampleRates::Continuous {
+                            minimum_hertz,
+                            maximum_hertz,
+                        }
                     }
                     count => {
                         let rates = 8 + 3 * usize::from(count);
