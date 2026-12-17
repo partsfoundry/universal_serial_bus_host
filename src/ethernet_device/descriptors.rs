@@ -196,7 +196,7 @@ impl NetworkControlModelDescriptor {
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let descriptor = NetworkControlModelDescriptor::parse(&[6, 0x24, 0x1a, 0x00, 0x01, 0x03])?;
-    /// assert_eq!(descriptor.version_binary_coded_decimal(), 0x0100);
+    /// assert_eq!(descriptor.release_binary_coded_decimal(), 0x0100);
     /// assert_eq!(descriptor.capabilities(), 0x03);
     /// # Ok(())
     /// # }
@@ -233,7 +233,7 @@ impl NetworkControlModelDescriptor {
     /// `bcdNcmVersion`: the release, binary coded decimal, `0x0100` for NCM 1.0.
     #[doc(alias = "bcdNcmVersion")]
     #[must_use]
-    pub const fn version_binary_coded_decimal(&self) -> u16 {
+    pub const fn release_binary_coded_decimal(&self) -> u16 {
         self.version_binary_coded_decimal
     }
 

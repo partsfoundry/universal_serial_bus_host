@@ -174,7 +174,7 @@ impl core::error::Error for AbstractControlModelError {}
 
 /// **A serial port on the abstract control model: its two interfaces and three endpoints.** Only
 /// [`find_abstract_control_model`] builds one, so every value describes interfaces a device sent,
-/// and its fields are private, each read through a method of the same name.
+/// and its fields are private, each read through a method named for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct AbstractControlModel {
@@ -210,7 +210,7 @@ pub struct AbstractControlModel {
 impl AbstractControlModel {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
     #[must_use]
-    pub const fn configuration(&self) -> u8 {
+    pub const fn configuration_value(&self) -> u8 {
         self.configuration
     }
 
@@ -1949,7 +1949,7 @@ mod accessor_tests {
             bulk_out_endpoint: 80,
             bulk_out_maximum_packet_size_bytes: 377,
         };
-        assert_eq!(value.configuration(), 10);
+        assert_eq!(value.configuration_value(), 10);
         assert_eq!(value.control_interface(), 17);
         assert_eq!(value.protocol(), 24);
         assert_eq!(value.capabilities(), 31);

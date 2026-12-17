@@ -290,14 +290,14 @@ Three are about the station address reader, the link and the packet filter, in `
   `PacketFilter::from_bits` never panics, answers `Ok` only when no bit above `0x0010` is set and
   `Err` with the whole word otherwise, checking `to_bits`, `accepts`, `with` and `is_empty`.
 
-Four are about a 16-bit transfer block, in `src/ethernet_device/transfer_block16.rs`:
+Four are about a 16-bit transfer block, in `src/ethernet_device/transfer_block_16_bit.rs`:
 
 - `the_transfer_header_round_trips`: for every sequence number, block length and pointer offset, the
-  twelve bytes `TransferHeader16::to_le_bytes` writes parse back to the same header, and it refuses
+  twelve bytes `TransferHeader16Bit::to_le_bytes` writes parse back to the same header, and it refuses
   a shorter string.
 - `the_block_reader_is_total_and_accepts_only_inside_the_block`: for every 32-byte block, whose
   signatures and one pointer the harness fixes at 12 or 16, and every prefix of one,
-  `TransferBlock16::parse` never panics. Every datagram it answers starts after the transfer header,
+  `TransferBlock16Bit::parse` never panics. Every datagram it answers starts after the transfer header,
   stays clear of its pointer, before it (as Linux's `f_ncm` lays a block out) or after, and ends
   inside the block's own length. The walk that keeps a datagram clear of every pointer in the chain
   is stubbed here with what the next harness proves of it, so this proof does not unwind it.
@@ -307,7 +307,7 @@ Four are about a 16-bit transfer block, in `src/ethernet_device/transfer_block16
   when it shares no byte with any pointer in the chain.
 - `the_block_builder_lays_out_a_block_the_reader_accepts`: `BlockLayout::new` accepts exactly the
   divisors, remainders and pointer alignments NCM 1.0 allows. For every sequence number and layout
-  up to 16, `build_transfer_block16` never panics on a four-byte frame in a 64-byte buffer, and the
+  up to 16, `build_transfer_block_16_bit` never panics on a four-byte frame in a 64-byte buffer, and the
   block it builds parses back with the same sequence number and the frame, each where the layout
   asks.
 

@@ -272,8 +272,8 @@ pub const fn get_transfer_block_format(interface: u8) -> SetupPacket {
 }
 
 /// **`SET_NTB_FORMAT`, on the communications interface `interface`** (NCM 1.0 section 7.2.5):
-/// `format` is [`TRANSFER_BLOCK_FORMAT_16`](super::TRANSFER_BLOCK_FORMAT_16) or
-/// [`TRANSFER_BLOCK_FORMAT_32`](super::TRANSFER_BLOCK_FORMAT_32).
+/// `format` is [`TRANSFER_BLOCK_FORMAT_16_BIT`](super::TRANSFER_BLOCK_FORMAT_16_BIT) or
+/// [`TRANSFER_BLOCK_FORMAT_32_BIT`](super::TRANSFER_BLOCK_FORMAT_32_BIT).
 #[doc(alias = "SET_NTB_FORMAT")]
 pub const fn set_transfer_block_format(interface: u8, format: u16) -> SetupPacket {
     SetupPacket {

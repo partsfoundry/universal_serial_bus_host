@@ -52,7 +52,7 @@ fn without<const N: usize>(
 #[test]
 fn the_huawei_e3372_fixture_is_an_ecm_function() {
     let ethernet = find_ethernet_device(HUAWEI_E3372_ECM).unwrap();
-    assert_eq!(ethernet.configuration(), 1);
+    assert_eq!(ethernet.configuration_value(), 1);
     assert_eq!(ethernet.model(), EthernetModel::EthernetControlModel);
     assert_eq!(ethernet.control_interface(), 0);
     assert_eq!(ethernet.mac_address_string_index(), 7);
@@ -76,7 +76,7 @@ fn the_huawei_e3372_fixture_is_an_ecm_function() {
 #[test]
 fn the_google_pixel_fixture_is_an_ncm_function() {
     let ethernet = find_ethernet_device(GOOGLE_PIXEL_6A_NCM).unwrap();
-    assert_eq!(ethernet.configuration(), 1);
+    assert_eq!(ethernet.configuration_value(), 1);
     assert_eq!(ethernet.model(), EthernetModel::NetworkControlModel);
     assert_eq!(ethernet.control_interface(), 0);
     assert_eq!(ethernet.mac_address_string_index(), 5);
@@ -503,8 +503,8 @@ fn the_parameters_request_asks_for_twenty_eight_bytes() {
 #[test]
 fn the_parameters_reply_answers_its_limits_and_layouts() {
     let parameters = TransferBlockParameters::parse(&PARAMETERS).unwrap();
-    assert!(parameters.supports_transfer_block16());
-    assert!(!parameters.supports_transfer_block32());
+    assert!(parameters.supports_transfer_block_16_bit());
+    assert!(!parameters.supports_transfer_block_32_bit());
     assert_eq!(parameters.in_maximum_block_size_bytes(), 16_384);
     assert_eq!(parameters.out_maximum_block_size_bytes(), 16_384);
     assert_eq!(parameters.out_maximum_datagrams(), 32);
@@ -536,17 +536,24 @@ fn the_parameters_reply_reads_each_format_bit_and_every_byte_of_a_size() {
     both[4..8].copy_from_slice(&[4, 3, 2, 1]);
     both[16..20].copy_from_slice(&[8, 7, 6, 5]);
     let parameters = TransferBlockParameters::parse(&both).unwrap();
-    assert!(parameters.supports_transfer_block16() && parameters.supports_transfer_block32());
+    assert!(
+        parameters.supports_transfer_block_16_bit() && parameters.supports_transfer_block_32_bit()
+    );
     assert_eq!(parameters.in_maximum_block_size_bytes(), 0x0102_0304);
     assert_eq!(parameters.out_maximum_block_size_bytes(), 0x0506_0708);
     let mut only_32 = PARAMETERS;
     only_32[2] = 2;
     let parameters = TransferBlockParameters::parse(&only_32).unwrap();
-    assert!(!parameters.supports_transfer_block16() && parameters.supports_transfer_block32());
+    assert!(
+        !parameters.supports_transfer_block_16_bit() && parameters.supports_transfer_block_32_bit()
+    );
     let mut neither = PARAMETERS;
     neither[2] = 0;
     let parameters = TransferBlockParameters::parse(&neither).unwrap();
-    assert!(!parameters.supports_transfer_block16() && !parameters.supports_transfer_block32());
+    assert!(
+        !parameters.supports_transfer_block_16_bit()
+            && !parameters.supports_transfer_block_32_bit()
+    );
 }
 
 #[test]
@@ -573,7 +580,7 @@ fn the_parameters_reply_refuses_other_lengths_and_unusable_layouts() {
     assert!(parameters.in_layout().is_ok());
     assert_eq!(
         parameters.out_layout(),
-        transfer_block16::BlockLayout::new(0, 2, 3)
+        transfer_block_16_bit::BlockLayout::new(0, 2, 3)
     );
     assert!(parameters.out_layout().is_err());
 }
@@ -650,7 +657,7 @@ fn the_accessors_answer_their_fields() {
         bulk_out_endpoint: 80,
         bulk_out_maximum_packet_size_bytes: 377,
     };
-    assert_eq!(value.configuration(), 10);
+    assert_eq!(value.configuration_value(), 10);
     assert_eq!(value.model(), EthernetModel::NetworkControlModel);
     assert_eq!(value.control_interface(), 17);
     assert_eq!(value.mac_address_string_index(), 24);
@@ -691,7 +698,7 @@ fn the_network_control_model_descriptor_reads_every_field() {
     let descriptor =
         NetworkControlModelDescriptor::parse(&[6, 0x24, 0x1a, 0x00, 0x01, 0xbf]).unwrap();
     assert_eq!(descriptor.length_bytes(), 6);
-    assert_eq!(descriptor.version_binary_coded_decimal(), 0x0100);
+    assert_eq!(descriptor.release_binary_coded_decimal(), 0x0100);
     assert_eq!(descriptor.capabilities(), 0xbf);
 }
 
@@ -765,7 +772,7 @@ fn a_value_at_the_document_maximum_is_read() {
     let network_control_model =
         NetworkControlModelDescriptor::parse(&[6, 0x24, 0x1a, 0xff, 0xff, 0xff]).unwrap();
     assert_eq!(
-        network_control_model.version_binary_coded_decimal(),
+        network_control_model.release_binary_coded_decimal(),
         u16::MAX
     );
     assert_eq!(network_control_model.capabilities(), u8::MAX);
@@ -814,8 +821,8 @@ fn the_request_codes_are_tables_six_and_seven_two() {
             0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8a
         ]
     );
-    assert_eq!(TRANSFER_BLOCK_FORMAT_16, 0);
-    assert_eq!(TRANSFER_BLOCK_FORMAT_32, 1);
+    assert_eq!(TRANSFER_BLOCK_FORMAT_16_BIT, 0);
+    assert_eq!(TRANSFER_BLOCK_FORMAT_32_BIT, 1);
 }
 
 #[test]
@@ -833,7 +840,7 @@ fn the_network_control_model_requests_are_laid_out_with_their_fields() {
         [0xa1, 0x83, 0, 0, 1, 0, 2, 0]
     );
     assert_eq!(
-        set_transfer_block_format(1, TRANSFER_BLOCK_FORMAT_32).to_le_bytes(),
+        set_transfer_block_format(1, TRANSFER_BLOCK_FORMAT_32_BIT).to_le_bytes(),
         [0x21, 0x84, 1, 0, 1, 0, 0, 0]
     );
     assert_eq!(
