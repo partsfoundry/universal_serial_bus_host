@@ -10,7 +10,7 @@ diff --git a/src/human_interface_device.rs b/src/human_interface_device.rs
 index b09ec5d..5e5d4ff 100644
 --- a/src/human_interface_device.rs
 +++ b/src/human_interface_device.rs
-@@ -758,7 +758,7 @@
+@@ -599,7 +599,7 @@
                  _ => ItemType::Reserved,
              };
              let data_length_bytes = match prefix & 3 {

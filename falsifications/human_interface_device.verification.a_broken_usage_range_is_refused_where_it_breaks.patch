@@ -6,16 +6,15 @@ range whose maximum is below its minimum, counting it as most of the page.
 Expected to fail: the harness's `"the model's refusal"` assertion. Kani 0.68.0 describes it with its
 placeholder for a message it cannot format, at the line of that assertion.
 
+Region: 1 src/human_interface_device.rs Locals::close_range sha256:015e063ab30a9bd25cc09fc6c09bcc67f0aeb8350c85c223677bc71217315010
+
 diff --git a/src/human_interface_device.rs b/src/human_interface_device.rs
-index b7852f4..6c477c0 100644
 --- a/src/human_interface_device.rs
 +++ b/src/human_interface_device.rs
-@@ -1238,9 +1238,10 @@ impl Locals {
+@@ -1076,7 +1076,8 @@
          }
          let (low, high) = (minimum.value as u16, maximum.value as u16);
-         let below = ReportDescriptorError::UsageMaximumBelowMinimum {
-             offset_bytes: offset,
-         };
+         let below = ReportDescriptorError::UsageMaximumBelowMinimum { offset_bytes };
 -        let span = high.checked_sub(low).ok_or(below)?;
 +        let _ = below;
 +        let span = high.wrapping_sub(low);
