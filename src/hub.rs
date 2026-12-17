@@ -403,7 +403,7 @@ pub struct Hub {
 impl Hub {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
     #[must_use]
-    pub const fn configuration(&self) -> u8 {
+    pub const fn configuration_value(&self) -> u8 {
         self.configuration
     }
 
@@ -474,7 +474,7 @@ impl Hub {
 ///     7, 5, 0x81, 3, 2, 0, 0xff, // endpoint 1 `IN`, interrupt, 2 bytes, every 255 frames
 /// ];
 /// let hub = find_hub(&configuration)?;
-/// assert_eq!((hub.configuration(), hub.interface(), hub.endpoint()), (1, 0, 0x81));
+/// assert_eq!((hub.configuration_value(), hub.interface(), hub.endpoint()), (1, 0, 0x81));
 /// assert_eq!((hub.maximum_packet_size_bytes(), hub.interval()), (2, 0xff));
 /// # Ok(())
 /// # }
@@ -1270,7 +1270,7 @@ mod accessor_tests {
             maximum_packet_size_bytes: 328,
             interval: 45,
         };
-        assert_eq!(value.configuration(), 10);
+        assert_eq!(value.configuration_value(), 10);
         assert_eq!(value.interface(), 17);
         assert_eq!(value.protocol(), 24);
         assert_eq!(value.endpoint(), 31);

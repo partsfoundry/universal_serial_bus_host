@@ -172,7 +172,7 @@ fn the_super_speed_hub_match_accepts_class_nine_subclass_zero_protocol_three() {
     )
     .unwrap();
     assert_eq!(
-        (hub.configuration(), hub.interface(), hub.protocol()),
+        (hub.configuration_value(), hub.interface(), hub.protocol()),
         (1, 0, PROTOCOL_FULL_SPEED_HUB)
     );
     assert_eq!(

@@ -8,10 +8,10 @@ use super::*;
 const TAG: u32 = 0x0102_0304;
 
 /// A control request or wrapper send that went through.
-const NO_DATA: Completion<'static> = Completion::Transferred { bytes: 0 };
+const NO_DATA: Completion<'static> = Completion::Transferred { length_bytes: 0 };
 
 /// The wrapper send that went through.
-const WRAPPER_SENT: Completion<'static> = Completion::Transferred { bytes: 31 };
+const WRAPPER_SENT: Completion<'static> = Completion::Transferred { length_bytes: 31 };
 
 /// A transaction for a command with a data stage of `bytes` bytes in `direction`.
 fn transaction(
@@ -102,10 +102,10 @@ fn a_read_passes_with_the_residue_the_device_reports() {
         data,
         Action::TransferData {
             direction: Direction::DeviceToHost,
-            bytes: 512
+            length_bytes: 512
         }
     );
-    let after = t.complete(Completion::Transferred { bytes: 500 });
+    let after = t.complete(Completion::Transferred { length_bytes: 500 });
     assert_eq!(after, Action::ReadCommandStatusWrapper);
     let reply = status(12, 0);
     let done = t.complete(Completion::Received { reply: &reply });
@@ -125,10 +125,10 @@ fn a_write_that_fails_ends_in_failed_for_the_caller_to_read_sense() {
         data,
         Action::TransferData {
             direction: Direction::HostToDevice,
-            bytes: 4096
+            length_bytes: 4096
         }
     );
-    t.complete(Completion::Transferred { bytes: 4096 });
+    t.complete(Completion::Transferred { length_bytes: 4096 });
     let reply = status(0, 1);
     let done = t.complete(Completion::Received { reply: &reply });
     assert_eq!(
@@ -145,8 +145,8 @@ fn a_wrapper_not_sent_runs_reset_recovery() {
     for completion in [
         Completion::Stalled,
         Completion::Failed,
-        Completion::Transferred { bytes: 30 },
-        Completion::Transferred { bytes: 32 },
+        Completion::Transferred { length_bytes: 30 },
+        Completion::Transferred { length_bytes: 32 },
         Completion::Received { reply: &reply },
     ] {
         let mut t = read();
@@ -183,7 +183,7 @@ fn a_data_stall_not_cleared_runs_reset_recovery() {
     for completion in [
         Completion::Stalled,
         Completion::Failed,
-        Completion::Transferred { bytes: 1 },
+        Completion::Transferred { length_bytes: 1 },
         Completion::Received { reply: &reply },
     ] {
         let mut t = read();
@@ -201,7 +201,7 @@ fn a_failed_data_stage_runs_reset_recovery() {
     let reply = status(0, 0);
     for completion in [
         Completion::Failed,
-        Completion::Transferred { bytes: 513 },
+        Completion::Transferred { length_bytes: 513 },
         Completion::Received { reply: &reply },
     ] {
         let mut t = read();
@@ -217,7 +217,7 @@ fn a_status_read_that_fails_once_clears_bulk_in_and_retries() {
     for first in [
         Completion::Stalled,
         Completion::Failed,
-        Completion::Transferred { bytes: 13 },
+        Completion::Transferred { length_bytes: 13 },
     ] {
         let mut t = transaction(Direction::HostToDevice, 0, WireTolerances::default());
         t.complete(WRAPPER_SENT);
@@ -243,7 +243,7 @@ fn a_status_read_that_fails_once_clears_bulk_in_and_retries() {
 fn a_status_read_that_fails_twice_runs_reset_recovery() {
     let mut t = read();
     t.complete(WRAPPER_SENT);
-    t.complete(Completion::Transferred { bytes: 512 });
+    t.complete(Completion::Transferred { length_bytes: 512 });
     t.complete(Completion::Stalled);
     t.complete(NO_DATA);
     assert_eq!(
@@ -258,7 +258,7 @@ fn a_status_read_that_fails_twice_runs_reset_recovery() {
 fn a_status_stall_not_cleared_runs_reset_recovery() {
     let mut t = read();
     t.complete(WRAPPER_SENT);
-    t.complete(Completion::Transferred { bytes: 512 });
+    t.complete(Completion::Transferred { length_bytes: 512 });
     t.complete(Completion::Failed);
     assert_eq!(
         t.complete(Completion::Stalled),
@@ -273,7 +273,7 @@ fn a_phase_error_runs_reset_recovery() {
     let reply = status(0, 2);
     let mut first = read();
     first.complete(WRAPPER_SENT);
-    first.complete(Completion::Transferred { bytes: 512 });
+    first.complete(Completion::Transferred { length_bytes: 512 });
     let reset = first.complete(Completion::Received { reply: &reply });
     assert_eq!(reset, Action::BulkOnlyMassStorageReset);
     assert_recovered(&mut first, ResetReason::PhaseError);
@@ -327,7 +327,7 @@ fn an_invalid_status_runs_reset_recovery_without_a_retry() {
     for (reply, error) in cases {
         let mut t = read();
         t.complete(WRAPPER_SENT);
-        t.complete(Completion::Transferred { bytes: 512 });
+        t.complete(Completion::Transferred { length_bytes: 512 });
         let reset = t.complete(Completion::Received { reply });
         assert_eq!(reset, Action::BulkOnlyMassStorageReset);
         assert_recovered(&mut t, ResetReason::InvalidStatus { error });
@@ -342,7 +342,7 @@ fn a_reset_step_that_fails_still_runs_the_rest_and_asks_for_a_port_reset() {
     let bad = [
         Completion::Stalled,
         Completion::Failed,
-        Completion::Transferred { bytes: 8 },
+        Completion::Transferred { length_bytes: 8 },
         Completion::Received { reply: &reply },
     ];
     for failing_step in 0..3 {
@@ -453,7 +453,7 @@ fn an_ignored_residue_is_what_the_data_stage_did_not_move() {
 
     let mut short = transaction(Direction::DeviceToHost, 512, tolerances);
     short.complete(WRAPPER_SENT);
-    short.complete(Completion::Transferred { bytes: 100 });
+    short.complete(Completion::Transferred { length_bytes: 100 });
     let done = short.complete(Completion::Received { reply: &reply });
     assert_eq!(
         done,

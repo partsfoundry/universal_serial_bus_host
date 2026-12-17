@@ -1731,7 +1731,7 @@ mod tests {
     #[test]
     fn each_class_module_matches_the_configuration_the_plan_read() {
         let hub = find_hub(configuration_read(Speed::Full, 9, 8, &HUB_CONFIGURATION)).unwrap();
-        assert_eq!((hub.configuration(), hub.endpoint()), (1, 0x81));
+        assert_eq!((hub.configuration_value(), hub.endpoint()), (1, 0x81));
 
         let mouse =
             find_boot_mouse(configuration_read(Speed::Full, 0, 8, &MOUSE_CONFIGURATION)).unwrap();

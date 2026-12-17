@@ -31,14 +31,14 @@ pub enum Action {
         /// The wrapper, as [`CommandBlockWrapper::to_le_bytes`] lays it out.
         bytes: [u8; COMMAND_BLOCK_WRAPPER_BYTES],
     },
-    /// Move `bytes` bytes in `direction`, on bulk `IN` for [`Direction::DeviceToHost`] and on bulk
+    /// Move `length_bytes` bytes in `direction`, on bulk `IN` for [`Direction::DeviceToHost`] and on bulk
     /// `OUT` for [`Direction::HostToDevice`] (section 5.3.2). Complete it with
     /// [`Completion::Transferred`] and the count moved, which may be fewer.
     TransferData {
         /// Which way the data moves.
         direction: Direction,
         /// How many bytes the wrapper asked for, `dCBWDataTransferLength`.
-        bytes: u32,
+        length_bytes: u32,
     },
     /// Read the 13-byte status on the bulk `IN` endpoint (section 5.3.3). Complete it with
     /// [`Completion::Received`] and the bytes that arrived.
@@ -67,11 +67,11 @@ pub enum Action {
 /// stage, counts as [`Completion::Failed`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Completion<'a> {
-    /// The transfer finished and moved `bytes` bytes: the wrapper send, the data stage, or a
+    /// The transfer finished and moved `length_bytes` bytes: the wrapper send, the data stage, or a
     /// control request (0 bytes).
     Transferred {
         /// How many bytes it moved.
-        bytes: u32,
+        length_bytes: u32,
     },
     /// The status read finished, and these bytes arrived.
     Received {
@@ -240,11 +240,11 @@ enum ResetStep {
 /// let wrapper = CommandBlockWrapper::new(9, 8, Direction::DeviceToHost, LogicalUnit::FIRST, &block)?;
 /// let mut transaction = BulkOnlyTransaction::new(wrapper, WireTolerances::default());
 /// assert!(matches!(transaction.action(), Action::SendCommandBlockWrapper { .. }));
-/// let data = transaction.complete(Completion::Transferred { bytes: 31 });
-/// assert_eq!(data, Action::TransferData { direction: Direction::DeviceToHost, bytes: 8 });
+/// let data = transaction.complete(Completion::Transferred { length_bytes: 31 });
+/// assert_eq!(data, Action::TransferData { direction: Direction::DeviceToHost, length_bytes: 8 });
 /// let clear = transaction.complete(Completion::Stalled);
 /// assert_eq!(clear, Action::ClearHalt { direction: Direction::DeviceToHost });
-/// let status = transaction.complete(Completion::Transferred { bytes: 0 });
+/// let status = transaction.complete(Completion::Transferred { length_bytes: 0 });
 /// assert_eq!(status, Action::ReadCommandStatusWrapper);
 /// let reply = [0x55, 0x53, 0x42, 0x53, 9, 0, 0, 0, 8, 0, 0, 0, 1];
 /// let done = transaction.complete(Completion::Received { reply: &reply });
@@ -319,7 +319,7 @@ impl BulkOnlyTransaction {
             },
             State::Data => Action::TransferData {
                 direction: self.wrapper.direction,
-                bytes: self.wrapper.data_transfer_length_bytes,
+                length_bytes: self.wrapper.data_transfer_length_bytes,
             },
             State::DataClear => Action::ClearHalt {
                 direction: self.wrapper.direction,
@@ -360,7 +360,7 @@ impl BulkOnlyTransaction {
     /// let wrapper = CommandBlockWrapper::new(1, 0, Direction::HostToDevice, unit, &[0; 6])?;
     /// let mut transaction = BulkOnlyTransaction::new(wrapper, WireTolerances::default());
     /// assert_eq!(transaction.complete(Completion::Stalled), Action::BulkOnlyMassStorageReset);
-    /// let answered = Completion::Transferred { bytes: 0 };
+    /// let answered = Completion::Transferred { length_bytes: 0 };
     /// let bulk_in = Action::ClearHalt { direction: Direction::DeviceToHost };
     /// assert_eq!(transaction.complete(answered), bulk_in);
     /// let bulk_out = Action::ClearHalt { direction: Direction::HostToDevice };
@@ -393,7 +393,9 @@ impl BulkOnlyTransaction {
     /// After the wrapper send: the data stage, or the status when there is none.
     fn after_command(&self, completion: Completion<'_>) -> State {
         match completion {
-            Completion::Transferred { bytes } if bytes as usize == COMMAND_BLOCK_WRAPPER_BYTES => {
+            Completion::Transferred { length_bytes }
+                if length_bytes as usize == COMMAND_BLOCK_WRAPPER_BYTES =>
+            {
                 if self.wrapper.data_transfer_length_bytes == 0 {
                     State::Status { retried: false }
                 } else {
@@ -407,10 +409,10 @@ impl BulkOnlyTransaction {
     /// After the data stage: the status, a clear of the stalled endpoint, or reset recovery.
     fn after_data(&mut self, completion: Completion<'_>) -> State {
         match completion {
-            Completion::Transferred { bytes }
-                if bytes <= self.wrapper.data_transfer_length_bytes =>
+            Completion::Transferred { length_bytes }
+                if length_bytes <= self.wrapper.data_transfer_length_bytes =>
             {
-                self.transferred_length_bytes = bytes;
+                self.transferred_length_bytes = length_bytes;
                 State::Status { retried: false }
             }
             Completion::Stalled => State::DataClear,
@@ -466,7 +468,7 @@ impl BulkOnlyTransaction {
 
 /// Whether a control request (a clear of a halt, the class reset) succeeded: it moves no data.
 fn is_control_success(completion: Completion<'_>) -> bool {
-    matches!(completion, Completion::Transferred { bytes: 0 })
+    matches!(completion, Completion::Transferred { length_bytes: 0 })
 }
 
 /// After a clear of a stalled endpoint: the status read, its retry when `retried`, or reset

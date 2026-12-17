@@ -85,7 +85,9 @@ fn any_transaction() -> BulkOnlyTransaction {
 /// [`REPLY_BYTES`] read from `reply`, a stall, or a failure.
 fn any_completion(reply: &[u8; REPLY_BYTES]) -> Completion<'_> {
     match kani::any::<u8>() {
-        0 => Completion::Transferred { bytes: kani::any() },
+        0 => Completion::Transferred {
+            length_bytes: kani::any(),
+        },
         1 => {
             let len: usize = kani::any();
             kani::assume(len <= REPLY_BYTES);
@@ -166,14 +168,17 @@ fn every_action_is_one_the_transport_allows_at_that_point() {
         since_reset = since_reset.map(|steps| steps + 1);
         match next {
             Action::SendCommandBlockWrapper { .. } => panic!("the wrapper only first"),
-            Action::TransferData { direction, bytes } => {
+            Action::TransferData {
+                direction,
+                length_bytes,
+            } => {
                 assert!(
-                    index == 1 && bytes != 0,
+                    index == 1 && length_bytes != 0,
                     "the data stage only second, with data"
                 );
                 assert!(direction == wrapper.direction, "the wrapper's direction");
                 assert!(
-                    bytes == wrapper.data_transfer_length_bytes,
+                    length_bytes == wrapper.data_transfer_length_bytes,
                     "the wrapper's length"
                 );
             }
