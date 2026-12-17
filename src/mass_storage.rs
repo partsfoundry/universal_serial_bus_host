@@ -214,7 +214,7 @@ pub struct MassStorage {
 impl MassStorage {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
     #[must_use]
-    pub const fn configuration(&self) -> u8 {
+    pub const fn configuration_value(&self) -> u8 {
         self.configuration
     }
 
@@ -1627,7 +1627,7 @@ mod accessor_tests {
             bulk_out_endpoint: 45,
             bulk_out_maximum_packet_size_bytes: 342,
         };
-        assert_eq!(value.configuration(), 10);
+        assert_eq!(value.configuration_value(), 10);
         assert_eq!(value.interface(), 17);
         assert_eq!(value.subclass(), 24);
         assert_eq!(value.bulk_in_endpoint(), 31);

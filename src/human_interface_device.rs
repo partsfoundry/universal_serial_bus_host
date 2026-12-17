@@ -227,7 +227,7 @@ pub struct HumanInterfaceDevice {
 impl HumanInterfaceDevice {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
     #[must_use]
-    pub const fn configuration(&self) -> u8 {
+    pub const fn configuration_value(&self) -> u8 {
         self.configuration
     }
 
@@ -454,156 +454,6 @@ pub const fn get_report_descriptor(interface: u8, length_bytes: u16) -> SetupPac
     }
 }
 
-/// **Why a report descriptor was refused.** `offset` is where the refused item starts, in bytes
-/// from the start of the report descriptor.
-///
-/// A later release may add a refusal, or a field to one, so a `match` on it ends in a wildcard
-/// arm and a pattern on a variant's fields ends in `..`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum ReportDescriptorError {
-    /// The item's data runs past the end of the report descriptor.
-    #[non_exhaustive]
-    Truncated {
-        /// Where the item starts.
-        offset: usize,
-    },
-    /// An item this module does not read: a long item (section 6.2.2.3, which defines none), an
-    /// item of the reserved type 3, a tag the specification reserves, or a `Delimiter`, whose
-    /// alternative usages this module does not choose between.
-    #[non_exhaustive]
-    UnsupportedItem {
-        /// Where the item starts.
-        offset: usize,
-    },
-    /// A `Report ID` of 0, which section 6.2.2.7 reserves, or above 255, which a report's first
-    /// byte cannot hold.
-    #[non_exhaustive]
-    InvalidReportId {
-        /// Where the item starts.
-        offset: usize,
-    },
-    /// A `Usage Maximum` with no `Usage Minimum` waiting for it (HID 1.11 section 6.2.2.8 pairs
-    /// them, the minimum first).
-    #[non_exhaustive]
-    UsageMaximumWithoutMinimum {
-        /// Where the maximum starts.
-        offset: usize,
-    },
-    /// A `Usage Minimum` that no `Usage Maximum` follows before the next `Usage`, `Usage Minimum`
-    /// or main item.
-    #[non_exhaustive]
-    UsageMinimumWithoutMaximum {
-        /// Where the minimum starts.
-        offset: usize,
-    },
-    /// A `Usage Maximum` below its `Usage Minimum`: a range that names no usage.
-    #[non_exhaustive]
-    UsageMaximumBelowMinimum {
-        /// Where the maximum starts.
-        offset: usize,
-    },
-    /// A range whose two ends are on different usage pages: a four-byte end carries its own page,
-    /// and a shorter one takes the `Usage Page` in effect at the main item.
-    #[non_exhaustive]
-    UsageRangeAcrossPages {
-        /// Where the range's maximum starts.
-        offset: usize,
-    },
-    /// A `Collection` nested deeper than [`MAXIMUM_COLLECTION_DEPTH`].
-    #[non_exhaustive]
-    CollectionTooDeep {
-        /// Where the item starts.
-        offset: usize,
-    },
-    /// An `End Collection` with no collection open.
-    #[non_exhaustive]
-    EndWithoutCollection {
-        /// Where the item starts.
-        offset: usize,
-    },
-    /// The report descriptor ended with a collection still open.
-    UnclosedCollection,
-    /// A `Push` with [`MAXIMUM_SAVED_GLOBAL_STATES`] global states already saved.
-    #[non_exhaustive]
-    TooManySavedGlobalStates {
-        /// Where the item starts.
-        offset: usize,
-    },
-    /// A `Pop` with no global state saved.
-    #[non_exhaustive]
-    PopWithoutPush {
-        /// Where the item starts.
-        offset: usize,
-    },
-    /// A `Collection` whose type does not fit the one byte section 6.2.2.6 gives it.
-    #[non_exhaustive]
-    InvalidCollectionType {
-        /// Where the item starts.
-        offset: usize,
-    },
-}
-
-/// One line in lower case with no closing period, naming the offset where it applies.
-impl core::fmt::Display for ReportDescriptorError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::Truncated { offset } => {
-                write!(f, "the item at byte {offset} runs past the end")
-            }
-            Self::UnsupportedItem { offset } => {
-                write!(f, "the item at byte {offset} is not one this parser reads")
-            }
-            Self::InvalidReportId { offset } => {
-                write!(f, "the report id at byte {offset} is not between 1 and 255")
-            }
-            Self::UsageMaximumWithoutMinimum { offset } => write!(
-                f,
-                "the usage maximum at byte {offset} follows no usage minimum"
-            ),
-            Self::UsageMinimumWithoutMaximum { offset } => write!(
-                f,
-                "the usage minimum at byte {offset} has no usage maximum after it"
-            ),
-            Self::UsageMaximumBelowMinimum { offset } => write!(
-                f,
-                "the usage maximum at byte {offset} is below its usage minimum"
-            ),
-            Self::UsageRangeAcrossPages { offset } => write!(
-                f,
-                "the usage range ending at byte {offset} spans two usage pages"
-            ),
-            Self::CollectionTooDeep { offset } => write!(
-                f,
-                "the collection at byte {offset} nests deeper than {MAXIMUM_COLLECTION_DEPTH}"
-            ),
-            Self::EndWithoutCollection { offset } => {
-                write!(
-                    f,
-                    "the end collection at byte {offset} closes no collection"
-                )
-            }
-            Self::UnclosedCollection => f.write_str("a collection is still open at the end"),
-            Self::TooManySavedGlobalStates { offset } => write!(
-                f,
-                "the push at byte {offset} is past the {MAXIMUM_SAVED_GLOBAL_STATES} saved global states allowed"
-            ),
-            Self::PopWithoutPush { offset } => {
-                write!(f, "the pop at byte {offset} has no saved state to restore")
-            }
-            Self::InvalidCollectionType { offset } => {
-                write!(
-                    f,
-                    "the collection type at byte {offset} does not fit a byte"
-                )
-            }
-        }
-    }
-}
-
-/// None of the refusals wraps another, so `source` is `None` for every variant.
-impl core::error::Error for ReportDescriptorError {}
-
 /// **The type of an item** (HID 1.11 section 6.2.2.2, `bType`), or a long item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemType {
@@ -637,7 +487,7 @@ pub struct Item<'a> {
 impl<'a> Item<'a> {
     /// Where the item starts, in bytes from the start of the report descriptor.
     #[must_use]
-    pub const fn offset(&self) -> usize {
+    pub const fn offset_bytes(&self) -> usize {
         self.offset
     }
 
@@ -716,9 +566,9 @@ pub struct Items<'a> {
 /// // `Usage Page (Generic Desktop)`, then `Usage (Mouse)`.
 /// let mut read = items(&[0x05, 0x01, 0x09, 0x02]);
 /// let first = read.next().unwrap().unwrap();
-/// assert_eq!((first.offset(), first.item_type(), first.tag(), first.data()), (0, ItemType::Global, 0, &[1][..]));
+/// assert_eq!((first.offset_bytes(), first.item_type(), first.tag(), first.data()), (0, ItemType::Global, 0, &[1][..]));
 /// let second = read.next().unwrap().unwrap();
-/// assert_eq!((second.offset(), second.item_type(), second.data()), (2, ItemType::Local, &[2][..]));
+/// assert_eq!((second.offset_bytes(), second.item_type(), second.data()), (2, ItemType::Local, &[2][..]));
 /// assert!(read.next().is_none());
 /// ```
 pub fn items(report_descriptor: &[u8]) -> Items<'_> {
@@ -732,8 +582,8 @@ impl<'a> Iterator for Items<'a> {
     type Item = Result<Item<'a>, ReportDescriptorError>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        let offset = self.at;
-        let rest = self.bytes.get(offset..)?;
+        let offset_bytes = self.at;
+        let rest = self.bytes.get(offset_bytes..)?;
         let prefix = *rest.first()?;
         let (item_type, tag, header_length_bytes, data_length_bytes) = if prefix == LONG_ITEM_PREFIX
         {
@@ -757,12 +607,15 @@ impl<'a> Iterator for Items<'a> {
         let end = header_length_bytes + data_length_bytes;
         match rest.get(header_length_bytes..end) {
             Some(data) => {
-                self.at = offset + end;
+                self.at = offset_bytes + end;
                 // Every item carries at least its prefix byte, so the walk moves past each item
                 // it reads; one that left the position where it was would be read forever.
-                debug_assert_ne!(self.at, offset, "the walk moves past every item it reads");
+                debug_assert_ne!(
+                    self.at, offset_bytes,
+                    "the walk moves past every item it reads"
+                );
                 Some(Ok(Item {
-                    offset,
+                    offset: offset_bytes,
                     item_type,
                     tag,
                     data,
@@ -770,7 +623,7 @@ impl<'a> Iterator for Items<'a> {
             }
             None => {
                 self.at = self.bytes.len();
-                Some(Err(ReportDescriptorError::Truncated { offset }))
+                Some(Err(ReportDescriptorError::Truncated { offset_bytes }))
             }
         }
     }
@@ -1185,23 +1038,25 @@ impl Locals {
     /// Refuse a `Usage Minimum` still waiting for its maximum.
     fn no_open_range(&self) -> Result<(), ReportDescriptorError> {
         match self.minimum {
-            Some((_, offset)) => Err(ReportDescriptorError::UsageMinimumWithoutMaximum { offset }),
+            Some((_, offset_bytes)) => {
+                Err(ReportDescriptorError::UsageMinimumWithoutMaximum { offset_bytes })
+            }
             None => Ok(()),
         }
     }
 
-    /// Close the range a `Usage Maximum` at `offset` ends: check it against its minimum and count
-    /// its usages.
+    /// Close the range a `Usage Maximum` at `offset_bytes` ends: check it against its minimum and
+    /// count its usages.
     fn close_range(
         &mut self,
         maximum: PendingUsage,
-        offset: usize,
+        offset_bytes: usize,
     ) -> Result<(), ReportDescriptorError> {
         let (minimum, _) = self
             .minimum
             .take()
-            .ok_or(ReportDescriptorError::UsageMaximumWithoutMinimum { offset })?;
-        let across = ReportDescriptorError::UsageRangeAcrossPages { offset };
+            .ok_or(ReportDescriptorError::UsageMaximumWithoutMinimum { offset_bytes })?;
+        let across = ReportDescriptorError::UsageRangeAcrossPages { offset_bytes };
         let page = |usage: PendingUsage| (usage.value >> 16) as u16;
         match (minimum.extended, maximum.extended) {
             (true, true) if page(minimum) != page(maximum) => return Err(across),
@@ -1214,13 +1069,13 @@ impl Locals {
                 match self.required_page {
                     Some((required, _)) if required != own => return Err(across),
                     Some(_) => {}
-                    None => self.required_page = Some((own, offset)),
+                    None => self.required_page = Some((own, offset_bytes)),
                 }
             }
             _ => {}
         }
         let (low, high) = (minimum.value as u16, maximum.value as u16);
-        let below = ReportDescriptorError::UsageMaximumBelowMinimum { offset };
+        let below = ReportDescriptorError::UsageMaximumBelowMinimum { offset_bytes };
         let span = high.checked_sub(low).ok_or(below)?;
         // Saturating, so no descriptor, however long, can overflow the count.
         self.usage_count = self.usage_count.saturating_add(u64::from(span) + 1);
@@ -1232,8 +1087,8 @@ impl Locals {
     fn finish(&self, page: u16) -> Result<(), ReportDescriptorError> {
         self.no_open_range()?;
         match self.required_page {
-            Some((required, offset)) if required != page => {
-                Err(ReportDescriptorError::UsageRangeAcrossPages { offset })
+            Some((required, offset_bytes)) if required != page => {
+                Err(ReportDescriptorError::UsageRangeAcrossPages { offset_bytes })
             }
             _ => Ok(()),
         }
@@ -1317,7 +1172,7 @@ fn maximum(item: &Item<'_>, minimum: i64) -> i64 {
 impl<'a> MainItems<'a> {
     /// Apply a global item to the state.
     fn global(&mut self, item: &Item<'_>) -> Result<(), ReportDescriptorError> {
-        let offset = item.offset;
+        let offset_bytes = item.offset;
         let unsigned = item.to_u32().unwrap_or(0);
         let signed = i64::from(item.to_i32().unwrap_or(0));
         let globals = &mut self.globals;
@@ -1335,14 +1190,14 @@ impl<'a> MainItems<'a> {
             REPORT_SIZE_BITS => globals.report_size_bits = unsigned,
             REPORT_ID => match u8::try_from(unsigned) {
                 Ok(id) if id != 0 => globals.report_id = Some(id),
-                _ => return Err(ReportDescriptorError::InvalidReportId { offset }),
+                _ => return Err(ReportDescriptorError::InvalidReportId { offset_bytes }),
             },
             REPORT_COUNT => globals.report_count = unsigned,
             PUSH => {
                 let slot = self
                     .saved
                     .get_mut(self.saved_count)
-                    .ok_or(ReportDescriptorError::TooManySavedGlobalStates { offset })?;
+                    .ok_or(ReportDescriptorError::TooManySavedGlobalStates { offset_bytes })?;
                 *slot = self.globals;
                 self.saved_count += 1;
             }
@@ -1350,17 +1205,17 @@ impl<'a> MainItems<'a> {
                 self.saved_count = self
                     .saved_count
                     .checked_sub(1)
-                    .ok_or(ReportDescriptorError::PopWithoutPush { offset })?;
+                    .ok_or(ReportDescriptorError::PopWithoutPush { offset_bytes })?;
                 self.globals = self.saved[self.saved_count];
             }
-            _ => return Err(ReportDescriptorError::UnsupportedItem { offset }),
+            _ => return Err(ReportDescriptorError::UnsupportedItem { offset_bytes }),
         }
         Ok(())
     }
 
     /// Apply a local item to the state.
     fn local(&mut self, item: &Item<'_>) -> Result<(), ReportDescriptorError> {
-        let offset = item.offset;
+        let offset_bytes = item.offset;
         let locals = &mut self.locals;
         let usage = PendingUsage::from_item(item);
         match item.tag {
@@ -1372,13 +1227,13 @@ impl<'a> MainItems<'a> {
             USAGE_MINIMUM => {
                 locals.no_open_range()?;
                 locals.first.get_or_insert(usage);
-                locals.minimum = Some((usage, offset));
+                locals.minimum = Some((usage, offset_bytes));
             }
-            USAGE_MAXIMUM => locals.close_range(usage, offset)?,
+            USAGE_MAXIMUM => locals.close_range(usage, offset_bytes)?,
             DESIGNATOR_INDEX..=DESIGNATOR_MAXIMUM | STRING_INDEX..=STRING_MAXIMUM => {}
-            _ => return Err(ReportDescriptorError::UnsupportedItem { offset }),
+            _ => return Err(ReportDescriptorError::UnsupportedItem { offset_bytes }),
         }
-        locals.start.get_or_insert(offset);
+        locals.start.get_or_insert(offset_bytes);
         Ok(())
     }
 
@@ -1410,7 +1265,7 @@ impl<'a> MainItems<'a> {
 
     /// The main item an item of type main is, with the state applied.
     fn main(&mut self, item: &Item<'_>) -> Result<MainItem<'a>, ReportDescriptorError> {
-        let offset = item.offset;
+        let offset_bytes = item.offset;
         let flags = item.to_u32().unwrap_or(0);
         self.locals.finish(self.globals.usage_page)?;
         let main = match item.tag {
@@ -1421,14 +1276,14 @@ impl<'a> MainItems<'a> {
                     _ => FieldKind::Feature,
                 };
                 // One call for the three kinds, so the proofs build one field, not three.
-                MainItem::Field(self.field(kind, flags, offset))
+                MainItem::Field(self.field(kind, flags, offset_bytes))
             }
             COLLECTION => {
                 if self.collection_depth == MAXIMUM_COLLECTION_DEPTH {
-                    return Err(ReportDescriptorError::CollectionTooDeep { offset });
+                    return Err(ReportDescriptorError::CollectionTooDeep { offset_bytes });
                 }
                 let collection_type = u8::try_from(flags)
-                    .map_err(|_| ReportDescriptorError::InvalidCollectionType { offset })?;
+                    .map_err(|_| ReportDescriptorError::InvalidCollectionType { offset_bytes })?;
                 let page = self.globals.usage_page;
                 self.collection_depth += 1;
                 MainItem::Collection {
@@ -1440,10 +1295,10 @@ impl<'a> MainItems<'a> {
                 self.collection_depth = self
                     .collection_depth
                     .checked_sub(1)
-                    .ok_or(ReportDescriptorError::EndWithoutCollection { offset })?;
+                    .ok_or(ReportDescriptorError::EndWithoutCollection { offset_bytes })?;
                 MainItem::EndCollection
             }
-            _ => return Err(ReportDescriptorError::UnsupportedItem { offset }),
+            _ => return Err(ReportDescriptorError::UnsupportedItem { offset_bytes }),
         };
         self.locals = Locals::default();
         Ok(main)
@@ -1465,9 +1320,8 @@ impl<'a> MainItems<'a> {
                 ItemType::Global => self.global(&item),
                 ItemType::Local => self.local(&item),
                 ItemType::Reserved | ItemType::Long => {
-                    Err(ReportDescriptorError::UnsupportedItem {
-                        offset: item.offset,
-                    })
+                    let offset_bytes = item.offset;
+                    Err(ReportDescriptorError::UnsupportedItem { offset_bytes })
                 }
             };
             if let Err(refusal) = applied {
@@ -1494,8 +1348,10 @@ impl<'a> Iterator for MainItems<'a> {
 
 impl core::iter::FusedIterator for MainItems<'_> {}
 
+mod error;
 mod report_values;
 
+pub use error::ReportDescriptorError;
 pub use report_values::{
     MAXIMUM_VALUE_BITS, ReportFieldLocation, ReportFieldLocations, ReportValueError, ReportValues,
     report_field_locations,
@@ -1584,9 +1440,9 @@ mod verification {
                     }
                     position += header_length_bytes + item.data.len();
                 }
-                Err(ReportDescriptorError::Truncated { offset }) => {
+                Err(ReportDescriptorError::Truncated { offset_bytes }) => {
                     assert!(
-                        offset == position,
+                        offset_bytes == position,
                         "the refusal names the item that ran over"
                     );
                     refused = true;
@@ -1670,31 +1526,33 @@ mod verification {
         let mut minimum: Option<(u8, usize)> = None;
         let mut refusal = None;
         for index in 0..3 {
-            let offset = 2 * index;
+            let offset_bytes = 2 * index;
             let tag: u8 = kani::any();
             kani::assume(tag <= 2);
             let value: u8 = kani::any();
             kani::assume(value <= 2);
-            bytes[offset] = 0x09 | (tag << 4);
-            bytes[offset + 1] = value;
+            bytes[offset_bytes] = 0x09 | (tag << 4);
+            bytes[offset_bytes + 1] = value;
             if refusal.is_some() {
                 continue;
             }
             match (tag, minimum) {
-                (0 | 1, Some((_, at))) => {
+                (0 | 1, Some((_, offset_bytes))) => {
                     refusal =
-                        Some(ReportDescriptorError::UsageMinimumWithoutMaximum { offset: at });
+                        Some(ReportDescriptorError::UsageMinimumWithoutMaximum { offset_bytes });
                 }
                 (0, None) => {
                     expected[count] = u16::from(value);
                     count += 1;
                 }
-                (1, None) => minimum = Some((value, offset)),
+                (1, None) => minimum = Some((value, offset_bytes)),
                 (_, None) => {
-                    refusal = Some(ReportDescriptorError::UsageMaximumWithoutMinimum { offset });
+                    refusal =
+                        Some(ReportDescriptorError::UsageMaximumWithoutMinimum { offset_bytes });
                 }
                 (_, Some((low, _))) if value < low => {
-                    refusal = Some(ReportDescriptorError::UsageMaximumBelowMinimum { offset });
+                    refusal =
+                        Some(ReportDescriptorError::UsageMaximumBelowMinimum { offset_bytes });
                 }
                 (_, Some((low, _))) => {
                     for id in low..=value {
@@ -1705,8 +1563,8 @@ mod verification {
                 }
             }
         }
-        if let (None, Some((_, at))) = (refusal, minimum) {
-            refusal = Some(ReportDescriptorError::UsageMinimumWithoutMaximum { offset: at });
+        if let (None, Some((_, offset_bytes))) = (refusal, minimum) {
+            refusal = Some(ReportDescriptorError::UsageMinimumWithoutMaximum { offset_bytes });
         }
         (expected, count, refusal)
     }
@@ -1746,7 +1604,7 @@ mod verification {
         ));
         kani::cover!(matches!(
             refusal,
-            Some(ReportDescriptorError::UsageMinimumWithoutMaximum { offset: 4 })
+            Some(ReportDescriptorError::UsageMinimumWithoutMaximum { offset_bytes: 4 })
         ));
         kani::cover!(matches!(
             refusal,
@@ -1932,7 +1790,7 @@ mod accessor_tests {
             maximum_packet_size_bytes: 342,
             interval: 59,
         };
-        assert_eq!(value.configuration(), 10);
+        assert_eq!(value.configuration_value(), 10);
         assert_eq!(value.interface(), 17);
         assert_eq!(value.subclass(), 24);
         assert_eq!(value.protocol(), 31);
@@ -1951,7 +1809,7 @@ mod accessor_tests {
             tag: 24,
             data: &[5, 6, 7],
         };
-        assert_eq!(value.offset(), 40);
+        assert_eq!(value.offset_bytes(), 40);
         assert_eq!(value.item_type(), ItemType::Local);
         assert_eq!(value.tag(), 24);
         assert_eq!(value.data(), &[5, 6, 7]);

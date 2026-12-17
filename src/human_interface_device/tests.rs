@@ -350,7 +350,12 @@ fn a_truncated_item_is_refused_and_ends_the_read() {
     ] {
         let mut read = items(bytes);
         let refusal = read.by_ref().find_map(Result::err);
-        assert_eq!(refusal, Some(ReportDescriptorError::Truncated { offset }));
+        assert_eq!(
+            refusal,
+            Some(ReportDescriptorError::Truncated {
+                offset_bytes: offset
+            })
+        );
         assert!(read.next().is_none());
     }
 }
@@ -433,37 +438,40 @@ fn the_report_entry_is_found_among_several_and_only_in_the_class_descriptor() {
 fn every_refusal_names_the_item_it_refused() {
     use ReportDescriptorError::*;
     let refused = |bytes: &[u8]| parse(bytes).unwrap_err();
-    assert_eq!(refused(&[0x85, 0x00]), InvalidReportId { offset: 0 });
-    assert_eq!(refused(&[0x86, 0x00, 0x01]), InvalidReportId { offset: 0 });
+    assert_eq!(refused(&[0x85, 0x00]), InvalidReportId { offset_bytes: 0 });
+    assert_eq!(
+        refused(&[0x86, 0x00, 0x01]),
+        InvalidReportId { offset_bytes: 0 }
+    );
     assert_eq!(
         refused(&[0x81, 0x00, 0xc0]),
-        EndWithoutCollection { offset: 2 }
+        EndWithoutCollection { offset_bytes: 2 }
     );
     assert_eq!(refused(&[0xa1, 0x01]), UnclosedCollection);
-    assert_eq!(refused(&[0xb4]), PopWithoutPush { offset: 0 });
-    assert_eq!(refused(&[0xfe, 0, 0]), UnsupportedItem { offset: 0 });
-    assert_eq!(refused(&[0x0c]), UnsupportedItem { offset: 0 });
-    assert_eq!(refused(&[0xa8, 0x01]), UnsupportedItem { offset: 0 }); // Delimiter
-    assert_eq!(refused(&[0xc4]), UnsupportedItem { offset: 0 }); // global tag 12
-    assert_eq!(refused(&[0xd0]), UnsupportedItem { offset: 0 }); // main tag 13
+    assert_eq!(refused(&[0xb4]), PopWithoutPush { offset_bytes: 0 });
+    assert_eq!(refused(&[0xfe, 0, 0]), UnsupportedItem { offset_bytes: 0 });
+    assert_eq!(refused(&[0x0c]), UnsupportedItem { offset_bytes: 0 });
+    assert_eq!(refused(&[0xa8, 0x01]), UnsupportedItem { offset_bytes: 0 }); // Delimiter
+    assert_eq!(refused(&[0xc4]), UnsupportedItem { offset_bytes: 0 }); // global tag 12
+    assert_eq!(refused(&[0xd0]), UnsupportedItem { offset_bytes: 0 }); // main tag 13
     assert_eq!(
         refused(&[0xa2, 0x00, 0x01]),
-        InvalidCollectionType { offset: 0 }
+        InvalidCollectionType { offset_bytes: 0 }
     );
-    assert_eq!(refused(&[0x05]), Truncated { offset: 0 });
+    assert_eq!(refused(&[0x05]), Truncated { offset_bytes: 0 });
 
     let pushes = [0xa4; MAXIMUM_SAVED_GLOBAL_STATES + 1];
     assert_eq!(
         refused(&pushes),
         TooManySavedGlobalStates {
-            offset: MAXIMUM_SAVED_GLOBAL_STATES
+            offset_bytes: MAXIMUM_SAVED_GLOBAL_STATES
         }
     );
     let collections = [0xa0; MAXIMUM_COLLECTION_DEPTH + 1];
     assert_eq!(
         refused(&collections),
         CollectionTooDeep {
-            offset: MAXIMUM_COLLECTION_DEPTH
+            offset_bytes: MAXIMUM_COLLECTION_DEPTH
         }
     );
 }
@@ -644,7 +652,7 @@ fn every_malformed_usage_range_is_refused_where_it_goes_wrong() {
     // A maximum below its minimum, by one.
     assert_eq!(
         refused(&[0x19, 0x05, 0x29, 0x04, 0x81, 0x02]),
-        UsageMaximumBelowMinimum { offset: 2 }
+        UsageMaximumBelowMinimum { offset_bytes: 2 }
     );
     // A maximum equal to its minimum is a range of one, accepted.
     assert_eq!(
@@ -654,70 +662,70 @@ fn every_malformed_usage_range_is_refused_where_it_goes_wrong() {
     // A maximum with no minimum: alone, after a closed range, and before its minimum.
     assert_eq!(
         refused(&[0x29, 0x05, 0x81, 0x02]),
-        UsageMaximumWithoutMinimum { offset: 0 }
+        UsageMaximumWithoutMinimum { offset_bytes: 0 }
     );
     assert_eq!(
         refused(&[0x19, 0x01, 0x29, 0x02, 0x29, 0x03, 0x81, 0x02]),
-        UsageMaximumWithoutMinimum { offset: 4 }
+        UsageMaximumWithoutMinimum { offset_bytes: 4 }
     );
     assert_eq!(
         refused(&[0x29, 0x05, 0x19, 0x01, 0x81, 0x02]),
-        UsageMaximumWithoutMinimum { offset: 0 }
+        UsageMaximumWithoutMinimum { offset_bytes: 0 }
     );
     // A minimum with no maximum: at a field, a collection, an end collection, before a
     // usage and before another minimum.
     assert_eq!(
         refused(&[0x09, 0x01, 0x19, 0x01, 0x81, 0x02]),
-        UsageMinimumWithoutMaximum { offset: 2 }
+        UsageMinimumWithoutMaximum { offset_bytes: 2 }
     );
     assert_eq!(
         refused(&[0x19, 0x01, 0xa1, 0x01, 0xc0]),
-        UsageMinimumWithoutMaximum { offset: 0 }
+        UsageMinimumWithoutMaximum { offset_bytes: 0 }
     );
     assert_eq!(
         refused(&[0xa1, 0x01, 0x19, 0x01, 0xc0]),
-        UsageMinimumWithoutMaximum { offset: 2 }
+        UsageMinimumWithoutMaximum { offset_bytes: 2 }
     );
     assert_eq!(
         refused(&[0x19, 0x01, 0x09, 0x02, 0x29, 0x03, 0x81, 0x02]),
-        UsageMinimumWithoutMaximum { offset: 0 }
+        UsageMinimumWithoutMaximum { offset_bytes: 0 }
     );
     assert_eq!(
         refused(&[0x19, 0x01, 0x19, 0x02, 0x29, 0x03, 0x81, 0x02]),
-        UsageMinimumWithoutMaximum { offset: 0 }
+        UsageMinimumWithoutMaximum { offset_bytes: 0 }
     );
     // Ends on two pages: both extended, one extended against the page at the main item,
     // and two mixed ranges that each name a different page.
     assert_eq!(
         refused(&[0x1b, 0x01, 0, 0x0c, 0, 0x2b, 0x02, 0, 0x0d, 0, 0x81, 0x02]),
-        UsageRangeAcrossPages { offset: 5 }
+        UsageRangeAcrossPages { offset_bytes: 5 }
     );
     assert_eq!(
         refused(&[0x05, 0x01, 0x1b, 0x01, 0, 0x0c, 0, 0x29, 0x02, 0x81, 0x02]),
-        UsageRangeAcrossPages { offset: 7 }
+        UsageRangeAcrossPages { offset_bytes: 7 }
     );
     assert_eq!(
         refused(&[0x05, 0x01, 0x19, 0x01, 0x2b, 0x02, 0, 0x0c, 0, 0x81, 0x02]),
-        UsageRangeAcrossPages { offset: 4 }
+        UsageRangeAcrossPages { offset_bytes: 4 }
     );
     assert_eq!(
         refused(&[
             0x05, 0x0c, 0x19, 0x01, 0x2b, 0x02, 0, 0x0c, 0, //
             0x19, 0x03, 0x2b, 0x04, 0, 0x0d, 0, 0x81, 0x02,
         ]),
-        UsageRangeAcrossPages { offset: 11 }
+        UsageRangeAcrossPages { offset_bytes: 11 }
     );
     // A range below its minimum on a page of its own is refused for the order first.
     assert_eq!(
         refused(&[0x1b, 0x05, 0, 0x0c, 0, 0x2b, 0x04, 0, 0x0c, 0, 0x81, 0x02]),
-        UsageMaximumBelowMinimum { offset: 5 }
+        UsageMaximumBelowMinimum { offset_bytes: 5 }
     );
     // The parse ends at the refusal.
     let mut read = main_items(&[0x81, 0x02, 0x29, 0x01, 0x81, 0x02, 0x81, 0x02]);
     assert!(matches!(read.next(), Some(Ok(MainItem::Field(_)))));
     assert_eq!(
         read.next(),
-        Some(Err(UsageMaximumWithoutMinimum { offset: 2 }))
+        Some(Err(UsageMaximumWithoutMinimum { offset_bytes: 2 }))
     );
     assert_eq!(read.next(), None);
 }
@@ -748,52 +756,52 @@ fn refusals_print_one_line_naming_their_place() {
     use ReportDescriptorError::*;
     let printed = [
         (
-            Truncated { offset: 4 },
+            Truncated { offset_bytes: 4 },
             "the item at byte 4 runs past the end",
         ),
         (
-            UnsupportedItem { offset: 1 },
+            UnsupportedItem { offset_bytes: 1 },
             "the item at byte 1 is not one this parser reads",
         ),
         (
-            InvalidReportId { offset: 2 },
+            InvalidReportId { offset_bytes: 2 },
             "the report id at byte 2 is not between 1 and 255",
         ),
         (
-            UsageMaximumWithoutMinimum { offset: 3 },
+            UsageMaximumWithoutMinimum { offset_bytes: 3 },
             "the usage maximum at byte 3 follows no usage minimum",
         ),
         (
-            UsageMinimumWithoutMaximum { offset: 5 },
+            UsageMinimumWithoutMaximum { offset_bytes: 5 },
             "the usage minimum at byte 5 has no usage maximum after it",
         ),
         (
-            UsageMaximumBelowMinimum { offset: 6 },
+            UsageMaximumBelowMinimum { offset_bytes: 6 },
             "the usage maximum at byte 6 is below its usage minimum",
         ),
         (
-            UsageRangeAcrossPages { offset: 7 },
+            UsageRangeAcrossPages { offset_bytes: 7 },
             "the usage range ending at byte 7 spans two usage pages",
         ),
         (
-            CollectionTooDeep { offset: 16 },
+            CollectionTooDeep { offset_bytes: 16 },
             "the collection at byte 16 nests deeper than 16",
         ),
         (
-            EndWithoutCollection { offset: 0 },
+            EndWithoutCollection { offset_bytes: 0 },
             "the end collection at byte 0 closes no collection",
         ),
         (UnclosedCollection, "a collection is still open at the end"),
         (
-            TooManySavedGlobalStates { offset: 4 },
+            TooManySavedGlobalStates { offset_bytes: 4 },
             "the push at byte 4 is past the 4 saved global states allowed",
         ),
         (
-            PopWithoutPush { offset: 0 },
+            PopWithoutPush { offset_bytes: 0 },
             "the pop at byte 0 has no saved state to restore",
         ),
         (
-            InvalidCollectionType { offset: 0 },
+            InvalidCollectionType { offset_bytes: 0 },
             "the collection type at byte 0 does not fit a byte",
         ),
     ];
@@ -1004,7 +1012,7 @@ fn the_report_field_locations_reader_stops_after_a_refusal() {
     assert_eq!(
         locations.next(),
         Some(Err(ReportDescriptorError::EndWithoutCollection {
-            offset: 2
+            offset_bytes: 2
         }))
     );
     assert_eq!(locations.next(), None);

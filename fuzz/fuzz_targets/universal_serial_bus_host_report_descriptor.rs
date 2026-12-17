@@ -22,7 +22,7 @@ fuzz_target!(|data: &[u8]| {
     for read in items(data) {
         match read {
             Ok(item) => {
-                assert_eq!(item.offset(), position);
+                assert_eq!(item.offset_bytes(), position);
                 let header_length_bytes = if item.item_type() == ItemType::Long {
                     3
                 } else {
