@@ -25,7 +25,7 @@ fn the_audio_control_header_reader_is_total() {
                 );
                 assert!(
                     header.streaming_interface_numbers().len() == usize::from(bytes[7]),
-                    "the collections from their field"
+                    "the streaming interface numbers from their field"
                 );
             } else {
                 assert!(
