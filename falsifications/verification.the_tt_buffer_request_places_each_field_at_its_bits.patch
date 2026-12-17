@@ -5,7 +5,7 @@ reserves, instead of bits 12:11. A bulk endpoint's type then reads as an interru
 
 Expected to fail: the endpoint type assertion and the reserved bits assertion in the harness.
 
-Region: 1 src/hub.rs clear_transaction_translator_buffer sha256:767a9c687cc95391f8e2ac8cb20df75fa133912ae0959b8b78adefb8918d9bbe
+Region: 1 src/hub.rs clear_transaction_translator_buffer sha256:e5aceba75bce46a14a03b349f72b8301ed22139572cb80e807b71d1b50532d2c
 
 diff --git a/src/hub.rs b/src/hub.rs
 index 05849d0..c51b263 100644
@@ -19,4 +19,4 @@ index 05849d0..c51b263 100644
 +            | (endpoint_type << 12)
              | direction,
          index: translator_port.get() as u16,
-         length: 0,
+         length_bytes: 0,

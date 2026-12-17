@@ -16,4 +16,4 @@ diff --git a/src/ethernet_device/requests.rs b/src/ethernet_device/requests.rs
 +        request: SET_ETHERNET_PACKET_FILTER,
          value: selector as u16,
          index: interface as u16,
-         length: 4,
+         length_bytes: 4,
