@@ -217,7 +217,8 @@ impl RequestType {
 /// How many bytes a setup packet holds (USB 2.0 Table 9-2).
 pub const SETUP_PACKET_BYTES: usize = 8;
 
-/// **One setup packet.** Field names are the specification's, without the Hungarian prefixes.
+/// **One setup packet.** Field names follow the specification's, without the Hungarian prefixes; a
+/// byte count ends in `_bytes`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SetupPacket {
     /// `bmRequestType`: direction, kind and recipient.
