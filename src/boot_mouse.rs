@@ -133,7 +133,7 @@ pub struct BootMouse {
 impl BootMouse {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
     #[must_use]
-    pub const fn configuration(&self) -> u8 {
+    pub const fn configuration_value(&self) -> u8 {
         self.configuration
     }
 
@@ -207,7 +207,7 @@ fn is_boot_mouse(interface: &InterfaceDescriptor) -> bool {
 ///     7, 5, 0x81, 3, 4, 0, 7, // endpoint 1 `IN`, interrupt, 4 bytes
 /// ];
 /// let mouse = find_boot_mouse(&configuration)?;
-/// assert_eq!((mouse.configuration(), mouse.interface(), mouse.endpoint()), (1, 0, 0x81));
+/// assert_eq!((mouse.configuration_value(), mouse.interface(), mouse.endpoint()), (1, 0, 0x81));
 /// assert_eq!((mouse.maximum_packet_size_bytes(), mouse.interval()), (4, 7));
 /// # Ok(())
 /// # }
@@ -729,7 +729,7 @@ mod accessor_tests {
             maximum_packet_size_bytes: 321,
             interval: 38,
         };
-        assert_eq!(value.configuration(), 10);
+        assert_eq!(value.configuration_value(), 10);
         assert_eq!(value.interface(), 17);
         assert_eq!(value.endpoint(), 24);
         assert_eq!(value.maximum_packet_size_bytes(), 321);

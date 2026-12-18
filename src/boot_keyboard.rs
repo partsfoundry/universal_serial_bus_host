@@ -124,7 +124,7 @@ pub struct BootKeyboard {
 impl BootKeyboard {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
     #[must_use]
-    pub const fn configuration(&self) -> u8 {
+    pub const fn configuration_value(&self) -> u8 {
         self.configuration
     }
 
@@ -198,7 +198,7 @@ fn is_boot_keyboard(interface: &InterfaceDescriptor) -> bool {
 ///     7, 5, 0x81, 3, 8, 0, 10, // endpoint 1 `IN`, interrupt, 8 bytes, every 10 frames
 /// ];
 /// let keyboard = find_boot_keyboard(&configuration)?;
-/// assert_eq!((keyboard.configuration(), keyboard.interface(), keyboard.endpoint()), (1, 0, 0x81));
+/// assert_eq!((keyboard.configuration_value(), keyboard.interface(), keyboard.endpoint()), (1, 0, 0x81));
 /// assert_eq!((keyboard.maximum_packet_size_bytes(), keyboard.interval()), (8, 10));
 /// # Ok(())
 /// # }
@@ -1318,7 +1318,7 @@ mod accessor_tests {
             maximum_packet_size_bytes: 321,
             interval: 38,
         };
-        assert_eq!(value.configuration(), 10);
+        assert_eq!(value.configuration_value(), 10);
         assert_eq!(value.interface(), 17);
         assert_eq!(value.endpoint(), 24);
         assert_eq!(value.maximum_packet_size_bytes(), 321);
