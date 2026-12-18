@@ -16,9 +16,6 @@
 //! a disconnect, `CONNECTION_SPEED_CHANGE` sets both rates and never changes the connection, and a
 //! notification kind this release does not read leaves the link as it was.
 //!
-//! The names in this module are provisional: the names round on `#95` ratifies each one before a
-//! release publishes it.
-//!
 //! Nothing here sends a request and nothing here reads an endpoint. The address string is the
 //! caller's to fetch: this crate computes the bytes and touches no device.
 
@@ -40,8 +37,6 @@ const OCTETS: usize = 6;
 ///
 /// The only way to make one is [`StationMacAddress::parse`], so every address a caller programs was
 /// twelve hexadecimal digits in the string the device answered.
-///
-/// Provisional: the names round on `#95` ratifies this name before a release publishes it.
 ///
 /// # Examples
 ///
@@ -74,8 +69,6 @@ impl StationMacAddress {
     /// code units and not decoded `char`s, since the descriptor holds code units: the count is the
     /// one a caller can check against `bLength`.
     ///
-    /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
-    ///
     /// # Errors
     ///
     /// A [`StationMacAddressError`], naming how many code units there were, which one is not a
@@ -104,8 +97,6 @@ impl StationMacAddress {
     }
 
     /// The six bytes, in transmission order.
-    ///
-    /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
     /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn to_bytes(&self) -> [u8; OCTETS] {
@@ -115,8 +106,6 @@ impl StationMacAddress {
     /// Whether the address is a group address: bit 0 of the first byte, which the Institute of
     /// Electrical and Electronics Engineers (IEEE) 802 standard leaves clear for an individual
     /// address and sets for a group one.
-    ///
-    /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
     /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn is_group_mac_address(&self) -> bool {
@@ -124,8 +113,6 @@ impl StationMacAddress {
     }
 
     /// Whether the address is the broadcast address, six bytes of `0xff`.
-    ///
-    /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
     ///
     /// # Examples
     ///
@@ -164,8 +151,6 @@ impl EthernetDevice {
     ///
     /// A device whose index is 0 is refused before the descriptor is read: ECM 1.2 section 5.4 says
     /// the field is never zero, and a zero index names no string.
-    ///
-    /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
     ///
     /// # Examples
     /// ```
@@ -235,8 +220,6 @@ impl core::error::Error for StationMacAddress {}
 /// **Why a string is not a station address.** Each names what broke the rule.
 ///
 /// A later release may add a refusal, so a `match` on it ends in a wildcard arm.
-///
-/// Provisional: the names round on `#95` ratifies these names before a release publishes them.
 /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -294,8 +277,6 @@ impl core::error::Error for StationMacAddressError {}
 /// reported since the last disconnect. A notification kind this release does not read leaves the
 /// link as it was.
 ///
-/// Provisional: the names round on `#95` ratifies this name before a release publishes it.
-///
 /// # Examples
 ///
 /// ```
@@ -328,8 +309,6 @@ pub struct EthernetLink {
 impl EthernetLink {
     /// **A link before any notification**: disconnected, with neither rate known.
     ///
-    /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
-    ///
     /// # Examples
     ///
     /// ```
@@ -352,8 +331,6 @@ impl EthernetLink {
 
     /// **Whether the link is connected**: what the last `NETWORK_CONNECTION` reported, and false
     /// before any.
-    ///
-    /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
     ///
     /// # Examples
     ///
@@ -378,8 +355,6 @@ impl EthernetLink {
 
     /// **The downlink rate**, in bits per second, of the last `CONNECTION_SPEED_CHANGE` read since
     /// the last disconnect, or `None` when none has reported one.
-    ///
-    /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
     ///
     /// # Examples
     ///
@@ -407,8 +382,6 @@ impl EthernetLink {
 
     /// **The uplink rate**, in bits per second, of the last `CONNECTION_SPEED_CHANGE` read since
     /// the last disconnect, or `None` when none has reported one.
-    ///
-    /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
     ///
     /// # Examples
     ///
@@ -440,8 +413,6 @@ impl EthernetLink {
     /// A `NETWORK_CONNECTION` sets the connection and clears both rates on a disconnect. A
     /// `CONNECTION_SPEED_CHANGE` sets both rates, including a reported 0 as `Some(0)`, and never
     /// changes the connection. A notification kind this release does not read is ignored.
-    ///
-    /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
     ///
     /// # Examples
     ///

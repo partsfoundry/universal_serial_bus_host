@@ -116,7 +116,7 @@ Each device class is a module of its own:
 - `ethernet_device`, an Ethernet control model (ECM) or network control model (NCM) adapter,
   with NCM's transfer blocks, the station address its `iMACAddress` string names, the packet filter
   (`PacketFilter`, `PacketType`, `set_packet_filter`), and the link its two notifications report
-  (`EthernetLink`). The packet filter names are provisional until the names round ratifies them.
+  (`EthernetLink`).
 - `audio`, a USB audio function (`find_audio_function`), its class-specific descriptors, and its
   sampling frequency, mute and volume requests. Refusals are `AudioFunctionError`;
   [docs/audio.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/audio.md).
