@@ -324,9 +324,10 @@ rustup target add x86_64-unknown-none aarch64-unknown-none-softfloat riscv64imac
 cargo build --lib --target x86_64-unknown-none   # also aarch64-unknown-none-softfloat, riscv64imac-unknown-none-elf
 ```
 
-A passing `cargo test` prints `test result: ok` three times: for the unit tests, the real-device
-tests in `tests/real_devices.rs` and documentation tests. Without `rustup target add`, the first
-bare-metal build stops with `can't find crate for core`.
+A passing `cargo test` prints `test result: ok` four times: for the unit tests, the integration
+tests in `tests/audio.rs` and `tests/real_devices.rs`, and the documentation tests. One test in
+`tests/real_devices.rs` is ignored and waits for the adapter captures of issue #113. Without
+`rustup target add`, the first bare-metal build stops with `can't find crate for core`.
 
 ### Running the proofs
 
@@ -342,8 +343,10 @@ git checkout -- src
 cargo kani                                                                # all ninety-two
 ```
 
-All ninety-two take about 50 to 55 minutes on one core of a Linux `x86_64` host and peak near 4
-gigabytes of memory, so cap them, as in `systemd-run --user --scope -p MemoryMax=8G cargo kani`.
+All ninety-two take about 50 to 55 minutes on one core of an idle Linux `x86_64` host; a run that
+shared the host with another Kani job took 87 minutes. Cap them, as in
+`systemd-run --user --scope -p MemoryMax=8G cargo kani`: the cgroup's peak, page cache included,
+reached 7,051,931,648 bytes (6.6 GiB) in that run, so a smaller cap can fail on accounting alone.
 [docs/running-the-proofs.md](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/running-the-proofs.md) says how to read a passing run's warnings.
 
 ### Fuzzing
@@ -358,7 +361,7 @@ cargo install --locked cargo-fuzz
 cargo +nightly fuzz run universal_serial_bus_host_configuration -- -max_total_time=60
 ```
 
-`cargo +nightly fuzz list` names all four targets; run each the same way. The first run spends
+`cargo +nightly fuzz list` names all five targets; run each the same way. The first run spends
 about 20 seconds compiling, and each target starts from an empty corpus.
 
 Without `-max_total_time` a target runs until it finds a crash or you stop it. Inputs go in
