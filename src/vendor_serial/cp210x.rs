@@ -25,87 +25,115 @@ use crate::request::{Direction, Recipient, RequestKind, RequestType, SetupPacket
 use crate::vendor_serial::{ControlLines, LineSettings, Parity, StopBits, find_serial_interface};
 
 /// Silicon Labs' vendor id.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const VENDOR_ID: u16 = 0x10c4;
 /// The product ids Silicon Labs publishes for its `CP210x` bridges and their update modes.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const PRODUCT_IDS: [u16; 7] = [0xea60, 0xea61, 0xea63, 0xea70, 0xea71, 0xea7a, 0xea7b];
 /// The rate the 16-bit divisor divides, in hertz: 0x384000.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const BAUD_RATE_GENERATOR_HERTZ: u32 = 3_686_400;
 
 /// The vendor request `CP210X_IFC_ENABLE` (`0x00`), interface enable, which turns the
 /// universal asynchronous receiver-transmitter (UART) on or off.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CP210X_IFC_ENABLE", alias = "IFC_ENABLE")]
 pub const INTERFACE_ENABLE: u8 = 0x00;
 /// The vendor request `CP210X_SET_BAUDDIV` (`0x01`), which carries the 16-bit divisor.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CP210X_SET_BAUDDIV")]
 pub const SET_BAUD_DIVISOR: u8 = 0x01;
 /// The vendor request `CP210X_GET_BAUDDIV` (`0x02`).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CP210X_GET_BAUDDIV")]
 pub const GET_BAUD_DIVISOR: u8 = 0x02;
 /// The vendor request `CP210X_SET_LINE_CTL` (`0x03`).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CP210X_SET_LINE_CTL")]
 pub const SET_LINE_CONTROL: u8 = 0x03;
 /// The vendor request `CP210X_GET_LINE_CTL` (`0x04`).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CP210X_GET_LINE_CTL")]
 pub const GET_LINE_CONTROL: u8 = 0x04;
 /// The vendor request `CP210X_SET_BREAK` (`0x05`).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CP210X_SET_BREAK")]
 pub const SET_BREAK: u8 = 0x05;
 /// The vendor request `CP210X_SET_MHS` (`0x07`), which raises or lowers the control lines.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CP210X_SET_MHS")]
 pub const SET_MODEM_HANDSHAKE: u8 = 0x07;
 /// The vendor request `CP210X_GET_MDMSTS` (`0x08`), which answers the modem status byte.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CP210X_GET_MDMSTS")]
 pub const GET_MODEM_STATUS: u8 = 0x08;
 /// The vendor request `CP210X_SET_FLOW` (`0x13`), which takes the 16 bytes of [`FlowControl`].
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CP210X_SET_FLOW")]
 pub const SET_FLOW_CONTROL: u8 = 0x13;
 /// The vendor request `CP210X_GET_FLOW` (`0x14`), which answers the 16 bytes of [`FlowControl`].
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CP210X_GET_FLOW")]
 pub const GET_FLOW_CONTROL: u8 = 0x14;
 /// The vendor request `CP210X_SET_BAUDRATE` (`0x1e`), whose data stage is the rate.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CP210X_SET_BAUDRATE")]
 pub const SET_BAUD_RATE: u8 = 0x1e;
 
 /// The `wValue` of `CP210X_IFC_ENABLE` that turns the part on.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const UART_ENABLE: u16 = 0x0001;
 /// The `wValue` of `CP210X_IFC_ENABLE` that turns the part off.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const UART_DISABLE: u16 = 0x0000;
 
 /// The `wValue` mask of the data bits, bits 11:8.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "BITS_DATA_MASK")]
 pub const DATA_BITS_MASK: u16 = 0x0f00;
 /// The `wValue` mask of the parity, bits 6:4.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "BITS_PARITY_MASK")]
 pub const PARITY_MASK: u16 = 0x00f0;
 /// The `wValue` mask of the stop bits, bits 3:0.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "BITS_STOP_MASK")]
 pub const STOP_BITS_MASK: u16 = 0x000f;
 
 /// The modem status byte's data terminal ready bit.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CONTROL_DTR")]
 pub const DATA_TERMINAL_READY_MASK: u8 = 0x01;
 /// The modem status byte's request to send bit.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CONTROL_RTS")]
 pub const REQUEST_TO_SEND_MASK: u8 = 0x02;
 /// The modem status byte's clear to send bit.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CONTROL_CTS")]
 pub const CLEAR_TO_SEND_MASK: u8 = 0x10;
 /// The modem status byte's data set ready bit.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CONTROL_DSR")]
 pub const DATA_SET_READY_MASK: u8 = 0x20;
 /// The modem status byte's ring indicator bit.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CONTROL_RING")]
 pub const RING_INDICATOR_MASK: u8 = 0x40;
 /// The modem status byte's carrier detect bit.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CONTROL_DCD")]
 pub const CARRIER_DETECT_MASK: u8 = 0x80;
 
 /// How many bytes `GET_MDMSTS` answers.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const MODEM_STATUS_BYTES: usize = 1;
 /// How many bytes `GET_FLOW` and `SET_FLOW` carry.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const FLOW_CONTROL_BYTES: usize = 16;
 
 /// Whether `vendor_id` and `product_id` name a `CP210x` part this module drives.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[must_use]
 pub const fn is_serial_adapter(vendor_id: u16, product_id: u16) -> bool {
     vendor_id == VENDOR_ID
@@ -119,24 +147,31 @@ pub const fn is_serial_adapter(vendor_id: u16, product_id: u16) -> bool {
 ///
 /// A later release may add a refusal, or a field to one, so a `match` on it ends in a wildcard
 /// arm and a pattern on a variant's fields ends in `..`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Cp210xError {
     /// The configuration itself was refused, before the interface was found.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Descriptor(DescriptorError),
     /// The vendor and product id are not one of the parts in this module.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NotCp210x,
     /// The configuration has no vendor-specific interface with a bulk `IN` and a bulk `OUT`
     /// endpoint.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NoSerialInterface,
     /// No 16-bit divisor stands for the rate: 0, above what a 16-bit divisor reaches, or below
     /// the part's floor.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     NoBaudDivisor {
         /// The rate asked for.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         bits_per_second: u32,
     },
     /// The line settings are not ones the vendor families define.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     LineSettings(crate::vendor_serial::LineSettingsError),
 }
 
@@ -174,6 +209,7 @@ impl core::fmt::Display for Cp210xError {
 impl core::error::Error for Cp210xError {}
 
 /// **A `CP210x` serial adapter: its interface and its bulk endpoints.** Only [`find`] builds one.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Serial {
@@ -187,42 +223,49 @@ pub struct Serial {
 
 impl Serial {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn configuration_value(&self) -> u8 {
         self.configuration
     }
 
     /// The interface number, which every request carries as `wIndex`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn interface(&self) -> u8 {
         self.interface
     }
 
     /// The bulk `IN` endpoint's number and direction, with the reserved bits cleared.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_in_endpoint(&self) -> u8 {
         self.bulk_in_endpoint
     }
 
     /// The bulk `IN` endpoint's packet size in bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_in_maximum_packet_size_bytes(&self) -> u16 {
         self.bulk_in_maximum_packet_size_bytes
     }
 
     /// The bulk `OUT` endpoint's number and direction, with the reserved bits cleared.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_out_endpoint(&self) -> u8 {
         self.bulk_out_endpoint
     }
 
     /// The bulk `OUT` endpoint's packet size in bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_out_maximum_packet_size_bytes(&self) -> u16 {
         self.bulk_out_maximum_packet_size_bytes
     }
 
     /// **`CP210X_IFC_ENABLE`, on this adapter**: turns the part on or off.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn enable_uart(&self, enabled: bool) -> SetupPacket {
         self.request(
             Direction::HostToDevice,
@@ -238,6 +281,7 @@ impl Serial {
     /// # Errors
     ///
     /// [`Cp210xError::NoBaudDivisor`] for a rate with no 16-bit divisor.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn set_baud_divisor(&self, bits_per_second: u32) -> Result<SetupPacket, Cp210xError> {
         let divisor = divisor(bits_per_second)?;
         Ok(self.request(Direction::HostToDevice, SET_BAUD_DIVISOR, divisor, 0))
@@ -245,12 +289,14 @@ impl Serial {
 
     /// **`CP210X_SET_BAUDRATE`, on this adapter**: a four-byte data stage carries the rate in
     /// little-endian order, which [`baud_rate_data`] builds.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn set_baud_rate(&self) -> SetupPacket {
         self.request(Direction::HostToDevice, SET_BAUD_RATE, 0, 4)
     }
 
     /// **`CP210X_SET_LINE_CTL`, on this adapter**: the data bits, parity and stop bits packed into
     /// `wValue`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn set_line_control(&self, settings: &LineSettings) -> SetupPacket {
         self.request(
             Direction::HostToDevice,
@@ -261,12 +307,14 @@ impl Serial {
     }
 
     /// **`CP210X_SET_BREAK`, on this adapter**: a break while `break_on` is set.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn set_break(&self, break_on: bool) -> SetupPacket {
         self.request(Direction::HostToDevice, SET_BREAK, u16::from(break_on), 0)
     }
 
     /// **`CP210X_SET_MHS`, on this adapter**: raises or lowers the data terminal ready (DTR) and
     /// request to send (RTS) lines. Both control masks are set, so the request states both lines.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn set_control_lines(&self, lines: ControlLines) -> SetupPacket {
         // The fields do not overlap, so sums are the same as bitwise ors and the arithmetic
         // mutants are detectable.
@@ -287,6 +335,7 @@ impl Serial {
 
     /// **`CP210X_GET_MDMSTS`, on this adapter**: the part answers one byte, which
     /// [`ModemStatus::parse`] reads.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn get_modem_status(&self) -> SetupPacket {
         self.request(
             Direction::DeviceToHost,
@@ -298,6 +347,7 @@ impl Serial {
 
     /// **`CP210X_GET_FLOW`, on this adapter**: the part answers the 16 bytes of [`FlowControl`],
     /// which [`FlowControl::parse`] reads.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn get_flow_control(&self) -> SetupPacket {
         self.request(
             Direction::DeviceToHost,
@@ -309,6 +359,7 @@ impl Serial {
 
     /// **`CP210X_SET_FLOW`, on this adapter**: the data stage is the 16 bytes
     /// [`FlowControl::to_le_bytes`] builds.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn set_flow_control(&self) -> SetupPacket {
         self.request(
             Direction::HostToDevice,
@@ -355,6 +406,7 @@ const REQUEST_TO_SEND_CONTROL_MASK: u16 = 0x0200;
 ///
 /// assert_eq!(baud_rate_data(115_200), [0x00, 0xc2, 0x01, 0x00]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[must_use]
 pub const fn baud_rate_data(bits_per_second: u32) -> [u8; 4] {
     bits_per_second.to_le_bytes()
@@ -380,6 +432,7 @@ pub const fn baud_rate_data(bits_per_second: u32) -> [u8; 4] {
 /// assert_eq!(divisor(921_600).unwrap(), 4);
 /// assert!(divisor(0).is_err());
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub fn divisor(bits_per_second: u32) -> Result<u16, Cp210xError> {
     if bits_per_second == 0 || bits_per_second > BAUD_RATE_GENERATOR_HERTZ {
         return Err(Cp210xError::NoBaudDivisor { bits_per_second });
@@ -404,6 +457,7 @@ pub fn divisor(bits_per_second: u32) -> Result<u16, Cp210xError> {
 /// assert_eq!(reached_bits_per_second(9601), 9600);
 /// assert_eq!(reached_bits_per_second(1_000_000), 921_600);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[must_use]
 pub fn reached_bits_per_second(bits_per_second: u32) -> u32 {
     /// (the highest rate in a setpoint's actual range, the rate the setpoint names).
@@ -466,6 +520,7 @@ fn line_control_value(settings: &LineSettings) -> u16 {
 
 /// **The 16 bytes of `GET_FLOW` and `SET_FLOW`**, which state the handshake, the control lines,
 /// the XON and XOFF limits and the special characters.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FlowControl {
     /// `ulControlHandshake`, little-endian.
@@ -480,13 +535,16 @@ pub struct FlowControl {
 
 /// **Why 16 bytes are not a `CP210x` flow control block.** Only a length can be wrong: every bit of
 /// the four words is defined.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum FlowControlError {
     /// Not [`FLOW_CONTROL_BYTES`] bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     WrongLength {
         /// How many bytes there were.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         received_length_bytes: usize,
     },
 }
@@ -511,6 +569,7 @@ impl FlowControl {
     /// The flow control block for `lines`, with hardware request to send and clear to send (CTS), or software XON and XOFF, as
     /// AN571 lays the block out: a CTS handshake leaves RTS to the handshake, and no handshake
     /// leaves RTS as a static line.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub fn new(lines: ControlLines, hardware: bool, software: bool) -> FlowControl {
         let mut control_handshake = 0u32;
@@ -544,6 +603,7 @@ impl FlowControl {
     /// # Errors
     ///
     /// [`FlowControlError::WrongLength`] for any length but 16.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<FlowControl, FlowControlError> {
         let &[
             control_handshake_0,
@@ -592,6 +652,7 @@ impl FlowControl {
     }
 
     /// The 16 bytes of a `SET_FLOW` data stage.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub fn to_le_bytes(&self) -> [u8; FLOW_CONTROL_BYTES] {
         let mut bytes = [0u8; FLOW_CONTROL_BYTES];
@@ -603,12 +664,14 @@ impl FlowControl {
     }
 
     /// `ulControlHandshake`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn control_handshake(&self) -> u32 {
         self.control_handshake
     }
 
     /// `ulFlowReplace`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn flow_replace(&self) -> u32 {
         self.flow_replace
@@ -616,6 +679,7 @@ impl FlowControl {
 
     /// `ulXonLimit`, counted in characters: the receive queue level below which the sender is told
     /// to resume, in the 16-byte flow control block of Silicon Labs' AN571.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "ulXonLimit")]
     #[must_use]
     pub const fn xon_limit_characters(&self) -> u32 {
@@ -624,6 +688,7 @@ impl FlowControl {
 
     /// `ulXoffLimit`, counted in characters: the receive queue level at which the sender is told
     /// to stop, in the 16-byte flow control block of Silicon Labs' AN571.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "ulXoffLimit")]
     #[must_use]
     pub const fn xoff_limit_characters(&self) -> u32 {
@@ -631,12 +696,14 @@ impl FlowControl {
     }
 
     /// Whether the part runs a CTS handshake.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_hardware_flow_control(&self) -> bool {
         self.control_handshake & 0x0000_0008 != 0
     }
 
     /// Whether the part runs the XON and XOFF handshake.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_software_flow_control(&self) -> bool {
         self.flow_replace & 0x0000_0003 == 0x0000_0003
@@ -645,25 +712,31 @@ impl FlowControl {
 
 /// **The one byte `GET_MDMSTS` answers**: the six control and modem lines, with bits 3 and 2
 /// reserved.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ModemStatus {
     status: u8,
 }
 
 /// **Why a reply is not a `CP210x` modem status**: a length other than one, or a reserved bit.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ModemStatusError {
     /// Not [`MODEM_STATUS_BYTES`] byte.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     WrongLength {
         /// How many bytes there were.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         received_length_bytes: usize,
     },
     /// Bits 3 or 2 set, which the part does not define.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     ReservedBits {
         /// The byte.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         status: u8,
     },
 }
@@ -701,6 +774,7 @@ impl ModemStatus {
     /// assert!(status.has_data_terminal_ready() && status.has_clear_to_send());
     /// assert!(ModemStatus::parse(&[0x04]).is_err());
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<ModemStatus, ModemStatusError> {
         let &[status] = bytes else {
             return Err(ModemStatusError::WrongLength {
@@ -714,42 +788,49 @@ impl ModemStatus {
     }
 
     /// The byte as the part sent it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn status(&self) -> u8 {
         self.status
     }
 
     /// Whether the part holds data terminal ready.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_data_terminal_ready(&self) -> bool {
         self.status & DATA_TERMINAL_READY_MASK != 0
     }
 
     /// Whether the part holds request to send.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_request_to_send(&self) -> bool {
         self.status & REQUEST_TO_SEND_MASK != 0
     }
 
     /// Whether clear to send is asserted.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_clear_to_send(&self) -> bool {
         self.status & CLEAR_TO_SEND_MASK != 0
     }
 
     /// Whether data set ready is asserted.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_data_set_ready(&self) -> bool {
         self.status & DATA_SET_READY_MASK != 0
     }
 
     /// Whether the ring indicator is asserted.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_ring_indicator(&self) -> bool {
         self.status & RING_INDICATOR_MASK != 0
     }
 
     /// Whether the carrier is detected.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_carrier_detect(&self) -> bool {
         self.status & CARRIER_DETECT_MASK != 0
@@ -779,6 +860,7 @@ impl ModemStatus {
 /// assert_eq!(serial.interface(), 0);
 /// assert_eq!(serial.bulk_in_endpoint(), 0x82);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub fn find(vendor_id: u16, product_id: u16, configuration: &[u8]) -> Result<Serial, Cp210xError> {
     if !is_serial_adapter(vendor_id, product_id) {
         return Err(Cp210xError::NotCp210x);

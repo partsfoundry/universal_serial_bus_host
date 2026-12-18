@@ -34,11 +34,13 @@ use crate::request::{Direction, Recipient, RequestKind, RequestType, SetupPacket
 /// The class descriptor type of the human interface device descriptor (HID 1.11 section 7.1,
 /// `HID` in its table of class descriptor types). It follows the interface descriptor, and names
 /// the report descriptor's length.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "HID")]
 pub const HUMAN_INTERFACE_DEVICE_DESCRIPTOR_TYPE: u8 = 0x21;
 
 /// The class descriptor type of the report descriptor (HID 1.11 section 7.1, `Report`). A host
 /// fetches it with a `GET_DESCRIPTOR` to the interface, as [`get_report_descriptor`] builds.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const REPORT_DESCRIPTOR_TYPE: u8 = 0x22;
 
 /// The `GET_DESCRIPTOR` request code (USB 2.0 Table 9-4), which HID 1.11 section 7.1.1 reuses
@@ -47,37 +49,49 @@ const GET_DESCRIPTOR: u8 = 6;
 
 /// How deep collections may nest here. The specification sets no bound; this is this module's,
 /// so its state has a fixed size.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const MAXIMUM_COLLECTION_DEPTH: usize = 16;
 
 /// How many global states `Push` may save at once here (HID 1.11 section 6.2.2.7 sets no bound).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const MAXIMUM_SAVED_GLOBAL_STATES: usize = 4;
 
 /// The collection type of a physical collection (HID 1.11 section 6.2.2.6): data collected at
 /// one point, such as one sensor's axes.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const COLLECTION_PHYSICAL: u8 = 0x00;
 /// The collection type of an application collection (HID 1.11 section 6.2.2.6): what a host
 /// treats as one device, such as the mouse or the keyboard inside a composite device.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const COLLECTION_APPLICATION: u8 = 0x01;
 /// The collection type of a logical collection (HID 1.11 section 6.2.2.6): items that belong
 /// together, such as a buffer and its byte count.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const COLLECTION_LOGICAL: u8 = 0x02;
 /// The collection type of a report collection (HID 1.11 section 6.2.2.6).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const COLLECTION_REPORT: u8 = 0x03;
 /// The collection type of a named array (HID 1.11 section 6.2.2.6).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const COLLECTION_NAMED_ARRAY: u8 = 0x04;
 /// The collection type of a usage switch (HID 1.11 section 6.2.2.6).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const COLLECTION_USAGE_SWITCH: u8 = 0x05;
 /// The collection type of a usage modifier (HID 1.11 section 6.2.2.6).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const COLLECTION_USAGE_MODIFIER: u8 = 0x06;
 
 /// Bit 0 of a field's flags (HID 1.11 section 6.2.2.5): set for a constant field, padding the
 /// host reads past; clear for data.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const FLAG_CONSTANT: u32 = 0x1;
 /// Bit 1 of a field's flags (HID 1.11 section 6.2.2.5): set for a variable field, one value per
 /// usage; clear for an array, whose values are the usages that are active.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const FLAG_VARIABLE: u32 = 0x2;
 /// Bit 2 of a field's flags (HID 1.11 section 6.2.2.5): set for a relative value, a change since
 /// the last report; clear for an absolute one.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const FLAG_RELATIVE: u32 = 0x4;
 
 /// The prefix byte of a long item (HID 1.11 section 6.2.2.3): size code 2, type 3, tag 15.
@@ -142,26 +156,33 @@ const STRING_MAXIMUM: u8 = 0x9;
 ///
 /// A later release may add a refusal, or a field to one, so a `match` on it ends in a wildcard
 /// arm and a pattern on a variant's fields ends in `..`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum HumanInterfaceDeviceError {
     /// The configuration itself was refused, before a device was found.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Descriptor(DescriptorError),
     /// The configuration has no interface of class 3 at alternate setting 0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NoHumanInterfaceDevice,
     /// A human interface device interface whose class descriptor names no report descriptor, or
     /// one of length zero, or that has no class descriptor at all. Without it the host cannot
     /// read a report.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     NoReportDescriptor {
         /// The interface that had none.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         interface: u8,
     },
     /// A human interface device interface with no interrupt `IN` endpoint numbered above 0 with
     /// packets of at least a byte, which section 4.4 requires of every one.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     NoInterruptIn {
         /// The interface that had none.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         interface: u8,
     },
 }
@@ -201,6 +222,7 @@ impl core::error::Error for HumanInterfaceDeviceError {}
 /// **A human interface device, where its report descriptor is, and where its reports arrive.**
 /// Only [`find_human_interface_device`] builds one, and
 /// its fields are private, each read through a method named for it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct HumanInterfaceDevice {
@@ -226,24 +248,28 @@ pub struct HumanInterfaceDevice {
 
 impl HumanInterfaceDevice {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn configuration_value(&self) -> u8 {
         self.configuration
     }
 
     /// The interface number, for [`get_report_descriptor`] and the class requests.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn interface(&self) -> u8 {
         self.interface
     }
 
     /// The interface's subclass: 1 when it also offers the boot protocol, else 0 (section 4.2).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn subclass(&self) -> u8 {
         self.subclass
     }
 
     /// The interface's protocol: 1 for a boot keyboard, 2 for a boot mouse, else 0 (section 4.3).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn protocol(&self) -> u8 {
         self.protocol
@@ -251,6 +277,7 @@ impl HumanInterfaceDevice {
 
     /// The report descriptor's length in bytes (`wDescriptorLength` of its entry in the class
     /// descriptor), at least 1: the `length_bytes` to ask [`get_report_descriptor`] for.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wDescriptorLength")]
     #[must_use]
     pub const fn report_descriptor_length_bytes(&self) -> u16 {
@@ -258,18 +285,21 @@ impl HumanInterfaceDevice {
     }
 
     /// The interrupt `IN` endpoint's number and direction (`0x81` for endpoint 1 `IN`).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn endpoint(&self) -> u8 {
         self.endpoint
     }
 
     /// The endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0), at least 1.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn maximum_packet_size_bytes(&self) -> u16 {
         self.maximum_packet_size_bytes
     }
 
     /// `bInterval` as the device sent it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn interval(&self) -> u8 {
         self.interval
@@ -366,6 +396,7 @@ impl Candidate {
 /// # Ok(())
 /// # }
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub fn find_human_interface_device(
     configuration: &[u8],
 ) -> Result<HumanInterfaceDevice, HumanInterfaceDeviceError> {
@@ -440,6 +471,7 @@ pub fn find_human_interface_device(
 /// let packet = get_report_descriptor(0, 52);
 /// assert_eq!(packet.to_le_bytes(), [0x81, 6, 0, 0x22, 0, 0, 52, 0]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const fn get_report_descriptor(interface: u8, length_bytes: u16) -> SetupPacket {
     SetupPacket {
         request_type: RequestType::new(
@@ -455,22 +487,29 @@ pub const fn get_report_descriptor(interface: u8, length_bytes: u16) -> SetupPac
 }
 
 /// **The type of an item** (HID 1.11 section 6.2.2.2, `bType`), or a long item.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemType {
     /// Type 0: a main item, which defines a field or opens or closes a collection.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Main,
     /// Type 1: a global item, whose value holds until another item of its tag replaces it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Global,
     /// Type 2: a local item, whose value holds until the next main item.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Local,
     /// Type 3, which section 6.2.2.2 reserves.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Reserved,
     /// A long item (section 6.2.2.3): prefix `0xfe`, then a data length and a tag.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Long,
 }
 
 /// **One item of a report descriptor** (HID 1.11 section 6.2.2), as [`items`] reads it. Only
 /// [`items`] builds one, and its fields are private, each read through a method named for it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Item<'a> {
@@ -486,24 +525,28 @@ pub struct Item<'a> {
 
 impl<'a> Item<'a> {
     /// Where the item starts, in bytes from the start of the report descriptor.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn offset_bytes(&self) -> usize {
         self.offset
     }
 
     /// Its type.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn item_type(&self) -> ItemType {
         self.item_type
     }
 
     /// Its tag: bits 7:4 of the prefix for a short item, the third byte for a long one.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn tag(&self) -> u8 {
         self.tag
     }
 
     /// Its data: 0, 1, 2 or 4 bytes for a short item, up to 255 for a long one.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn data(&self) -> &'a [u8] {
         self.data
@@ -524,6 +567,7 @@ impl Item<'_> {
     /// assert_eq!(item.to_u32(), Some(255));
     /// assert_eq!(item.to_i32(), Some(-1));
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn to_u32(&self) -> Option<u32> {
         let data = self.data;
         if data.len() > 4 {
@@ -536,6 +580,7 @@ impl Item<'_> {
 
     /// The data as a signed little-endian number, its top bit extended (section 6.2.2.7), or
     /// `None` for data longer than four bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn to_i32(&self) -> Option<i32> {
         let unsigned = self.to_u32()?;
         Some(match self.data.len() {
@@ -548,6 +593,7 @@ impl Item<'_> {
 
 /// **The items of a report descriptor**, in order, as [`items`] reads them. After a refusal it
 /// yields nothing more.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone)]
 pub struct Items<'a> {
     bytes: &'a [u8],
@@ -571,6 +617,7 @@ pub struct Items<'a> {
 /// assert_eq!((second.offset_bytes(), second.item_type(), second.data()), (2, ItemType::Local, &[2][..]));
 /// assert!(read.next().is_none());
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub fn items(report_descriptor: &[u8]) -> Items<'_> {
     Items {
         bytes: report_descriptor,
@@ -633,6 +680,7 @@ impl core::iter::FusedIterator for Items<'_> {}
 
 /// **A usage** (HID 1.11 section 5.5): a usage page and a usage within it, which together say
 /// what a value means (page 1 usage 0x30 is the X axis of a generic desktop device).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Usage {
     /// The usage page, from the `Usage Page` in effect at the main item, or the top half of a
@@ -653,6 +701,7 @@ impl Usage {
     /// let mouse = Usage::new(1, 2);
     /// assert_eq!((mouse.page(), mouse.id()), (1, 2));
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn new(page: u16, id: u16) -> Self {
         Usage { page, id }
@@ -660,12 +709,14 @@ impl Usage {
 
     /// The usage page, from the `Usage Page` in effect at the main item, or the top half of a
     /// four-byte usage.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn page(&self) -> u16 {
         self.page
     }
 
     /// The usage within the page.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn id(&self) -> u16 {
         self.id
@@ -673,13 +724,17 @@ impl Usage {
 }
 
 /// The kind of a field: which main item defined it (HID 1.11 section 6.2.2.4).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FieldKind {
     /// `Input`: in the reports the device sends.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Input,
     /// `Output`: in the reports the host sends, such as a keyboard's lights.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Output,
     /// `Feature`: in the reports either side reads or writes with a control request.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Feature,
 }
 
@@ -688,6 +743,7 @@ pub enum FieldKind {
 /// values of `report_size_bits` bits each, packed least significant bit first after the fields
 /// before it in the same report. Only [`main_items`] builds one, and
 /// its fields are private, each read through a method named for it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ReportField<'a> {
@@ -733,6 +789,7 @@ pub struct ReportField<'a> {
 
 impl<'a> ReportField<'a> {
     /// Which main item it is.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn kind(&self) -> FieldKind {
         self.kind
@@ -740,6 +797,7 @@ impl<'a> ReportField<'a> {
 
     /// The main item's data, [`FLAG_CONSTANT`], [`FLAG_VARIABLE`], [`FLAG_RELATIVE`] and the
     /// rest of section 6.2.2.5.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn flags(&self) -> u32 {
         self.flags
@@ -747,24 +805,28 @@ impl<'a> ReportField<'a> {
 
     /// The report it belongs to: `None` for a device that numbers no reports, else the first
     /// byte of each report it is in.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn report_id(&self) -> Option<u8> {
         self.report_id
     }
 
     /// How many bits one value takes (`Report Size`).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn report_size_bits(&self) -> u32 {
         self.report_size_bits
     }
 
     /// How many values the field holds (`Report Count`).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn report_count(&self) -> u32 {
         self.report_count
     }
 
     /// The least value a data field reports (`Logical Minimum`).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn logical_minimum(&self) -> i64 {
         self.logical_minimum
@@ -778,30 +840,35 @@ impl<'a> ReportField<'a> {
     /// OpenBSD's `hid_get_item`
     /// (`sys/dev/hid/hid.c` at `openbsd/src@67bfa48e18f3f4f81c6fac4fde6b56b5a5ffc2c1`) reads the
     /// maximum signed whatever the minimum is.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn logical_maximum(&self) -> i64 {
         self.logical_maximum
     }
 
     /// `Physical Minimum`, the physical value `logical_minimum` stands for.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn physical_minimum(&self) -> i64 {
         self.physical_minimum
     }
 
     /// `Physical Maximum`, read unsigned when `physical_minimum` is not negative.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn physical_maximum(&self) -> i64 {
         self.physical_maximum
     }
 
     /// `Unit Exponent`: a value 0 to 15 is the four-bit signed number section 6.2.2.7 describes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn unit_exponent(&self) -> i32 {
         self.unit_exponent
     }
 
     /// `Unit`, the system and the powers of each base unit, as section 6.2.2.7 encodes them.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn unit(&self) -> u32 {
         self.unit
@@ -838,6 +905,7 @@ impl<'a> ReportField<'a> {
     /// assert_eq!(ids, [0xe0, 0xe1, 0xe2, 0xe3, 0xe4, 0xe5, 0xe6, 0xe7, 0x04, 0x05, 0x06]);
     /// assert_eq!(field.usages().nth(9), Some(Usage::new(7, 0x05)));
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn usages(&self) -> Usages<'a> {
         Usages {
             items: items(self.local_items),
@@ -849,22 +917,26 @@ impl<'a> ReportField<'a> {
     }
 
     /// Whether the field is constant: padding, not data ([`FLAG_CONSTANT`]).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn is_constant(&self) -> bool {
         self.flags & FLAG_CONSTANT != 0
     }
 
     /// Whether the field is variable: one value per usage ([`FLAG_VARIABLE`]).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn is_variable(&self) -> bool {
         self.flags & FLAG_VARIABLE != 0
     }
 
     /// Whether the values are relative: changes since the last report ([`FLAG_RELATIVE`]).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn is_relative(&self) -> bool {
         self.flags & FLAG_RELATIVE != 0
     }
 }
 
 /// **The usages of one field**, in item order, as [`ReportField::usages`] reads them.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone)]
 pub struct Usages<'a> {
     items: Items<'a>,
@@ -957,21 +1029,27 @@ impl core::iter::FusedIterator for Usages<'_> {}
 
 /// **One main item**, with the state in effect at it, as [`main_items`] yields it. A later
 /// release may add a kind, so a `match` on it ends in a wildcard arm.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum MainItem<'a> {
     /// An `Input`, `Output` or `Feature` item.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Field(ReportField<'a>),
     /// A `Collection` opens.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     Collection {
         /// [`COLLECTION_APPLICATION`], [`COLLECTION_PHYSICAL`] and the rest of section 6.2.2.6;
         /// 0x80 to 0xff are the vendor's.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         collection_type: u8,
         /// Its usage: the first of its local items' usages, a `Usage` or the start of a range.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         usage: Option<Usage>,
     },
     /// The innermost open collection closes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     EndCollection,
 }
 
@@ -1097,6 +1175,7 @@ impl Locals {
 
 /// **The main items of a report descriptor**, as [`main_items`] reads them. After a refusal it
 /// yields nothing more.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone)]
 pub struct MainItems<'a> {
     items: Items<'a>,
@@ -1147,6 +1226,7 @@ pub struct MainItems<'a> {
 /// assert_eq!((fields[2].logical_minimum(), fields[2].logical_maximum()), (-127, 127));
 /// assert!(fields[2].is_relative());
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub fn main_items(report_descriptor: &[u8]) -> MainItems<'_> {
     MainItems {
         items: items(report_descriptor),

@@ -37,6 +37,7 @@
 //! requests are named and built here, but none is sent and no device has confirmed the transfer
 //! behavior.
 
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "NTB16")]
 pub mod transfer_block_16_bit;
 
@@ -62,13 +63,16 @@ use crate::request::Direction;
 use transfer_block_16_bit::{BlockLayout, TransferBlock16BitBuildError};
 
 /// The Ethernet networking control model subclass (ECM 1.2 section 3.3, table 4).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "ECM")]
 pub const SUBCLASS_ETHERNET_NETWORKING_CONTROL_MODEL: u8 = 0x06;
 /// The network control model subclass (NCM 1.0 section 4.2, table 4).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "NCM")]
 pub const SUBCLASS_NETWORK_CONTROL_MODEL: u8 = 0x0d;
 /// The protocol code of a control interface that runs no encapsulated command protocol (NCM 1.0
 /// section 4.2). ECM 1.2 defines no protocol code for its interface and reports the same 0.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const PROTOCOL_NONE: u8 = 0x00;
 
 /// `bDescriptorSubtype` of the header functional descriptor (CDC 1.2 section 5.2.3), which opens
@@ -83,120 +87,155 @@ const NCM: u8 = 0x1a;
 
 /// How many bytes the Ethernet networking functional descriptor holds (ECM 1.2 section 5.4,
 /// table 3).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const ETHERNET_NETWORKING_DESCRIPTOR_BYTES: usize = 13;
 /// How many bytes the NCM functional descriptor holds (NCM 1.0 section 6.2.1, table 6-2).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const NETWORK_CONTROL_MODEL_DESCRIPTOR_BYTES: usize = 6;
 
 /// The class request `SET_ETHERNET_MULTICAST_FILTERS` (ECM 1.2 section 6.2.1, table 6): `N`
 /// 48-bit multicast addresses follow the setup packet.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const SET_ETHERNET_MULTICAST_FILTERS: u8 = 0x40;
 /// The class request `SET_ETHERNET_POWER_MANAGEMENT_PATTERN_FILTER` (ECM 1.2 section 6.2.2).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const SET_ETHERNET_POWER_MANAGEMENT_PATTERN_FILTER: u8 = 0x41;
 /// The class request `GET_ETHERNET_POWER_MANAGEMENT_PATTERN_FILTER` (ECM 1.2 section 6.2.3).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const GET_ETHERNET_POWER_MANAGEMENT_PATTERN_FILTER: u8 = 0x42;
 /// The class request `SET_ETHERNET_PACKET_FILTER` (ECM 1.2 section 6.2.4, table 6), whose
 /// `wValue` is a [`PACKET_TYPE_`](PACKET_TYPE_PROMISCUOUS) bitmap.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const SET_ETHERNET_PACKET_FILTER: u8 = 0x43;
 /// The class request `GET_ETHERNET_STATISTIC` (ECM 1.2 section 6.2.5, table 6), whose `wValue` is
 /// one of the [`ETHERNET_STATISTIC_`](ETHERNET_STATISTIC_TRANSMIT_OK) selectors and whose reply is
 /// the four bytes of a 32-bit counter.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const GET_ETHERNET_STATISTIC: u8 = 0x44;
 
 /// The class request `GET_NTB_PARAMETERS` (NCM 1.0 section 7.2.1), whose reply is the 28 bytes
 /// [`TransferBlockParameters::parse`] reads.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "GET_NTB_PARAMETERS")]
 pub const GET_TRANSFER_BLOCK_PARAMETERS: u8 = 0x80;
 /// The class request `GET_NET_ADDRESS` (NCM 1.0 section 7.2.2): the six bytes of the function's
 /// current 48-bit station address.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "GET_NET_ADDRESS")]
 pub const GET_NETWORK_ADDRESS: u8 = 0x81;
 /// The class request `SET_NET_ADDRESS` (NCM 1.0 section 7.2.3): six bytes of a new 48-bit station
 /// address follow the setup packet.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "SET_NET_ADDRESS")]
 pub const SET_NETWORK_ADDRESS: u8 = 0x82;
 /// The class request `GET_NTB_FORMAT` (NCM 1.0 section 7.2.4): two bytes, the transfer block
 /// format in use.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "GET_NTB_FORMAT")]
 pub const GET_TRANSFER_BLOCK_FORMAT: u8 = 0x83;
 /// The class request `SET_NTB_FORMAT` (NCM 1.0 section 7.2.5), whose `wValue` is one of the
 /// [`TRANSFER_BLOCK_FORMAT_`](TRANSFER_BLOCK_FORMAT_16_BIT) codes.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "SET_NTB_FORMAT")]
 pub const SET_TRANSFER_BLOCK_FORMAT: u8 = 0x84;
 /// The class request `GET_NTB_INPUT_SIZE` (NCM 1.0 section 7.2.6): the transfer block input size
 /// structure.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "GET_NTB_INPUT_SIZE")]
 pub const GET_TRANSFER_BLOCK_INPUT_SIZE: u8 = 0x85;
 /// The class request `SET_NTB_INPUT_SIZE` (NCM 1.0 section 7.2.7): four or eight bytes of the
 /// transfer block input size structure follow the setup packet.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "SET_NTB_INPUT_SIZE")]
 pub const SET_TRANSFER_BLOCK_INPUT_SIZE: u8 = 0x86;
 /// The class request `GET_MAX_DATAGRAM_SIZE` (NCM 1.0 section 7.2.8): two bytes, the current
 /// maximum datagram size.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "GET_MAX_DATAGRAM_SIZE")]
 pub const GET_MAXIMUM_DATAGRAM_SIZE: u8 = 0x87;
 /// The class request `SET_MAX_DATAGRAM_SIZE` (NCM 1.0 section 7.2.9): two bytes of the new
 /// maximum datagram size follow the setup packet.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "SET_MAX_DATAGRAM_SIZE")]
 pub const SET_MAXIMUM_DATAGRAM_SIZE: u8 = 0x88;
 /// The class request `GET_CRC_MODE` (NCM 1.0 section 7.2.10): two bytes, `0` when the function
 /// appends no CRC and `1` when it appends one.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const GET_CRC_MODE: u8 = 0x89;
 /// The class request `SET_CRC_MODE` (NCM 1.0 section 7.2.11), whose `wValue` is `0` or `1`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const SET_CRC_MODE: u8 = 0x8a;
 
 /// How many bytes the `GET_NTB_PARAMETERS` reply holds (NCM 1.0 section 7.2.1, table 7-3).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "NTB_PARAMETERS")]
 pub const TRANSFER_BLOCK_PARAMETERS_BYTES: usize = 28;
 /// How many bytes the full transfer block input size structure holds (NCM 1.0 section 7.2.7,
 /// table 7-4).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "NTB_INPUT_SIZE")]
 pub const TRANSFER_BLOCK_INPUT_SIZE_BYTES: usize = 8;
 
 /// Transfer block format `NTB-16`, the format every NCM function supports (NCM 1.0 section
 /// 7.2.5).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "NTB-16")]
 pub const TRANSFER_BLOCK_FORMAT_16_BIT: u16 = 0x0000;
 /// Transfer block format `NTB-32` (NCM 1.0 section 7.2.5).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "NTB-32")]
 pub const TRANSFER_BLOCK_FORMAT_32_BIT: u16 = 0x0001;
 
 /// Bit 0 of a packet filter (ECM 1.2 table 12): every frame.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const PACKET_TYPE_PROMISCUOUS: u16 = 0x0001;
 /// Bit 1 of a packet filter: every multicast frame, without the filter's list.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const PACKET_TYPE_ALL_MULTICAST: u16 = 0x0002;
 /// Bit 2 of a packet filter: the frames addressed to the device's MAC address.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const PACKET_TYPE_DIRECTED: u16 = 0x0004;
 /// Bit 3 of a packet filter: the broadcast frames.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const PACKET_TYPE_BROADCAST: u16 = 0x0008;
 /// Bit 4 of a packet filter: the multicast frames the device's list names.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const PACKET_TYPE_MULTICAST: u16 = 0x0010;
 
 /// The notification `NETWORK_CONNECTION` (ECM 1.2 section 6.3.1): the network is connected or
 /// disconnected.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const NETWORK_CONNECTION: u8 = 0x00;
 /// The notification `CONNECTION_SPEED_CHANGE` (ECM 1.2 section 6.3.2): the link's two rates
 /// changed.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const CONNECTION_SPEED_CHANGE: u8 = 0x2a;
 
 /// How many bytes a notification's header holds: the eight bytes laid out as a setup packet's
 /// (CDC 1.2 section 6.3), of which the last two count the bytes after it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const NOTIFICATION_HEADER_BYTES: usize = 8;
 /// How many bytes a `NETWORK_CONNECTION` notification holds: a header and no data (ECM 1.2
 /// section 6.3.1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const NETWORK_CONNECTION_NOTIFICATION_BYTES: usize = 8;
 /// How many bytes a `CONNECTION_SPEED_CHANGE` notification holds: a header and the two rates
 /// (ECM 1.2 section 6.3.2).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const CONNECTION_SPEED_CHANGE_NOTIFICATION_BYTES: usize = 16;
 
 /// **Which model an Ethernet function speaks.** A later release may read another, so a `match` on
 /// it ends in a wildcard arm.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum EthernetModel {
     /// The Ethernet control model of ECM 1.2: one frame per bulk transfer.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "ECM")]
     EthernetControlModel,
     /// The network control model of NCM 1.0: frames in a 16-bit transfer block.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "NCM")]
     NetworkControlModel,
 }
@@ -205,41 +244,52 @@ pub enum EthernetModel {
 ///
 /// A later release may add a refusal, or a field to one, so a `match` on it ends in a wildcard
 /// arm and a pattern on a variant's fields ends in `..`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum EthernetDeviceError {
     /// The configuration itself was refused, before the two interfaces were found.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Descriptor(DescriptorError),
     /// The configuration has no communications interface of subclass 6 or 13, protocol 0, at
     /// alternate setting 0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NoEthernetFunction,
     /// A communications interface without the header, union and Ethernet networking functional
     /// descriptors, or an NCM interface without its NCM functional descriptor. An interface whose
     /// union does not name it as the controlling interface is refused the same way.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     NoFunctionalDescriptor {
         /// The communications interface.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         interface: u8,
     },
     /// A communications interface without an interrupt `IN` endpoint, numbered above 0 with
     /// packets of at least one byte, for its notifications.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     NoNotificationEndpoint {
         /// The communications interface.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         interface: u8,
     },
     /// No interface of class 10 with the number the union names follows the communications
     /// interface.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     NoDataInterface {
         /// The data interface the union named.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         interface: u8,
     },
     /// A data interface whose alternate settings hold no bulk `IN` and bulk `OUT` endpoint pair,
     /// each numbered above 0 with packets of at least one byte.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     NoBulkEndpoint {
         /// The data interface.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         interface: u8,
     },
 }
@@ -284,6 +334,7 @@ impl core::error::Error for EthernetDeviceError {}
 /// **An Ethernet function: its two interfaces and three endpoints.** Only
 /// [`find_ethernet_device`] builds one, so every value describes interfaces a device sent, and its
 /// fields are private, each read through a method named for it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct EthernetDevice {
@@ -327,18 +378,21 @@ pub struct EthernetDevice {
 
 impl EthernetDevice {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn configuration_value(&self) -> u8 {
         self.configuration
     }
 
     /// The model the communications interface speaks.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn model(&self) -> EthernetModel {
         self.model
     }
 
     /// The communications interface's number, for the class requests.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn control_interface(&self) -> u8 {
         self.control_interface
@@ -346,6 +400,7 @@ impl EthernetDevice {
 
     /// `iMACAddress` of the Ethernet networking functional descriptor: the string index of the
     /// device's MAC address, or 0 when the device names none.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "iMACAddress")]
     #[must_use]
     pub const fn mac_address_string_index(&self) -> u8 {
@@ -354,6 +409,7 @@ impl EthernetDevice {
 
     /// (`maximum_segment_size_bytes`, `wMaxSegmentSize` in ECM 1.2 section 5.3): the largest frame
     /// the data interface carries, in bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wMaxSegmentSize")]
     #[must_use]
     pub const fn maximum_segment_size_bytes(&self) -> u16 {
@@ -361,6 +417,7 @@ impl EthernetDevice {
     }
 
     /// `bcdNcmVersion` of the NCM functional descriptor, and `None` for ECM.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bcdNcmVersion")]
     #[must_use]
     pub const fn network_control_model_release_binary_coded_decimal(&self) -> Option<u16> {
@@ -368,6 +425,7 @@ impl EthernetDevice {
     }
 
     /// `bmNetworkCapabilities` of the NCM functional descriptor, and `None` for ECM.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bmNetworkCapabilities")]
     #[must_use]
     pub const fn network_capabilities(&self) -> Option<u8> {
@@ -376,24 +434,28 @@ impl EthernetDevice {
 
     /// The notification endpoint's number and direction (`0x82` for endpoint 2 `IN`), with the
     /// reserved bits 6:4 of `bEndpointAddress` cleared.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn notification_endpoint(&self) -> u8 {
         self.notification_endpoint
     }
 
     /// The notification endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0), at least 1.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn notification_maximum_packet_size_bytes(&self) -> u16 {
         self.notification_maximum_packet_size_bytes
     }
 
     /// The notification endpoint's `bInterval`, as the device sent it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn notification_interval(&self) -> u8 {
         self.notification_interval
     }
 
     /// The data interface's number, as the union names it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn data_interface(&self) -> u8 {
         self.data_interface
@@ -401,30 +463,35 @@ impl EthernetDevice {
 
     /// The alternate setting of the data interface that holds the bulk pair, to select with
     /// `SET_INTERFACE` when it is not 0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn data_alternate_setting(&self) -> u8 {
         self.data_alternate_setting
     }
 
     /// The bulk `IN` endpoint's number and direction, with the reserved bits cleared.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_in_endpoint(&self) -> u8 {
         self.bulk_in_endpoint
     }
 
     /// The bulk `IN` endpoint's packet size in bytes, at least 1.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_in_maximum_packet_size_bytes(&self) -> u16 {
         self.bulk_in_maximum_packet_size_bytes
     }
 
     /// The bulk `OUT` endpoint's number and direction, with the reserved bits cleared.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_out_endpoint(&self) -> u8 {
         self.bulk_out_endpoint
     }
 
     /// The bulk `OUT` endpoint's packet size in bytes, at least 1.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_out_maximum_packet_size_bytes(&self) -> u16 {
         self.bulk_out_maximum_packet_size_bytes
@@ -690,6 +757,7 @@ fn interface_state(
 /// # Ok(())
 /// # }
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub fn find_ethernet_device(configuration: &[u8]) -> Result<EthernetDevice, EthernetDeviceError> {
     let walk = ConfigurationWalk::new(configuration)?;
     let header = walk.header();
@@ -786,19 +854,24 @@ fn ethernet_device(
 /// **Why bytes are not a `GET_NTB_PARAMETERS` reply.** Each names what broke the rule.
 ///
 /// A later release may add a refusal, so a `match` on it ends in a wildcard arm.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TransferBlockParametersError {
     /// Not 28 bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     WrongLength {
         /// How many bytes there were.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         received_length_bytes: usize,
     },
     /// A `wLength` field other than 28, the length NCM 1.0 sets for the structure.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     WrongStatedLength {
         /// (`stated_length_bytes`, `wLength` in NCM 1.0 table 7-3): the length the reply states.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         #[doc(alias = "wLength")]
         stated_length_bytes: u16,
     },
@@ -829,6 +902,7 @@ impl core::error::Error for TransferBlockParametersError {}
 /// **The `GET_NTB_PARAMETERS` reply** (NCM 1.0 section 7.2.1, table 7-3): which block formats the
 /// device takes, the longest block it sends and takes, and where it asks the frames and datagram
 /// pointers of each direction to start. Only [`TransferBlockParameters::parse`] builds one.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "NTB_PARAMETERS")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TransferBlockParameters {
@@ -875,6 +949,7 @@ impl TransferBlockParameters {
     /// let layout = parameters.out_layout().unwrap();
     /// assert_eq!((layout.divisor_bytes(), layout.remainder_bytes()), (4, 2));
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<TransferBlockParameters, TransferBlockParametersError> {
         let Ok(bytes) = <&[u8; TRANSFER_BLOCK_PARAMETERS_BYTES]>::try_from(bytes) else {
             return Err(TransferBlockParametersError::WrongLength {
@@ -903,6 +978,7 @@ impl TransferBlockParameters {
 
     /// Bit 0 of `bmNtbFormatsSupported`: the device takes 16-bit transfer blocks, which NCM 1.0
     /// requires of every device.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bmNtbFormatsSupported")]
     #[must_use]
     pub const fn supports_transfer_block_16_bit(&self) -> bool {
@@ -911,6 +987,7 @@ impl TransferBlockParameters {
 
     /// Bit 1 of `bmNtbFormatsSupported`: the device also takes 32-bit transfer blocks, which this
     /// crate does not read or build.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bmNtbFormatsSupported")]
     #[must_use]
     pub const fn supports_transfer_block_32_bit(&self) -> bool {
@@ -919,6 +996,7 @@ impl TransferBlockParameters {
 
     /// (`in_maximum_block_size_bytes`, `dwNtbInMaxSize`): the longest block the device sends, so
     /// the length of the bulk `IN` transfer the host reads into.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "dwNtbInMaxSize")]
     #[must_use]
     pub const fn in_maximum_block_size_bytes(&self) -> u32 {
@@ -927,6 +1005,7 @@ impl TransferBlockParameters {
 
     /// (`out_maximum_block_size_bytes`, `dwNtbOutMaxSize`): the longest block the device takes
     /// from the host.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "dwNtbOutMaxSize")]
     #[must_use]
     pub const fn out_maximum_block_size_bytes(&self) -> u32 {
@@ -935,6 +1014,7 @@ impl TransferBlockParameters {
 
     /// (`out_maximum_datagrams`, `wNtbOutMaxDatagrams`): the most frames the device takes in one
     /// block, or 0 when it states no limit.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wNtbOutMaxDatagrams")]
     #[must_use]
     pub const fn out_maximum_datagrams(&self) -> u16 {
@@ -948,6 +1028,7 @@ impl TransferBlockParameters {
     /// # Errors
     ///
     /// What [`BlockLayout::new`] refuses.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wNdpInDivisor")]
     #[doc(alias = "wNdpInPayloadRemainder")]
     #[doc(alias = "wNdpInAlignment")]
@@ -964,6 +1045,7 @@ impl TransferBlockParameters {
     ///
     /// What [`BlockLayout::new`] refuses. The value is refused, not replaced by a usable one, so
     /// the caller sees what the device reported.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wNdpOutDivisor")]
     #[doc(alias = "wNdpOutPayloadRemainder")]
     #[doc(alias = "wNdpOutAlignment")]
@@ -976,20 +1058,25 @@ impl TransferBlockParameters {
 /// **Why bytes are not an Ethernet notification.** Each names what broke the rule.
 ///
 /// A later release may add a refusal, so a `match` on it ends in a wildcard arm.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum NotificationError {
     /// Not the length the notification has: eight bytes for `NETWORK_CONNECTION`, sixteen for
     /// `CONNECTION_SPEED_CHANGE`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     WrongLength {
         /// How many bytes there were.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         received_length_bytes: usize,
         /// How many the notification holds.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         needed_bytes: usize,
     },
     /// A notification of another kind, or one whose `wValue` or `wLength` is not what ECM 1.2
     /// section 6.3 sets.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NotThisNotification,
 }
 
@@ -1017,6 +1104,7 @@ const NOTIFICATION_REQUEST_TYPE: u8 = 0xa1;
 
 /// **A `NETWORK_CONNECTION` notification** (ECM 1.2 section 6.3.1): the device reports whether its
 /// network is connected.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NetworkConnection {
     /// The interface the notification named in `wIndex`.
@@ -1046,6 +1134,7 @@ impl NetworkConnection {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<NetworkConnection, NotificationError> {
         let &[
             request_type,
@@ -1081,12 +1170,14 @@ impl NetworkConnection {
     }
 
     /// The interface the notification came from, as `wIndex` names it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn interface(&self) -> u16 {
         self.interface
     }
 
     /// Whether the device reports its network connected.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn is_connected(&self) -> bool {
         self.connected
@@ -1095,6 +1186,7 @@ impl NetworkConnection {
 
 /// **A `CONNECTION_SPEED_CHANGE` notification** (ECM 1.2 section 6.3.2): the device reports the
 /// new downlink and uplink rates of its link, in bits per second.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ConnectionSpeedChange {
     /// The interface the notification named in `wIndex`.
@@ -1130,6 +1222,7 @@ impl ConnectionSpeedChange {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<ConnectionSpeedChange, NotificationError> {
         let &[
             request_type,
@@ -1173,12 +1266,14 @@ impl ConnectionSpeedChange {
     }
 
     /// The interface the notification came from, as `wIndex` names it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn interface(&self) -> u16 {
         self.interface
     }
 
     /// `DLBitRate`: the rate of the bulk `IN` direction, in bits per second.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "DLBitRate")]
     #[must_use]
     pub const fn downlink_bits_per_second(&self) -> u32 {
@@ -1186,6 +1281,7 @@ impl ConnectionSpeedChange {
     }
 
     /// `ULBitRate`: the rate of the bulk `OUT` direction, in bits per second.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "ULBitRate")]
     #[must_use]
     pub const fn uplink_bits_per_second(&self) -> u32 {
@@ -1195,12 +1291,15 @@ impl ConnectionSpeedChange {
 
 /// **Either notification of ECM 1.2 section 6.3.** A later release may read another, so a `match`
 /// on it ends in a wildcard arm.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Notification {
     /// A `NETWORK_CONNECTION` notification.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NetworkConnection(NetworkConnection),
     /// A `CONNECTION_SPEED_CHANGE` notification.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     ConnectionSpeedChange(ConnectionSpeedChange),
 }
 
@@ -1226,6 +1325,7 @@ impl Notification {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<Notification, NotificationError> {
         match bytes.get(1) {
             Some(&NETWORK_CONNECTION) => {
@@ -1272,12 +1372,14 @@ impl Notification {
 /// ));
 /// assert!(read.next().is_none());
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const fn notifications(transfer: &[u8]) -> Notifications<'_> {
     Notifications { rest: transfer }
 }
 
 /// **The iterator [`notifications`] returns.** It ends after the last whole notification, or after
 /// the refusal of a transfer that ends inside one.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone)]
 pub struct Notifications<'a> {
     /// The bytes of the transfer not yet read.

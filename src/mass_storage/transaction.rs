@@ -11,6 +11,7 @@ use crate::request::Direction;
 /// wrapper, the data stage, a clear of a stalled data endpoint, a status read, a clear of bulk
 /// `IN`, the second status read, and the three steps of reset recovery. Whatever the device and
 /// the caller report, the tenth action at the latest is [`Action::Done`].
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const MAXIMUM_TRANSACTION_ACTIONS: usize = 9;
 
 /// The signature some devices put in their status in place of `USBS`: the bytes `USBU`, which
@@ -22,65 +23,83 @@ const ALTERNATE_COMMAND_STATUS_WRAPPER_SIGNATURE: u32 = 0x5542_5355;
 /// on the device's bulk endpoints or its default control endpoint, or [`Action::Done`] with the
 /// outcome. The caller performs the action and hands its result to
 /// [`BulkOnlyTransaction::complete`] as a [`Completion`].
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     /// Send these 31 bytes on the bulk `OUT` endpoint (section 5.3.1). Complete it with
     /// [`Completion::Transferred`] and the count sent.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "CBW")]
     SendCommandBlockWrapper {
         /// The wrapper, as [`CommandBlockWrapper::to_le_bytes`] lays it out.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         bytes: [u8; COMMAND_BLOCK_WRAPPER_BYTES],
     },
     /// Move `length_bytes` bytes in `direction`, on bulk `IN` for [`Direction::DeviceToHost`] and on bulk
     /// `OUT` for [`Direction::HostToDevice`] (section 5.3.2). Complete it with
     /// [`Completion::Transferred`] and the count moved, which may be fewer.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     TransferData {
         /// Which way the data moves.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         direction: Direction,
         /// How many bytes the wrapper asked for, `dCBWDataTransferLength`.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         length_bytes: u32,
     },
     /// Read the 13-byte status on the bulk `IN` endpoint (section 5.3.3). Complete it with
     /// [`Completion::Received`] and the bytes that arrived.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "CSW")]
     ReadCommandStatusWrapper,
     /// Clear the halt on the bulk endpoint of `direction`: bulk `IN` for
     /// [`Direction::DeviceToHost`], bulk `OUT` for [`Direction::HostToDevice`]. The request is
     /// [`SetupPacket::clear_endpoint_halt`](crate::request::SetupPacket::clear_endpoint_halt) on
     /// the default control endpoint. Complete it with [`Completion::Transferred`] of 0 bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "CLEAR_FEATURE")]
     #[doc(alias = "ENDPOINT_HALT")]
     ClearHalt {
         /// Which bulk endpoint.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         direction: Direction,
     },
     /// Send the class request Bulk-Only Mass Storage Reset, built by
     /// [`bulk_only_mass_storage_reset`](super::bulk_only_mass_storage_reset), on the default
     /// control endpoint (section 3.1). Complete it with [`Completion::Transferred`] of 0 bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     BulkOnlyMassStorageReset,
     /// The transaction is over. Every later call answers the same.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Done(TransactionOutcome),
 }
 
 /// **What came of the caller's last action**, handed to [`BulkOnlyTransaction::complete`]. A
 /// completion of a kind the action does not take, such as [`Completion::Received`] for the data
 /// stage, counts as [`Completion::Failed`].
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Completion<'a> {
     /// The transfer finished and moved `length_bytes` bytes: the wrapper send, the data stage, or a
     /// control request (0 bytes).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Transferred {
         /// How many bytes it moved.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         length_bytes: u32,
     },
     /// The status read finished, and these bytes arrived.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Received {
         /// The bytes, whatever their count; the machine checks them.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         reply: &'a [u8],
     },
     /// The endpoint answered with a STALL handshake.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Stalled,
     /// Any other error: a timeout, a babble, a device that went away.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Failed,
 }
 
@@ -98,19 +117,23 @@ pub enum Completion<'a> {
 /// tolerances.ignore_residue = true;
 /// assert!(!tolerances.accept_wrong_status_tag);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct WireTolerances {
     /// Take a status signed `USBU` (0x55425355) as signed `USBS`. Any other wrong signature is
     /// still refused.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "WRONG_CSWSIG")]
     pub accept_alternate_status_signature: bool,
     /// Take a status with any tag as the answer to this command.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "WRONG_CSWTAG")]
     pub accept_wrong_status_tag: bool,
     /// Disregard the residue the device reports and take the bytes the data stage did not move
     /// instead: the length asked for less the count of [`Completion::Transferred`], or the whole
     /// length after a stalled data stage, whose count the caller does not report.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "IGNORE_RESIDUE")]
     pub ignore_residue: bool,
 }
@@ -119,37 +142,46 @@ pub struct WireTolerances {
 ///
 /// A later release may add an outcome, or a field to one, so a `match` on it ends in a wildcard
 /// arm and a pattern on a variant's fields ends in `..`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TransactionOutcome {
     /// The device returned status 0, command passed.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     Passed {
         /// The bytes of the data stage the device did not process (`dCSWDataResidue`), no more
         /// than the length asked for.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         #[doc(alias = "dCSWDataResidue")]
         residue_bytes: u32,
     },
     /// The device returned status 1, command failed. The transport is sound; the caller asks the
     /// command set why, which for SCSI means reading the device's sense data.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     Failed {
         /// As for [`TransactionOutcome::Passed`].
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         #[doc(alias = "dCSWDataResidue")]
         residue_bytes: u32,
     },
     /// The transport broke and reset recovery ran with every step answered. The device is ready
     /// for the next command, and what this one did is unknown.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     Recovered {
         /// Why the reset ran.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         reason: ResetReason,
     },
     /// The transport broke, and a step of reset recovery stalled or failed too. The device's state
     /// is unknown; the caller resets the port and enumerates the device again.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     PortResetNeeded {
         /// Why the reset ran.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         reason: ResetReason,
     },
 }
@@ -158,26 +190,35 @@ pub enum TransactionOutcome {
 ///
 /// A later release may add a reason, or a field to one, so a `match` on it ends in a wildcard arm
 /// and a pattern on a variant's fields ends in `..`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ResetReason {
     /// The wrapper send stalled, failed, or moved other than 31 bytes (section 5.3.1).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     WrapperNotSent,
     /// The data stage failed other than by a stall, or reported more bytes than were asked for.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     DataStageFailed,
     /// The data endpoint stalled and the clear of its halt did not succeed.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     DataStallNotCleared,
     /// The status read failed twice, around a clear of bulk `IN` (figure 2).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     StatusNotReceived,
     /// The status read failed and the clear of bulk `IN` did not succeed.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     StatusStallNotCleared,
     /// The status arrived and was not valid or not meaningful (section 6.5).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     InvalidStatus {
         /// The first rule it broke.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         error: CommandStatusError,
     },
     /// The device returned status 2, phase error (section 5.3.3.1).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     PhaseError,
 }
 
@@ -226,7 +267,6 @@ enum ResetStep {
 /// [`MAXIMUM_TRANSACTION_ACTIONS`] actions, whatever it is told.
 ///
 /// # Examples
-///
 /// A command reading 8 bytes whose data stage stalls, and whose status then reports it failed:
 /// ```
 /// use universal_serial_bus_host::mass_storage::{
@@ -252,6 +292,7 @@ enum ResetStep {
 /// # Ok(())
 /// # }
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "BBB")]
 #[doc(alias = "BOT")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -284,6 +325,7 @@ impl BulkOnlyTransaction {
     ///     .map(|w| BulkOnlyTransaction::new(w, WireTolerances::default()).action());
     /// assert!(matches!(first, Ok(Action::SendCommandBlockWrapper { .. })));
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn new(wrapper: CommandBlockWrapper, tolerances: WireTolerances) -> BulkOnlyTransaction {
         BulkOnlyTransaction {
             wrapper,
@@ -312,6 +354,7 @@ impl BulkOnlyTransaction {
     /// });
     /// assert_eq!(same, Ok(true));
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn action(&self) -> Action {
         match self.state {
             State::Command => Action::SendCommandBlockWrapper {
@@ -373,6 +416,7 @@ impl BulkOnlyTransaction {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn complete(&mut self, completion: Completion<'_>) -> Action {
         self.state = match self.state {
             State::Command => self.after_command(completion),

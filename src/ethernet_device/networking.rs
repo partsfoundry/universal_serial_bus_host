@@ -62,6 +62,7 @@ const OCTETS: usize = 6;
 /// # Ok(())
 /// # }
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StationMacAddress([u8; OCTETS]);
 
@@ -79,6 +80,7 @@ impl StationMacAddress {
     ///
     /// A [`StationMacAddressError`], naming how many code units there were, which one is not a
     /// hexadecimal digit, or that the device names no string at all.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(
         descriptor: &StringDescriptor<'_>,
     ) -> Result<StationMacAddress, StationMacAddressError> {
@@ -104,6 +106,7 @@ impl StationMacAddress {
     /// The six bytes, in transmission order.
     ///
     /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn to_bytes(&self) -> [u8; OCTETS] {
         self.0
@@ -114,6 +117,7 @@ impl StationMacAddress {
     /// address and sets for a group one.
     ///
     /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn is_group_mac_address(&self) -> bool {
         self.0[0] & 0x01 != 0
@@ -142,6 +146,7 @@ impl StationMacAddress {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn is_broadcast(&self) -> bool {
         self.0[0] == 0xff
@@ -163,7 +168,6 @@ impl EthernetDevice {
     /// Provisional: the names round on `#95` ratifies this name before a release publishes it.
     ///
     /// # Examples
-    ///
     /// ```
     /// use universal_serial_bus_host::descriptor::StringDescriptor;
     /// use universal_serial_bus_host::ethernet_device::{find_ethernet_device, StationMacAddress};
@@ -194,6 +198,7 @@ impl EthernetDevice {
     ///
     /// [`StationMacAddressError::NoMacAddressString`] for the zero index, and otherwise what
     /// [`StationMacAddress::parse`] answers.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn station_mac_address(
         &self,
         descriptor: &StringDescriptor<'_>,
@@ -232,23 +237,29 @@ impl core::error::Error for StationMacAddress {}
 /// A later release may add a refusal, so a `match` on it ends in a wildcard arm.
 ///
 /// Provisional: the names round on `#95` ratifies these names before a release publishes them.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum StationMacAddressError {
     /// Not the twelve code units an address string holds.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     WrongLength {
         /// How many UTF-16 code units there were, not decoded `char`s: a surrogate pair is two.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         code_units: usize,
     },
     /// A code unit that is not a hexadecimal digit: not `0` to `9`, `A` to `F` or `a` to `f`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     NotHexadecimal {
         /// The index of the first such code unit, counting from 0. A surrogate pair reports the
         /// index of its high half, and an unpaired surrogate its own.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         code_unit_index: usize,
     },
     /// The device names no address string: `iMACAddress` is 0, which names none.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NoMacAddressString,
 }
 
@@ -301,6 +312,7 @@ impl core::error::Error for StationMacAddressError {}
 /// # Ok(())
 /// # }
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EthernetLink {
     /// Whether the last `NETWORK_CONNECTION` read reported a connected link.
@@ -328,6 +340,7 @@ impl EthernetLink {
     /// assert_eq!(link.downlink_bits_per_second(), None);
     /// assert_eq!(link.uplink_bits_per_second(), None);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn disconnected() -> EthernetLink {
         EthernetLink {
@@ -357,6 +370,7 @@ impl EthernetLink {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn is_connected(&self) -> bool {
         self.connected
@@ -385,6 +399,7 @@ impl EthernetLink {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn downlink_bits_per_second(&self) -> Option<u32> {
         self.downlink_bits_per_second
@@ -413,6 +428,7 @@ impl EthernetLink {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn uplink_bits_per_second(&self) -> Option<u32> {
         self.uplink_bits_per_second
@@ -452,6 +468,7 @@ impl EthernetLink {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn apply(&mut self, notification: Notification) {
         match notification {
             Notification::NetworkConnection(connection) => {
@@ -489,35 +506,35 @@ impl EthernetLink {
 /// assert_eq!(PacketFilter::default(), PacketFilter::new());
 /// ```
 ///
-/// Name: provisional. `PacketFilter`, the accepted-frame bitmap of ECM 1.2 section 6.2.4.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct PacketFilter(u16);
 
 impl PacketFilter {
     /// **The empty filter**: no frame class accepted.
     ///
-    /// Name: provisional. `PacketFilter::new`, the empty accepted-frame bitmap.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn new() -> PacketFilter {
         PacketFilter(0)
     }
     /// **The filter with `packet_type` added**: sets that frame class's bit.
     ///
-    /// Name: provisional. `PacketFilter::with`, adding one frame class to the accepted-frame bitmap.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn with(self, packet_type: PacketType) -> PacketFilter {
         PacketFilter(self.0 | packet_type.bit())
     }
     /// **Whether `packet_type` is accepted**: that frame class's bit is set.
     ///
-    /// Name: provisional. `PacketFilter::accepts`, whether a frame class is in the bitmap.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn accepts(&self, packet_type: PacketType) -> bool {
         self.0 & packet_type.bit() != 0
     }
     /// **The `u16` word** the request's `wValue` carries.
     ///
-    /// Name: provisional. `PacketFilter::to_bits`, returning the accepted-frame bitmap word.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn to_bits(&self) -> u16 {
         self.0
@@ -528,7 +545,7 @@ impl PacketFilter {
     ///
     /// [`PacketFilterError::ReservedBits`] carrying the whole word when a reserved bit is set.
     ///
-    /// Name: provisional. `PacketFilter::from_bits`, reading the accepted-frame bitmap from a word.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use = "the result refuses reserved bits and must be handled"]
     pub const fn from_bits(bits: u16) -> Result<PacketFilter, PacketFilterError> {
         if bits
@@ -545,7 +562,7 @@ impl PacketFilter {
     }
     /// **Whether no frame class is accepted**: the word is 0.
     ///
-    /// Name: provisional. `PacketFilter::is_empty`, whether the accepted-frame bitmap is empty.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.0 == 0
@@ -560,29 +577,29 @@ impl PacketFilter {
 /// assert!(PacketFilter::new().with(PacketType::Promiscuous).accepts(PacketType::Promiscuous));
 /// ```
 ///
-/// Name: provisional. `PacketType`, one frame class of the packet filter.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum PacketType {
     /// Every frame.
     ///
-    /// Name: provisional. `PacketType::Promiscuous`, every frame.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Promiscuous,
     /// Every multicast frame, without the filter's list.
     ///
-    /// Name: provisional. `PacketType::AllMulticast`, every multicast frame.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     AllMulticast,
     /// The frames addressed to the device's MAC address.
     ///
-    /// Name: provisional. `PacketType::Directed`, frames addressed to the device.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Directed,
     /// The broadcast frames.
     ///
-    /// Name: provisional. `PacketType::Broadcast`, broadcast frames.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Broadcast,
     /// The multicast frames the device's list names.
     ///
-    /// Name: provisional. `PacketType::Multicast`, listed multicast frames.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Multicast,
 }
 impl PacketType {
@@ -607,18 +624,18 @@ impl PacketType {
 /// assert_eq!(error.to_string(), "packet filter sets reserved bits: 0x0020");
 /// ```
 ///
-/// Name: provisional. `PacketFilterError`, the refusal of a packet filter word.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PacketFilterError {
     /// The word sets at least one reserved bit, above bit 4.
     ///
-    /// Name: provisional. `PacketFilterError::ReservedBits`, the refusal of reserved bits.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     ReservedBits {
         /// The whole word passed to `from_bits`, with no masking.
         ///
-        /// Name: provisional. `PacketFilterError::ReservedBits::bits`, the refused word.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         bits: u16,
     },
 }

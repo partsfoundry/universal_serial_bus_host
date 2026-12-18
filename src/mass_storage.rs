@@ -45,31 +45,38 @@ use crate::descriptor::{
 use crate::request::{Direction, Recipient, RequestKind, RequestType, SetupPacket};
 
 /// The mass storage interface class (Mass Storage Class Specification Overview 1.4 section 1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const CLASS_MASS_STORAGE: u8 = 0x08;
 /// The subclass of the Small Computer System Interface (SCSI) transparent command set (Overview 1.4
 /// section 2, table 1), which a device of nearly every kind (a stick, a card reader, a disk)
 /// reports.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "SCSI")]
 pub const SUBCLASS_SMALL_COMPUTER_SYSTEM_INTERFACE_TRANSPARENT_COMMAND_SET: u8 = 0x06;
 /// The bulk-only transport protocol (Overview 1.4 section 3, table 2), also called Bulk-Only
 /// Transport (BOT) or bulk, bulk, bulk (BBB).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "BBB")]
 #[doc(alias = "BOT")]
 pub const PROTOCOL_BULK_ONLY_TRANSPORT: u8 = 0x50;
 
 /// The class request Bulk-Only Mass Storage Reset (Bulk-Only Transport 1.0 section 3.1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const BULK_ONLY_MASS_STORAGE_RESET: u8 = 0xff;
 /// The class request Get Max LUN (Bulk-Only Transport 1.0 section 3.2), which asks for the
 /// highest logical unit number (LUN) the device has.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "GET_MAX_LUN")]
 pub const GET_MAXIMUM_LOGICAL_UNIT: u8 = 0xfe;
 /// The highest logical unit number the transport can address (Bulk-Only Transport 1.0 section
 /// 3.2): four bits of `bCBWLUN`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const MAXIMUM_LOGICAL_UNIT: u8 = 15;
 
 /// **A logical unit number the transport can address**, from 0 to [`MAXIMUM_LOGICAL_UNIT`]
 /// (Bulk-Only Transport 1.0 section 3.2): the `bCBWLUN` a [`CommandBlockWrapper`] carries, and
 /// the highest one [`highest_logical_unit`] reads.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "LUN")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct LogicalUnit(u8);
@@ -77,6 +84,7 @@ pub struct LogicalUnit(u8);
 impl LogicalUnit {
     /// Logical unit 0, which every device has. Section 3.2 tells the host to take a device that
     /// stalls Get Max LUN as having this one alone.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const FIRST: LogicalUnit = LogicalUnit(0);
 
     /// The logical unit `logical_unit`, or `None` above [`MAXIMUM_LOGICAL_UNIT`].
@@ -93,6 +101,7 @@ impl LogicalUnit {
     /// assert_eq!(LogicalUnit::new(15).map(LogicalUnit::get), Some(15));
     /// assert_eq!(LogicalUnit::new(16), None);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn new(logical_unit: u8) -> Option<LogicalUnit> {
         if logical_unit > MAXIMUM_LOGICAL_UNIT {
             return None;
@@ -109,6 +118,7 @@ impl LogicalUnit {
     ///
     /// assert_eq!(LogicalUnit::FIRST.get(), 0);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn get(self) -> u8 {
         self.0
     }
@@ -116,20 +126,25 @@ impl LogicalUnit {
 
 /// The command block wrapper's `dCBWSignature`, the bytes `USBC` read as a little-endian number
 /// (Bulk-Only Transport 1.0 section 5.1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "dCBWSignature")]
 pub const COMMAND_BLOCK_WRAPPER_SIGNATURE: u32 = 0x4342_5355;
 /// The command status wrapper's `dCSWSignature`, the bytes `USBS` read as a little-endian number
 /// (Bulk-Only Transport 1.0 section 5.2).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "dCSWSignature")]
 pub const COMMAND_STATUS_WRAPPER_SIGNATURE: u32 = 0x5342_5355;
 /// How many bytes a command block wrapper holds (Bulk-Only Transport 1.0 section 5.1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CBW")]
 pub const COMMAND_BLOCK_WRAPPER_BYTES: usize = 31;
 /// How many bytes a command status wrapper holds (Bulk-Only Transport 1.0 section 5.2).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CSW")]
 pub const COMMAND_STATUS_WRAPPER_BYTES: usize = 13;
 /// How many bytes of command block a wrapper carries at most (Bulk-Only Transport 1.0 section
 /// 5.1, `bCBWCBLength`, which must be 1 to 16).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const MAXIMUM_COMMAND_BLOCK_BYTES: usize = 16;
 
 /// **Why no bulk-only mass storage interface was found.** Each names the fact a person at the bench
@@ -137,22 +152,27 @@ pub const MAXIMUM_COMMAND_BLOCK_BYTES: usize = 16;
 ///
 /// A later release may add a refusal, or a field to one, so a `match` on it ends in a wildcard
 /// arm and a pattern on a variant's fields ends in `..`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum MassStorageError {
     /// The configuration itself was refused, before both endpoints were found.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Descriptor(DescriptorError),
     /// The configuration has no interface of class 8 and protocol 0x50 at alternate setting 0.
     /// The device stores nothing, uses another transport (the control, bulk and interrupt
     /// transport of older floppy drives, or the USB Attached SCSI protocol only), or offers the
     /// bulk-only transport only at another alternate setting, which `SET_CONFIGURATION` does not
     /// select.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NoBulkOnlyInterface,
     /// A bulk-only interface that lacks a bulk `IN` endpoint, a bulk `OUT` endpoint, or both,
     /// numbered above 0 with packets of at least one byte. The transport needs one of each.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     NoBulkEndpoint {
         /// The interface that lacked one.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         interface: u8,
     },
 }
@@ -188,6 +208,7 @@ impl core::error::Error for MassStorageError {}
 /// **A bulk-only mass storage interface, and its two endpoints.** Only [`find_mass_storage`]
 /// builds one, so every value describes endpoints a device sent, and
 /// its fields are private, each read through a method named for it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct MassStorage {
@@ -213,12 +234,14 @@ pub struct MassStorage {
 
 impl MassStorage {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn configuration_value(&self) -> u8 {
         self.configuration
     }
 
     /// The interface number, for the two class requests.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn interface(&self) -> u8 {
         self.interface
@@ -227,6 +250,7 @@ impl MassStorage {
     /// The interface's subclass: the command set the command blocks are written in.
     /// [`SUBCLASS_SMALL_COMPUTER_SYSTEM_INTERFACE_TRANSPARENT_COMMAND_SET`] is the common one, and the caller decides
     /// whether it speaks the one the device names.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn subclass(&self) -> u8 {
         self.subclass
@@ -234,12 +258,14 @@ impl MassStorage {
 
     /// The bulk `IN` endpoint's number and direction (`0x81` for endpoint 1 `IN`), with the
     /// reserved bits 6:4 of `bEndpointAddress` cleared.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_in_endpoint(&self) -> u8 {
         self.bulk_in_endpoint
     }
 
     /// The bulk `IN` endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0), at least 1.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_in_maximum_packet_size_bytes(&self) -> u16 {
         self.bulk_in_maximum_packet_size_bytes
@@ -247,12 +273,14 @@ impl MassStorage {
 
     /// The bulk `OUT` endpoint's number and direction (`0x02` for endpoint 2 `OUT`), with the
     /// reserved bits cleared.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_out_endpoint(&self) -> u8 {
         self.bulk_out_endpoint
     }
 
     /// The bulk `OUT` endpoint's packet size in bytes, at least 1.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_out_maximum_packet_size_bytes(&self) -> u16 {
         self.bulk_out_maximum_packet_size_bytes
@@ -314,6 +342,7 @@ struct Candidate {
 /// # Ok(())
 /// # }
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub fn find_mass_storage(configuration: &[u8]) -> Result<MassStorage, MassStorageError> {
     let walk = ConfigurationWalk::new(configuration)?;
     let header = walk.header();
@@ -392,6 +421,7 @@ pub fn find_mass_storage(configuration: &[u8]) -> Result<MassStorage, MassStorag
 ///
 /// assert_eq!(bulk_only_mass_storage_reset(0).to_le_bytes(), [0x21, 0xff, 0, 0, 0, 0, 0, 0]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const fn bulk_only_mass_storage_reset(interface: u8) -> SetupPacket {
     SetupPacket {
         request_type: RequestType::new(
@@ -423,6 +453,7 @@ pub const fn bulk_only_mass_storage_reset(interface: u8) -> SetupPacket {
 ///
 /// assert_eq!(get_maximum_logical_unit(0).to_le_bytes(), [0xa1, 0xfe, 0, 0, 0, 0, 1, 0]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const fn get_maximum_logical_unit(interface: u8) -> SetupPacket {
     SetupPacket {
         request_type: RequestType::new(
@@ -459,6 +490,7 @@ pub const fn get_maximum_logical_unit(interface: u8) -> SetupPacket {
 ///     Err(MaximumLogicalUnitError::AboveMaximum { highest_logical_unit: 16, .. })
 /// ));
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub fn highest_logical_unit(reply: &[u8]) -> Result<LogicalUnit, MaximumLogicalUnitError> {
     let [highest] = *reply else {
         return Err(MaximumLogicalUnitError::WrongLength {
@@ -474,20 +506,25 @@ pub fn highest_logical_unit(reply: &[u8]) -> Result<LogicalUnit, MaximumLogicalU
 ///
 /// A later release may add a refusal, or a field to one, so a `match` on it ends in a wildcard
 /// arm and a pattern on a variant's fields ends in `..`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum MaximumLogicalUnitError {
     /// The reply was not one byte.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     WrongLength {
         /// How many bytes arrived.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         received_length_bytes: usize,
     },
     /// The reply named a logical unit above [`MAXIMUM_LOGICAL_UNIT`], which four bits of
     /// `bCBWLUN` cannot address.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     AboveMaximum {
         /// The byte the device sent.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         highest_logical_unit: u8,
     },
 }
@@ -520,6 +557,7 @@ impl core::error::Error for MaximumLogicalUnitError {}
 /// **One command block wrapper** (Bulk-Only Transport 1.0 section 5.1): what the host sends on
 /// the bulk `OUT` endpoint to start a command. Only [`CommandBlockWrapper::new`] builds one, so
 /// every value has a command block of 1 to 16 bytes.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CommandBlockWrapper {
     /// `dCBWTag`, which the device echoes in its status.
@@ -570,6 +608,7 @@ impl CommandBlockWrapper {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn new(
         tag: u32,
         data_transfer_length_bytes: u32,
@@ -609,6 +648,7 @@ impl CommandBlockWrapper {
     /// let test_unit_ready = CommandBlockWrapper::new(2, 0, Direction::HostToDevice, unit, &[0; 6]);
     /// assert_eq!(test_unit_ready.map(|w| w.tag()), Ok(2));
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn tag(&self) -> u32 {
         self.tag
     }
@@ -626,6 +666,7 @@ impl CommandBlockWrapper {
     /// let wrapper = CommandBlockWrapper::new(3, 8, Direction::DeviceToHost, unit, &read_capacity);
     /// assert_eq!(wrapper.map(|w| w.data_transfer_length_bytes()), Ok(8));
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "dCBWDataTransferLength")]
     pub fn data_transfer_length_bytes(&self) -> u32 {
         self.data_transfer_length_bytes
@@ -646,6 +687,7 @@ impl CommandBlockWrapper {
     ///     .map(|w| w.to_le_bytes());
     /// assert_eq!(bytes.map(|b| (b.len(), b[4], b[14])), Ok((COMMAND_BLOCK_WRAPPER_BYTES, 7, 6)));
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn to_le_bytes(&self) -> [u8; COMMAND_BLOCK_WRAPPER_BYTES] {
         let mut bytes = [0u8; COMMAND_BLOCK_WRAPPER_BYTES];
         bytes[0..4].copy_from_slice(&COMMAND_BLOCK_WRAPPER_SIGNATURE.to_le_bytes());
@@ -691,6 +733,7 @@ impl CommandBlockWrapper {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn check_status(&self, reply: &[u8]) -> Result<CommandStatus, CommandStatusError> {
         let Ok(bytes) = <[u8; COMMAND_STATUS_WRAPPER_BYTES]>::try_from(reply) else {
             return Err(CommandStatusError::WrongLength {
@@ -734,15 +777,19 @@ impl CommandBlockWrapper {
 ///
 /// A later release may add a refusal, or a field to one, so a `match` on it ends in a wildcard
 /// arm and a pattern on a variant's fields ends in `..`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum CommandBlockError {
     /// The command block was empty.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Empty,
     /// The command block was longer than [`MAXIMUM_COMMAND_BLOCK_BYTES`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     TooLong {
         /// How many bytes it held.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         command_block_length_bytes: usize,
     },
 }
@@ -767,24 +814,30 @@ impl core::error::Error for CommandBlockError {}
 
 /// **How a command ended**, from a command status wrapper that was valid and meaningful
 /// (`bCSWStatus`, Bulk-Only Transport 1.0 section 5.2, table 5.3).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CommandStatus {
     /// Status 0: the command passed.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Passed {
         /// `dCSWDataResidue`: how many bytes of the data stage were not moved, never more than
         /// the wrapper's transfer length.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         #[doc(alias = "dCSWDataResidue")]
         residue_bytes: u32,
     },
     /// Status 1: the command failed, and the command set says how to learn why (for SCSI, a
     /// `REQUEST SENSE`).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Failed {
         /// `dCSWDataResidue`, as for [`CommandStatus::Passed`].
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         #[doc(alias = "dCSWDataResidue")]
         residue_bytes: u32,
     },
     /// Status 2: the device and host disagree about the command's stages. The host runs reset
     /// recovery (section 5.3.4).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     PhaseError,
 }
 
@@ -794,33 +847,43 @@ pub enum CommandStatus {
 ///
 /// A later release may add a refusal, or a field to one, so a `match` on it ends in a wildcard
 /// arm and a pattern on a variant's fields ends in `..`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum CommandStatusError {
     /// The reply was not 13 bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     WrongLength {
         /// How many bytes arrived.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         received_length_bytes: usize,
     },
     /// The first four bytes were not `USBS`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     WrongSignature {
         /// What they were, read as a little-endian number.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         signature: u32,
     },
     /// The tag was not the command's: the reply belongs to another command.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     WrongTag {
         /// The command's tag.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         expected: u32,
         /// The reply's tag.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         received: u32,
     },
     /// A status other than 0, 1 and 2, which section 5.2 reserves or marks obsolete.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     UndefinedStatus {
         /// The status byte.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         status: u8,
     },
     /// A status of passed or failed whose residue exceeds the data the command asked for.
@@ -828,15 +891,19 @@ pub enum CommandStatusError {
     /// command that did pass: Linux clamps such a residue to the transfer length and FreeBSD
     /// truncates it. The variant carries the status, so a caller that does the same can tell a
     /// passed command from a failed one.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     ResidueTooLarge {
         /// The status byte, `bCSWStatus`: 0 for passed or 1 for failed.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         #[doc(alias = "bCSWStatus")]
         status: u8,
         /// The reply's residue.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         #[doc(alias = "dCSWDataResidue")]
         residue_bytes: u32,
         /// The command's transfer length.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         data_transfer_length_bytes: u32,
     },
 }

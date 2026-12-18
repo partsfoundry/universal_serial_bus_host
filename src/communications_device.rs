@@ -31,12 +31,15 @@ pub use error::{AbstractControlModelError, LineCodingError, SerialStateError};
 
 /// The communications interface class (CDC 1.2 section 4.2), also the communications device
 /// class at the device level.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CDC")]
 pub const CLASS_COMMUNICATIONS: u8 = 0x02;
 /// The data interface class (CDC 1.2 section 4.5), which carries the serial line's bytes.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CDC_DATA")]
 pub const CLASS_DATA: u8 = 0x0a;
 /// The abstract control model subclass (CDC 1.2 section 4.3, table 4).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "ACM")]
 pub const SUBCLASS_ABSTRACT_CONTROL_MODEL: u8 = 0x02;
 /// The highest communications protocol code a serial port reports (CDC 1.2 section 4.4, table
@@ -44,9 +47,11 @@ pub const SUBCLASS_ABSTRACT_CONTROL_MODEL: u8 = 0x02;
 /// mobile telephone standards that table names. Code 7 is the Ethernet emulation model, 0xfe an
 /// external protocol and 0xff a vendor's own, often a network device's Remote Network Driver
 /// Interface Specification (RNDIS); none of them is a serial port.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const MAXIMUM_SERIAL_PROTOCOL: u8 = 0x06;
 
 /// `bDescriptorType` of a functional descriptor in an interface (CDC 1.2 section 5.2.3, table 12).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CS_INTERFACE")]
 pub const CLASS_SPECIFIC_INTERFACE_DESCRIPTOR_TYPE: u8 = 0x24;
 /// `bDescriptorSubtype` of the header functional descriptor (CDC 1.2 section 5.2.3, table 13),
@@ -60,38 +65,51 @@ const UNION: u8 = 0x06;
 /// `bmCapabilities` bit 0 of the abstract control management functional descriptor (PSTN 1.2
 /// section 5.3.2): the device takes `SET_COMM_FEATURE`, `CLEAR_COMM_FEATURE` and
 /// `GET_COMM_FEATURE`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const CAPABILITY_COMMUNICATIONS_FEATURE: u8 = 0x1;
 /// `bmCapabilities` bit 1: the device takes [`SET_LINE_CODING`], [`GET_LINE_CODING`] and
 /// [`SET_CONTROL_LINE_STATE`], and sends [`SERIAL_STATE`].
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const CAPABILITY_LINE_CODING: u8 = 0x2;
 /// `bmCapabilities` bit 2: the device takes [`SEND_BREAK`].
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const CAPABILITY_SEND_BREAK: u8 = 0x4;
 /// `bmCapabilities` bit 3: the device sends the `NETWORK_CONNECTION` notification.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const CAPABILITY_NETWORK_CONNECTION: u8 = 0x8;
 
 /// The class request `SET_LINE_CODING` (PSTN 1.2 section 6.3, table 13 of CDC 1.2).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const SET_LINE_CODING: u8 = 0x20;
 /// The class request `GET_LINE_CODING` (PSTN 1.2 section 6.3).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const GET_LINE_CODING: u8 = 0x21;
 /// The class request `SET_CONTROL_LINE_STATE` (PSTN 1.2 section 6.3).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const SET_CONTROL_LINE_STATE: u8 = 0x22;
 /// The class request `SEND_BREAK` (PSTN 1.2 section 6.3).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const SEND_BREAK: u8 = 0x23;
 /// The `SEND_BREAK` duration that holds the break until the next `SEND_BREAK` (PSTN 1.2 section
 /// 6.3), in place of a count of milliseconds.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const BREAK_UNTIL_STOPPED: u16 = 0xffff;
 /// The notification code `SERIAL_STATE` (PSTN 1.2 section 6.5, table 20 of CDC 1.2).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const SERIAL_STATE: u8 = 0x20;
 
 /// How many bytes the line coding structure holds (PSTN 1.2 section 6.3, `GetLineCoding`).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const LINE_CODING_BYTES: usize = 7;
 /// How many bytes a `SERIAL_STATE` notification holds: an eight-byte header like a setup
 /// packet's, and the two-byte state (PSTN 1.2 section 6.5).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const SERIAL_STATE_NOTIFICATION_BYTES: usize = 10;
 
 /// **A serial port on the abstract control model: its two interfaces and three endpoints.** Only
 /// [`find_abstract_control_model`] builds one, so every value describes interfaces a device sent,
 /// and its fields are private, each read through a method named for it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct AbstractControlModel {
@@ -126,12 +144,14 @@ pub struct AbstractControlModel {
 
 impl AbstractControlModel {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn configuration_value(&self) -> u8 {
         self.configuration
     }
 
     /// The communications interface's number, for the class requests.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn control_interface(&self) -> u8 {
         self.control_interface
@@ -139,6 +159,7 @@ impl AbstractControlModel {
 
     /// The communications interface's protocol, 0 to [`MAXIMUM_SERIAL_PROTOCOL`]: 0 for a plain
     /// serial port, 1 to 6 for a modem and its command set.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn protocol(&self) -> u8 {
         self.protocol
@@ -146,6 +167,7 @@ impl AbstractControlModel {
 
     /// `bmCapabilities` of the abstract control management functional descriptor: the
     /// `CAPABILITY_` bits say which requests the device takes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn capabilities(&self) -> u8 {
         self.capabilities
@@ -153,48 +175,56 @@ impl AbstractControlModel {
 
     /// The notification endpoint's number and direction (`0x81` for endpoint 1 `IN`), with the
     /// reserved bits 6:4 of `bEndpointAddress` cleared.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn notification_endpoint(&self) -> u8 {
         self.notification_endpoint
     }
 
     /// The notification endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0), at least 1.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn notification_maximum_packet_size_bytes(&self) -> u16 {
         self.notification_maximum_packet_size_bytes
     }
 
     /// The notification endpoint's `bInterval`, as the device sent it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn notification_interval(&self) -> u8 {
         self.notification_interval
     }
 
     /// The data interface's number, as the union names it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn data_interface(&self) -> u8 {
         self.data_interface
     }
 
     /// The bulk `IN` endpoint's number and direction, with the reserved bits cleared.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_in_endpoint(&self) -> u8 {
         self.bulk_in_endpoint
     }
 
     /// The bulk `IN` endpoint's packet size in bytes, at least 1.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_in_maximum_packet_size_bytes(&self) -> u16 {
         self.bulk_in_maximum_packet_size_bytes
     }
 
     /// The bulk `OUT` endpoint's number and direction, with the reserved bits cleared.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_out_endpoint(&self) -> u8 {
         self.bulk_out_endpoint
     }
 
     /// The bulk `OUT` endpoint's packet size in bytes, at least 1.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_out_maximum_packet_size_bytes(&self) -> u16 {
         self.bulk_out_maximum_packet_size_bytes
@@ -343,7 +373,6 @@ impl State {
 /// refusal of the last incomplete pair, or [`AbstractControlModelError::NoAbstractControlModel`].
 ///
 /// # Examples
-///
 /// The layout of CDC 1.2 and PSTN 1.2, for a serial port that takes the line coding requests:
 /// ```
 /// use universal_serial_bus_host::communications_device::{
@@ -368,6 +397,7 @@ impl State {
 /// # Ok(())
 /// # }
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub fn find_abstract_control_model(
     configuration: &[u8],
 ) -> Result<AbstractControlModel, AbstractControlModelError> {
@@ -506,6 +536,7 @@ const fn class_request(
 ///
 /// assert_eq!(set_line_coding(0).to_le_bytes(), [0x21, 0x20, 0, 0, 0, 0, 7, 0]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const fn set_line_coding(interface: u8) -> SetupPacket {
     class_request(
         Direction::HostToDevice,
@@ -526,6 +557,7 @@ pub const fn set_line_coding(interface: u8) -> SetupPacket {
 ///
 /// assert_eq!(get_line_coding(0).to_le_bytes(), [0xa1, 0x21, 0, 0, 0, 0, 7, 0]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const fn get_line_coding(interface: u8) -> SetupPacket {
     class_request(
         Direction::DeviceToHost,
@@ -549,12 +581,15 @@ pub const fn get_line_coding(interface: u8) -> SetupPacket {
 /// assert_eq!(open.to_bits(), 3);
 /// assert_eq!(ControlLines::default().to_bits(), 0);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct ControlLines {
     /// The data terminal ready (DTR) line, bit 0, which tells the device a terminal is present.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "DTR")]
     pub data_terminal_ready: bool,
     /// The request to send (RTS) line, bit 1, which activates the carrier.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "RTS")]
     pub request_to_send: bool,
 }
@@ -571,6 +606,7 @@ impl ControlLines {
     /// let carrier = ControlLines { data_terminal_ready: false, request_to_send: true };
     /// assert_eq!(carrier.to_bits(), 2);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn to_bits(self) -> u16 {
         (self.data_terminal_ready as u16) | ((self.request_to_send as u16) << 1)
     }
@@ -588,6 +624,7 @@ impl ControlLines {
 /// let open = ControlLines { data_terminal_ready: true, request_to_send: true };
 /// assert_eq!(set_control_line_state(0, open).to_le_bytes(), [0x21, 0x22, 3, 0, 0, 0, 0, 0]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "DTR")]
 #[doc(alias = "RTS")]
 pub const fn set_control_line_state(interface: u8, lines: ControlLines) -> SetupPacket {
@@ -612,6 +649,7 @@ pub const fn set_control_line_state(interface: u8, lines: ControlLines) -> Setup
 ///
 /// assert_eq!(send_break(0, 250).to_le_bytes(), [0x21, 0x23, 250, 0, 0, 0, 0, 0]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const fn send_break(interface: u8, milliseconds: u16) -> SetupPacket {
     class_request(
         Direction::HostToDevice,
@@ -623,34 +661,45 @@ pub const fn send_break(interface: u8, milliseconds: u16) -> SetupPacket {
 }
 
 /// **The stop bits of a line coding** (`bCharFormat`, PSTN 1.2 section 6.3).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StopBits {
     /// One stop bit, code 0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     One,
     /// One and a half stop bits, code 1.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     OneAndAHalf,
     /// Two stop bits, code 2.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Two,
 }
 
 /// **The parity of a line coding** (`bParityType`, PSTN 1.2 section 6.3).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Parity {
     /// No parity bit, code 0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     None,
     /// Odd parity, code 1.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Odd,
     /// Even parity, code 2.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Even,
     /// A parity bit always 1, code 3.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Mark,
     /// A parity bit always 0, code 4.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Space,
 }
 
 /// **A line coding** (PSTN 1.2 section 6.3): the rate, stop bits, parity and data bits of the
 /// serial line. Only [`LineCoding::new`] and [`LineCoding::parse`] build one, so every
 /// value has a data bit count the specification defines.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LineCoding {
     /// `dwDTERate`.
@@ -679,6 +728,7 @@ impl LineCoding {
     /// let coding = LineCoding::new(115_200, StopBits::One, Parity::None, 8).unwrap();
     /// assert_eq!(coding.to_le_bytes(), [0x00, 0xc2, 0x01, 0x00, 0, 0, 8]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn new(
         bits_per_second: u32,
         stop_bits: StopBits,
@@ -715,6 +765,7 @@ impl LineCoding {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<LineCoding, LineCodingError> {
         let &[rate_0, rate_1, rate_2, rate_3, stop_bits, parity, data_bits] = bytes else {
             return Err(LineCodingError::WrongLength {
@@ -740,6 +791,7 @@ impl LineCoding {
     }
 
     /// The seven bytes of a `SET_LINE_CODING` data stage.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn to_le_bytes(&self) -> [u8; LINE_CODING_BYTES] {
         let [rate_0, rate_1, rate_2, rate_3] = self.bits_per_second.to_le_bytes();
         let stop_bits = match self.stop_bits {
@@ -766,22 +818,26 @@ impl LineCoding {
     }
 
     /// `dwDTERate`, the rate of the line in bits per second.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "dwDTERate")]
     pub fn bits_per_second(&self) -> u32 {
         self.bits_per_second
     }
 
     /// `bCharFormat`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn stop_bits(&self) -> StopBits {
         self.stop_bits
     }
 
     /// `bParityType`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parity(&self) -> Parity {
         self.parity
     }
 
     /// `bDataBits`: 5, 6, 7, 8 or 16.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn data_bits(&self) -> u8 {
         self.data_bits
     }
@@ -792,6 +848,7 @@ const SERIAL_STATE_DEFINED_BITS: u16 = 0x7f;
 
 /// **The state of the serial line**, from a `SERIAL_STATE` notification (PSTN 1.2 section 6.5).
 /// The two carrier bits are levels; the other five report an event since the last notification.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SerialState {
     /// The interface the notification named in `wIndex`.
@@ -821,6 +878,7 @@ impl SerialState {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<SerialState, SerialStateError> {
         let &[
             request_type,
@@ -861,43 +919,51 @@ impl SerialState {
     }
 
     /// The interface the notification came from, as `wIndex` names it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn interface(&self) -> u16 {
         self.interface
     }
 
     /// `bRxCarrier`, bit 0: the receive carrier, data carrier detect (DCD) on a serial port.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "DCD")]
     pub fn has_receive_carrier(&self) -> bool {
         self.state & 0x1 != 0
     }
 
     /// `bTxCarrier`, bit 1: the transmission carrier, data set ready (DSR) on a serial port.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "DSR")]
     pub fn has_transmit_carrier(&self) -> bool {
         self.state & 0x2 != 0
     }
 
     /// `bBreak`, bit 2: the device saw a break.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn has_break(&self) -> bool {
         self.state & 0x4 != 0
     }
 
     /// `bRingSignal`, bit 3: the device saw a ring.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn has_ring_signal(&self) -> bool {
         self.state & 0x8 != 0
     }
 
     /// `bFraming`, bit 4: a framing error.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn has_framing_error(&self) -> bool {
         self.state & 0x10 != 0
     }
 
     /// `bParity`, bit 5: a parity error.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn has_parity_error(&self) -> bool {
         self.state & 0x20 != 0
     }
 
     /// `bOverRun`, bit 6: received data was lost because the device could not pass it on.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn has_overrun(&self) -> bool {
         self.state & 0x40 != 0
     }
@@ -937,6 +1003,7 @@ const NOTIFICATION_HEADER_BYTES: usize = 8;
 /// # Ok(())
 /// # }
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct SerialStateReassembler {
     /// The first ten bytes of the notification in progress.
@@ -948,6 +1015,7 @@ pub struct SerialStateReassembler {
 
 impl SerialStateReassembler {
     /// A reassembler waiting for the first packet of a notification.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn new() -> SerialStateReassembler {
         SerialStateReassembler {
             bytes: [0; SERIAL_STATE_NOTIFICATION_BYTES],
@@ -966,6 +1034,7 @@ impl SerialStateReassembler {
     /// - [`SerialStateError::NotSerialState`] for a whole notification of another kind, or a
     ///   `SERIAL_STATE` header whose `wLength` is not 2.
     /// - [`SerialStateError::ReservedBits`] as [`SerialState::parse`] answers it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn push_packet(&mut self, packet: &[u8]) -> Result<Option<SerialState>, SerialStateError> {
         let received_length_bytes = self.received_length_bytes.saturating_add(packet.len());
         if packet.is_empty() {

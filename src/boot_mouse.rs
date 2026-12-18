@@ -27,20 +27,25 @@ use crate::descriptor::{
 use crate::request::Direction;
 
 /// The boot mouse protocol (HID 1.11 section 4.3).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const PROTOCOL_MOUSE: u8 = 2;
 
 /// How many bytes a boot mouse report holds at least (HID 1.11 Appendix B.2): the buttons, X and
 /// Y. A device may send more, and its endpoint must carry at least this many in one packet.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const MINIMUM_REPORT_BYTES: usize = 3;
 
 /// Bit 0 of byte 0, button 1 (HID 1.11 Appendix B.2), the primary button: the left one on a mouse
 /// held in the right hand.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const BUTTON_1: u8 = 0x01;
 /// Bit 1 of byte 0, button 2 (HID 1.11 Appendix B.2), the secondary button: the right one on a
 /// mouse held in the right hand.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const BUTTON_2: u8 = 0x02;
 /// Bit 2 of byte 0, button 3 (HID 1.11 Appendix B.2), the tertiary button: the middle one, often
 /// the wheel pressed down.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const BUTTON_3: u8 = 0x04;
 
 /// **Why no boot mouse was found.** Each names the fact a person at the bench needs, because "the
@@ -48,27 +53,34 @@ pub const BUTTON_3: u8 = 0x04;
 ///
 /// A later release may add a refusal, or a field to one, so a `match` on it ends in a wildcard
 /// arm and a pattern on a variant's fields ends in `..`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum BootMouseError {
     /// The configuration itself was refused, before a mouse endpoint was found.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Descriptor(DescriptorError),
     /// The configuration has no interface of class 3, subclass 1, protocol 2 at alternate setting
     /// 0. The device is not a mouse, is one that does not offer the boot protocol (a tablet that
     /// reports absolute positions never does), or offers it only at another alternate setting,
     /// which `SET_CONFIGURATION` does not select.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NoBootMouse,
     /// A boot mouse interface with no interrupt `IN` endpoint, which no conforming mouse sends.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     NoInterruptIn {
         /// The interface that had none.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         interface: u8,
     },
     /// The interrupt endpoint's packets are smaller than one three-byte boot report, so a report
     /// would arrive in pieces this driver does not reassemble.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     PacketTooSmall {
         /// What the endpoint descriptor declared.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         maximum_packet_size_bytes: u16,
     },
 }
@@ -111,6 +123,7 @@ impl core::error::Error for BootMouseError {}
 /// needs to configure the device and the host controller's endpoint, and nothing else. Only
 /// [`find_boot_mouse`] builds one, so every value describes an endpoint a device sent, and
 /// its fields are private, each read through a method named for it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct BootMouse {
@@ -132,12 +145,14 @@ pub struct BootMouse {
 
 impl BootMouse {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn configuration_value(&self) -> u8 {
         self.configuration
     }
 
     /// The interface number, for the class requests `SET_PROTOCOL` and `SET_IDLE`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn interface(&self) -> u8 {
         self.interface
@@ -145,6 +160,7 @@ impl BootMouse {
 
     /// The interrupt `IN` endpoint's number and direction (`0x81` for endpoint 1 `IN`). The
     /// specification's reserved bits 6:4 of `bEndpointAddress` are cleared.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn endpoint(&self) -> u8 {
         self.endpoint
@@ -153,6 +169,7 @@ impl BootMouse {
     /// The endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0); at least 3, or the match
     /// refused it. A report may fill the whole packet, so this is also the buffer a driver reads
     /// each report into.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn maximum_packet_size_bytes(&self) -> u16 {
         self.maximum_packet_size_bytes
@@ -160,6 +177,7 @@ impl BootMouse {
 
     /// `bInterval` as the device sent it. What it means depends on the speed, which is the host
     /// controller driver's business.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn interval(&self) -> u8 {
         self.interval
@@ -212,6 +230,7 @@ fn is_boot_mouse(interface: &InterfaceDescriptor) -> bool {
 /// # Ok(())
 /// # }
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub fn find_boot_mouse(configuration: &[u8]) -> Result<BootMouse, BootMouseError> {
     let walk = ConfigurationWalk::new(configuration)?;
     let header = walk.header();
@@ -274,6 +293,7 @@ pub fn find_boot_mouse(configuration: &[u8]) -> Result<BootMouse, BootMouseError
 /// **One boot mouse report**: the buttons held, and how far the mouse moved since the last report
 /// (HID 1.11 Appendix B.2). [`BootReport::parse`] builds one from a device's bytes, and
 /// [`BootReport::default`] is no buttons and no movement.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct BootReport {
     /// Byte 0.
@@ -312,6 +332,7 @@ impl BootReport {
     /// # Some(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Option<BootReport> {
         if bytes.len() < MINIMUM_REPORT_BYTES {
             return None;
@@ -334,6 +355,7 @@ impl BootReport {
     ///
     /// assert_eq!(BootReport::parse(&[0x0a, 0, 0]).map(|r| r.buttons()), Some(0x0a));
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn buttons(&self) -> u8 {
         self.buttons
     }
@@ -350,6 +372,7 @@ impl BootReport {
     /// assert_eq!(report.map(|r| r.is_pressed(BUTTON_2)), Some(true));
     /// assert_eq!(report.map(|r| r.is_pressed(BUTTON_1 | BUTTON_2)), Some(false));
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn is_pressed(&self, mask: u8) -> bool {
         self.buttons & mask == mask
     }
@@ -365,6 +388,7 @@ impl BootReport {
     ///
     /// assert_eq!(BootReport::parse(&[0, 0x81, 0x7f]).map(|r| r.x_displacement()), Some(-127));
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn x_displacement(&self) -> i8 {
         self.x_displacement
     }
@@ -379,6 +403,7 @@ impl BootReport {
     ///
     /// assert_eq!(BootReport::parse(&[0, 0x81, 0x7f]).map(|r| r.y_displacement()), Some(127));
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn y_displacement(&self) -> i8 {
         self.y_displacement
     }

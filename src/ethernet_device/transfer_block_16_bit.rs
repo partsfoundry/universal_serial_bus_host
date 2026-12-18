@@ -18,32 +18,39 @@
 
 /// How many bytes a 16-bit transfer header holds: the signature, its length, the sequence
 /// number, the block length and the offset of the first datagram pointer (NCM 1.0 section 3.2.1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "NTH16")]
 pub const TRANSFER_HEADER_16_BIT_BYTES: usize = 12;
 /// How many bytes a datagram pointer holds before its entries: a signature, its length and the
 /// offset of the next pointer (NCM 1.0 section 3.3.1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "NDP16")]
 pub const DATAGRAM_POINTER_16_BIT_HEADER_BYTES: usize = 8;
 /// How many bytes one datagram pointer entry holds: an offset and a length (NCM 1.0 section
 /// 3.3.1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "NDP16")]
 pub const DATAGRAM_POINTER_16_BIT_ENTRY_BYTES: usize = 4;
 /// The shortest datagram pointer: its header, one entry and the zero entry that ends it (NCM 1.0
 /// section 3.3.1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "NDP16")]
 pub const DATAGRAM_POINTER_16_BIT_MINIMUM_BYTES: usize = 16;
 /// The signature of a 16-bit transfer header, `NCMH` in little-endian order (NCM 1.0 section
 /// 3.2.1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "NTH16_SIGNATURE")]
 #[doc(alias = "NCMH")]
 pub const TRANSFER_HEADER_16_BIT_SIGNATURE: u32 = 0x484d_434e;
 /// The signature of a datagram pointer whose datagrams carry no CRC, `NCM0` (NCM 1.0 section
 /// 3.3.1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "NDP16_NOCRC_SIGNATURE")]
 #[doc(alias = "NCM0")]
 pub const DATAGRAM_POINTER_16_BIT_NO_CYCLIC_REDUNDANCY_CHECK_SIGNATURE: u32 = 0x304d_434e;
 /// The signature of a datagram pointer whose datagrams end in a CRC, `NCM1` (NCM 1.0 section
 /// 3.3.1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "NDP16_CRC_SIGNATURE")]
 #[doc(alias = "NCM1")]
 pub const DATAGRAM_POINTER_16_BIT_CYCLIC_REDUNDANCY_CHECK_SIGNATURE: u32 = 0x314d_434e;
@@ -52,98 +59,131 @@ pub const DATAGRAM_POINTER_16_BIT_CYCLIC_REDUNDANCY_CHECK_SIGNATURE: u32 = 0x314
 ///
 /// A later release may add a refusal, or a field to one, so a `match` on it ends in a wildcard
 /// arm and a pattern on a variant's fields ends in `..`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TransferBlock16BitError {
     /// Fewer bytes than the structure holds.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     WrongLength {
         /// How many bytes there were.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         received_length_bytes: usize,
         /// How many the structure holds.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         needed_bytes: usize,
     },
     /// A signature or header length the specification does not define.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NotATransferBlock16Bit,
     /// `wBlockLength` below the header's length or above the transfer.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     LengthOutsideBlock {
         /// (`block_length_bytes`, `wBlockLength` in NCM 1.0 section 3.2.1): the block's length.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         #[doc(alias = "wBlockLength")]
         block_length_bytes: u16,
         /// How many bytes the transfer holds.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         received_length_bytes: usize,
     },
     /// `wNdpIndex` unaligned, before the end of the header, or past the block.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     DatagramPointerOutsideBlock {
         /// (`offset_bytes`, `wNdpIndex` in NCM 1.0 section 3.2.1): the first pointer's offset.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         #[doc(alias = "wNdpIndex")]
         offset_bytes: u16,
         /// How many bytes the block holds.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         block_length_bytes: usize,
     },
     /// A datagram pointer whose signature is neither `NCM0` nor `NCM1`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     NotADatagramPointer {
         /// The pointer's offset in the block.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         offset_bytes: u16,
         /// The signature read there.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         signature: u32,
     },
     /// A datagram pointer length below 16, unaligned, or past the block.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     DatagramPointerLength {
         /// The pointer's offset in the block.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         offset_bytes: u16,
         /// (`length_bytes`, `wLength` in NCM 1.0 section 3.3.1): the pointer's length.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         #[doc(alias = "wLength")]
         length_bytes: u16,
     },
     /// A datagram pointer with no zero entry to end its list.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     DatagramPointerNotTerminated {
         /// The pointer's offset in the block.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         offset_bytes: u16,
     },
     /// A datagram that starts inside the transfer header.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     DatagramInHeader {
         /// The datagram's offset.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         offset_bytes: u16,
     },
     /// A datagram that shares a byte with a datagram pointer of the block, its own or another in
     /// the chain.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     DatagramOverlapsPointer {
         /// The datagram's offset.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         offset_bytes: u16,
         /// The offset of the pointer it overlaps.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         pointer_offset_bytes: u16,
     },
     /// A datagram of no bytes, other than the zero entry that ends the list.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     EmptyDatagram {
         /// The datagram's offset.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         offset_bytes: u16,
     },
     /// A datagram that ends past the block's `wBlockLength`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     DatagramOutsideBlock {
         /// The datagram's offset.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         offset_bytes: u16,
         /// (`length_bytes`, `wDatagramLength` in NCM 1.0 section 3.3.1): the datagram's length.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         #[doc(alias = "wDatagramLength")]
         length_bytes: u16,
         /// How many bytes the block holds.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         block_length_bytes: usize,
     },
     /// A next-pointer offset that does not lie past the end of the pointer naming it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     DatagramPointerChain {
         /// The pointer the chain came from.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         from_offset_bytes: u16,
         /// The next pointer it names.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         to_offset_bytes: u16,
     },
 }
@@ -230,47 +270,63 @@ impl core::error::Error for TransferBlock16BitError {}
 /// **Why frames are not a transfer block.** Each names the value that did not fit.
 ///
 /// A later release may add a refusal, so a `match` on it ends in a wildcard arm.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TransferBlock16BitBuildError {
     /// No datagrams: a block carries at least one frame.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NoDatagrams,
     /// More datagrams than a 16-bit block can name.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     TooManyDatagrams {
         /// How many were asked for.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         count: usize,
     },
     /// A datagram of no bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     EmptyDatagram {
         /// The datagram's place in the list.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         index: usize,
     },
     /// A datagram longer than a 16-bit offset can name.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     DatagramTooLong {
         /// The datagram's length in bytes.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         length_bytes: usize,
     },
     /// A block that does not fit a 16-bit length.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     BlockTooLong,
     /// A buffer too short for the block that the frames need.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     BufferTooSmall {
         /// How many bytes the block needs.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         needed_bytes: usize,
         /// How many the buffer holds.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         buffer_length_bytes: usize,
     },
     /// A layout whose divisor or pointer alignment is not a power of two of at least 4, or whose
     /// remainder is not below its divisor.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     UnusableLayout {
         /// `wNdpOutDivisor`.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         divisor_bytes: u16,
         /// `wNdpOutPayloadRemainder`.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         remainder_bytes: u16,
         /// `wNdpOutAlignment`.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         pointer_alignment_bytes: u16,
     },
 }
@@ -314,6 +370,7 @@ impl core::error::Error for TransferBlock16BitBuildError {}
 
 /// **The transfer header of a 16-bit transfer block** (NCM 1.0 section 3.2.1). Only
 /// [`TransferHeader16Bit::new`] and [`TransferHeader16Bit::parse`] build one.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[doc(alias = "NTH16")]
 pub struct TransferHeader16Bit {
@@ -329,6 +386,7 @@ pub struct TransferHeader16Bit {
 impl TransferHeader16Bit {
     /// Build the header of a block of `block_length_bytes` bytes, with sequence number `sequence`,
     /// whose first datagram pointer is at `datagram_pointer_offset_bytes`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn new(
         sequence: u16,
@@ -367,6 +425,7 @@ impl TransferHeader16Bit {
     ///     (7, 44, 12)
     /// );
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<TransferHeader16Bit, TransferBlock16BitError> {
         if bytes.len() < TRANSFER_HEADER_16_BIT_BYTES {
             return Err(TransferBlock16BitError::WrongLength {
@@ -389,6 +448,7 @@ impl TransferHeader16Bit {
     }
 
     /// `wSequence`: the block's sequence number.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn sequence(&self) -> u16 {
         self.sequence
@@ -396,6 +456,7 @@ impl TransferHeader16Bit {
 
     /// `wBlockLength`: the block's length on the wire, padding included, or 0 for a block that a
     /// short packet ends.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wBlockLength")]
     #[must_use]
     pub const fn block_length_bytes(&self) -> u16 {
@@ -403,6 +464,7 @@ impl TransferHeader16Bit {
     }
 
     /// `wNdpIndex`: the offset of the first datagram pointer.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wNdpIndex")]
     #[must_use]
     pub const fn datagram_pointer_offset_bytes(&self) -> u16 {
@@ -410,6 +472,7 @@ impl TransferHeader16Bit {
     }
 
     /// The twelve bytes of a transfer header.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn to_le_bytes(&self) -> [u8; TRANSFER_HEADER_16_BIT_BYTES] {
         let [signature_0, signature_1, signature_2, signature_3] =
@@ -436,6 +499,7 @@ impl TransferHeader16Bit {
 }
 
 /// **One datagram of a transfer block**: a frame at an offset in the block.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Datagram<'a> {
     /// `wDatagramIndex`: the datagram's offset in its block.
@@ -449,6 +513,7 @@ pub struct Datagram<'a> {
 impl<'a> Datagram<'a> {
     /// (`offset_bytes`, `wDatagramIndex` in NCM 1.0 section 3.3.1): the datagram's offset in its
     /// block, as the datagram pointer names it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wDatagramIndex")]
     #[must_use]
     pub const fn offset_bytes(&self) -> u16 {
@@ -456,6 +521,7 @@ impl<'a> Datagram<'a> {
     }
 
     /// (`length_bytes`, `wDatagramLength` in NCM 1.0 section 3.3.1): the datagram's length.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wDatagramLength")]
     #[must_use]
     pub const fn length_bytes(&self) -> u16 {
@@ -463,6 +529,7 @@ impl<'a> Datagram<'a> {
     }
 
     /// The datagram's bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bytes(&self) -> &'a [u8] {
         self.bytes
@@ -471,6 +538,7 @@ impl<'a> Datagram<'a> {
 
 /// **A 16-bit transfer block read from a device** (NCM 1.0 section 3). Only
 /// [`TransferBlock16Bit::parse`] builds one, so every datagram it answers lies inside the block.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[doc(alias = "NTB16")]
 pub struct TransferBlock16Bit<'a> {
@@ -507,6 +575,7 @@ impl<'a> TransferBlock16Bit<'a> {
     /// assert_eq!(datagrams.len(), 1);
     /// assert_eq!(datagrams[0].bytes(), [0xaa, 0xbb, 0xcc]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(block: &'a [u8]) -> Result<TransferBlock16Bit<'a>, TransferBlock16BitError> {
         let header = TransferHeader16Bit::parse(block)?;
         let block_length = usize::from(header.block_length_bytes);
@@ -564,12 +633,14 @@ impl<'a> TransferBlock16Bit<'a> {
     }
 
     /// The block's transfer header.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn header(&self) -> TransferHeader16Bit {
         self.header
     }
 
     /// The frames in the block, in the order its datagram pointers list them.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub fn datagrams(&self) -> Datagrams<'a> {
         Datagrams {
@@ -719,6 +790,7 @@ fn datagram_pointer_end(
 }
 
 /// **The frames of a transfer block**, in the order its datagram pointers list them.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy)]
 pub struct Datagrams<'a> {
     /// The block itself.
@@ -794,6 +866,7 @@ impl core::iter::FusedIterator for Datagrams<'_> {}
 /// [`BlockLayout::FOUR_BYTES`] is the layout of a device that asks for the least, and the one a
 /// caller that has not read the device's parameters can use; a device that asks for more refuses
 /// a block laid out by less.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BlockLayout {
     /// `wNdpOutDivisor`.
@@ -806,6 +879,7 @@ pub struct BlockLayout {
 
 impl BlockLayout {
     /// Every frame and the pointer on a four-byte boundary: divisor 4, remainder 0, alignment 4.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const FOUR_BYTES: BlockLayout = BlockLayout {
         divisor: 4,
         remainder: 0,
@@ -837,6 +911,7 @@ impl BlockLayout {
     /// );
     /// assert!(BlockLayout::new(6, 0, 4).is_err());
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn new(
         divisor: u16,
         remainder: u16,
@@ -862,6 +937,7 @@ impl BlockLayout {
     }
 
     /// (`divisor`, `wNdpOutDivisor`): each frame's offset is `remainder` past a multiple of it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wNdpOutDivisor")]
     #[must_use]
     pub const fn divisor_bytes(&self) -> u16 {
@@ -869,6 +945,7 @@ impl BlockLayout {
     }
 
     /// (`remainder`, `wNdpOutPayloadRemainder`): each frame's offset modulo the divisor.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wNdpOutPayloadRemainder")]
     #[must_use]
     pub const fn remainder_bytes(&self) -> u16 {
@@ -877,6 +954,7 @@ impl BlockLayout {
 
     /// (`pointer_alignment`, `wNdpOutAlignment`): the datagram pointer's offset is a multiple of
     /// it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wNdpOutAlignment")]
     #[must_use]
     pub const fn pointer_alignment_bytes(&self) -> u16 {
@@ -927,6 +1005,7 @@ impl BlockLayout {
 /// let frames: Vec<&[u8]> = transfer.datagrams().map(|datagram| datagram.bytes()).collect();
 /// assert_eq!(frames, [&[1, 2, 3][..], &[4, 5, 6][..]]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "NTB16")]
 pub fn build_transfer_block_16_bit(
     buffer: &mut [u8],

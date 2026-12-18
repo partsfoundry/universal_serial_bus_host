@@ -13,37 +13,50 @@
 use crate::request::Direction;
 
 /// `bDescriptorType` of a device descriptor.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const DEVICE: u8 = 1;
 /// `bDescriptorType` of a configuration descriptor.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const CONFIGURATION: u8 = 2;
 /// `bDescriptorType` of a string descriptor.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const STRING: u8 = 3;
 /// `bDescriptorType` of an interface descriptor.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const INTERFACE: u8 = 4;
 /// `bDescriptorType` of an endpoint descriptor.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const ENDPOINT: u8 = 5;
 
 /// How many bytes a device descriptor holds (USB 2.0 Table 9-8).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const DEVICE_DESCRIPTOR_BYTES: usize = 18;
 /// How many bytes a configuration descriptor's own header holds, before its interfaces (Table
 /// 9-10). Not the configuration's whole length, which is its `wTotalLength`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const CONFIGURATION_HEADER_BYTES: usize = 9;
 /// How many bytes an interface descriptor holds (Table 9-12).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const INTERFACE_DESCRIPTOR_BYTES: usize = 9;
 /// How many bytes an endpoint descriptor holds (Table 9-13). USB 3 appends a companion descriptor rather
 /// than lengthening this one, so 7 holds at every speed.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const ENDPOINT_DESCRIPTOR_BYTES: usize = 7;
 /// `bDescriptorType` of an interface association descriptor, which groups interfaces into one
 /// function (Interface Association Descriptor Engineering Change Notification (ECN) to USB 2.0).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "IAD")]
 #[doc(alias = "INTERFACE_ASSOCIATION_DESCRIPTOR_TYPE")]
 pub const INTERFACE_ASSOCIATION: u8 = 0x0b;
 /// How many bytes an interface association descriptor holds (the ECN's layout).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const INTERFACE_ASSOCIATION_DESCRIPTOR_BYTES: usize = 8;
 /// `bDescriptorType` of a `SuperSpeed` endpoint companion descriptor (USB 3.2 section 9.6.7).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "SUPERSPEED_USB_ENDPOINT_COMPANION")]
 pub const SUPER_SPEED_ENDPOINT_COMPANION: u8 = 0x30;
 /// How many bytes a `SuperSpeed` endpoint companion descriptor holds (USB 3.2 section 9.6.7).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const SUPER_SPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES: usize = 6;
 
 mod association;
@@ -66,14 +79,17 @@ pub use bos::{
 ///
 /// A later release may add a refusal, or a field to one, so a `match` on it ends in a wildcard
 /// arm and a pattern on a variant's fields ends in `..`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DescriptorError {
     /// Fewer bytes than the descriptor's fixed header needs, or, for a string descriptor, fewer
     /// than its own `bLength`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Truncated,
     /// The bytes are not the descriptor they were asked for: the wrong type, a length field
     /// shorter than that type's fixed layout, or, for a string descriptor, an odd length.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NotThatDescriptor,
     /// A descriptor inside a configuration has a length of zero or one, runs past
     /// `wTotalLength`, is an interface, endpoint, interface association or endpoint companion
@@ -81,20 +97,25 @@ pub enum DescriptorError {
     /// lone byte left before `wTotalLength` with no room for a type. A configuration header whose
     /// own `bLength` runs past `wTotalLength` is malformed at offset 0. `offset_bytes` is the byte offset
     /// of the bad descriptor, for the bench transcript.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     Malformed {
         /// Byte offset of the bad descriptor within the configuration.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         offset_bytes: u16,
     },
     /// The buffer holds fewer bytes than the configuration's `wTotalLength`: the read was cut
     /// short, or the buffer it was read into is too small. Read the configuration again with a
     /// buffer of `total_length_bytes` bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     Incomplete {
         /// How many bytes the buffer holds.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         received_length_bytes: u16,
         /// (`total_length_bytes`, `wTotalLength` in USB 2.0 Table 9-10): the configuration's length in
         /// bytes, as its header declares it.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         #[doc(alias = "wTotalLength")]
         total_length_bytes: u16,
     },
@@ -133,6 +154,7 @@ impl core::error::Error for DescriptorError {}
 ///
 /// Each field names its offset in USB 2.0 Table 9-8, which USB 3.2 section 9.6.1 keeps. Bytes 0 and
 /// 1, `bLength` and `bDescriptorType`, are checked by the parser and not kept.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct DeviceDescriptor {
@@ -223,6 +245,7 @@ mod verification {
 impl DeviceDescriptor {
     /// `bcdUSB`, bytes 2 and 3: the USB revision the device claims, in binary-coded decimal
     /// (0x0200 for 2.0).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bcdUSB")]
     #[must_use]
     pub const fn usb_release_binary_coded_decimal(&self) -> u16 {
@@ -231,6 +254,7 @@ impl DeviceDescriptor {
 
     /// `bDeviceClass`, byte 4. Zero means "each interface says for itself", which is what
     /// keyboards send.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn class(&self) -> u8 {
         self.class
@@ -239,6 +263,7 @@ impl DeviceDescriptor {
     /// `bDeviceSubClass`, byte 5, read with [`DeviceDescriptor::class`]: class 0xef with
     /// subclass 2 and protocol 1 says the configuration groups its interfaces with interface
     /// associations.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn subclass(&self) -> u8 {
         self.subclass
@@ -246,6 +271,7 @@ impl DeviceDescriptor {
 
     /// `bDeviceProtocol`, byte 6, read with [`DeviceDescriptor::class`] and
     /// [`DeviceDescriptor::subclass`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn protocol(&self) -> u8 {
         self.protocol
@@ -255,6 +281,7 @@ impl DeviceDescriptor {
     /// endpoint's packet size in bytes below `SuperSpeed`, and the exponent of it at `SuperSpeed`
     /// and above, so a code to interpret and carrying no unit. [`control_maximum_packet_size_bytes`]
     /// interprets it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bMaxPacketSize0")]
     #[must_use]
     pub const fn control_packet_size_code(&self) -> u8 {
@@ -262,12 +289,14 @@ impl DeviceDescriptor {
     }
 
     /// `idVendor`, bytes 8 and 9: the vendor identifier the USB Implementers Forum assigns.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn vendor_id(&self) -> u16 {
         self.vendor
     }
 
     /// `idProduct`, bytes 10 and 11: the product identifier the vendor assigns.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn product_id(&self) -> u16 {
         self.product
@@ -275,6 +304,7 @@ impl DeviceDescriptor {
 
     /// `bcdDevice`, bytes 12 and 13: the device's release number, in binary-coded decimal, as the
     /// vendor chose it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bcdDevice")]
     #[must_use]
     pub const fn device_release_binary_coded_decimal(&self) -> u16 {
@@ -283,6 +313,7 @@ impl DeviceDescriptor {
 
     /// `iManufacturer`, byte 14: the index of the string descriptor naming the manufacturer, zero
     /// for none.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "iManufacturer")]
     #[must_use]
     pub const fn manufacturer_string_index(&self) -> u8 {
@@ -290,6 +321,7 @@ impl DeviceDescriptor {
     }
 
     /// `iProduct`, byte 15: the index of the string descriptor naming the product, zero for none.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "iProduct")]
     #[must_use]
     pub const fn product_string_index(&self) -> u8 {
@@ -298,6 +330,7 @@ impl DeviceDescriptor {
 
     /// `iSerialNumber`, byte 16: the index of the string descriptor with the serial number, zero
     /// for none.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "iSerialNumber")]
     #[must_use]
     pub const fn serial_number_string_index(&self) -> u8 {
@@ -306,6 +339,7 @@ impl DeviceDescriptor {
 
     /// `bNumConfigurations`, byte 17: how many configurations the device offers. Configuration
     /// index 0 is the first.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn configurations(&self) -> u8 {
         self.configurations
@@ -338,6 +372,7 @@ impl DeviceDescriptor {
     ///     Ok(())
     /// }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<DeviceDescriptor, DescriptorError> {
         if bytes.len() < DEVICE_DESCRIPTOR_BYTES {
             return Err(DescriptorError::Truncated);
@@ -395,6 +430,7 @@ const CONTROL_PACKET_SIZE_CODE_BYTES: usize = 8;
 ///     Ok(())
 /// }
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub fn control_packet_size_code(bytes: &[u8]) -> Result<u8, DescriptorError> {
     if bytes.len() < CONTROL_PACKET_SIZE_CODE_BYTES {
         return Err(DescriptorError::Truncated);
@@ -408,16 +444,21 @@ pub fn control_packet_size_code(bytes: &[u8]) -> Result<u8, DescriptorError> {
 /// **The speed a device runs at**, in the USB specification's terms. It is USB vocabulary and not
 /// a host controller's numbering: a host controller driver maps its own port speed onto it. A
 /// later release may name another speed, so a `match` on it ends in a wildcard arm.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Speed {
     /// Low speed, 1.5 Mb/s (USB 2.0).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Low,
     /// Full speed, 12 Mb/s (USB 2.0).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Full,
     /// High speed, 480 Mb/s (USB 2.0).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     High,
     /// `SuperSpeed` or faster (USB 3.2), every speed at which `bMaxPacketSize0` is an exponent.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Super,
 }
 
@@ -452,6 +493,7 @@ pub enum Speed {
 /// assert_eq!(control_maximum_packet_size_bytes(9, Speed::Super), Some(512));
 /// assert_eq!(control_maximum_packet_size_bytes(16, Speed::Low), None); // low speed allows only 8
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub fn control_maximum_packet_size_bytes(
     control_packet_size_code: u8,
     speed: Speed,
@@ -471,6 +513,7 @@ pub fn control_maximum_packet_size_bytes(
 /// index holds one string in UTF-16 (Table 9-16) in the language its request named. Only
 /// [`StringDescriptor::parse`] builds one, so its bytes always hold an even number of code units
 /// and nothing past `bLength`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StringDescriptor<'a> {
     /// The descriptor's code units, `bLength - 2` bytes, after its length and type.
@@ -503,6 +546,7 @@ impl<'a> StringDescriptor<'a> {
     ///     Ok(())
     /// }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &'a [u8]) -> Result<StringDescriptor<'a>, DescriptorError> {
         if bytes.len() < 2 {
             return Err(DescriptorError::Truncated);
@@ -533,6 +577,7 @@ impl<'a> StringDescriptor<'a> {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn code_units(&self) -> impl Iterator<Item = u16> + use<'a> {
         self.code_unit_bytes
             .chunks_exact(2)
@@ -554,6 +599,7 @@ impl<'a> StringDescriptor<'a> {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn decode_utf16(
         &self,
     ) -> impl Iterator<Item = Result<char, core::char::DecodeUtf16Error>> + use<'a> {
@@ -573,6 +619,7 @@ impl<'a> StringDescriptor<'a> {
 /// **The configuration descriptor's header**: how long the whole configuration is, and the value
 /// `SET_CONFIGURATION` selects it with. Only [`ConfigurationHeader::parse`] builds one, and
 /// its fields are private, each read through a method named for it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ConfigurationHeader {
@@ -598,6 +645,7 @@ pub struct ConfigurationHeader {
 impl ConfigurationHeader {
     /// (`total_length_bytes`, `wTotalLength` in USB 2.0 Table 9-10): the bytes of the header plus every
     /// descriptor beneath it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wTotalLength")]
     #[must_use]
     pub const fn total_length_bytes(&self) -> u16 {
@@ -605,12 +653,14 @@ impl ConfigurationHeader {
     }
 
     /// `bNumInterfaces`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn interfaces(&self) -> u8 {
         self.interfaces
     }
 
     /// `bConfigurationValue`, the argument to `SET_CONFIGURATION`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn configuration_value(&self) -> u8 {
         self.value
@@ -618,6 +668,7 @@ impl ConfigurationHeader {
 
     /// `bmAttributes`: bit 6 set for a device that powers itself in this configuration, bit 5 set
     /// for one that supports remote wakeup, bit 7 set as the specification requires.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bmAttributes")]
     #[must_use]
     pub const fn attributes(&self) -> u8 {
@@ -627,6 +678,7 @@ impl ConfigurationHeader {
     /// (`maximum_power_code`, `bMaxPower` in USB 2.0 Table 9-10): the most current the device draws
     /// from the bus in this configuration, in units of 2 milliamperes below `SuperSpeed` and of 8
     /// milliamperes at `SuperSpeed` and above (USB 3.2), so a code carrying no unit.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bMaxPower")]
     #[must_use]
     pub const fn maximum_power_code(&self) -> u8 {
@@ -655,6 +707,7 @@ impl ConfigurationHeader {
     ///     Ok(())
     /// }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<ConfigurationHeader, DescriptorError> {
         if bytes.len() < CONFIGURATION_HEADER_BYTES {
             return Err(DescriptorError::Truncated);
@@ -675,6 +728,7 @@ impl ConfigurationHeader {
 /// **An interface descriptor** (USB 2.0 Table 9-12): one function of the device, its class triple,
 /// and how many endpoints follow it. Only [`InterfaceDescriptor::parse`] and [`ConfigurationWalk`]
 /// build one, and its fields are private, each read through a method named for it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct InterfaceDescriptor {
@@ -701,12 +755,14 @@ pub struct InterfaceDescriptor {
 
 impl InterfaceDescriptor {
     /// `bInterfaceNumber`: the interface's number, the `wIndex` of a request addressed to it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn number(&self) -> u8 {
         self.number
     }
 
     /// `bAlternateSetting`. `SET_CONFIGURATION` selects alternate setting 0 of every interface.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn alternate_setting(&self) -> u8 {
         self.alternate_setting
@@ -714,6 +770,7 @@ impl InterfaceDescriptor {
 
     /// `bNumEndpoints`: how many endpoint descriptors the device says follow, endpoint 0 not
     /// counted. A walk reads the endpoints that do follow and does not trust this count.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bNumEndpoints")]
     #[must_use]
     pub const fn endpoints(&self) -> u8 {
@@ -722,12 +779,14 @@ impl InterfaceDescriptor {
 
     /// `bInterfaceClass`, the class code the USB Implementers Forum assigns (3 for a human
     /// interface device, 8 for mass storage, 9 for a hub).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn class(&self) -> u8 {
         self.class
     }
 
     /// `bInterfaceSubClass`, read with [`InterfaceDescriptor::class`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn subclass(&self) -> u8 {
         self.subclass
@@ -735,12 +794,14 @@ impl InterfaceDescriptor {
 
     /// `bInterfaceProtocol`, read with [`InterfaceDescriptor::class`] and
     /// [`InterfaceDescriptor::subclass`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn protocol(&self) -> u8 {
         self.protocol
     }
 
     /// `iInterface`: the index of the string descriptor naming the interface, zero for none.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "iInterface")]
     #[must_use]
     pub const fn string_index(&self) -> u8 {
@@ -771,6 +832,7 @@ impl InterfaceDescriptor {
     ///     Ok(())
     /// }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<InterfaceDescriptor, DescriptorError> {
         if bytes.len() < INTERFACE_DESCRIPTOR_BYTES {
             return Err(DescriptorError::Truncated);
@@ -797,21 +859,27 @@ impl InterfaceDescriptor {
 
 /// **How an endpoint moves data**: bits 1:0 of `bmAttributes` (USB 2.0 Table 9-13). The two bits
 /// name all four, so a `match` on it needs no wildcard arm.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TransferType {
     /// Control, as endpoint 0 is.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Control,
     /// Isochronous: a guaranteed rate and no retry.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Isochronous,
     /// Bulk: whatever bandwidth is left, with retry.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Bulk,
     /// Interrupt: a bounded latency, polled at the endpoint's interval.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Interrupt,
 }
 
 /// **An endpoint descriptor** (USB 2.0 Table 9-13): where one stream of data enters or leaves the
 /// device. Only [`EndpointDescriptor::parse`] and [`ConfigurationWalk`] build one, and
 /// its fields are private, each read through a method named for it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct EndpointDescriptor {
@@ -835,6 +903,7 @@ pub struct EndpointDescriptor {
 impl EndpointDescriptor {
     /// `bEndpointAddress`: the endpoint's number in bits 3:0 and its direction in bit 7 (`0x81`
     /// for endpoint 1 `IN`). The specification's reserved bits 6:4 are cleared.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bEndpointAddress")]
     #[must_use]
     pub const fn number_and_direction(&self) -> u8 {
@@ -843,6 +912,7 @@ impl EndpointDescriptor {
 
     /// `bmAttributes` as the device sent it: the transfer type in bits 1:0 and, for an
     /// isochronous endpoint, its synchronization and usage in bits 5:2.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bmAttributes")]
     #[must_use]
     pub const fn attributes(&self) -> u8 {
@@ -851,6 +921,7 @@ impl EndpointDescriptor {
 
     /// The packet size in bytes, bits 10:0 of `wMaxPacketSize`. Bits 12:11, the additional
     /// transactions a high-speed periodic endpoint makes per microframe, are not part of it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wMaxPacketSize")]
     #[must_use]
     pub const fn maximum_packet_size_bytes(&self) -> u16 {
@@ -859,6 +930,7 @@ impl EndpointDescriptor {
 
     /// `bInterval` as the device sent it. What it means depends on the speed and the transfer
     /// type, which is the host controller driver's business.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn interval(&self) -> u8 {
         self.interval
@@ -891,6 +963,7 @@ impl EndpointDescriptor {
     ///     Ok(())
     /// }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<EndpointDescriptor, DescriptorError> {
         if bytes.len() < ENDPOINT_DESCRIPTOR_BYTES {
             return Err(DescriptorError::Truncated);
@@ -924,6 +997,7 @@ impl EndpointDescriptor {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn number(&self) -> u8 {
         self.number_and_direction & 0x0f
     }
@@ -943,6 +1017,7 @@ impl EndpointDescriptor {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn direction(&self) -> Direction {
         if self.number_and_direction & 0x80 != 0 {
             Direction::DeviceToHost
@@ -964,6 +1039,7 @@ impl EndpointDescriptor {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn transfer_type(&self) -> TransferType {
         match self.attributes & 0x3 {
             0 => TransferType::Control,
@@ -989,6 +1065,7 @@ impl EndpointDescriptor {
 /// its layout, or a lone byte before `wTotalLength`) is yielded as [`DescriptorError::Malformed`]
 /// with its offset, and the walk ends there. The walk ends quietly only when the last descriptor
 /// ends exactly at `wTotalLength`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone)]
 pub struct Descriptors<'a> {
     configuration: &'a [u8],
@@ -1037,6 +1114,7 @@ impl<'a> Descriptors<'a> {
     ///     Ok(())
     /// }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn new(configuration: &'a [u8]) -> Result<Descriptors<'a>, DescriptorError> {
         let header = ConfigurationHeader::parse(configuration)?;
         if configuration.len() < usize::from(header.total_length) {
@@ -1069,6 +1147,7 @@ impl<'a> Descriptors<'a> {
     ///     Ok(())
     /// }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn header(&self) -> ConfigurationHeader {
         self.header
     }
@@ -1126,23 +1205,29 @@ impl core::iter::FusedIterator for Descriptors<'_> {}
 
 /// **One descriptor of a configuration, read by its type**, as [`ConfigurationWalk`] yields it. A
 /// later release may read another type, so a `match` on it ends in a wildcard arm.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum WalkedDescriptor<'a> {
     /// An interface descriptor. The endpoints that follow, up to the next interface descriptor,
     /// are this interface's.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Interface(InterfaceDescriptor),
     /// An endpoint descriptor, with the interface it belongs to: the last interface descriptor
     /// before it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     Endpoint {
         /// The interface the endpoint belongs to.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         interface_descriptor: InterfaceDescriptor,
         /// The endpoint itself.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         endpoint_descriptor: EndpointDescriptor,
     },
     /// An interface association descriptor: the interfaces that follow it, in its number range,
     /// belong to the function it names. [`interfaces_in_association`] reads those interfaces.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     InterfaceAssociation(InterfaceAssociationDescriptor),
     /// A `SuperSpeed` endpoint companion descriptor, with the endpoint it describes: the
     /// endpoint descriptor immediately before it. A companion that does not immediately follow an
@@ -1153,16 +1238,20 @@ pub enum WalkedDescriptor<'a> {
     /// it skips class-specific descriptors and takes the first companion before the next endpoint
     /// or interface. A caller that wants FreeBSD's reading can pair an `Other` companion with the
     /// last endpoint itself.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     EndpointCompanion {
         /// The endpoint the companion describes.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         endpoint_descriptor: EndpointDescriptor,
         /// The companion itself.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         companion_descriptor: SuperSpeedEndpointCompanionDescriptor,
     },
     /// Any other descriptor, its bytes whole, length and type included: a class descriptor (a
     /// human interface device's, a hub's), or a vendor descriptor. An endpoint descriptor before
     /// the first interface belongs to no interface, and comes here too.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Other(&'a [u8]),
 }
 
@@ -1172,6 +1261,7 @@ pub enum WalkedDescriptor<'a> {
 /// that enumerates any device reads every interface and endpoint the device offers from it.
 ///
 /// It refuses what [`Descriptors`] refuses, at the same descriptor, and ends there.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone)]
 pub struct ConfigurationWalk<'a> {
     descriptors: Descriptors<'a>,
@@ -1220,6 +1310,7 @@ impl<'a> ConfigurationWalk<'a> {
     ///     Ok(())
     /// }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn new(configuration: &'a [u8]) -> Result<ConfigurationWalk<'a>, DescriptorError> {
         Ok(ConfigurationWalk {
             descriptors: Descriptors::new(configuration)?,
@@ -1242,6 +1333,7 @@ impl<'a> ConfigurationWalk<'a> {
     ///     Ok(())
     /// }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn header(&self) -> ConfigurationHeader {
         self.descriptors.header()
     }

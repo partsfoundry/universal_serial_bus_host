@@ -20,20 +20,27 @@ use crate::descriptor::{
 use crate::request::{Direction, Recipient, RequestKind, RequestType, SetupPacket};
 
 /// The human interface device interface class (HID 1.11 section 4.1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "HID")]
 pub const CLASS_HUMAN_INTERFACE_DEVICE: u8 = 3;
 /// The boot interface subclass (HID 1.11 section 4.2): the device promises the fixed boot report.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const SUBCLASS_BOOT: u8 = 1;
 /// The boot keyboard protocol (HID 1.11 section 4.3).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const PROTOCOL_KEYBOARD: u8 = 1;
 
 /// The class request `SET_REPORT` (HID 1.11 section 7.2.2).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const SET_REPORT: u8 = 0x09;
 /// The class request `SET_IDLE` (HID 1.11 section 7.2.4).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const SET_IDLE: u8 = 0x0a;
 /// The class request `SET_PROTOCOL` (HID 1.11 section 7.2.6).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const SET_PROTOCOL: u8 = 0x0b;
 /// `SET_PROTOCOL`'s value for the boot protocol (report protocol is 1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const BOOT_PROTOCOL: u16 = 0;
 
 /// **Why no boot keyboard was found.** Each names the fact a person at the bench needs, because "the
@@ -41,26 +48,33 @@ pub const BOOT_PROTOCOL: u16 = 0;
 ///
 /// A later release may add a refusal, or a field to one, so a `match` on it ends in a wildcard
 /// arm and a pattern on a variant's fields ends in `..`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum BootKeyboardError {
     /// The configuration itself was refused, before a keyboard endpoint was found.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Descriptor(DescriptorError),
     /// The configuration has no interface of class 3, subclass 1, protocol 1 at alternate setting
     /// 0. The device is not a keyboard, is one that does not offer the boot protocol, or offers it
     /// only at another alternate setting, which `SET_CONFIGURATION` does not select.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NoBootKeyboard,
     /// A boot keyboard interface with no interrupt `IN` endpoint, which no conforming keyboard sends.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     NoInterruptIn {
         /// The interface that had none.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         interface: u8,
     },
     /// The interrupt endpoint's packets are smaller than one eight-byte boot report, so a report
     /// would arrive in pieces this driver does not reassemble.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     PacketTooSmall {
         /// What the endpoint descriptor declared.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         maximum_packet_size_bytes: u16,
     },
 }
@@ -103,6 +117,7 @@ impl core::error::Error for BootKeyboardError {}
 /// driver needs to configure the device and the host controller's endpoint, and nothing else.
 /// Only [`find_boot_keyboard`] builds one, so every value describes an endpoint a device sent, and
 /// its fields are private, each read through a method named for it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct BootKeyboard {
@@ -123,12 +138,14 @@ pub struct BootKeyboard {
 
 impl BootKeyboard {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn configuration_value(&self) -> u8 {
         self.configuration
     }
 
     /// The interface number, for the class requests `SET_PROTOCOL` and `SET_IDLE`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn interface(&self) -> u8 {
         self.interface
@@ -136,6 +153,7 @@ impl BootKeyboard {
 
     /// The interrupt `IN` endpoint's number and direction (`0x81` for endpoint 1 `IN`). The
     /// specification's reserved bits 6:4 of `bEndpointAddress` are cleared.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn endpoint(&self) -> u8 {
         self.endpoint
@@ -143,6 +161,7 @@ impl BootKeyboard {
 
     /// The endpoint's packet size in bytes (`wMaxPacketSize` bits 10:0); at least 8, or the walk
     /// refused it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn maximum_packet_size_bytes(&self) -> u16 {
         self.maximum_packet_size_bytes
@@ -150,6 +169,7 @@ impl BootKeyboard {
 
     /// `bInterval` as the device sent it. What it means depends on the speed, which is the host
     /// controller driver's business.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn interval(&self) -> u8 {
         self.interval
@@ -203,6 +223,7 @@ fn is_boot_keyboard(interface: &InterfaceDescriptor) -> bool {
 /// # Ok(())
 /// # }
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub fn find_boot_keyboard(configuration: &[u8]) -> Result<BootKeyboard, BootKeyboardError> {
     let walk = ConfigurationWalk::new(configuration)?;
     let header = walk.header();
@@ -281,6 +302,7 @@ const TO_INTERFACE: RequestType = RequestType::new(
 ///
 /// assert_eq!(set_boot_protocol(0).to_le_bytes(), [0x21, 0x0b, 0, 0, 0, 0, 0, 0]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const fn set_boot_protocol(interface: u8) -> SetupPacket {
     SetupPacket {
         request_type: TO_INTERFACE,
@@ -305,6 +327,7 @@ pub const fn set_boot_protocol(interface: u8) -> SetupPacket {
 ///
 /// assert_eq!(set_idle_forever(1).to_le_bytes(), [0x21, 0x0a, 0, 0, 1, 0, 0, 0]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const fn set_idle_forever(interface: u8) -> SetupPacket {
     SetupPacket {
         request_type: TO_INTERFACE,
@@ -320,6 +343,7 @@ pub const fn set_idle_forever(interface: u8) -> SetupPacket {
 const OUTPUT_REPORT: u16 = 2;
 
 /// How many bytes the boot keyboard's output report holds (HID 1.11 Appendix B.1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const LIGHTS_BYTES: usize = 1;
 
 /// **Which of a boot keyboard's five lights are lit**: its output report (HID 1.11 Appendix B.1).
@@ -338,20 +362,26 @@ pub const LIGHTS_BYTES: usize = 1;
 /// assert_eq!(lights.to_le_bytes(), [0x02]);
 /// assert_eq!(Lights::default().to_le_bytes(), [0x00]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[doc(alias = "LED")]
 pub struct Lights {
     /// **Num Lock** (`num_lock`, a light, usage 0x01, HID Usage Tables 1.5 section 11): bit 0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "number_lock")]
     pub num_lock: bool,
     /// **Caps Lock** (`caps_lock`, a light, usage 0x02, HID Usage Tables 1.5 section 11): bit 1.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "capitals_lock")]
     pub caps_lock: bool,
     /// Scroll Lock, bit 2.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub scroll_lock: bool,
     /// Compose, bit 3.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub compose: bool,
     /// Kana, bit 4.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub kana: bool,
 }
 
@@ -367,6 +397,7 @@ impl Lights {
     /// let lights = Lights { num_lock: true, kana: true, ..Lights::default() };
     /// assert_eq!(lights.to_le_bytes(), [0x11]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn to_le_bytes(self) -> [u8; LIGHTS_BYTES] {
         [(self.num_lock as u8)
             | ((self.caps_lock as u8) << 1)
@@ -392,6 +423,7 @@ impl Lights {
 ///
 /// assert_eq!(set_lights(0).to_le_bytes(), [0x21, 0x09, 0x00, 0x02, 0, 0, 1, 0]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "SET_REPORT")]
 #[doc(alias = "LED")]
 pub const fn set_lights(interface: u8) -> SetupPacket {
@@ -405,10 +437,12 @@ pub const fn set_lights(interface: u8) -> SetupPacket {
 }
 
 /// How many bytes a boot report holds.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const REPORT_BYTES: usize = 8;
 
 /// The usage id a keyboard puts in every key slot when more keys are held than it can report
 /// (`ErrorRollOver`, Usage Tables section 10). A report carrying it describes no real state.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "ErrorRollOver")]
 pub const ERROR_ROLL_OVER: u8 = 0x01;
 
@@ -418,6 +452,7 @@ const FIRST_MODIFIER_USAGE: u8 = 0xe0;
 
 /// **One boot report**: the modifier bitmap and the six key slots. Its fields are private, so every
 /// value is one [`BootReport::parse`] would accept: no key slot holds an error usage.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct BootReport {
     /// Byte 0: one bit per modifier key, in the order of usages 0xe0 to 0xe7.
@@ -428,6 +463,7 @@ pub struct BootReport {
 
 impl BootReport {
     /// Nothing held: the state before the first report.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const RELEASED: BootReport = BootReport {
         modifiers: 0,
         keys: [0; 6],
@@ -461,6 +497,7 @@ impl BootReport {
     /// # Some(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Option<BootReport> {
         if bytes.len() < REPORT_BYTES {
             return None;
@@ -492,6 +529,7 @@ impl BootReport {
     /// # Some(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn new(modifiers: u8, keys: [u8; 6]) -> Option<BootReport> {
         if keys.iter().any(|&k| (1..=3).contains(&k)) {
             return None;
@@ -508,6 +546,7 @@ impl BootReport {
     ///
     /// assert_eq!(BootReport::new(0x22, [0; 6]).map(|r| r.modifiers()), Some(0x22)); // both shifts
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn modifiers(&self) -> u8 {
         self.modifiers
     }
@@ -522,6 +561,7 @@ impl BootReport {
     ///
     /// assert_eq!(BootReport::RELEASED.keys(), [0; 6]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn keys(&self) -> [u8; 6] {
         self.keys
     }
@@ -554,18 +594,22 @@ fn modifier_bit(usage: u8) -> Option<u8> {
 
 /// **Whether a key went down or came up.** A later release may name another action, so a `match`
 /// on it ends in a wildcard arm.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum KeyAction {
     /// The key is held in the later report and was not in the earlier one.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Press,
     /// The key was held in the earlier report and is not in the later one.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Release,
 }
 
 /// **One key that changed between two reports**: its usage on the Keyboard/Keypad page, and
 /// whether it went down or came up. Only [`changes`] builds one, and
 /// its fields are private, each read through a method named for it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct KeyChange {
@@ -578,12 +622,14 @@ pub struct KeyChange {
 
 impl KeyChange {
     /// The key's usage id; a modifier is 0xe0 for left control through 0xe7 for right GUI.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn usage(&self) -> u8 {
         self.usage
     }
 
     /// Whether it went down or came up.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn action(&self) -> KeyAction {
         self.action
@@ -597,6 +643,7 @@ const CHANGE_POSITIONS: u8 = 20;
 /// **The changes between two reports, one at a time**, as [`changes`] returns them. It holds the
 /// two reports and one bit for each position that changed, so it borrows nothing, allocates
 /// nothing, and knows its length from the start.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone)]
 pub struct Changes {
     before: BootReport,
@@ -714,6 +761,7 @@ impl core::iter::FusedIterator for Changes {}
 /// # Some(())
 /// # }
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub fn changes(before: &BootReport, after: &BootReport) -> Changes {
     let held_after = after.held_modifiers();
     let mut pending = u32::from(before.held_modifiers() ^ held_after);

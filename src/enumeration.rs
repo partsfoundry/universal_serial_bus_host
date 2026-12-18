@@ -52,6 +52,7 @@ pub use error::{EnumerationError, EnumerationErrorKind, EnumerationStep};
 
 /// The address every device answers at after a reset, before `SET_ADDRESS` (USB 2.0 section
 /// 9.1.1.4).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const DEFAULT_BUS_ADDRESS: u8 = 0;
 
 /// How many bytes the first request reads: the device descriptor up to and including
@@ -75,18 +76,22 @@ const fn first_control_packet_size_bytes(speed: Speed) -> u16 {
 /// **One control transfer the plan asks the host to carry out**: where it goes, how large a
 /// packet the control endpoint takes, and the setup packet. The data stage, if any, flows device
 /// to host and carries at most `setup_packet.length_bytes` bytes.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ControlTransfer {
     /// The device address the transfer goes to: [`DEFAULT_BUS_ADDRESS`] up to and including
     /// `SET_ADDRESS`, the plan's address after it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub bus_address: u8,
     /// The control endpoint's packet size in bytes: the size every device at the speed accepts
     /// for the first read, and the device's own `bMaxPacketSize0`, interpreted, after it. A host
     /// controller that keeps this per device (an Extensible Host Controller Interface's endpoint
     /// context) is told the new value before the second transfer.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub maximum_packet_size_bytes: u16,
     /// The setup packet.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub setup_packet: SetupPacket,
 }
 
@@ -122,6 +127,7 @@ pub struct ControlTransfer {
 /// value stands in, and
 /// [`DeviceEvent::SetConfiguration`](crate::device_state::DeviceEvent::SetConfiguration) with
 /// `configuration_header().configuration_value()` once the device acknowledges the request that configures it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct EnumeratedDevice {
@@ -148,24 +154,28 @@ pub struct EnumeratedDevice {
 impl EnumeratedDevice {
     /// The address the device answers at: the plan's, or the one the host controller reported to
     /// [`Enumeration::note_bus_address_assigned`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bus_address(&self) -> BusAddress {
         self.bus_address
     }
 
     /// The control endpoint's packet size in bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn control_maximum_packet_size_bytes(&self) -> u16 {
         self.control_maximum_packet_size_bytes
     }
 
     /// The whole device descriptor.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn device_descriptor(&self) -> DeviceDescriptor {
         self.device_descriptor
     }
 
     /// The configuration index the plan read, chosen by [`Enumeration::with_configuration`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn configuration_index(&self) -> u8 {
         self.configuration_index
@@ -174,6 +184,7 @@ impl EnumeratedDevice {
     /// The chosen configuration's header. The configuration's bytes, all `total_length_bytes` of them,
     /// were checked to hold that length and that header; what lies beneath the header is the
     /// caller's to walk.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn configuration_header(&self) -> ConfigurationHeader {
         self.configuration_header
@@ -181,6 +192,7 @@ impl EnumeratedDevice {
 
     /// The first language the device offers, when the plan read strings and the device lists
     /// one; the strings were read in it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn language(&self) -> Option<u16> {
         self.language
@@ -198,7 +210,6 @@ impl EnumeratedDevice {
     /// [`DeviceDescriptor::configurations`] the device counts.
     ///
     /// # Examples
-    ///
     /// ```
     /// use universal_serial_bus_host::descriptor::Speed;
     /// use universal_serial_bus_host::device_state::BusAddress;
@@ -226,6 +237,7 @@ impl EnumeratedDevice {
     /// assert_eq!(run(plan).configuration_index(), 1);
     /// assert_eq!(first.read_configuration(2), None);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn read_configuration(&self, configuration_index: u8) -> Option<Enumeration> {
         if configuration_index >= self.device_descriptor.configurations() {
@@ -247,12 +259,15 @@ impl EnumeratedDevice {
 
 /// **What [`Enumeration::advance`] answers**: the plan with its next step, or the enumerated
 /// device.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[must_use = "the plan continues only through the value `Continue` carries"]
 pub enum EnumerationProgress {
     /// The reply was accepted. Carry out the returned plan's [`Enumeration::transfer`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Continue(Enumeration),
     /// The reply was the last the plan needed.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Enumerated(EnumeratedDevice),
 }
 
@@ -324,7 +339,6 @@ const DEVICE_STRINGS: [DeviceString; 3] = [
 /// after it.
 ///
 /// # Examples
-///
 /// The host's loop, with the transfers carried by a stand-in that answers as QEMU's keyboard does:
 ///
 /// ```
@@ -356,6 +370,7 @@ const DEVICE_STRINGS: [DeviceString; 3] = [
 ///     Ok(())
 /// }
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Enumeration {
     stage: Stage,
@@ -394,6 +409,7 @@ impl Enumeration {
     /// let enumeration = Enumeration::new(Speed::High, bus_address);
     /// assert_eq!(enumeration.step(), EnumerationStep::ReadControlPacketSize);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn new(speed: Speed, bus_address: BusAddress) -> Enumeration {
         Enumeration {
             stage: Stage::ReadControlPacketSize,
@@ -428,6 +444,7 @@ impl Enumeration {
     /// let second = Enumeration::new(Speed::Full, bus_address).with_configuration(1);
     /// assert_ne!(second, Enumeration::new(Speed::Full, bus_address));
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn with_configuration(self, configuration_index: u8) -> Enumeration {
         Enumeration {
@@ -452,6 +469,7 @@ impl Enumeration {
     /// let plain = Enumeration::new(Speed::Low, bus_address);
     /// assert_ne!(plain.with_strings(), plain);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn with_strings(self) -> Enumeration {
         Enumeration {
@@ -494,6 +512,7 @@ impl Enumeration {
     /// assert_eq!(addressed.step(), EnumerationStep::ReadDeviceDescriptor);
     /// assert_eq!(addressed.transfer().bus_address, 4);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "Address Device")]
     pub const fn note_bus_address_assigned(self, bus_address: BusAddress) -> Option<Enumeration> {
         if !matches!(self.stage, Stage::SetBusAddress) {
@@ -519,6 +538,7 @@ impl Enumeration {
     /// let enumeration = Enumeration::new(Speed::Full, bus_address);
     /// assert_eq!(enumeration.step(), EnumerationStep::ReadControlPacketSize);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn step(&self) -> EnumerationStep {
         match self.stage {
             Stage::ReadControlPacketSize => EnumerationStep::ReadControlPacketSize,
@@ -546,6 +566,7 @@ impl Enumeration {
     /// assert_eq!((transfer.bus_address, transfer.maximum_packet_size_bytes), (0, 8));
     /// assert_eq!(transfer.setup_packet.to_le_bytes(), [0x80, 6, 0, 1, 0, 0, 8, 0]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn transfer(&self) -> ControlTransfer {
         let at_new_bus_address = |setup_packet| ControlTransfer {
             bus_address: self.bus_address.get(),
@@ -617,7 +638,6 @@ impl Enumeration {
     /// [`EnumerationErrorKind::NoConfiguration`] for one that offers no configuration.
     ///
     /// # Examples
-    ///
     /// ```
     /// use universal_serial_bus_host::DescriptorError;
     /// use universal_serial_bus_host::descriptor::Speed;
@@ -638,6 +658,7 @@ impl Enumeration {
     /// assert_eq!(refusal.step, EnumerationStep::ReadControlPacketSize);
     /// assert_eq!(refusal.kind, EnumerationErrorKind::Descriptor(DescriptorError::Truncated));
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn advance(self, reply: &[u8]) -> Result<EnumerationProgress, EnumerationError> {
         let step = self.step();
         let refuse = |kind| EnumerationError { step, kind };

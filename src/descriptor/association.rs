@@ -16,6 +16,7 @@ use super::{
 /// separate devices. It lies immediately before the first interface it describes. Only
 /// [`InterfaceAssociationDescriptor::parse`] and [`ConfigurationWalk`] build one, and its fields
 /// are private, each read through a method named for it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct InterfaceAssociationDescriptor {
@@ -42,6 +43,7 @@ pub struct InterfaceAssociationDescriptor {
 
 impl InterfaceAssociationDescriptor {
     /// `bFirstInterface`: the number of the first interface in the association.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bFirstInterface")]
     #[must_use]
     pub const fn first_interface(&self) -> u8 {
@@ -50,6 +52,7 @@ impl InterfaceAssociationDescriptor {
 
     /// `bInterfaceCount`: how many contiguous interfaces the association groups, alternate
     /// settings not counted.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bInterfaceCount")]
     #[must_use]
     pub const fn interfaces(&self) -> u8 {
@@ -57,12 +60,14 @@ impl InterfaceAssociationDescriptor {
     }
 
     /// `bFunctionClass`, the class code of the function the association groups.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn class(&self) -> u8 {
         self.class
     }
 
     /// `bFunctionSubClass`, read with [`InterfaceAssociationDescriptor::class`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bFunctionSubClass")]
     #[must_use]
     pub const fn subclass(&self) -> u8 {
@@ -71,6 +76,7 @@ impl InterfaceAssociationDescriptor {
 
     /// `bFunctionProtocol`, read with [`InterfaceAssociationDescriptor::class`] and
     /// [`InterfaceAssociationDescriptor::subclass`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bFunctionProtocol")]
     #[must_use]
     pub const fn protocol(&self) -> u8 {
@@ -78,6 +84,7 @@ impl InterfaceAssociationDescriptor {
     }
 
     /// `iFunction`: the index of the string descriptor naming the function, zero for none.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "iFunction")]
     #[must_use]
     pub const fn string_index(&self) -> u8 {
@@ -113,6 +120,7 @@ impl InterfaceAssociationDescriptor {
     ///     Ok(())
     /// }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<InterfaceAssociationDescriptor, DescriptorError> {
         if bytes.len() < INTERFACE_ASSOCIATION_DESCRIPTOR_BYTES {
             return Err(DescriptorError::Truncated);
@@ -152,6 +160,7 @@ impl InterfaceAssociationDescriptor {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn interface_numbers(&self) -> InterfaceNumbers {
         let first = self.first_interface;
         let count = self.interface_count;
@@ -167,6 +176,7 @@ impl InterfaceAssociationDescriptor {
 /// [`InterfaceAssociationDescriptor::interface_numbers`]. It yields `bFirstInterface` through the
 /// next `bInterfaceCount - 1` numbers, and nothing for a count of zero. It never runs past 255,
 /// since an interface number is one byte.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InterfaceNumbers {
     next: u8,
@@ -199,6 +209,7 @@ impl core::iter::FusedIterator for InterfaceNumbers {}
 /// descriptor it describes. Only
 /// [`SuperSpeedEndpointCompanionDescriptor::parse`] and [`ConfigurationWalk`] build one, and its
 /// fields are private, each read through a method named for it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SuperSpeedEndpointCompanionDescriptor {
@@ -220,6 +231,7 @@ pub struct SuperSpeedEndpointCompanionDescriptor {
 impl SuperSpeedEndpointCompanionDescriptor {
     /// `bMaxBurst`: how many packets beyond the first the endpoint may send in one burst, so a
     /// burst holds at most this code plus one packets.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bMaxBurst")]
     #[must_use]
     pub const fn maximum_burst_code(&self) -> u8 {
@@ -230,6 +242,7 @@ impl SuperSpeedEndpointCompanionDescriptor {
     /// bits 4:0 are `MaxStreams` and bits 7:5 are reserved. For an isochronous endpoint, bits 1:0
     /// are `Mult`, bit 7 says a `SuperSpeedPlus` isochronous companion follows, and bits 6:2 are
     /// reserved. For a control or interrupt endpoint every bit is reserved.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bmAttributes")]
     #[must_use]
     pub const fn attributes(&self) -> u8 {
@@ -238,6 +251,7 @@ impl SuperSpeedEndpointCompanionDescriptor {
 
     /// (`bytes_per_interval`, `wBytesPerInterval` in USB 3.2 Table 9-18): the maximum bytes an
     /// isochronous or interrupt endpoint moves in one service interval, zero for a bulk endpoint.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wBytesPerInterval")]
     #[must_use]
     pub const fn bytes_per_interval(&self) -> u16 {
@@ -248,6 +262,7 @@ impl SuperSpeedEndpointCompanionDescriptor {
     /// as the encoded count: a value of `n` here means `2^n` streams, and 0 means none. It is
     /// meaningful only for a bulk endpoint; for another transfer type these bits hold other
     /// fields or are reserved.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "MaxStreams")]
     #[must_use]
     pub const fn maximum_streams_code(&self) -> u8 {
@@ -259,6 +274,7 @@ impl SuperSpeedEndpointCompanionDescriptor {
     /// `Mult + 1` per interval, and a host programs it into the endpoint context (the Extensible
     /// Host Controller Interface's `Mult` field). It is meaningful only for an isochronous
     /// endpoint; for another transfer type these bits hold other fields or are reserved.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "Mult")]
     #[must_use]
     pub const fn isochronous_multiplier_code(&self) -> u8 {
@@ -293,6 +309,7 @@ impl SuperSpeedEndpointCompanionDescriptor {
     ///     Ok(())
     /// }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<SuperSpeedEndpointCompanionDescriptor, DescriptorError> {
         if bytes.len() < SUPER_SPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES {
             return Err(DescriptorError::Truncated);
@@ -319,6 +336,7 @@ impl SuperSpeedEndpointCompanionDescriptor {
 /// interface descriptor whose number the association's `bFirstInterface` and `bInterfaceCount`
 /// cover, in the order the configuration lists them, every alternate setting included. A walk
 /// that refuses yields the refusal and ends. Built by [`interfaces_in_association`].
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone)]
 pub struct AssociationInterfaces<'a> {
     walk: ConfigurationWalk<'a>,
@@ -394,6 +412,7 @@ impl core::iter::FusedIterator for AssociationInterfaces<'_> {}
 ///     Ok(())
 /// }
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub fn interfaces_in_association<'a>(
     configuration: &'a [u8],
     association: &InterfaceAssociationDescriptor,

@@ -14,24 +14,33 @@ const TO_INTERFACE: u8 = 0x01;
 
 /// `GET_STATUS` (USB 2.0 Table 9-4). A class may define its own request of this code, as a hub does
 /// for its ports.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const GET_STATUS: u8 = 0;
 /// `CLEAR_FEATURE` (USB 2.0 Table 9-4), standard or a class's own.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const CLEAR_FEATURE: u8 = 1;
 /// `SET_FEATURE` (USB 2.0 Table 9-4), standard or a class's own.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const SET_FEATURE: u8 = 3;
 /// The request that gives a device its address on the bus, which the specification names
 /// `SET_ADDRESS` (USB 2.0 Table 9-4).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "SET_ADDRESS")]
 pub const SET_BUS_ADDRESS: u8 = 5;
 /// `GET_DESCRIPTOR` (USB 2.0 Table 9-4).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const GET_DESCRIPTOR: u8 = 6;
 /// `GET_CONFIGURATION` (USB 2.0 Table 9-4).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const GET_CONFIGURATION: u8 = 8;
 /// `SET_CONFIGURATION` (USB 2.0 Table 9-4).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const SET_CONFIGURATION: u8 = 9;
 /// `GET_INTERFACE` (USB 2.0 Table 9-4).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const GET_INTERFACE: u8 = 10;
 /// `SET_INTERFACE` (USB 2.0 Table 9-4).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const SET_INTERFACE: u8 = 11;
 
 /// The feature selector `ENDPOINT_HALT` (USB 2.0 Table 9-6).
@@ -40,48 +49,62 @@ const ENDPOINT_HALT_SELECTOR: u16 = 0;
 const DEVICE_REMOTE_WAKEUP_SELECTOR: u16 = 1;
 
 /// How many bytes the reply to a standard `GET_STATUS` holds (USB 2.0 section 9.4.5).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const STANDARD_STATUS_REPLY_BYTES: usize = 2;
 
 /// Which way a request's data stage flows: bit 7 of `bmRequestType` (USB 2.0 Table 9-2).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Direction {
     /// Host to device, bit 7 clear; also every request with no data stage.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     HostToDevice,
     /// Device to host, bit 7 set.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     DeviceToHost,
 }
 
 /// Who defines a request: bits 6:5 of `bmRequestType` (USB 2.0 Table 9-2). The value 3 is
 /// reserved, so no variant names it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum RequestKind {
     /// A standard request of USB 2.0 section 9.4, such as `GET_DESCRIPTOR`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Standard,
     /// A request a device class defines, such as a human interface device's `SET_IDLE`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Class,
     /// A request the vendor defines.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Vendor,
 }
 
 /// What a request is addressed to: bits 4:0 of `bmRequestType` (USB 2.0 Table 9-2). The values 4
 /// to 31 are reserved, so no variant names them.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Recipient {
     /// The device as a whole.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Device,
     /// One interface, named in `wIndex`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Interface,
     /// One endpoint, named in `wIndex`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Endpoint,
     /// Something else the class or vendor defines.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Other,
 }
 
 /// **`bmRequestType`**: a request's direction, kind and recipient packed in one byte. Built from
 /// the three parts, or parsed from a byte that holds no reserved value, so every value is one the
 /// specification defines.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[doc(alias = "bmRequestType")]
 pub struct RequestType(u8);
@@ -98,6 +121,7 @@ impl RequestType {
     ///     RequestType::new(Direction::HostToDevice, RequestKind::Class, Recipient::Interface);
     /// assert_eq!(to_interface.get(), 0x21);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn new(direction: Direction, kind: RequestKind, recipient: Recipient) -> RequestType {
         let direction = match direction {
             Direction::HostToDevice => 0,
@@ -140,6 +164,7 @@ impl RequestType {
     /// # Some(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn parse(byte: u8) -> Option<RequestType> {
         if (byte >> 5) & 0x3 == 3 || byte & 0x1f > 3 {
             return None;
@@ -156,6 +181,7 @@ impl RequestType {
     ///
     /// assert_eq!(SetupPacket::set_configuration(1).request_type.get(), 0x00);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn get(self) -> u8 {
         self.0
     }
@@ -170,6 +196,7 @@ impl RequestType {
     /// let packet = SetupPacket::get_descriptor(1, 0, 18);
     /// assert_eq!(packet.request_type.direction(), Direction::DeviceToHost);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn direction(self) -> Direction {
         if self.0 & DEVICE_TO_HOST != 0 {
             Direction::DeviceToHost
@@ -187,6 +214,7 @@ impl RequestType {
     ///
     /// assert_eq!(SetupPacket::set_configuration(1).request_type.kind(), RequestKind::Standard);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn kind(self) -> RequestKind {
         match (self.0 >> 5) & 0x3 {
             0 => RequestKind::Standard,
@@ -204,6 +232,7 @@ impl RequestType {
     ///
     /// assert_eq!(SetupPacket::set_configuration(1).request_type.recipient(), Recipient::Device);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn recipient(self) -> Recipient {
         match self.0 & 0x1f {
             0 => Recipient::Device,
@@ -215,22 +244,29 @@ impl RequestType {
 }
 
 /// How many bytes a setup packet holds (USB 2.0 Table 9-2).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const SETUP_PACKET_BYTES: usize = 8;
 
 /// **One setup packet.** Field names follow the specification's, without the Hungarian prefixes; a
 /// byte count ends in `_bytes`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SetupPacket {
     /// `bmRequestType`: direction, kind and recipient.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub request_type: RequestType,
     /// `bRequest`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub request: u8,
     /// `wValue`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub value: u16,
     /// `wIndex`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub index: u16,
     /// (`length_bytes`, `wLength` in USB 2.0 Table 9-2): how many bytes the data stage carries, zero for
     /// none.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wLength")]
     pub length_bytes: u16,
 }
@@ -252,6 +288,7 @@ impl SetupPacket {
     /// let packet = SetupPacket::get_descriptor(DEVICE, 0, 8);
     /// assert_eq!(packet.to_le_bytes(), [0x80, 6, 0, 1, 0, 0, 8, 0]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn get_descriptor(kind: u8, index: u8, length_bytes: u16) -> SetupPacket {
         SetupPacket {
             request_type: RequestType::new(
@@ -281,6 +318,7 @@ impl SetupPacket {
     /// let packet = SetupPacket::get_string_descriptor(2, 0x0409, 255);
     /// assert_eq!(packet.to_le_bytes(), [0x80, 6, 2, 3, 0x09, 0x04, 255, 0]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn get_string_descriptor(index: u8, language: u16, length_bytes: u16) -> SetupPacket {
         SetupPacket {
             index: language,
@@ -302,6 +340,7 @@ impl SetupPacket {
     ///
     /// assert_eq!(SetupPacket::set_bus_address(5).to_le_bytes(), [0, 5, 5, 0, 0, 0, 0, 0]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn set_bus_address(bus_address: u8) -> SetupPacket {
         SetupPacket {
             request_type: RequestType::new(
@@ -325,6 +364,7 @@ impl SetupPacket {
     ///
     /// assert_eq!(SetupPacket::set_configuration(1).to_le_bytes(), [0, 9, 1, 0, 0, 0, 0, 0]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn set_configuration(value: u8) -> SetupPacket {
         SetupPacket {
             request_type: RequestType::new(
@@ -349,6 +389,7 @@ impl SetupPacket {
     ///
     /// assert_eq!(SetupPacket::get_configuration().to_le_bytes(), [0x80, 8, 0, 0, 0, 0, 1, 0]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn get_configuration() -> SetupPacket {
         SetupPacket::standard(
             Direction::DeviceToHost,
@@ -371,6 +412,7 @@ impl SetupPacket {
     ///
     /// assert_eq!(SetupPacket::set_interface(2, 1).to_le_bytes(), [1, 11, 1, 0, 2, 0, 0, 0]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn set_interface(interface: u8, alternate_setting: u8) -> SetupPacket {
         SetupPacket::standard(
             Direction::HostToDevice,
@@ -392,6 +434,7 @@ impl SetupPacket {
     ///
     /// assert_eq!(SetupPacket::get_interface(2).to_le_bytes(), [0x81, 10, 0, 0, 2, 0, 1, 0]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn get_interface(interface: u8) -> SetupPacket {
         SetupPacket::standard(
             Direction::DeviceToHost,
@@ -413,6 +456,7 @@ impl SetupPacket {
     ///
     /// assert_eq!(SetupPacket::get_device_status().to_le_bytes(), [0x80, 0, 0, 0, 0, 0, 2, 0]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn get_device_status() -> SetupPacket {
         SetupPacket::standard(
             Direction::DeviceToHost,
@@ -435,6 +479,7 @@ impl SetupPacket {
     /// let packet = SetupPacket::get_endpoint_status(0x81);
     /// assert_eq!(packet.to_le_bytes(), [0x82, 0, 0, 0, 0x81, 0, 2, 0]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn get_endpoint_status(endpoint: u8) -> SetupPacket {
         SetupPacket::standard(
             Direction::DeviceToHost,
@@ -459,6 +504,7 @@ impl SetupPacket {
     /// let packet = SetupPacket::clear_endpoint_halt(0x81);
     /// assert_eq!(packet.to_le_bytes(), [2, 1, 0, 0, 0x81, 0, 0, 0]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn clear_endpoint_halt(endpoint: u8) -> SetupPacket {
         SetupPacket::standard(
             Direction::HostToDevice,
@@ -481,6 +527,7 @@ impl SetupPacket {
     /// let packet = SetupPacket::set_endpoint_halt(0x02);
     /// assert_eq!(packet.to_le_bytes(), [2, 3, 0, 0, 2, 0, 0, 0]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn set_endpoint_halt(endpoint: u8) -> SetupPacket {
         SetupPacket::standard(
             Direction::HostToDevice,
@@ -502,6 +549,7 @@ impl SetupPacket {
     ///
     /// assert_eq!(SetupPacket::clear_remote_wakeup().to_le_bytes(), [0, 1, 1, 0, 0, 0, 0, 0]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn clear_remote_wakeup() -> SetupPacket {
         SetupPacket::standard(
             Direction::HostToDevice,
@@ -524,6 +572,7 @@ impl SetupPacket {
     ///
     /// assert_eq!(SetupPacket::set_remote_wakeup().to_le_bytes(), [0, 3, 1, 0, 0, 0, 0, 0]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn set_remote_wakeup() -> SetupPacket {
         SetupPacket::standard(
             Direction::HostToDevice,
@@ -564,6 +613,7 @@ impl SetupPacket {
     /// assert!(SetupPacket::get_descriptor(2, 0, 9).is_device_to_host());
     /// assert!(!SetupPacket::set_configuration(1).is_device_to_host());
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_device_to_host(&self) -> bool {
         matches!(self.request_type.direction(), Direction::DeviceToHost)
     }
@@ -578,6 +628,7 @@ impl SetupPacket {
     ///
     /// assert_eq!(SetupPacket::set_configuration(1).to_u64(), 0x0000_0000_0001_0900);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn to_u64(&self) -> u64 {
         u64::from_le_bytes(self.to_le_bytes())
     }
@@ -595,6 +646,7 @@ impl SetupPacket {
     /// let bytes = SetupPacket::get_descriptor(2, 0, 34).to_le_bytes();
     /// assert_eq!(bytes, [0x80, 6, 0, 2, 0, 0, 34, 0]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn to_le_bytes(&self) -> [u8; SETUP_PACKET_BYTES] {
         let value = self.value.to_le_bytes();
         let index = self.index.to_le_bytes();
@@ -635,6 +687,7 @@ impl SetupPacket {
     /// # Some(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn parse(bytes: &[u8]) -> Option<SetupPacket> {
         if bytes.len() < SETUP_PACKET_BYTES {
             return None;
@@ -664,19 +717,24 @@ impl From<SetupPacket> for [u8; SETUP_PACKET_BYTES] {
 ///
 /// A later release may add a refusal, or a field to one, so a `match` on it ends in a wildcard
 /// arm and a pattern on a variant's fields ends in `..`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum StandardStatusError {
     /// The reply is shorter than its two bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     Truncated {
         /// How many bytes arrived.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         received_length_bytes: usize,
     },
     /// The reply sets a bit the specification reserves.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     ReservedBits {
         /// The status word as the device sent it.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         status_word: u16,
     },
 }
@@ -717,6 +775,7 @@ fn status_word(bytes: &[u8], defined: u16) -> Result<u16, StandardStatusError> {
 
 /// **A device's status**, the reply to [`SetupPacket::get_device_status`] (USB 2.0 Figure 9-4).
 /// Only [`DeviceStatus::parse`] builds one, so no reserved bit is set.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DeviceStatus(u16);
 
@@ -743,6 +802,7 @@ impl DeviceStatus {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<DeviceStatus, StandardStatusError> {
         Ok(DeviceStatus(status_word(bytes, 0x001f)?))
     }
@@ -756,6 +816,7 @@ impl DeviceStatus {
     ///
     /// assert!(DeviceStatus::parse(&[0x01, 0]).unwrap().is_self_powered());
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_self_powered(&self) -> bool {
         self.0 & 0x1 != 0
     }
@@ -770,6 +831,7 @@ impl DeviceStatus {
     ///
     /// assert!(DeviceStatus::parse(&[0x02, 0]).unwrap().is_remote_wakeup_enabled());
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_remote_wakeup_enabled(&self) -> bool {
         self.0 & 0x2 != 0
     }
@@ -783,6 +845,7 @@ impl DeviceStatus {
     ///
     /// assert_eq!(DeviceStatus::parse(&[0x1c, 0]).unwrap().status_word(), 0x001c);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn status_word(&self) -> u16 {
         self.0
     }
@@ -790,6 +853,7 @@ impl DeviceStatus {
 
 /// **An endpoint's status**, the reply to [`SetupPacket::get_endpoint_status`] (USB 2.0 Figure
 /// 9-6). Only [`EndpointStatus::parse`] builds one, so no reserved bit is set.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EndpointStatus(u16);
 
@@ -812,6 +876,7 @@ impl EndpointStatus {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<EndpointStatus, StandardStatusError> {
         Ok(EndpointStatus(status_word(bytes, 0x0001)?))
     }
@@ -826,6 +891,7 @@ impl EndpointStatus {
     ///
     /// assert!(!EndpointStatus::parse(&[0, 0]).unwrap().is_halted());
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_halted(&self) -> bool {
         self.0 & 0x1 != 0
     }

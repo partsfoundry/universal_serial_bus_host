@@ -14,17 +14,21 @@ use super::{
 use crate::descriptor::DescriptorError;
 
 /// **A terminal's direction**, from whether its descriptor is an input or an output terminal.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TerminalKind {
     /// An input terminal: audio enters the function here, as from a microphone or the bus.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Input,
     /// An output terminal: audio leaves the function here, as to a speaker or the bus.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Output,
 }
 
 /// **A terminal**, read from an [`InputTerminal`] or an [`OutputTerminal`]: an endpoint of the
 /// function's topology, with a terminal type and, where the version has one, the clock source that
 /// drives it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Terminal {
     pub(super) id: u8,
@@ -40,12 +44,14 @@ pub struct Terminal {
 
 impl Terminal {
     /// `bTerminalID`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn id(&self) -> u8 {
         self.id
     }
 
     /// Whether the terminal begins or ends the function's audio.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn kind(&self) -> TerminalKind {
         self.kind
@@ -53,6 +59,7 @@ impl Terminal {
 
     /// `wTerminalType`: 0x0101 for USB streaming, 0x0201 for a microphone, 0x0301 for a speaker,
     /// and the other codes the specifications list.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn terminal_type(&self) -> u16 {
         self.terminal_type
@@ -60,12 +67,14 @@ impl Terminal {
 
     /// `bAssocTerminal`: the terminal on the other side of a bidirectional association, zero for
     /// none.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn associated_terminal(&self) -> u8 {
         self.associated_terminal
     }
 
     /// `bNrChannels`, for a terminal that has channels.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn channels(&self) -> Option<u8> {
         self.channels
@@ -73,24 +82,28 @@ impl Terminal {
 
     /// `wChannelConfig` or `bmChannelConfig`: the speakers the channels map to, for a terminal that
     /// has channels.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn channel_configuration(&self) -> Option<u32> {
         self.channel_configuration
     }
 
     /// `bSourceID`: the unit or terminal an output terminal reads, for an output terminal.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn source(&self) -> Option<u8> {
         self.source
     }
 
     /// `bCSourceID`: the clock source that drives the terminal, in version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn clock_source(&self) -> Option<u8> {
         self.clock_source
     }
 
     /// `bmControls`: the controls a version 2.0 input terminal offers, in the bits table 4-7 defines.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn controls(&self) -> Option<u16> {
         self.controls
@@ -102,6 +115,7 @@ impl Terminal {
 /// belong to this function.
 ///
 /// Only [`AudioControlHeader::parse`] builds one, so its fields describe bytes the device sent.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AudioControlHeader<'a> {
     pub(super) version: AudioVersion,
@@ -113,6 +127,7 @@ pub struct AudioControlHeader<'a> {
 
 impl<'a> AudioControlHeader<'a> {
     /// The audio class version the header speaks.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn version(&self) -> AudioVersion {
         self.version
@@ -120,6 +135,7 @@ impl<'a> AudioControlHeader<'a> {
 
     /// (`total_length_bytes`, `wTotalLength` in version 1.0 section 4.3.2 and version 2.0 section 4.3.2): the bytes
     /// of the class-specific control descriptors, header included.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wTotalLength")]
     #[must_use]
     pub const fn total_length_bytes(&self) -> u16 {
@@ -127,6 +143,7 @@ impl<'a> AudioControlHeader<'a> {
     }
 
     /// `baInterfaceNr`: the streaming interfaces that belong to this function, in version 1.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "baInterfaceNr")]
     #[must_use]
     pub const fn streaming_interface_numbers(&self) -> &'a [u8] {
@@ -134,12 +151,14 @@ impl<'a> AudioControlHeader<'a> {
     }
 
     /// `bCategory`: the function's category, in version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn category(&self) -> Option<u8> {
         self.category
     }
 
     /// `bmControls`: the controls of the clock domain or the latency, in version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bmControls")]
     #[must_use]
     pub const fn controls(&self) -> Option<u8> {
@@ -167,6 +186,7 @@ impl<'a> AudioControlHeader<'a> {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &'a [u8], version: AudioVersion) -> Result<Self, DescriptorError> {
         match version {
             AudioVersion::One => {
@@ -209,6 +229,7 @@ impl<'a> AudioControlHeader<'a> {
 
 /// **An input terminal descriptor** (version 1.0 section 4.3.2, version 2.0 section 4.3.2): the terminal the
 /// function's audio enters at, its type and channels, and in version 2.0 the clock source and controls.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InputTerminal {
     id: u8,
@@ -222,42 +243,49 @@ pub struct InputTerminal {
 
 impl InputTerminal {
     /// `bTerminalID`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn id(&self) -> u8 {
         self.id
     }
 
     /// `wTerminalType`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn terminal_type(&self) -> u16 {
         self.terminal_type
     }
 
     /// `bAssocTerminal`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn associated_terminal(&self) -> u8 {
         self.associated_terminal
     }
 
     /// `bNrChannels`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn channels(&self) -> u8 {
         self.channels
     }
 
     /// `wChannelConfig` or `bmChannelConfig`, as a 32-bit value.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn channel_configuration(&self) -> u32 {
         self.channel_configuration
     }
 
     /// `bCSourceID`, in version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn clock_source(&self) -> Option<u8> {
         self.clock_source
     }
 
     /// `bmControls`, in version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn controls(&self) -> Option<u16> {
         self.controls
@@ -283,6 +311,7 @@ impl InputTerminal {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8], version: AudioVersion) -> Result<Self, DescriptorError> {
         match version {
             AudioVersion::One => {
@@ -325,6 +354,7 @@ impl InputTerminal {
 
 /// **An output terminal descriptor** (version 1.0 section 4.3.2, version 2.0 section 4.3.2): the terminal the
 /// function's audio leaves at, and the unit or terminal it reads.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OutputTerminal {
     id: u8,
@@ -337,36 +367,42 @@ pub struct OutputTerminal {
 
 impl OutputTerminal {
     /// `bTerminalID`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn id(&self) -> u8 {
         self.id
     }
 
     /// `wTerminalType`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn terminal_type(&self) -> u16 {
         self.terminal_type
     }
 
     /// `bAssocTerminal`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn associated_terminal(&self) -> u8 {
         self.associated_terminal
     }
 
     /// `bSourceID`: the unit or terminal this terminal reads.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn source(&self) -> u8 {
         self.source
     }
 
     /// `bCSourceID`, in version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn clock_source(&self) -> Option<u8> {
         self.clock_source
     }
 
     /// `bmControls`, in version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn controls(&self) -> Option<u16> {
         self.controls
@@ -390,6 +426,7 @@ impl OutputTerminal {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8], version: AudioVersion) -> Result<Self, DescriptorError> {
         match version {
             AudioVersion::One => {
@@ -431,6 +468,7 @@ impl OutputTerminal {
 /// **A feature unit descriptor** (version 1.0 section 4.3.2.7, version 2.0 section 4.3.2.7): the unit that
 /// mutes and sets the volume of each channel. Its controls are one bit field per channel, master
 /// first, and bit 0 of a field is mute and bit 1 volume.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FeatureUnit<'a> {
     pub(super) unit: u8,
@@ -442,12 +480,14 @@ pub struct FeatureUnit<'a> {
 
 impl<'a> FeatureUnit<'a> {
     /// `bUnitID`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn unit(&self) -> u8 {
         self.unit
     }
 
     /// `bSourceID`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn source(&self) -> u8 {
         self.source
@@ -455,6 +495,7 @@ impl<'a> FeatureUnit<'a> {
 
     /// How many bytes one channel's control field holds: `bControlSize` in version 1.0, and 4 in version 2.0,
     /// which leaves the field out of the descriptor.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bControlSize")]
     #[must_use]
     pub const fn control_size_bytes(&self) -> u8 {
@@ -462,6 +503,7 @@ impl<'a> FeatureUnit<'a> {
     }
 
     /// The control fields: master first, then each channel.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn controls(&self) -> &'a [u8] {
         self.controls
@@ -469,6 +511,7 @@ impl<'a> FeatureUnit<'a> {
 
     /// How many channels the unit controls, master excluded. A descriptor of at most 255 bytes
     /// holds fewer than 255 control fields, so the count fits a byte.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn channels(&self) -> u8 {
         (self.controls.len() / self.control_size_bytes as usize - 1) as u8
@@ -476,6 +519,7 @@ impl<'a> FeatureUnit<'a> {
 
     /// The control field of `channel`, where 0 is the master and 1 to [`Self::channels`] are the
     /// channels.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub fn channel_control(&self, channel: u8) -> Option<&'a [u8]> {
         let size = usize::from(self.control_size_bytes);
@@ -509,6 +553,7 @@ impl<'a> FeatureUnit<'a> {
 
     /// Whether the host can set `channel`'s `MUTE_CONTROL`: bit 0 in version 1.0, and bits 1:0
     /// both set in version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub fn supports_mute(&self, channel: u8) -> bool {
         self.is_host_settable(channel, 1)
@@ -516,6 +561,7 @@ impl<'a> FeatureUnit<'a> {
 
     /// Whether the host can set `channel`'s `VOLUME_CONTROL`: bit 1 in version 1.0, and bits 3:2
     /// both set in version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub fn supports_volume(&self, channel: u8) -> bool {
         self.is_host_settable(channel, 2)
@@ -543,6 +589,7 @@ impl<'a> FeatureUnit<'a> {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &'a [u8], version: AudioVersion) -> Result<Self, DescriptorError> {
         match version {
             AudioVersion::One => {
@@ -593,6 +640,7 @@ impl<'a> FeatureUnit<'a> {
 
 /// **A mixer unit descriptor** (version 1.0 section 4.3.2.4, version 2.0 section 4.3.2.4): the unit that mixes
 /// its input pins into channels.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MixerUnit<'a> {
     unit: u8,
@@ -604,24 +652,28 @@ pub struct MixerUnit<'a> {
 
 impl<'a> MixerUnit<'a> {
     /// `bUnitID`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn unit(&self) -> u8 {
         self.unit
     }
 
     /// `baSourceID`: the units and terminals this mixer reads.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn sources(&self) -> &'a [u8] {
         self.sources
     }
 
     /// `bNrChannels`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn channels(&self) -> u8 {
         self.channels
     }
 
     /// `wChannelConfig` or `bmChannelConfig`, as a 32-bit value.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn channel_configuration(&self) -> u32 {
         self.channel_configuration
@@ -630,6 +682,7 @@ impl<'a> MixerUnit<'a> {
     /// `bmMixerControls`, in version 2.0: one bit for each pair of an input channel and an output
     /// channel, set when that mix is programmable. Its length is whatever `bLength` leaves
     /// between `iChannelNames` and `bmControls`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn controls(&self) -> Option<&'a [u8]> {
         self.controls
@@ -641,6 +694,7 @@ impl<'a> MixerUnit<'a> {
     ///
     /// [`DescriptorError::Truncated`] or [`DescriptorError::NotThatDescriptor`] as the other
     /// parsers refuse.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &'a [u8], version: AudioVersion) -> Result<Self, DescriptorError> {
         match version {
             AudioVersion::One => {
@@ -689,6 +743,7 @@ impl<'a> MixerUnit<'a> {
 
 /// **A selector unit descriptor** (version 1.0 section 4.3.2.5, version 2.0 section 4.3.2.5): the unit that
 /// selects one of its input pins.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SelectorUnit<'a> {
     unit: u8,
@@ -698,18 +753,21 @@ pub struct SelectorUnit<'a> {
 
 impl<'a> SelectorUnit<'a> {
     /// `bUnitID`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn unit(&self) -> u8 {
         self.unit
     }
 
     /// `baSourceID`: the units and terminals this selector reads.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn sources(&self) -> &'a [u8] {
         self.sources
     }
 
     /// `bmControls`, in version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn controls(&self) -> Option<u8> {
         self.controls
@@ -721,6 +779,7 @@ impl<'a> SelectorUnit<'a> {
     ///
     /// [`DescriptorError::Truncated`] or [`DescriptorError::NotThatDescriptor`] as the other
     /// parsers refuse.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &'a [u8], version: AudioVersion) -> Result<Self, DescriptorError> {
         let descriptor = class_descriptor(
             bytes,
@@ -748,6 +807,7 @@ impl<'a> SelectorUnit<'a> {
 }
 
 /// **A clock source descriptor** (version 2.0 section 4.3.2.7): the clock the function runs on.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ClockSource {
     clock: u8,
@@ -758,12 +818,14 @@ pub struct ClockSource {
 
 impl ClockSource {
     /// `bClockID`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn clock(&self) -> u8 {
         self.clock
     }
 
     /// `bmAttributes`: the clock type in bits 1:0 and the synchronous-to-Start of Frame (SOF) flag in bit 2.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bmAttributes")]
     #[must_use]
     pub const fn attributes(&self) -> u8 {
@@ -771,6 +833,7 @@ impl ClockSource {
     }
 
     /// `bmControls`: the frequency and validity controls in bits 3:0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bmControls")]
     #[must_use]
     pub const fn controls(&self) -> u8 {
@@ -778,6 +841,7 @@ impl ClockSource {
     }
 
     /// `bAssocTerminal`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn associated_terminal(&self) -> u8 {
         self.associated_terminal
@@ -789,6 +853,7 @@ impl ClockSource {
     ///
     /// [`DescriptorError::Truncated`] or [`DescriptorError::NotThatDescriptor`] as the other
     /// parsers refuse.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<Self, DescriptorError> {
         let descriptor = class_descriptor(
             bytes,
@@ -807,6 +872,7 @@ impl ClockSource {
 
 /// **A clock selector descriptor** (version 2.0 section 4.3.2.8): the unit that selects one of its clock
 /// sources.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ClockSelector<'a> {
     clock: u8,
@@ -816,12 +882,14 @@ pub struct ClockSelector<'a> {
 
 impl<'a> ClockSelector<'a> {
     /// `bClockID`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn clock(&self) -> u8 {
         self.clock
     }
 
     /// `baCSourceID`: the clock sources this selector reads.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "baCSourceID")]
     #[must_use]
     pub const fn sources(&self) -> &'a [u8] {
@@ -829,6 +897,7 @@ impl<'a> ClockSelector<'a> {
     }
 
     /// `bmControls`: bit 0 is the clock selector control.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bmControls")]
     #[must_use]
     pub const fn controls(&self) -> u8 {
@@ -841,6 +910,7 @@ impl<'a> ClockSelector<'a> {
     ///
     /// [`DescriptorError::Truncated`] or [`DescriptorError::NotThatDescriptor`] as the other
     /// parsers refuse.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &'a [u8]) -> Result<Self, DescriptorError> {
         let descriptor = class_descriptor(
             bytes,
@@ -863,6 +933,7 @@ impl<'a> ClockSelector<'a> {
 /// **A unit this module does not read in full**, kept so a caller can see the topology whole: a
 /// processing unit, an extension unit, a clock multiplier or a sample rate converter, by its
 /// subtype and ID.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OtherUnit {
     subtype: u8,
@@ -871,12 +942,14 @@ pub struct OtherUnit {
 
 impl OtherUnit {
     /// `bDescriptorSubtype`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn subtype(&self) -> u8 {
         self.subtype
     }
 
     /// The unit or clock ID in `bUnitID` or `bClockID`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn unit(&self) -> u8 {
         self.unit
@@ -888,6 +961,7 @@ impl OtherUnit {
     ///
     /// [`DescriptorError::Truncated`] or [`DescriptorError::NotThatDescriptor`] as the other
     /// parsers refuse.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<Self, DescriptorError> {
         let descriptor = class_descriptor(
             bytes,
@@ -904,6 +978,7 @@ impl OtherUnit {
 
 /// **The streaming interface's general descriptor** (version 1.0 section 3.7.1.1, version 2.0 section
 /// 4.5.1): the terminal the stream links to, the format tag or type, and in version 2.0 the channels.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StreamingGeneral {
     terminal_link: u8,
@@ -917,6 +992,7 @@ pub struct StreamingGeneral {
 
 impl StreamingGeneral {
     /// `bTerminalLink`: the terminal this stream carries audio for.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bTerminalLink")]
     #[must_use]
     pub const fn terminal_link(&self) -> u8 {
@@ -924,6 +1000,7 @@ impl StreamingGeneral {
     }
 
     /// `wFormatTag`: the format in version 1.0, 0x0001 for pulse-code modulation (PCM).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wFormatTag")]
     #[must_use]
     pub const fn format_tag(&self) -> Option<u16> {
@@ -931,6 +1008,7 @@ impl StreamingGeneral {
     }
 
     /// `bmControls`, in version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bmControls")]
     #[must_use]
     pub const fn controls(&self) -> Option<u8> {
@@ -938,12 +1016,14 @@ impl StreamingGeneral {
     }
 
     /// `bFormatType`, in version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn format_type(&self) -> Option<u8> {
         self.format_type
     }
 
     /// `bmFormats`: the format bits a version 2.0 stream carries, bit 0 for PCM.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bmFormats")]
     #[must_use]
     pub const fn formats(&self) -> Option<u32> {
@@ -951,12 +1031,14 @@ impl StreamingGeneral {
     }
 
     /// `bNrChannels`, in version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn channels(&self) -> Option<u8> {
         self.channels
     }
 
     /// `bmChannelConfig`, in version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bmChannelConfig")]
     #[must_use]
     pub const fn channel_configuration(&self) -> Option<u32> {
@@ -969,6 +1051,7 @@ impl StreamingGeneral {
     ///
     /// [`DescriptorError::Truncated`] or [`DescriptorError::NotThatDescriptor`] as the other
     /// parsers refuse.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8], version: AudioVersion) -> Result<Self, DescriptorError> {
         match version {
             AudioVersion::One => {
@@ -1010,23 +1093,30 @@ impl StreamingGeneral {
 }
 
 /// **The sample rates a format offers**, as the format descriptor states them.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SampleRates<'a> {
     /// A continuous range, in Hz.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Continuous {
         /// `tSamFreq[1]`, the lowest rate.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         minimum_hertz: u32,
         /// `tSamFreq[2]`, the highest rate.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         maximum_hertz: u32,
     },
     /// Discrete rates, each three bytes little-endian, in Hz.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Discrete(&'a [u8]),
     /// No rates in the format descriptor: version 2.0 takes them from the clock source.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Unspecified,
 }
 
 impl<'a> SampleRates<'a> {
     /// The discrete rates as an iterator, empty for a continuous range or for version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn discrete(&self) -> impl Iterator<Item = u32> + 'a {
         let rates = match self {
             Self::Discrete(rates) => *rates,
@@ -1040,6 +1130,7 @@ impl<'a> SampleRates<'a> {
 
 /// **A streaming format descriptor** (version 1.0 section 3.7.2.2, version 2.0 section 4.5.1): the channel
 /// count in version 1.0, the bytes and bits of a sample, and the rates in version 1.0.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AudioFormat<'a> {
     format_type: u8,
@@ -1051,18 +1142,21 @@ pub struct AudioFormat<'a> {
 
 impl<'a> AudioFormat<'a> {
     /// `bFormatType`: [`FORMAT_TYPE_I`] for PCM.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn format_type(&self) -> u8 {
         self.format_type
     }
 
     /// `bNrChannels`, in version 1.0; version 2.0 states it in the general descriptor.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn channels(&self) -> Option<u8> {
         self.channels
     }
 
     /// `bSubframeSize`: how many bytes one sample's channel occupies.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bSubframeSize")]
     #[doc(alias = "bSubslotSize")]
     #[must_use]
@@ -1071,6 +1165,7 @@ impl<'a> AudioFormat<'a> {
     }
 
     /// `bBitResolution`: how many bits of each subframe carry a sample.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bBitResolution")]
     #[must_use]
     pub const fn resolution_bits(&self) -> u8 {
@@ -1078,6 +1173,7 @@ impl<'a> AudioFormat<'a> {
     }
 
     /// The rates the format offers.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn sample_rates(&self) -> SampleRates<'a> {
         self.sample_rates
@@ -1105,6 +1201,7 @@ impl<'a> AudioFormat<'a> {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &'a [u8], version: AudioVersion) -> Result<Self, DescriptorError> {
         match version {
             AudioVersion::One => {
@@ -1172,6 +1269,7 @@ impl<'a> AudioFormat<'a> {
 
 /// **A class-specific streaming endpoint descriptor** (version 1.0 section 3.7.2.1, version 2.0 section
 /// 4.5.1): what the endpoint does beyond moving bytes.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StreamingEndpointDescriptor {
     attributes: u8,
@@ -1183,6 +1281,7 @@ pub struct StreamingEndpointDescriptor {
 impl StreamingEndpointDescriptor {
     /// `bmAttributes`: in version 1.0, bit 0 says the endpoint takes a sampling frequency and bit 1 a
     /// pitch control.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bmAttributes")]
     #[must_use]
     pub const fn attributes(&self) -> u8 {
@@ -1190,6 +1289,7 @@ impl StreamingEndpointDescriptor {
     }
 
     /// `bmControls`, in version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bmControls")]
     #[must_use]
     pub const fn controls(&self) -> Option<u8> {
@@ -1197,6 +1297,7 @@ impl StreamingEndpointDescriptor {
     }
 
     /// `bLockDelayUnits`: 0 undefined, 1 milliseconds, 2 decoded PCM samples.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bLockDelayUnits")]
     #[must_use]
     pub const fn lock_delay_units(&self) -> u8 {
@@ -1204,6 +1305,7 @@ impl StreamingEndpointDescriptor {
     }
 
     /// `wLockDelay`: the delay the unit names.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wLockDelay")]
     #[must_use]
     pub const fn lock_delay(&self) -> u16 {
@@ -1216,6 +1318,7 @@ impl StreamingEndpointDescriptor {
     ///
     /// [`DescriptorError::Truncated`] or [`DescriptorError::NotThatDescriptor`] as the other
     /// parsers refuse.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8], version: AudioVersion) -> Result<Self, DescriptorError> {
         match version {
             AudioVersion::One => {

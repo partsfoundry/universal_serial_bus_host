@@ -24,10 +24,12 @@ use core::num::NonZeroU8;
 
 /// The highest address `SET_ADDRESS` may assign (USB 2.0 section 9.4.6): addresses are seven bits,
 /// and 0 is the default address every device answers at after a reset.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const MAXIMUM_BUS_ADDRESS: u8 = 127;
 
 /// **An address the host assigned**, from 1 to [`MAXIMUM_BUS_ADDRESS`]. The default address 0
 /// is not one: a device at address 0 is in [`DeviceState::Default`].
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct BusAddress(u8);
 
@@ -48,6 +50,7 @@ impl BusAddress {
     /// assert_eq!(BusAddress::new(0), None);
     /// assert_eq!(BusAddress::new(128), None);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn new(bus_address: u8) -> Option<BusAddress> {
         if bus_address == 0 || bus_address > MAXIMUM_BUS_ADDRESS {
             return None;
@@ -64,6 +67,7 @@ impl BusAddress {
     ///
     /// assert_eq!(BusAddress::new(127).map(BusAddress::get), Some(127));
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn get(self) -> u8 {
         self.0
     }
@@ -82,24 +86,32 @@ impl From<BusAddress> for u8 {
 /// [`DeviceState::Suspended`] holds one of these to say which it left.
 ///
 /// A later release may add a state, so a `match` on it ends in a wildcard arm.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum AwakeState {
     /// Powered, not yet reset ([`DeviceState::Powered`]).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Powered,
     /// Reset, answering at address 0 ([`DeviceState::Default`]).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Default,
     /// Answering at an assigned address, not configured ([`DeviceState::Addressed`]).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Addressed {
         /// The address `SET_ADDRESS` assigned.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         bus_address: BusAddress,
     },
     /// Configured ([`DeviceState::Configured`]).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Configured {
         /// The address `SET_ADDRESS` assigned.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         bus_address: BusAddress,
         /// (`configuration`, `bConfigurationValue` in USB 2.0 Table 9-10): the configuration
         /// `SET_CONFIGURATION` selected.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         #[doc(alias = "bConfigurationValue")]
         configuration: NonZeroU8,
     },
@@ -110,35 +122,46 @@ pub enum AwakeState {
 /// [`DeviceState::transition`] moves it.
 ///
 /// A later release may add a state, so a `match` on it ends in a wildcard arm.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum DeviceState {
     /// Attached to a port that gives it no power (USB 2.0 section 9.1.1.1).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Attached,
     /// Powered, but not yet reset, so it answers no request (USB 2.0 sections 9.1.1.2 and
     /// 9.1.1.3).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Powered,
     /// Reset, and answering at the default address 0 (USB 2.0 section 9.1.1.3).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Default,
     /// Answering at the address the host assigned, with no configuration selected (USB 2.0
     /// section 9.1.1.4).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Addressed {
         /// The address `SET_ADDRESS` assigned.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         bus_address: BusAddress,
     },
     /// Configured: its functions are usable (USB 2.0 section 9.1.1.5).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Configured {
         /// The address `SET_ADDRESS` assigned.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         bus_address: BusAddress,
         /// (`configuration`, `bConfigurationValue` in USB 2.0 Table 9-10): the configuration
         /// `SET_CONFIGURATION` selected.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         #[doc(alias = "bConfigurationValue")]
         configuration: NonZeroU8,
     },
     /// Suspended after the bus fell quiet (USB 2.0 section 9.1.1.6). A device keeps its address
     /// and configuration while suspended, and `previous` is the state it returns to on resume.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Suspended {
         /// The state the device was in when it suspended.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         previous: AwakeState,
     },
 }
@@ -154,37 +177,47 @@ impl From<AwakeState> for DeviceState {
 /// 2.0 Figure 9-1).
 ///
 /// A later release may add an event, so a `match` on it ends in a wildcard arm.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum DeviceEvent {
     /// The hub port began to power the device: "hub configured" in USB 2.0 Figure 9-1 (section
     /// 9.1.1.2).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     PowerOn,
     /// The device lost power: "power interruption", or a hub reset or deconfigured, in USB 2.0
     /// Figure 9-1 (section 9.1.1.2).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     PowerOff,
     /// The port signaled a reset (USB 2.0 sections 9.1.1.3 and 7.1.7.5).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Reset,
     /// The device acknowledged `SET_ADDRESS` to `bus_address` (USB 2.0 section 9.4.6). The value 0
     /// returns it to the default address.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "SET_ADDRESS")]
     SetBusAddress {
         /// The address the request's `wValue` carried.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         bus_address: u8,
     },
     /// The device acknowledged `SET_CONFIGURATION` to `value` (USB 2.0 section 9.4.7). The value 0
     /// deconfigures it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     SetConfiguration {
         /// (`value`, `bConfigurationValue` in USB 2.0 Table 9-10): the configuration the request's
         /// `wValue` carried.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         #[doc(alias = "bConfigurationValue")]
         value: u8,
     },
     /// The bus fell quiet long enough for the device to suspend: "bus inactive" in USB 2.0 Figure
     /// 9-1 (section 9.1.1.6).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Suspend,
     /// The bus became active again, by the host's resume signaling or the device's remote wakeup:
     /// "bus activity" in USB 2.0 Figure 9-1 (section 9.1.1.6).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Resume,
 }
 
@@ -193,34 +226,44 @@ pub enum DeviceEvent {
 ///
 /// A later release may add a refusal, or a field to one, so a `match` on it ends in a wildcard
 /// arm and a pattern on a variant's fields ends in `..`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TransitionError {
     /// The device has no power, so it cannot be reset, suspended, sent a request or lose power
     /// again (USB 2.0 section 9.1.1.1).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NotPowered,
     /// The device already has power, so it cannot be powered on again (USB 2.0 section 9.1.1.2).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     AlreadyPowered,
     /// The device is powered but has not been reset, and it answers no request until it is (USB
     /// 2.0 section 9.1.1.3).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NotReset,
     /// The device is suspended. It answers no request and cannot suspend again until it resumes
     /// (USB 2.0 section 9.1.1.6).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Suspended,
     /// The device is not suspended, so it cannot resume (USB 2.0 section 9.1.1.6).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NotSuspended,
     /// `SET_ADDRESS` carried an address above [`MAXIMUM_BUS_ADDRESS`], for which chapter 9
     /// leaves the device's behavior unspecified (USB 2.0 section 9.4.6).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     BusAddressAboveMaximum {
         /// The address the request carried.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         bus_address: u8,
     },
     /// `SET_ADDRESS` reached a configured device, for which chapter 9 leaves the device's
     /// behavior unspecified (USB 2.0 section 9.4.6). Deconfigure it first.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     BusAddressWhileConfigured,
     /// `SET_CONFIGURATION` reached a device in the default state, for which chapter 9 leaves the
     /// device's behavior unspecified (USB 2.0 section 9.4.7). Assign it an address first.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     ConfigurationWithoutBusAddress,
 }
 
@@ -272,7 +315,6 @@ impl DeviceState {
     /// A [`TransitionError`] for every event chapter 9 forbids or leaves unspecified here.
     ///
     /// # Examples
-    ///
     /// ```
     /// use universal_serial_bus_host::device_state::{DeviceEvent, DeviceState, TransitionError};
     ///
@@ -293,6 +335,7 @@ impl DeviceState {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn transition(self, event: DeviceEvent) -> Result<DeviceState, TransitionError> {
         match event {
             DeviceEvent::PowerOn => match self {
@@ -336,6 +379,7 @@ impl DeviceState {
     /// let addressed = DeviceState::Default.transition(DeviceEvent::SetBusAddress { bus_address: 9 });
     /// assert_eq!(addressed.map(DeviceState::bus_address), Ok(Some(9)));
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn bus_address(self) -> Option<u8> {
         match self {
             DeviceState::Default => Some(0),
@@ -359,6 +403,7 @@ impl DeviceState {
     /// let addressed = DeviceState::Default.transition(DeviceEvent::SetBusAddress { bus_address: 9 });
     /// assert_eq!(addressed.map(DeviceState::assigned_bus_address), Ok(BusAddress::new(9)));
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn assigned_bus_address(self) -> Option<BusAddress> {
         match self {
             DeviceState::Addressed { bus_address }

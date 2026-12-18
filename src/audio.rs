@@ -41,151 +41,200 @@ mod descriptor;
 pub use descriptor::*;
 
 /// The audio interface class (version 1.0 section 4.2, version 2.0 section 4.1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "AUDIO")]
 pub const CLASS_AUDIO: u8 = 0x01;
 /// The audio control interface subclass (version 1.0 section 4.2, version 2.0 section 4.1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "AUDIOCONTROL")]
 pub const SUBCLASS_AUDIO_CONTROL: u8 = 0x01;
 /// The audio streaming interface subclass (version 1.0 section 4.5, version 2.0 section 4.1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "AUDIOSTREAMING")]
 pub const SUBCLASS_AUDIO_STREAMING: u8 = 0x02;
 
 /// The protocol code of version 1.0 at an audio interface (version 1.0 section 4.2: no class-specific
 /// protocol).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "UAC_VERSION_1")]
 #[doc(alias = "PR_PROTOCOL_UNDEFINED")]
 pub const PROTOCOL_VERSION_1: u8 = 0x00;
 /// The protocol code of version 2.0 at an audio interface and in an interface association (version 2.0 section
 /// 4.1: Internet Protocol version 2.0).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "IP_VERSION_02_00")]
 #[doc(alias = "UAC_VERSION_2")]
 pub const PROTOCOL_VERSION_2: u8 = 0x20;
 
 /// `bDescriptorType` of a class-specific interface descriptor (version 1.0 table A-4, version 2.0 table 4-1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CS_INTERFACE")]
 pub const CLASS_SPECIFIC_INTERFACE_DESCRIPTOR_TYPE: u8 = 0x24;
 /// `bDescriptorType` of a class-specific endpoint descriptor (version 1.0 table A-4, version 2.0 table 4-1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CS_ENDPOINT")]
 pub const CLASS_SPECIFIC_ENDPOINT_DESCRIPTOR_TYPE: u8 = 0x25;
 
 /// The control header's `bDescriptorSubtype` (version 1.0 table A-5, version 2.0 table 4-2).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "HEADER")]
 #[doc(alias = "AC_HEADER")]
 pub const AUDIO_CONTROL_HEADER: u8 = 0x01;
 /// A terminal's `bDescriptorSubtype` for an input terminal.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const INPUT_TERMINAL: u8 = 0x02;
 /// A terminal's `bDescriptorSubtype` for an output terminal.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const OUTPUT_TERMINAL: u8 = 0x03;
 /// A unit's `bDescriptorSubtype` for a mixer unit.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const MIXER_UNIT: u8 = 0x04;
 /// A unit's `bDescriptorSubtype` for a selector unit.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const SELECTOR_UNIT: u8 = 0x05;
 /// A unit's `bDescriptorSubtype` for a feature unit.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const FEATURE_UNIT: u8 = 0x06;
 /// A unit's `bDescriptorSubtype` for a processing unit.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const PROCESSING_UNIT: u8 = 0x07;
 /// A unit's `bDescriptorSubtype` for an extension unit.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const EXTENSION_UNIT: u8 = 0x08;
 /// A clock entity's `bDescriptorSubtype` for a clock source (version 2.0 table 4-2).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const CLOCK_SOURCE: u8 = 0x0a;
 /// A clock entity's `bDescriptorSubtype` for a clock selector (version 2.0 table 4-2).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const CLOCK_SELECTOR: u8 = 0x0b;
 /// A clock entity's `bDescriptorSubtype` for a clock multiplier (version 2.0 table 4-2).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const CLOCK_MULTIPLIER: u8 = 0x0c;
 /// A unit's `bDescriptorSubtype` for a sample rate converter (version 2.0 table 4-2).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const SAMPLE_RATE_CONVERTER: u8 = 0x0d;
 
 /// The streaming interface's `bDescriptorSubtype` for its general descriptor.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "AS_GENERAL")]
 pub const AUDIO_STREAMING_GENERAL: u8 = 0x01;
 /// The streaming interface's `bDescriptorSubtype` for a format type descriptor.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const FORMAT_TYPE: u8 = 0x02;
 /// The class-specific endpoint's `bDescriptorSubtype` for the general endpoint descriptor.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "EP_GENERAL")]
 pub const ENDPOINT_GENERAL: u8 = 0x01;
 
 /// The format type code of a Type I format (version 1.0 section 3.7.2.2, version 2.0 section 2.3.1.6.1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const FORMAT_TYPE_I: u8 = 0x01;
 
 /// The `bRequest` that sets the current value of a control (version 1.0 section 5.2.1, version 2.0
 /// section 5.2.1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "SET_CUR")]
 pub const SET_CURRENT: u8 = 0x01;
 /// The `bRequest` that reads the current value of a control, version 1.0 only.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "GET_CUR")]
 pub const GET_CURRENT: u8 = 0x81;
 /// The version 2.0 `bRequest` that both sets and reads the current value of a control (table
 /// A-14); `bmRequestType` gives the direction. It is the same code as [`SET_CURRENT`].
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CUR")]
 pub const CURRENT: u8 = 0x01;
 /// `bRequest` `RANGE` of version 2.0 (table A-14), which reads a control's minimum, maximum and
 /// resolution in one reply. Version 2.0 has no `GET_MIN`, `GET_MAX` or `GET_RES`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const RANGE: u8 = 0x02;
 /// The version 2.0 `bRequest` that writes and reads a control's memory space (table A-14);
 /// `bmRequestType` gives the direction, so the code carries no direction bit of its own.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "MEM")]
 pub const MEMORY: u8 = 0x03;
 /// The `bRequest` that sets the minimum of a control, version 1.0 only.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "SET_MIN")]
 pub const SET_MINIMUM: u8 = 0x02;
 /// The `bRequest` that reads the minimum of a control, version 1.0 only.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "GET_MIN")]
 pub const GET_MINIMUM: u8 = 0x82;
 /// The `bRequest` that sets the maximum of a control, version 1.0 only.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "SET_MAX")]
 pub const SET_MAXIMUM: u8 = 0x03;
 /// The `bRequest` that reads the maximum of a control, version 1.0 only.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "GET_MAX")]
 pub const GET_MAXIMUM: u8 = 0x83;
 /// The `bRequest` that sets the resolution of a control, version 1.0 only.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "SET_RES")]
 pub const SET_RESOLUTION: u8 = 0x04;
 /// The `bRequest` that reads the resolution of a control, version 1.0 only.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "GET_RES")]
 pub const GET_RESOLUTION: u8 = 0x84;
 /// The `bRequest` that writes to a control's memory space, version 1.0 only: `bmRequestType` bit 7
 /// is zero, the host-to-device direction.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "SET_MEM")]
 pub const SET_MEMORY: u8 = 0x05;
 /// The `bRequest` that reads a control's memory space, version 1.0 only: `bmRequestType` bit 7 is
 /// one, the device-to-host direction.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "GET_MEM")]
 pub const GET_MEMORY: u8 = 0x85;
 
 /// The control selector `MUTE_CONTROL` of a feature unit (version 1.0 table 5-2, version 2.0 table 5-2).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const MUTE_CONTROL: u16 = 0x01;
 /// The control selector `VOLUME_CONTROL` of a feature unit.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const VOLUME_CONTROL: u16 = 0x02;
 /// The control selector `SAMPLING_FREQ_CONTROL`: at an endpoint in version 1.0 (table 5-2) and at a
 /// clock source in version 2.0 (table 5-3).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "SAMPLING_FREQ_CONTROL")]
 pub const SAMPLING_FREQUENCY_CONTROL: u16 = 0x01;
 
 /// How many bytes a version 1.0 sampling frequency carries: a 24-bit value (version 1.0 section 5.2.3.1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const VERSION_1_SAMPLING_FREQUENCY_BYTES: usize = 3;
 /// How many bytes a version 2.0 sampling frequency carries: a 32-bit value (version 2.0 section 5.2.3.1).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const VERSION_2_SAMPLING_FREQUENCY_BYTES: usize = 4;
 
 /// The highest sampling frequency that version 1.0's three bytes can carry (0xFFFFFF Hz).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "MAXIMUM_UAC1_SAMPLING_FREQUENCY")]
 pub const MAXIMUM_VERSION_1_SAMPLING_FREQUENCY_HERTZ: u32 = 0x00ff_ffff;
 
 /// How many control descriptors an [`AudioFunction`] holds.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const MAXIMUM_CONTROL_DESCRIPTORS: usize = 24;
 /// How many streaming alternate settings an [`AudioFunction`] holds.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const MAXIMUM_STREAMING_ALTERNATES: usize = 8;
 /// How many formats one streaming alternate setting holds.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const MAXIMUM_FORMATS: usize = 4;
 /// How many isochronous endpoints one streaming alternate setting holds.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const MAXIMUM_ENDPOINTS: usize = 2;
 
 /// **Which version of the audio class a function speaks**, from its interface protocol code.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AudioVersion {
     /// version 1.0, protocol 0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "UAC_VERSION_1")]
     One,
     /// version 2.0, protocol 0x20.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "UAC_VERSION_2")]
     Two,
 }
@@ -201,6 +250,7 @@ impl AudioVersion {
     /// assert_eq!(AudioVersion::One.protocol(), 0);
     /// assert_eq!(AudioVersion::Two.protocol(), 0x20);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn protocol(self) -> u8 {
         match self {
@@ -220,6 +270,7 @@ impl AudioVersion {
     /// assert_eq!(AudioVersion::from_protocol(0x20), Some(AudioVersion::Two));
     /// assert_eq!(AudioVersion::from_protocol(0x01), None);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn from_protocol(protocol: u8) -> Option<AudioVersion> {
         match protocol {
@@ -230,6 +281,7 @@ impl AudioVersion {
     }
 
     /// How many bytes a sampling frequency carries in this version.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn sampling_frequency_size_bytes(self) -> usize {
         match self {
@@ -243,23 +295,29 @@ impl AudioVersion {
 ///
 /// A later release may add a refusal, or a field to one, so a `match` on it ends in a wildcard arm
 /// and a pattern on a variant's fields ends in `..`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum AudioFunctionError {
     /// The configuration itself was refused, or a class descriptor it held was malformed.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Descriptor(DescriptorError),
     /// The configuration has no audio control interface of class 1, subclass 1 at alternate
     /// setting 0 with an audio protocol (0 or 0x20).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NoAudioFunction,
     /// An audio control interface with no class-specific header descriptor.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     NoControlHeader {
         /// The control interface.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         interface: u8,
     },
     /// An audio function with more descriptors of a kind than this module holds. The bounds are
     /// [`MAXIMUM_CONTROL_DESCRIPTORS`], [`MAXIMUM_STREAMING_ALTERNATES`], [`MAXIMUM_FORMATS`] and
     /// [`MAXIMUM_ENDPOINTS`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     TooManyDescriptors,
 }
 
@@ -289,6 +347,7 @@ impl core::error::Error for AudioFunctionError {}
 
 /// **An isochronous endpoint of a streaming alternate setting**, with its class-specific
 /// descriptor when the device sent one.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IsochronousEndpoint {
     number_and_direction: u8,
@@ -300,6 +359,7 @@ pub struct IsochronousEndpoint {
 
 impl IsochronousEndpoint {
     /// `bEndpointAddress`: the endpoint number in bits 3:0 and the direction in bit 7.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bEndpointAddress")]
     #[must_use]
     pub const fn number_and_direction(&self) -> u8 {
@@ -307,12 +367,14 @@ impl IsochronousEndpoint {
     }
 
     /// The endpoint number, 1 to 15.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn number(&self) -> u8 {
         self.number_and_direction & 0x0f
     }
 
     /// Which way the endpoint's audio flows.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn direction(&self) -> Direction {
         if self.number_and_direction & 0x80 != 0 {
@@ -324,6 +386,7 @@ impl IsochronousEndpoint {
 
     /// `bmAttributes`: the transfer type in bits 1:0, the synchronization type in bits 3:2 and the
     /// usage type in bits 5:4.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bmAttributes")]
     #[must_use]
     pub const fn attributes(&self) -> u8 {
@@ -331,6 +394,7 @@ impl IsochronousEndpoint {
     }
 
     /// The packet size in bytes, bits 10:0 of `wMaxPacketSize`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wMaxPacketSize")]
     #[must_use]
     pub const fn maximum_packet_size_bytes(&self) -> u16 {
@@ -338,24 +402,28 @@ impl IsochronousEndpoint {
     }
 
     /// `bInterval`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn interval(&self) -> u8 {
         self.interval
     }
 
     /// The synchronization type in bits 3:2: 0 none, 1 asynchronous, 2 adaptive, 3 synchronous.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn synchronization_type(&self) -> u8 {
         (self.attributes >> 2) & 0x3
     }
 
     /// The usage type in bits 5:4: 0 data, 1 feedback, 2 implicit feedback.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn usage_type(&self) -> u8 {
         (self.attributes >> 4) & 0x3
     }
 
     /// The class-specific endpoint descriptor, when the device sent one.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn descriptor(&self) -> Option<StreamingEndpointDescriptor> {
         self.descriptor
@@ -364,6 +432,7 @@ impl IsochronousEndpoint {
 
 /// **One streaming alternate setting**: the interface and setting to select, the stream's general
 /// descriptor, its formats and its isochronous endpoints.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StreamingAlternate<'a> {
     interface: u8,
@@ -375,12 +444,14 @@ pub struct StreamingAlternate<'a> {
 
 impl<'a> StreamingAlternate<'a> {
     /// `bInterfaceNumber`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn interface(&self) -> u8 {
         self.interface
     }
 
     /// `bAlternateSetting`: the argument to `SET_INTERFACE`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bAlternateSetting")]
     #[must_use]
     pub const fn alternate_setting(&self) -> u8 {
@@ -388,12 +459,14 @@ impl<'a> StreamingAlternate<'a> {
     }
 
     /// The stream's general descriptor.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn general_descriptor(&self) -> Option<StreamingGeneral> {
         self.general
     }
 
     /// The terminal the stream carries audio for, from the general descriptor.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn terminal_link(&self) -> Option<u8> {
         match self.general {
@@ -403,6 +476,7 @@ impl<'a> StreamingAlternate<'a> {
     }
 
     /// `bNrChannels`: from the format in version 1.0 and the general descriptor in version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub fn channels(&self) -> Option<u8> {
         match self.general {
@@ -423,6 +497,7 @@ impl<'a> StreamingAlternate<'a> {
     }
 
     /// `bmChannelConfig`, in version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn channel_configuration(&self) -> Option<u32> {
         match self.general {
@@ -432,11 +507,13 @@ impl<'a> StreamingAlternate<'a> {
     }
 
     /// The formats this alternate setting offers.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn formats(&self) -> impl Iterator<Item = &AudioFormat<'a>> + '_ {
         self.formats.iter().flatten()
     }
 
     /// The isochronous endpoints of this alternate setting.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn endpoints(&self) -> impl Iterator<Item = &IsochronousEndpoint> + '_ {
         self.endpoints.iter().flatten()
     }
@@ -449,6 +526,7 @@ impl<'a> StreamingAlternate<'a> {
     /// reads as usage 2. A data endpoint always has a synchronization type and a synch or feedback
     /// endpoint never does, which is the rule OpenBSD's `uaudio_process_as_ep` applies to both
     /// versions; it also takes a lone endpoint as data, since many devices leave the type at none.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub fn data_endpoint(&self) -> Option<&IsochronousEndpoint> {
         let mut endpoints = self.endpoints.iter().flatten();
@@ -464,6 +542,7 @@ impl<'a> StreamingAlternate<'a> {
 
     /// The synch endpoint of version 1.0 or the feedback endpoint of version 2.0, if the device
     /// sent one: an endpoint other than [`Self::data_endpoint`] whose synchronization type is none.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub fn feedback_endpoint(&self) -> Option<&IsochronousEndpoint> {
         let data = self
@@ -476,30 +555,40 @@ impl<'a> StreamingAlternate<'a> {
 }
 
 /// **One class-specific control descriptor**, as [`AudioFunction`] holds it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum AudioControlDescriptor<'a> {
     /// The control header.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Header(AudioControlHeader<'a>),
     /// An input or output terminal.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Terminal(Terminal),
     /// A feature unit.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     FeatureUnit(FeatureUnit<'a>),
     /// A mixer unit.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     MixerUnit(MixerUnit<'a>),
     /// A selector unit.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     SelectorUnit(SelectorUnit<'a>),
     /// A clock source, in version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     ClockSource(ClockSource),
     /// A clock selector, in version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     ClockSelector(ClockSelector<'a>),
     /// A unit this module does not read in full.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     OtherUnit(OtherUnit),
 }
 
 /// **An audio function**: its control interface, its topology and its streams. Only
 /// [`find_audio_function`] builds one, so every value describes interfaces a device sent, and its
 /// fields are private, each read through a method named for it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AudioFunction<'a> {
     configuration: u8,
@@ -511,12 +600,14 @@ pub struct AudioFunction<'a> {
 
 impl<'a> AudioFunction<'a> {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn configuration_value(&self) -> u8 {
         self.configuration
     }
 
     /// Which version of the audio class the function speaks.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn version(&self) -> AudioVersion {
         self.version
@@ -524,6 +615,7 @@ impl<'a> AudioFunction<'a> {
 
     /// The audio control interface's number: the interface the control descriptors live under,
     /// and the low byte of `wIndex` in a request to one of its entities.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn control_interface(&self) -> u8 {
         self.control_interface
@@ -531,17 +623,20 @@ impl<'a> AudioFunction<'a> {
 
     /// Entity `id` of this function's control interface, to address a request to a unit, a
     /// terminal or a clock.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn entity(&self, id: u8) -> Entity {
         Entity::new(self.control_interface, id)
     }
 
     /// Every class-specific control descriptor, in the order the device sent them.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn control_descriptors(&self) -> impl Iterator<Item = &AudioControlDescriptor<'a>> + '_ {
         self.controls.iter().flatten()
     }
 
     /// The control header, when the function has one.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub fn header(&self) -> Option<&AudioControlHeader<'a>> {
         self.control_descriptors()
@@ -552,6 +647,7 @@ impl<'a> AudioFunction<'a> {
     }
 
     /// The terminals, input and output, in the order the device sent them.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn terminals(&self) -> impl Iterator<Item = &Terminal> + '_ {
         self.control_descriptors()
             .filter_map(|descriptor| match descriptor {
@@ -561,6 +657,7 @@ impl<'a> AudioFunction<'a> {
     }
 
     /// The units: every control descriptor that is neither a header nor a terminal.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn units(&self) -> impl Iterator<Item = &AudioControlDescriptor<'a>> + '_ {
         self.control_descriptors().filter(|descriptor| {
             !matches!(
@@ -571,6 +668,7 @@ impl<'a> AudioFunction<'a> {
     }
 
     /// The feature units, whose mute and volume requests the module builds.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn feature_units(&self) -> impl Iterator<Item = &FeatureUnit<'a>> + '_ {
         self.control_descriptors()
             .filter_map(|descriptor| match descriptor {
@@ -580,6 +678,7 @@ impl<'a> AudioFunction<'a> {
     }
 
     /// The clock sources, in version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn clock_sources(&self) -> impl Iterator<Item = &ClockSource> + '_ {
         self.control_descriptors()
             .filter_map(|descriptor| match descriptor {
@@ -589,6 +688,7 @@ impl<'a> AudioFunction<'a> {
     }
 
     /// The clock selectors, in version 2.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn clock_selectors(&self) -> impl Iterator<Item = &ClockSelector<'a>> + '_ {
         self.control_descriptors()
             .filter_map(|descriptor| match descriptor {
@@ -598,6 +698,7 @@ impl<'a> AudioFunction<'a> {
     }
 
     /// The streaming alternate settings, in the order the device sent them.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn streams(&self) -> impl Iterator<Item = &StreamingAlternate<'a>> + '_ {
         self.streams.iter().flatten()
     }
@@ -653,6 +754,7 @@ fn is_in_association(number: u8, association: Option<(u8, u8)>, collections: &[u
 /// # Ok(())
 /// # }
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub fn find_audio_function<'a>(
     configuration: &'a [u8],
 ) -> Result<AudioFunction<'a>, AudioFunctionError> {
@@ -1031,6 +1133,7 @@ impl<'a> AudioFunction<'a> {
 }
 
 /// **A sampling frequency**, in Hz.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SamplingFrequency(u32);
 
@@ -1044,12 +1147,14 @@ impl SamplingFrequency {
     ///
     /// assert_eq!(SamplingFrequency::new(48_000).hertz(), 48_000);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn new(hertz: u32) -> Self {
         Self(hertz)
     }
 
     /// The frequency in Hz.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn hertz(self) -> u32 {
         self.0
@@ -1066,6 +1171,7 @@ impl SamplingFrequency {
     /// assert_eq!(SamplingFrequency::new(44_100).to_version_1_bytes(), Some([0x44, 0xac, 0]));
     /// assert_eq!(SamplingFrequency::new(1 << 24).to_version_1_bytes(), None);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     #[doc(alias = "uac1_bytes")]
     pub const fn to_version_1_bytes(self) -> Option<[u8; VERSION_1_SAMPLING_FREQUENCY_BYTES]> {
@@ -1085,6 +1191,7 @@ impl SamplingFrequency {
     ///
     /// assert_eq!(SamplingFrequency::new(48_000).to_version_2_bytes(), [0x80, 0xbb, 0, 0]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     #[doc(alias = "uac2_bytes")]
     pub const fn to_version_2_bytes(self) -> [u8; VERSION_2_SAMPLING_FREQUENCY_BYTES] {
@@ -1094,6 +1201,7 @@ impl SamplingFrequency {
 
 /// **A volume value**, as the feature unit carries it: a signed 16-bit number in units of 1/256 dB
 /// from the unit's `GET_MIN` and `GET_MAX` (version 1.0 section 5.2.2.3.3, version 2.0 section 5.2.2.3.3).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Volume(i16);
 
@@ -1107,18 +1215,21 @@ impl Volume {
     ///
     /// assert_eq!(Volume::new(-256).to_le_bytes(), [0, 0xff]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn new(raw: i16) -> Self {
         Self(raw)
     }
 
     /// The value as the class carries it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn raw(self) -> i16 {
         self.0
     }
 
     /// The two bytes of a `SET_CUR` data stage.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn to_le_bytes(self) -> [u8; 2] {
         self.0.to_le_bytes()
@@ -1135,6 +1246,7 @@ impl Volume {
 /// assert_eq!(mute_value(true), 1);
 /// assert_eq!(mute_value(false), 0);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[must_use]
 pub const fn mute_value(mute: bool) -> u8 {
     mute as u8
@@ -1155,6 +1267,7 @@ pub const fn mute_value(mute: bool) -> u8 {
 /// let unit = Entity::new(0, 7);
 /// assert_eq!(unit.request_index(), 0x0700);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Entity {
     /// The audio control interface's number.
@@ -1165,18 +1278,21 @@ pub struct Entity {
 
 impl Entity {
     /// Entity `id` of audio control interface `interface`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn new(interface: u8, id: u8) -> Entity {
         Entity { interface, id }
     }
 
     /// The audio control interface's number.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn interface(self) -> u8 {
         self.interface
     }
 
     /// The entity's ID (`bUnitID`, `bTerminalID` or `bClockID`).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn id(self) -> u8 {
         self.id
@@ -1184,6 +1300,7 @@ impl Entity {
 
     /// The `wIndex` of a class request to this entity: the ID in the high byte and the interface
     /// in the low byte.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn request_index(self) -> u16 {
         ((self.id as u16) << 8) | self.interface as u16
@@ -1192,16 +1309,20 @@ impl Entity {
 
 /// **Where a sampling frequency request goes**, which also fixes the version: an isochronous
 /// endpoint in version 1.0, a clock source entity in version 2.0.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SamplingFrequencyTarget {
     /// The endpoint address of a version 1.0 streaming endpoint whose rate is programmable.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Endpoint(u8),
     /// A version 2.0 clock source.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     ClockSource(Entity),
 }
 
 impl SamplingFrequencyTarget {
     /// The version of the audio class the target belongs to.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn version(self) -> AudioVersion {
         match self {
@@ -1279,6 +1400,7 @@ const fn sampling_frequency_request(
 /// let clock = SamplingFrequencyTarget::ClockSource(Entity::new(0, 0x29));
 /// assert_eq!(set_sampling_frequency(clock).to_le_bytes(), [0x21, 1, 0, 1, 0, 0x29, 4, 0]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[must_use]
 pub const fn set_sampling_frequency(target: SamplingFrequencyTarget) -> SetupPacket {
     sampling_frequency_request(Direction::HostToDevice, target)
@@ -1297,6 +1419,7 @@ pub const fn set_sampling_frequency(target: SamplingFrequencyTarget) -> SetupPac
 /// let clock = SamplingFrequencyTarget::ClockSource(Entity::new(0, 0x29));
 /// assert_eq!(get_sampling_frequency(clock).to_le_bytes(), [0xa1, 0x01, 0, 1, 0, 0x29, 4, 0]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[must_use]
 pub const fn get_sampling_frequency(target: SamplingFrequencyTarget) -> SetupPacket {
     sampling_frequency_request(Direction::DeviceToHost, target)
@@ -1337,6 +1460,7 @@ const fn feature_unit_request(
 /// let unit = Entity::new(0, 7);
 /// assert_eq!(set_mute(AudioVersion::One, unit, 0).to_le_bytes(), [0x21, 1, 0, 1, 0, 7, 1, 0]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[must_use]
 pub const fn set_mute(version: AudioVersion, unit: Entity, channel: u8) -> SetupPacket {
     feature_unit_request(
@@ -1361,6 +1485,7 @@ pub const fn set_mute(version: AudioVersion, unit: Entity, channel: u8) -> Setup
 /// assert_eq!(get_mute(AudioVersion::One, unit, 1).to_le_bytes(), [0xa1, 0x81, 1, 1, 0, 7, 1, 0]);
 /// assert_eq!(get_mute(AudioVersion::Two, unit, 1).to_le_bytes(), [0xa1, 0x01, 1, 1, 0, 7, 1, 0]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[must_use]
 pub const fn get_mute(version: AudioVersion, unit: Entity, channel: u8) -> SetupPacket {
     feature_unit_request(
@@ -1385,6 +1510,7 @@ pub const fn get_mute(version: AudioVersion, unit: Entity, channel: u8) -> Setup
 /// let unit = Entity::new(0, 7);
 /// assert_eq!(set_volume(AudioVersion::Two, unit, 0).to_le_bytes(), [0x21, 1, 0, 2, 0, 7, 2, 0]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[must_use]
 pub const fn set_volume(version: AudioVersion, unit: Entity, channel: u8) -> SetupPacket {
     feature_unit_request(
@@ -1409,6 +1535,7 @@ pub const fn set_volume(version: AudioVersion, unit: Entity, channel: u8) -> Set
 /// assert_eq!(get_volume(AudioVersion::One, unit, 2).to_le_bytes(), [0xa1, 0x81, 2, 2, 0, 7, 2, 0]);
 /// assert_eq!(get_volume(AudioVersion::Two, unit, 2).to_le_bytes(), [0xa1, 0x01, 2, 2, 0, 7, 2, 0]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[must_use]
 pub const fn get_volume(version: AudioVersion, unit: Entity, channel: u8) -> SetupPacket {
     feature_unit_request(
