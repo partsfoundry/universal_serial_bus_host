@@ -5,5 +5,5 @@
 # lba  the specifications and every reader say LBA
 kana  Human Interface Device (HID) Usage Tables 1.5 section 11 names light usage 0x05 Kana
 uart  nobody says universal asynchronous receiver-transmitter; Linux's cp210x spells UART_ENABLE and UART_DISABLE
-xon  the character's name (DC1 as transmit on); nobody says transmit on, and FTDI, Silicon Labs and Windows spell XON
-xoff  the character's name (DC3 as transmit off); nobody says transmit off, and FTDI, Silicon Labs and Windows spell XOFF
+xon  the character's name (DC1 as transmitter on); nobody says transmitter on, and FTDI, Silicon Labs and Windows spell XON
+xoff  the character's name (DC3 as transmitter off); nobody says transmitter off, and FTDI, Silicon Labs and Windows spell XOFF
