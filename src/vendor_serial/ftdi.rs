@@ -983,8 +983,8 @@ mod tests {
         assert_eq!(high_speed.chip(), Chip::Ft232H);
         let mut configuration = SERIAL;
         configuration[5] = 2;
-        let second = find(0x0403, 0x6001, 0x0600, &configuration).unwrap();
-        assert_eq!(second.configuration_value(), 2);
+        let changed = find(0x0403, 0x6001, 0x0600, &configuration).unwrap();
+        assert_eq!(changed.configuration_value(), 2);
     }
 
     #[test]
@@ -1016,7 +1016,7 @@ mod tests {
     }
 
     #[test]
-    fn the_second_channel_completes_a_pair_the_first_lacks() {
+    fn the_later_channel_completes_a_pair_the_first_lacks() {
         // Interface 0 with a bulk `IN` only, then interface 1 with both.
         let configuration = [
             9, 2, 48, 0, 2, 1, 0, 0x80, 50, //
@@ -1398,7 +1398,7 @@ mod tests {
     }
 
     #[test]
-    fn the_divisor_packs_the_eighth_it_rounds_to() {
+    fn the_divisor_packs_the_fraction_it_rounds_to() {
         // 14400 keeps the eighth in bit 16: 208 and 3/8, where three eighths become the code 4.
         assert_eq!(divisor(Chip::Ft232, 14_400).unwrap().value(), 0x1_00d0);
         // 28800 is 208 and 2/8, whose code is 2.

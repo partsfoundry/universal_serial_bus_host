@@ -548,9 +548,9 @@ fn a_datagram_pointer_that_ends_at_the_block_length_lacks_its_terminator() {
 }
 
 #[test]
-fn a_block_past_255_bytes_reads_its_long_frame_and_its_second_pointer() {
-    // Two pointers: the first at 12 names the second at 292, and its frame is 259 bytes at 28.
-    // The second pointer at 292 names a frame at 308. Every offset and length is past 255.
+fn a_block_past_255_bytes_reads_its_long_frame_and_its_later_pointer() {
+    // Two pointers: the first at 12 names the later one at 292, and its frame is 259 bytes at 28.
+    // The later pointer at 292 names a frame at 308. Every offset and length is past 255.
     let mut block = [0u8; 311];
     block[..12].copy_from_slice(&TransferHeader16Bit::new(7, 311, 12).to_le_bytes());
     block[12..16].copy_from_slice(
@@ -587,13 +587,13 @@ fn a_block_past_255_bytes_reads_its_long_frame_and_its_second_pointer() {
 
 /// The entries of the first pointer in `long_pointer_block`.
 const LONG_POINTER_ENTRIES: usize = 62;
-/// Where `long_pointer_block` puts its second pointer.
-const SECOND_AT: usize = 272;
+/// Where `long_pointer_block` puts its later pointer.
+const LATER_POINTER_AT: usize = 272;
 /// Where `long_pointer_block` puts its one frame.
 const FRAME_AT: usize = 288;
 
 /// The first pointer at 12 is 260 bytes long, with 62 entries that each name the frame at 288,
-/// and the zero entry that ends it at its own end. A second pointer of 16 bytes at 272, which
+/// and the zero entry that ends it at its own end. A later pointer of 16 bytes at 272, which
 /// the first names, adds one more entry.
 fn long_pointer_block() -> [u8; FRAME_AT + 3] {
     const ENTRIES: usize = LONG_POINTER_ENTRIES;
@@ -604,19 +604,19 @@ fn long_pointer_block() -> [u8; FRAME_AT + 3] {
         &DATAGRAM_POINTER_16_BIT_NO_CYCLIC_REDUNDANCY_CHECK_SIGNATURE.to_le_bytes(),
     );
     block[16..18].copy_from_slice(&260u16.to_le_bytes());
-    block[18..20].copy_from_slice(&(SECOND_AT as u16).to_le_bytes());
+    block[18..20].copy_from_slice(&(LATER_POINTER_AT as u16).to_le_bytes());
     for entry in 0..ENTRIES {
         let at = 20 + entry * 4;
         block[at..at + 2].copy_from_slice(&(FRAME_AT as u16).to_le_bytes());
         block[at + 2..at + 4].copy_from_slice(&3u16.to_le_bytes());
     }
     block[20 + ENTRIES * 4..24 + ENTRIES * 4].fill(0);
-    block[SECOND_AT..SECOND_AT + 4].copy_from_slice(
+    block[LATER_POINTER_AT..LATER_POINTER_AT + 4].copy_from_slice(
         &DATAGRAM_POINTER_16_BIT_NO_CYCLIC_REDUNDANCY_CHECK_SIGNATURE.to_le_bytes(),
     );
-    block[SECOND_AT + 4..SECOND_AT + 6].copy_from_slice(&16u16.to_le_bytes());
-    block[SECOND_AT + 8..SECOND_AT + 12].copy_from_slice(&[0x20, 0x01, 3, 0]);
-    block[SECOND_AT + 12..SECOND_AT + 16].fill(0);
+    block[LATER_POINTER_AT + 4..LATER_POINTER_AT + 6].copy_from_slice(&16u16.to_le_bytes());
+    block[LATER_POINTER_AT + 8..LATER_POINTER_AT + 12].copy_from_slice(&[0x20, 0x01, 3, 0]);
+    block[LATER_POINTER_AT + 12..LATER_POINTER_AT + 16].fill(0);
     block[FRAME_AT..].copy_from_slice(&[0x11, 0x22, 0x33]);
     block
 }
@@ -638,10 +638,10 @@ fn a_datagram_pointer_longer_than_255_bytes_is_read_to_its_zero_entry() {
 
 #[test]
 fn a_frame_over_the_far_end_of_a_pointer_past_255_bytes_is_refused() {
-    // The second pointer names a frame at 268, which lies in the last entry of the 260-byte first
+    // The later pointer names a frame at 268, which lies in the last entry of the 260-byte first
     // pointer: past its first 255 bytes, so only the length's high byte reaches it.
     let mut block = long_pointer_block();
-    block[SECOND_AT + 8..SECOND_AT + 12].copy_from_slice(&[12, 1, 3, 0]);
+    block[LATER_POINTER_AT + 8..LATER_POINTER_AT + 12].copy_from_slice(&[12, 1, 3, 0]);
     assert_eq!(
         TransferBlock16Bit::parse(&block),
         Err(TransferBlock16BitError::DatagramOverlapsPointer {
@@ -653,9 +653,9 @@ fn a_frame_over_the_far_end_of_a_pointer_past_255_bytes_is_refused() {
 
 #[test]
 fn a_chain_to_a_datagram_pointer_past_255_bytes_reads_it() {
-    // The first pointer at 12 names the second at 260, whose 260 bytes carry 62 more entries.
+    // The first pointer at 12 names the later one at 260, whose 260 bytes carry 62 more entries.
     const ENTRIES: usize = 62;
-    const SECOND_AT: usize = 260;
+    const LATER_POINTER_AT: usize = 260;
     const FRAME_AT: usize = 520;
     let mut block = [0u8; FRAME_AT + 3];
     block[..12]
@@ -664,20 +664,20 @@ fn a_chain_to_a_datagram_pointer_past_255_bytes_reads_it() {
         &DATAGRAM_POINTER_16_BIT_NO_CYCLIC_REDUNDANCY_CHECK_SIGNATURE.to_le_bytes(),
     );
     block[16..18].copy_from_slice(&16u16.to_le_bytes());
-    block[18..20].copy_from_slice(&(SECOND_AT as u16).to_le_bytes());
+    block[18..20].copy_from_slice(&(LATER_POINTER_AT as u16).to_le_bytes());
     block[20..24].copy_from_slice(&[28, 0, 3, 0]);
     block[24..28].fill(0);
     block[28..31].copy_from_slice(&[0x44, 0x55, 0x66]);
-    block[SECOND_AT..SECOND_AT + 4].copy_from_slice(
+    block[LATER_POINTER_AT..LATER_POINTER_AT + 4].copy_from_slice(
         &DATAGRAM_POINTER_16_BIT_NO_CYCLIC_REDUNDANCY_CHECK_SIGNATURE.to_le_bytes(),
     );
-    block[SECOND_AT + 4..SECOND_AT + 6].copy_from_slice(&260u16.to_le_bytes());
+    block[LATER_POINTER_AT + 4..LATER_POINTER_AT + 6].copy_from_slice(&260u16.to_le_bytes());
     for entry in 0..ENTRIES {
-        let at = SECOND_AT + 8 + entry * 4;
+        let at = LATER_POINTER_AT + 8 + entry * 4;
         block[at..at + 2].copy_from_slice(&(FRAME_AT as u16).to_le_bytes());
         block[at + 2..at + 4].copy_from_slice(&3u16.to_le_bytes());
     }
-    block[SECOND_AT + 8 + ENTRIES * 4..SECOND_AT + 12 + ENTRIES * 4].fill(0);
+    block[LATER_POINTER_AT + 8 + ENTRIES * 4..LATER_POINTER_AT + 12 + ENTRIES * 4].fill(0);
     block[FRAME_AT..].copy_from_slice(&[0x77, 0x88, 0x99]);
     let datagrams: Vec<_> = TransferBlock16Bit::parse(&block)
         .unwrap()

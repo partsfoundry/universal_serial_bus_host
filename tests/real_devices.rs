@@ -901,12 +901,12 @@ fn every_configuration_the_device_counts_is_read_at_its_index() {
     assert_eq!(values, [2, 1]);
     assert_eq!(first.read_configuration(2), None);
     assert_eq!(first.read_configuration(u8::MAX), None);
-    let second = run(first.read_configuration(1).unwrap(), true);
+    let reread = run(first.read_configuration(1).unwrap(), true);
     assert_eq!(
         (
-            second.bus_address(),
-            second.device_descriptor(),
-            second.language()
+            reread.bus_address(),
+            reread.device_descriptor(),
+            reread.language()
         ),
         (first.bus_address(), first.device_descriptor(), None)
     );
