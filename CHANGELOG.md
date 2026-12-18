@@ -5,10 +5,19 @@ sentence beside it.
 
 ## Unreleased
 
+- **Breaking**, for 0.2.0. The names round on #159 renames 62 public names and the
+  `ethernet_device::transfer_block16` module. Byte counts and byte offsets carry `_bytes` with their
+  quantity (`SetupPacket::length_bytes`, `Item::offset_bytes`, `Action::TransferData::length_bytes`,
+  the `total_length_bytes` accessors). The accessor for `bConfigurationValue` is
+  `configuration_value` on all twelve types that return it. The device descriptor's ids are
+  `vendor_id` and `product_id`. The transfer block family spells its bit width
+  (`TransferBlock16Bit`, `TRANSFER_HEADER_16_BIT_BYTES`, the `transfer_block_16_bit` module).
+  Future Technology Devices International (FTDI)'s software handshake selector is
+  `SOFTWARE_FLOW_CONTROL_HANDSHAKE`, and `ch34x`'s status accessor is `line_bits`.
 - **Breaking**, for 0.2.0. `boot_keyboard::evdev_code` is removed, with its table mapping Human
   Interface Device (HID) usages to Linux's evdev key codes. The crate's keyboard vocabulary is
   HID usages, which `changes` returns; a consumer that speaks Linux's evdev interface owns the
-  translation. No other `boot_keyboard` name changes.
+  translation. `BootKeyboard::configuration` becomes `configuration_value` in the bullet above.
 - **Breaking**, for 0.2.0. The port surface is one type per speed. `hub::PortStatus` is
   `hub::HighSpeedPort`, `hub::SuperSpeedPortStatus` is `hub::SuperSpeedPort`, and `hub::Port`
   carries the four questions both answer, so `is_connected`, `is_enabled`, `is_over_current`,
