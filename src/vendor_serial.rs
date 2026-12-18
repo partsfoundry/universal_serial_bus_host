@@ -1,7 +1,7 @@
 //! **Serial adapters on a vendor's own protocol**: Future Technology Devices International (FTDI),
 //! Silicon Labs `CP210x` and `WinChipHead` `CH34x` chips.
 //!
-//! The abstract control model of [`communications_device`](crate::communications_device) is the
+//! The abstract control model of [`communications_device`] is the
 //! standard serial port, and a microcontroller's console usually speaks it. Most serial adapters
 //! do not: an FTDI, `CP210x` or `CH34x` part is a vendor-specific interface of class `0xff` with bulk
 //! `IN` and bulk `OUT` endpoints, and the host sets the line through the vendor's own control

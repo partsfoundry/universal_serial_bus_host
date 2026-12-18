@@ -2,7 +2,7 @@
 //! 5, 6 and 7.1): the interface, its class descriptor, and the report descriptor that says what
 //! its reports hold.
 //!
-//! [`boot_keyboard`](crate::boot_keyboard) and [`boot_mouse`](crate::boot_mouse) read the two
+//! [`boot_keyboard`] and [`boot_mouse`] read the two
 //! report layouts the boot protocol fixes in advance. Every other human interface device (a
 //! tablet, a game controller, a keyboard's media keys, a mouse past its first three buttons)
 //! describes its reports in a report descriptor, which the host reads with `GET_DESCRIPTOR` and
@@ -19,7 +19,7 @@
 //!   [`ReportField`](crate::human_interface_device::ReportField), and the collections that group them.
 //!
 //! The class requests a boot interface takes apply to any human interface device, so this module
-//! does not build them again: [`set_idle_forever`] in [`boot_keyboard`](crate::boot_keyboard)
+//! does not build them again: [`set_idle_forever`] in [`boot_keyboard`]
 //! builds `SET_IDLE` for any interface.
 //!
 //! [`set_idle_forever`]: crate::boot_keyboard::set_idle_forever

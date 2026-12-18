@@ -5,7 +5,7 @@
 //! protocol 2 (mouse). [`find_boot_mouse`](crate::boot_mouse::find_boot_mouse) matches the interface on the chapter 9
 //! [`ConfigurationWalk`](crate::descriptor::ConfigurationWalk), and [`BootReport`](crate::boot_mouse::BootReport) reads what it sends. The two class requests a host
 //! sends a boot mouse are the ones a boot keyboard takes, so this module does not build them again:
-//! [`set_boot_protocol`] and [`set_idle_forever`] in [`boot_keyboard`](crate::boot_keyboard) build
+//! [`set_boot_protocol`] and [`set_idle_forever`] in [`boot_keyboard`] build
 //! them for any boot interface.
 //!
 //! A boot mouse report is at least three bytes (Appendix B.2): the buttons as a bitmap in byte 0,
