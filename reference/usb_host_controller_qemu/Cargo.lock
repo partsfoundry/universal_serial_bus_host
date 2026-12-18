@@ -9,7 +9,7 @@ source = "git+https://github.com/partsfoundry/extensible_host_controller_interfa
 
 [[package]]
 name = "universal_serial_bus_host"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "usb_host_controller_qemu"
