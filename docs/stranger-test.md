@@ -18,13 +18,14 @@ What a run is:
    not against the stranger.
 4. Record the date on the line below.
 
-Last run: 2026-12-10
+Last run: 2026-12-18
 
-Result of that run: the stranger read `main` at `88c96aa`, after `v0.1.0-pre.3`. It reached a passing
-build, the tests, the documentation, the bare-metal builds, the minimum version, all 36 Kani proofs in
-36 minutes, one falsification patch and all three fuzz targets, and wrote a program of its own that
-uses every class module. It found no failure in the crate and nine gaps in the README and the
-documentation, and [the run's record](stranger-test-run-2026-12-10.md) gives each one with its fix.
-Earlier runs: [2026-12-08](stranger-test-run-2026-12-08.md), which read the whole crate before the
-tag `v0.1.0-pre.3`, and [2026-12-01](stranger-test-run-2026-12-01.md), which came before most of the
+Result of that run: the stranger read `main` at `c2656f8`, version `0.2.0`. It reached a passing
+build, the tests, the documentation, the bare-metal builds, the minimum Rust version, all 92 Kani
+proofs in 87 minutes on a shared host, one falsification patch and all five fuzz targets, and wrote
+a program of its own that uses every class module. It found no failure in the crate and three gaps
+in the README, and [the run's record](stranger-test-run-2026-12-18.md) gives each one with its fix
+and the claim that held. Earlier runs: [2026-12-10](stranger-test-run-2026-12-10.md),
+[2026-12-08](stranger-test-run-2026-12-08.md), which read the whole crate before the tag
+`v0.1.0-pre.3`, and [2026-12-01](stranger-test-run-2026-12-01.md), which came before most of the
 crate existed.
