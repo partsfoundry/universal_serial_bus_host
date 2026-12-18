@@ -5,6 +5,10 @@ sentence beside it.
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.2.0 (2026-12-18)
+
 - **Breaking**, for 0.2.0. The names round on #159 renames 62 public names and the
   `ethernet_device::transfer_block16` module. Byte counts and byte offsets carry `_bytes` with their
   quantity (`SetupPacket::length_bytes`, `Item::offset_bytes`, `Action::TransferData::length_bytes`,
@@ -42,42 +46,35 @@ sentence beside it.
   `hub::SuperSpeedPowerSwitching` instead of `hub::PowerSwitching`: `Ganged` for
   `wHubCharacteristics` bits 1:0 equal to `00`, `Individual` for `01`, and no variant for the
   reserved `1X`. `SuperSpeedHubDescriptor::power_switching` returns
-  `Option<SuperSpeedPowerSwitching>`, answering `None` for `1X`, and the name
-  `SuperSpeedPowerSwitching` is provisional until the names round ratifies it.
+  `Option<SuperSpeedPowerSwitching>`, answering `None` for `1X`.
   `SuperSpeedHubDescriptor::characteristics` and `::header_decode_latency_code` keep the bytes the
   hub sent, including reserved bits 15:5 and a `bHubHdrDecLat` above `0x0A`.
 - **Addition**, for 0.2.0. `ethernet_device::StationMacAddress` reads a function's six-byte
   station address from its `iMACAddress` string, and `EthernetDevice::station_mac_address` answers
   it for a device the match found. `StationMacAddressError` refuses a string of another length, a
-  code unit that is not a hexadecimal digit, and a device that names no string. The names are
-  provisional until the names round ratifies them.
+  code unit that is not a hexadecimal digit, and a device that names no string.
 - **Addition**, for 0.2.0. `ethernet_device::EthernetLink` folds the Ethernet control model (ECM)
   and network control model (NCM) notifications into the connected flag and the two rates.
   `NETWORK_CONNECTION` sets the connection and clears the rates on a disconnect.
   `CONNECTION_SPEED_CHANGE` sets both rates without changing the connection. The type is local to
-  this crate, which keeps its empty dependency list, and the names are provisional until the names
-  round ratifies them.
+  this crate, which keeps its empty dependency list.
 - **Addition**, for 0.2.0. `ethernet_device::PacketFilter` is the accepted-frame bitmap of ECM 1.2
   section 6.2.4, with `PacketType`, six typed methods and `PacketFilterError` refusing reserved
   bits; `set_packet_filter` builds the same request as `set_ethernet_packet_filter`, which stays.
-  The names are provisional until the names round ratifies them.
 - **Addition**, for 0.2.0. `hub::find_super_speed_hub` matches a `SuperSpeed` hub's status change
   endpoint from a device descriptor and a configuration. It answers `hub::HubError::NoHub` for a
   device that is not class 9 subclass 0, and `hub::HubError::NotSuperSpeedHub { protocol }` for a
   hub whose `bDeviceProtocol` is not 3. `hub::PROTOCOL_SUPER_SPEED_HUB` names that `bDeviceProtocol`
   value. `hub::Hub::protocol` reads the interface protocol, which is 0 on a `SuperSpeed` function,
   the same value `hub::PROTOCOL_FULL_SPEED_HUB` carries, so it names nothing there and
-  `find_super_speed_hub` is how a caller knows. The names `PROTOCOL_SUPER_SPEED_HUB`,
-  `find_super_speed_hub` and `HubError::NotSuperSpeedHub` are provisional until the names round on
-  #95 ratifies them.
+  `find_super_speed_hub` is how a caller knows.
 - **Breaking**, for 0.2.0. `hub::set_port_link_state` returns `Option<SetupPacket>`: `Some` for
   the link state values 0, 1, 2, 3, 4, 5 and 10 that `SetPortFeature(PORT_LINK_STATE)` can set,
   and `None` for `LinkState::Inactive`, `Polling`, `Recovery`, `HotReset` and `Loopback`, which
   the request cannot set (USB 3.2 section 10.16.2.10).
 - **Addition**, for 0.2.0. `hub::power_on_all_super_speed_ports` builds the
   `SetPortFeature(PORT_POWER)` request for each port of a USB 3 hub descriptor, as
-  `hub::power_on_all_ports` does for a USB 2.0 hub. The name `power_on_all_super_speed_ports` is
-  provisional until the names round on #95 ratifies it.
+  `hub::power_on_all_ports` does for a USB 2.0 hub.
 
 ## 0.1.1 (2026-12-15)
 
