@@ -153,7 +153,7 @@ fn main() -> Result<(), BootKeyboardError> {
         7, 5, 0x81, 3, 8, 0, 10, // endpoint 1 `IN`, interrupt, 8 bytes, every 10 frames
     ];
     let keyboard = find_boot_keyboard(&configuration)?;
-    assert_eq!((keyboard.configuration(), keyboard.interface(), keyboard.endpoint()), (1, 0, 0x81));
+    assert_eq!((keyboard.configuration_value(), keyboard.interface(), keyboard.endpoint()), (1, 0, 0x81));
 
     // Shift and `h` arrive in one report: `changes` delivers the shift press first. A phantom
     // report parses to `None`, and a driver skips it.

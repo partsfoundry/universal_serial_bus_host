@@ -1124,7 +1124,7 @@ mod tests {
         let keyboard = find_boot_keyboard(configuration).unwrap();
         assert_eq!(
             (
-                keyboard.configuration(),
+                keyboard.configuration_value(),
                 keyboard.interface(),
                 keyboard.endpoint(),
                 keyboard.maximum_packet_size_bytes(),
