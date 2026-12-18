@@ -44,7 +44,7 @@ const BITMAP_MAXIMUM_BYTES: usize = 32;
 /// **The hub descriptor** (USB 2.0 section 11.23.2.1, Table 11-13): how many ports the hub has, how
 /// it powers them and guards them, and which hold a device that cannot be unplugged. Only
 /// [`HubDescriptor::parse`] builds one, and
-/// its fields are private, each read through a method of the same name.
+/// its fields are private, each read through a method named for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct HubDescriptor {
@@ -382,7 +382,7 @@ fn status_changes<'a>(
 /// has, how it powers and guards them, and which hold a device that cannot be unplugged. It holds
 /// the USB 2.0 header, then `bHubHdrDecLat`, `wHubDelay` and a two-byte `DeviceRemovable` bitmap.
 /// Only [`SuperSpeedHubDescriptor::parse`] builds one, and its fields are private, each read
-/// through a method of the same name.
+/// through a method named for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SuperSpeedHubDescriptor {
@@ -760,7 +760,7 @@ impl core::iter::FusedIterator for StatusChanges<'_> {}
 mod accessor_tests {
     use super::*;
 
-    /// **Each accessor of `HubDescriptor` answers the field it is named for**, each held at a value of its own.
+    /// **Each accessor of `HubDescriptor` answers its field**, each held at a value of its own.
     #[test]
     fn the_hub_descriptor_accessors_answer_their_fields() {
         let value = HubDescriptor {

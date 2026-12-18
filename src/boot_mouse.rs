@@ -110,7 +110,7 @@ impl core::error::Error for BootMouseError {}
 /// **A mouse that speaks the boot protocol, and where its reports arrive.** Everything the driver
 /// needs to configure the device and the host controller's endpoint, and nothing else. Only
 /// [`find_boot_mouse`] builds one, so every value describes an endpoint a device sent, and
-/// its fields are private, each read through a method of the same name.
+/// its fields are private, each read through a method named for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct BootMouse {
@@ -719,7 +719,7 @@ mod verification {
 mod accessor_tests {
     use super::*;
 
-    /// **Each accessor of `BootMouse` answers the field it is named for**, each held at a value of its own.
+    /// **Each accessor of `BootMouse` answers its field**, each held at a value of its own.
     #[test]
     fn the_boot_mouse_accessors_answer_their_fields() {
         let value = BootMouse {

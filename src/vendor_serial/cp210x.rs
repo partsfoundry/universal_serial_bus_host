@@ -1383,7 +1383,7 @@ mod verification {
 mod accessor_tests {
     use super::*;
 
-    /// **Each accessor of `Serial` answers the field it is named for**, each held at a value of its
+    /// **Each accessor of `Serial` answers its field**, each held at a value of its
     /// own.
     #[test]
     fn the_serial_accessors_answer_their_fields() {

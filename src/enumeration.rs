@@ -1940,7 +1940,7 @@ mod tests {
 mod accessor_tests {
     use super::*;
 
-    /// **Each accessor of `EnumeratedDevice` answers the field it is named for**, each held at a value of its own.
+    /// **Each accessor of `EnumeratedDevice` answers its field**, each held at a value of its own.
     #[test]
     fn the_enumerated_device_accessors_answer_their_fields() {
         let value = EnumeratedDevice {
