@@ -9,7 +9,7 @@ diff --git a/src/descriptor.rs b/src/descriptor.rs
 index 935a1dd..20c9376 100644
 --- a/src/descriptor.rs
 +++ b/src/descriptor.rs
-@@ -352,7 +352,7 @@ impl DeviceDescriptor {
+@@ -387,7 +387,7 @@ impl DeviceDescriptor {
              protocol: bytes[6],
              control_packet_size_code: bytes[7],
              vendor: u16::from_le_bytes([bytes[8], bytes[9]]),

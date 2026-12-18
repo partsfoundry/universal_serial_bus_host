@@ -11,7 +11,7 @@ diff --git a/src/descriptor.rs b/src/descriptor.rs
 index 935a1dd..0cbf60d 100644
 --- a/src/descriptor.rs
 +++ b/src/descriptor.rs
-@@ -1260,7 +1260,6 @@ impl<'a> Iterator for ConfigurationWalk<'a> {
+@@ -1352,7 +1352,6 @@ impl<'a> Iterator for ConfigurationWalk<'a> {
          Some(Ok(match (descriptor[1], self.interface, self.endpoint) {
              (INTERFACE, _, _) => {
                  let interface = InterfaceDescriptor::from_layout(descriptor);

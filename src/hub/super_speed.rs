@@ -10,35 +10,48 @@ use super::{PORT_CONNECTION, PORT_ENABLE, PORT_OVER_CURRENT, PORT_RESET};
 /// when it returns to [`LinkState::U0`].
 ///
 /// A later release may add a state, so a `match` on it ends in a wildcard arm.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum LinkState {
     /// U0: the link is enabled and carries traffic.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     U0,
     /// U1: a low-power state the link enters on its own.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     U1,
     /// U2: a deeper low-power state the link enters on its own.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     U2,
     /// U3: the link is suspended.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     U3,
     /// eSS.Disabled: the port is disabled.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "eSS.Disabled")]
     Disabled,
     /// Rx.Detect: the port looks for a receiver on the link.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "Rx.Detect")]
     ReceiveDetect,
     /// eSS.Inactive: the link failed to train and needs a warm reset.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "eSS.Inactive")]
     Inactive,
     /// Polling: the link is training.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Polling,
     /// Recovery: the link is recovering.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Recovery,
     /// Hot Reset: the port is in a hot reset.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     HotReset,
     /// Compliance Mode: the port is in the compliance test mode.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     ComplianceMode,
     /// Loopback: the port is in the loopback test mode.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Loopback,
 }
 
@@ -81,6 +94,7 @@ impl LinkState {
     }
 
     /// Whether the link is suspended (U3).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn is_suspended(self) -> bool {
         matches!(self, LinkState::U3)
@@ -100,22 +114,29 @@ impl LinkState {
 /// **A change bit of a USB 3 port** (USB 3.2 Table 10-14): each stays set until the host clears
 /// it with [`clear_super_speed_port_change`]. A later release may add a change, so a `match` on it
 /// ends in a wildcard arm.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SuperSpeedPortChange {
     /// `C_PORT_CONNECTION`, bit 0: a device was plugged in or unplugged.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Connection,
     /// `C_PORT_OVER_CURRENT`, bit 3: the port's over-current state changed.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     OverCurrent,
     /// `C_PORT_RESET`, bit 4: the port finished its reset.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Reset,
     /// `C_BH_PORT_RESET`, bit 5: the port finished a warm reset.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "C_BH_PORT_RESET")]
     WarmReset,
     /// `C_PORT_LINK_STATE`, bit 6: the link entered another state, such as U3, Recovery or
     /// the inactive state.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     LinkState,
     /// `C_PORT_CONFIG_ERROR`, bit 7: the port met a configuration error.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "C_PORT_CONFIG_ERROR")]
     ConfigurationError,
 }
@@ -160,6 +181,7 @@ impl SuperSpeedPortChange {
 /// **A USB 3 port's status and changes**, the reply to [`get_port_status`] (USB 3.2 section
 /// 10.16.2.6, Tables 10-13 and 10-14). Only [`SuperSpeedPort::parse`] builds one, so no reserved
 /// bit is set.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SuperSpeedPort {
     /// `wPortStatus`.
@@ -201,6 +223,7 @@ impl SuperSpeedPort {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<SuperSpeedPort, StatusReplyError> {
         let (status, change) = status_words(
             bytes,
@@ -215,32 +238,38 @@ impl SuperSpeedPort {
     }
 
     /// Whether a device is plugged into the port (Current Connect Status, bit 0).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_connected(&self) -> bool {
         self.status & PORT_CONNECTION != 0
     }
 
     /// Whether the port is enabled and carries traffic (bit 1).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_enabled(&self) -> bool {
         self.status & PORT_ENABLE != 0
     }
 
     /// Whether the port is over its current limit (bit 3).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_over_current(&self) -> bool {
         self.status & PORT_OVER_CURRENT != 0
     }
 
     /// Whether the port is being reset (bit 4). The bit clears, and
     /// [`SuperSpeedPortChange::Reset`] is set, when the reset finishes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_resetting(&self) -> bool {
         self.status & PORT_RESET != 0
     }
 
     /// Whether the port is powered (Port Power, bit 9).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_powered(&self) -> bool {
         self.status & SUPER_SPEED_PORT_POWER != 0
     }
 
     /// The link state, `wPortStatus` bits 8:5 (USB 3.2 Table 10-13).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn link_state(&self) -> LinkState {
         match LinkState::from_code(((self.status & SUPER_SPEED_PORT_LINK_STATE) >> 5) as u8) {
             Some(state) => state,
@@ -250,12 +279,14 @@ impl SuperSpeedPort {
     }
 
     /// Whether the link is suspended, which for a USB 3 port is [`LinkState::U3`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_suspended(&self) -> bool {
         self.link_state().is_suspended()
     }
 
     /// The speed of the device on the port: `Super` when the port is enabled, since every USB 3
     /// speed enumerates as [`Speed::Super`]. `None` when no enabled device is connected.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn speed(&self) -> Option<Speed> {
         if self.is_connected() && self.is_enabled() {
             Some(Speed::Super)
@@ -265,12 +296,14 @@ impl SuperSpeedPort {
     }
 
     /// Whether `change` is set in `wPortChange`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn has_changed(&self, change: SuperSpeedPortChange) -> bool {
         self.change & change.bit() != 0
     }
 
     /// Every change set in `wPortChange`, in bit order. A host clears each with
     /// [`clear_super_speed_port_change`] once it has acted on it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn changes(&self) -> impl Iterator<Item = SuperSpeedPortChange> + use<> {
         let port = *self;
         SuperSpeedPortChange::DEFINED
@@ -279,12 +312,14 @@ impl SuperSpeedPort {
     }
 
     /// The whole status word, `wPortStatus`, as the hub sent it. No reserved bit is set.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wPortStatus")]
     pub const fn status_word(&self) -> u16 {
         self.status
     }
 
     /// The whole change word, `wPortChange`, as the hub sent it. No reserved bit is set.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wPortChange")]
     pub const fn change_word(&self) -> u16 {
         self.change
@@ -369,6 +404,7 @@ impl PortStatusLayout for SuperSpeedPort {
 ///     [0xa0, 6, 0, 0x2a, 0, 0, 12, 0]
 /// );
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "GetHubDescriptor")]
 pub const fn get_super_speed_hub_descriptor(length_bytes: u16) -> SetupPacket {
     SetupPacket {
@@ -411,6 +447,7 @@ pub const fn get_super_speed_hub_descriptor(length_bytes: u16) -> SetupPacket {
 ///     [0x23, 3, 5, 0, 2, 0, 0, 0]
 /// );
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "SetPortFeature")]
 #[doc(alias = "PORT_LINK_STATE")]
 pub const fn set_port_link_state(port: NonZeroU8, state: LinkState) -> Option<SetupPacket> {
@@ -450,6 +487,7 @@ pub const fn set_port_link_state(port: NonZeroU8, state: LinkState) -> Option<Se
 /// let port = NonZeroU8::new(2).unwrap();
 /// assert_eq!(set_port_warm_reset(port).to_le_bytes(), [0x23, 3, 28, 0, 2, 0, 0, 0]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "SetPortFeature")]
 #[doc(alias = "BH_PORT_RESET")]
 pub const fn set_port_warm_reset(port: NonZeroU8) -> SetupPacket {
@@ -473,6 +511,7 @@ pub const fn set_port_warm_reset(port: NonZeroU8) -> SetupPacket {
 ///     [0x23, 1, 25, 0, 3, 0, 0, 0]
 /// );
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "ClearPortFeature")]
 pub const fn clear_super_speed_port_change(
     port: NonZeroU8,

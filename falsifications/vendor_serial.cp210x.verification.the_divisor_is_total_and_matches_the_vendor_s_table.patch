@@ -10,7 +10,7 @@ diff --git a/src/vendor_serial/cp210x.rs b/src/vendor_serial/cp210x.rs
 index 1000fd0..6b759d0 100644
 --- a/src/vendor_serial/cp210x.rs
 +++ b/src/vendor_serial/cp210x.rs
-@@ -384,8 +384,7 @@
+@@ -437,8 +437,7 @@
      if bits_per_second == 0 || bits_per_second > BAUD_RATE_GENERATOR_HERTZ {
          return Err(Cp210xError::NoBaudDivisor { bits_per_second });
      }

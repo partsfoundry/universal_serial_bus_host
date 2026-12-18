@@ -6,15 +6,15 @@ the buffer holds the twelve-byte descriptor, so a short buffer is an out-of-boun
 Expected to fail: the two bounds checks on `bytes[1]` and `bytes[2]` in
 `SuperSpeedHubDescriptor::parse`.
 
-Region: 1 src/hub/descriptor.rs SuperSpeedHubDescriptor::parse sha256:76c86371de1474112fe659b83015ea286941b628c939302d99d340c9f8e5d810
+Region: 1 src/hub/descriptor.rs SuperSpeedHubDescriptor::parse sha256:6d530c8e3cf8becabaae215d23e3c0dae3aa059a417a965a81ea5f09cece177c
 
 diff --git a/src/hub/descriptor.rs b/src/hub/descriptor.rs
 index 0cbff06..2a92359 100644
 --- a/src/hub/descriptor.rs
 +++ b/src/hub/descriptor.rs
-@@ -450,9 +450,6 @@
-     /// # }
+@@ -478,9 +478,6 @@
      /// ```
+     /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
      pub fn parse(bytes: &[u8]) -> Result<SuperSpeedHubDescriptor, HubError> {
 -        if bytes.len() < SUPER_SPEED_HUB_DESCRIPTOR_BYTES {
 -            return Err(DescriptorError::Truncated.into());

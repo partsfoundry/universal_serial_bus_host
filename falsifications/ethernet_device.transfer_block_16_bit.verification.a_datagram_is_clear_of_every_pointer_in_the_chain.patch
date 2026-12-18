@@ -8,7 +8,7 @@ Expected to fail: the harness's `"accepted exactly when clear"` assertion.
 diff --git a/src/ethernet_device/transfer_block_16_bit.rs b/src/ethernet_device/transfer_block_16_bit.rs
 --- a/src/ethernet_device/transfer_block_16_bit.rs
 +++ b/src/ethernet_device/transfer_block_16_bit.rs
-@@ -662,7 +662,7 @@
+@@ -733,7 +733,7 @@
      let mut pointer = Some(first);
      while let Some(at) = pointer {
          let pointer_end = datagram_pointer_end(block, length, at)?;

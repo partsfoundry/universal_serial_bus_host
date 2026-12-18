@@ -4,56 +4,72 @@
 use super::Speed;
 
 /// `bDescriptorType` of a binary object store (BOS) descriptor (USB 3.2 section 9.6.2).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "BOS")]
 pub const BINARY_OBJECT_STORE: u8 = 0x0f;
 /// How many bytes a BOS descriptor's own header holds (USB 3.2 Table 9-12).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const BINARY_OBJECT_STORE_HEADER_BYTES: usize = 5;
 /// `bDescriptorType` of a BOS device capability descriptor (USB 3.2 section 9.6.2).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const DEVICE_CAPABILITY: u8 = 0x10;
 /// How many bytes a device capability descriptor holds before its capability-specific fields.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const DEVICE_CAPABILITY_DESCRIPTOR_BYTES: usize = 3;
 /// `bDevCapabilityType` of a USB 2.0 extension capability, whose attributes say whether the
 /// device supports Link Power Management (LPM), per the ECN.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "bDevCapabilityType")]
 pub const USB_2_0_EXTENSION_CAPABILITY_TYPE: u8 = 2;
 /// How many bytes a USB 2.0 extension capability holds.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const USB_2_0_EXTENSION_CAPABILITY_BYTES: usize = 7;
 /// `bDevCapabilityType` of a `SuperSpeed` capability (USB 3.2 section 9.6.2.2), which Table 9-14
 /// names `SUPERSPEED_USB`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "SUPERSPEED_USB")]
 #[doc(alias = "bDevCapabilityType")]
 pub const SUPER_SPEED_CAPABILITY_TYPE: u8 = 3;
 /// How many bytes a `SuperSpeed` capability holds.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const SUPER_SPEED_CAPABILITY_BYTES: usize = 10;
 
 /// **Why a binary object store was refused.** It mirrors
 /// [`DescriptorError`](super::DescriptorError), because a BOS has
 /// its own length and a total length of its own. A later release may add a refusal, or a field to
 /// one, so a `match` on it ends in a wildcard arm and a pattern on a variant's fields ends in `..`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 #[doc(alias = "BosError")]
 pub enum BinaryObjectStoreError {
     /// Fewer bytes than the BOS descriptor's fixed header needs.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Truncated,
     /// The bytes are not a BOS descriptor, or its `bLength` is shorter than the header.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NotThatDescriptor,
     /// A capability descriptor inside the BOS has a length of zero or one, runs past
     /// `wTotalLength`, or is a device capability too short to hold its capability type. `offset_bytes`
     /// is the byte offset of the bad descriptor within the BOS.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     Malformed {
         /// Byte offset of the bad descriptor within the binary object store.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         offset_bytes: u16,
     },
     /// The buffer holds fewer bytes than the BOS's `wTotalLength`: the read was cut short, or the
     /// buffer it was read into is too small.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     Incomplete {
         /// How many bytes the buffer holds.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         received_length_bytes: u16,
         /// (`total_length_bytes`, `wTotalLength` in USB 3.2 Table 9-12): the BOS's length in bytes, as
         /// its header declares it.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         #[doc(alias = "wTotalLength")]
         total_length_bytes: u16,
     },
@@ -92,6 +108,7 @@ impl core::error::Error for BinaryObjectStoreError {}
 /// covers the header and every capability descriptor beneath it. Only
 /// [`BinaryObjectStoreDescriptor::parse`] builds one, and its fields are private, each read through
 /// a method named for it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 #[doc(alias = "BOS")]
@@ -111,6 +128,7 @@ pub struct BinaryObjectStoreDescriptor<'a> {
 impl<'a> BinaryObjectStoreDescriptor<'a> {
     /// (`total_length_bytes`, `wTotalLength` in USB 3.2 Table 9-12): the header plus every capability
     /// descriptor.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wTotalLength")]
     #[must_use]
     pub const fn total_length_bytes(&self) -> u16 {
@@ -119,6 +137,7 @@ impl<'a> BinaryObjectStoreDescriptor<'a> {
 
     /// `bNumDeviceCaps`: how many capability descriptors the device says the BOS holds. A walk
     /// reads the capabilities that do follow and does not trust this count.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bNumDeviceCaps")]
     #[must_use]
     pub const fn device_capabilities(&self) -> u8 {
@@ -146,6 +165,7 @@ impl<'a> BinaryObjectStoreDescriptor<'a> {
     ///     Ok(())
     /// }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn capabilities(&self) -> DeviceCapabilities<'a> {
         DeviceCapabilities {
             bytes: self.bytes,
@@ -185,6 +205,7 @@ impl BinaryObjectStoreDescriptor<'_> {
     ///     Err(BinaryObjectStoreError::Truncated)
     /// );
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<BinaryObjectStoreDescriptor<'_>, BinaryObjectStoreError> {
         if bytes.len() < BINARY_OBJECT_STORE_HEADER_BYTES {
             return Err(BinaryObjectStoreError::Truncated);
@@ -217,6 +238,7 @@ impl BinaryObjectStoreDescriptor<'_> {
 /// or a device capability too short to hold its capability type, as
 /// [`BinaryObjectStoreError::Malformed`] with its offset, ending the walk there. A walk ends quietly only when the last descriptor ends
 /// exactly at `wTotalLength`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone)]
 pub struct DeviceCapabilities<'a> {
     bytes: &'a [u8],
@@ -282,17 +304,21 @@ impl core::iter::FusedIterator for DeviceCapabilities<'_> {}
 /// **One device capability descriptor of a BOS**, read by its `bDevCapabilityType` as
 /// [`DeviceCapabilities`] yields it. A later release may read another type, so a `match` on it
 /// ends in a wildcard arm.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DeviceCapability<'a> {
     /// A USB 2.0 extension capability, which says whether the device supports link power
     /// management (USB 2.0 LPM ECN).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Usb20Extension(Usb20ExtensionCapability),
     /// A `SuperSpeed` capability (USB 3.2 section 9.6.2.2).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     SuperSpeed(SuperSpeedCapability),
     /// Any other capability, its bytes whole, length and type included: one this release does not
     /// read, a device capability too short for its own layout, or a descriptor that is not a
     /// device capability at all.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Other(&'a [u8]),
 }
 
@@ -300,6 +326,7 @@ pub enum DeviceCapability<'a> {
 /// bit 1 says the device supports link power management. It is [`DeviceCapability::Usb20Extension`]
 /// when a BOS holds one. The best effective service latency (BESL) fields in bits 2 to 15 are not
 /// decoded; [`Usb20ExtensionCapability::attributes`] holds them as the device sent them.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Usb20ExtensionCapability {
@@ -312,6 +339,7 @@ pub struct Usb20ExtensionCapability {
 impl Usb20ExtensionCapability {
     /// `bmAttributes`: bit 1 set for a device that supports link power management, and bits 2 to
     /// 15 for its best effective service latency; bit 0 is reserved.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bmAttributes")]
     #[must_use]
     pub const fn attributes(&self) -> u32 {
@@ -320,6 +348,7 @@ impl Usb20ExtensionCapability {
 
     /// Whether the device supports link power management (LPM), bit 1 of `bmAttributes`. Bit 0
     /// is reserved and is not read.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "LPM")]
     #[must_use]
     pub const fn supports_link_power_management(&self) -> bool {
@@ -338,6 +367,7 @@ impl Usb20ExtensionCapability {
 /// lowest speed at which all of its functions are available, whether it sends latency tolerance
 /// messages, and its exit latencies from the U1 and U2 link states. A `SuperSpeed` device always
 /// supports the U1 and U2 link states, so this capability has no link power management bit.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SuperSpeedCapability {
@@ -367,6 +397,7 @@ pub struct SuperSpeedCapability {
 impl SuperSpeedCapability {
     /// `bmAttributes`: bit 1 set for a device that supports latency tolerance messaging; bit 0
     /// and bits 2 to 7 are reserved.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bmAttributes")]
     #[must_use]
     pub const fn attributes(&self) -> u8 {
@@ -375,6 +406,7 @@ impl SuperSpeedCapability {
 
     /// Whether the device supports latency tolerance messaging (`LTM Capable`, bit 1 of
     /// `bmAttributes`).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "LTM")]
     #[must_use]
     pub const fn supports_latency_tolerance_messaging(&self) -> bool {
@@ -384,6 +416,7 @@ impl SuperSpeedCapability {
     /// `wSpeedsSupported`: a bit for each speed the device supports. Bit 0 is low speed, bit 1
     /// full speed, bit 2 high speed and bit 3 `SuperSpeed` (Gen 1); bits 4 to 15 are reserved. A
     /// `SuperSpeedPlus` device reports its rates in a capability of its own, type 0x0a.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wSpeedsSupported")]
     #[must_use]
     pub const fn speeds_supported(&self) -> u16 {
@@ -392,6 +425,7 @@ impl SuperSpeedCapability {
 
     /// Whether the device supports `speed`, from its own bit of `wSpeedsSupported`:
     /// [`Speed::Super`] reads bit 3, and no speed reads a reserved bit.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn supports_speed(&self, speed: Speed) -> bool {
         let bits = match speed {
@@ -407,6 +441,7 @@ impl SuperSpeedCapability {
     /// available, when its value is the bit number of a speed in `wSpeedsSupported` (0 low, 1
     /// full, 2 high, 3 `SuperSpeed`). A device may still work, with fewer functions, at a lower
     /// speed it supports.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bFunctionalitySupport")]
     #[must_use]
     pub const fn lowest_fully_functional_speed(&self) -> Option<Speed> {
@@ -420,6 +455,7 @@ impl SuperSpeedCapability {
     }
 
     /// `bU1DevExitLat`: the device's exit latency from the U1 link state, in microseconds.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bU1DevExitLat")]
     #[must_use]
     pub const fn u1_exit_latency_microseconds(&self) -> u8 {
@@ -428,6 +464,7 @@ impl SuperSpeedCapability {
 
     /// (`u2_exit_latency_microseconds`, `wU2DevExitLat` in USB 3.2 Table 9-14): the device's exit
     /// latency from the U2 link state, in microseconds.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wU2DevExitLat")]
     #[must_use]
     pub const fn u2_exit_latency_microseconds(&self) -> u16 {

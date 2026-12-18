@@ -10,7 +10,7 @@ diff --git a/src/vendor_serial/ch34x.rs b/src/vendor_serial/ch34x.rs
 index d3ae8a6..8ecf458 100644
 --- a/src/vendor_serial/ch34x.rs
 +++ b/src/vendor_serial/ch34x.rs
-@@ -495,8 +495,7 @@
+@@ -561,8 +561,7 @@
      // The fields do not overlap, so a sum is the same as a bitwise or and the arithmetic mutants
      // are detectable.
      Ok(

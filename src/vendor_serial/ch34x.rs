@@ -3,140 +3,176 @@
 //!
 //! A `CH34x` serial part is a vendor-specific interface of class `0xff` at alternate setting 0 with
 //! a bulk `IN` and a bulk `OUT` endpoint, and usually an interrupt `IN` endpoint that reports the
-//! modem lines. The chip has no request for each setting: [`Serial::write_register_pair`] writes
+//! modem lines. The chip has no request for each setting: [`Serial::write_register_pair`](crate::vendor_serial::ch34x::Serial::write_register_pair) writes
 //! two of its registers in one vendor request, and every setting is a pair.
 //!
-//! - [`Serial::set_baud_rate`] writes the prescaler and divisor registers, which
-//!   [`BaudDivisor`] computes from the 12 MHz oscillator: the rate is 12,000,000 divided by the
+//! - [`Serial::set_baud_rate`](crate::vendor_serial::ch34x::Serial::set_baud_rate) writes the prescaler and divisor registers, which
+//!   [`BaudDivisor`](crate::vendor_serial::ch34x::BaudDivisor) computes from the 12 MHz oscillator: the rate is 12,000,000 divided by the
 //!   prescaler and the divisor.
-//! - [`Serial::set_line_control`] writes the two line control registers: data bits, parity, stop
+//! - [`Serial::set_line_control`](crate::vendor_serial::ch34x::Serial::set_line_control) writes the two line control registers: data bits, parity, stop
 //!   bits and the receiver and transmitter enables.
-//! - [`Serial::set_flow_control`] writes the flow control register: none or request to send and
+//! - [`Serial::set_flow_control`](crate::vendor_serial::ch34x::Serial::set_flow_control) writes the flow control register: none or request to send and
 //!   clear to send.
-//! - [`Serial::set_control_lines`] raises or lowers the data terminal ready (DTR) and request to
+//! - [`Serial::set_control_lines`](crate::vendor_serial::ch34x::Serial::set_control_lines) raises or lowers the data terminal ready (DTR) and request to
 //!   send (RTS) lines through `MODEM_CTRL`.
-//! - [`Serial::read_status_registers`] reads the two status registers, and
-//!   [`Status::parse_interrupt`] reads the four-byte packet the interrupt endpoint sends. Both
+//! - [`Serial::read_status_registers`](crate::vendor_serial::ch34x::Serial::read_status_registers) reads the two status registers, and
+//!   [`Status::parse_interrupt`](crate::vendor_serial::ch34x::Status::parse_interrupt) reads the four-byte packet the interrupt endpoint sends. Both
 //!   report the modem lines, which the chip sends inverted.
 //!
 //! The requests are OpenBSD's `uchcom` in shape and the register arithmetic is the CH341
 //! datasheet's, written from the arithmetic and the published rates and copying no driver text.
-//! [`find`] matches the interface and the part.
+//! [`find`](crate::vendor_serial::ch34x::find) matches the interface and the part.
 
 use crate::descriptor::DescriptorError;
 use crate::request::{Direction, Recipient, RequestKind, RequestType, SetupPacket};
 use crate::vendor_serial::{LineSettings, StopBits, find_serial_interface};
 
 /// `WinChipHead`'s vendor id, which the CH340 and CH341 report.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const VENDOR_ID: u16 = 0x1a86;
 /// The product id of the CH340.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const CH340_PRODUCT_ID: u16 = 0x7523;
 /// The product id of the CH341A.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const CH341_PRODUCT_ID: u16 = 0x5523;
 /// The vendor id older CH341A parts report, which is `WinChipHead`'s previous id.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const OLD_VENDOR_ID: u16 = 0x4348;
 /// The vendor request `CH341_REQ_READ_VERSION` (`0x5f`).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_REQ_READ_VERSION")]
 pub const READ_VERSION: u8 = 0x5f;
 /// The vendor request `CH341_REQ_READ_REG` (`0x95`), which reads up to two registers.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_REQ_READ_REG")]
 pub const READ_REGISTERS: u8 = 0x95;
 /// The vendor request `CH341_REQ_WRITE_REG` (`0x9a`), which writes two registers in one request.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_REQ_WRITE_REG")]
 pub const WRITE_REGISTERS: u8 = 0x9a;
 /// The vendor request `CH341_REQ_SERIAL_INIT` (`0xa1`), which the driver sends before the first
 /// setting.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_REQ_SERIAL_INIT")]
 pub const SERIAL_INITIALIZE: u8 = 0xa1;
 /// The vendor request `CH341_REQ_MODEM_CTRL` (`0xa4`), which raises or lowers the control lines.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_REQ_MODEM_CTRL")]
 pub const MODEM_CONTROL: u8 = 0xa4;
 
 /// The register `CH341_REG_STAT1` (`0x06`): the modem status.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_REG_STAT1")]
 pub const STATUS_1_REGISTER: u8 = 0x06;
 /// The register `CH341_REG_STAT2` (`0x07`): the second status register.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_REG_STAT2")]
 pub const STATUS_2_REGISTER: u8 = 0x07;
 /// The register `CH341_REG_PRESCALER` (`0x12`).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_REG_PRESCALER")]
 pub const PRESCALER_REGISTER: u8 = 0x12;
 /// The register `CH341_REG_DIVISOR` (`0x13`).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_REG_DIVISOR")]
 pub const DIVISOR_REGISTER: u8 = 0x13;
 /// The register `CH341_REG_LCR` (`0x18`).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_REG_LCR")]
 pub const LINE_CONTROL_REGISTER: u8 = 0x18;
 /// The register `CH341_REG_LCR2` (`0x25`).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_REG_LCR2")]
 pub const LINE_CONTROL_2_REGISTER: u8 = 0x25;
 /// The register `CH341_REG_FLOW_CTL` (`0x27`).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_REG_FLOW_CTL")]
 pub const FLOW_CONTROL_REGISTER: u8 = 0x27;
 
 /// The line control bit `CH341_LCR_ENABLE_RX`: the receiver runs.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_LCR_ENABLE_RX")]
 pub const RECEIVE_ENABLE_MASK: u8 = 0x80;
 /// The line control bit `CH341_LCR_ENABLE_TX`: the transmitter runs.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_LCR_ENABLE_TX")]
 pub const TRANSMIT_ENABLE_MASK: u8 = 0x40;
 /// The line control bit `CH341_LCR_MARK_SPACE`: the parity is mark or space, with
 /// [`EVEN_PARITY_MASK`].
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_LCR_MARK_SPACE")]
 pub const MARK_SPACE_MASK: u8 = 0x20;
 /// The line control bit `CH341_LCR_PAR_EVEN`: the parity is even.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_LCR_PAR_EVEN")]
 pub const EVEN_PARITY_MASK: u8 = 0x10;
 /// The line control bit `CH341_LCR_ENABLE_PAR`: the parity bit runs.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_LCR_ENABLE_PAR")]
 pub const PARITY_ENABLE_MASK: u8 = 0x08;
 /// The line control bit `CH341_LCR_STOP_BITS_2`: two stop bits.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_LCR_STOP_BITS_2")]
 pub const TWO_STOP_BITS_MASK: u8 = 0x04;
 /// The line control bits `CH341_LCR_CS5` to `CH341_LCR_CS8`: the data bits, minus five.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_LCR_CS8")]
 pub const DATA_BITS_MASK: u8 = 0x03;
 
 /// The flow control value `CH341_FLOW_CTL_NONE`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_FLOW_CTL_NONE")]
 pub const FLOW_CONTROL_NONE: u8 = 0x00;
 /// The flow control value `CH341_FLOW_CTL_RTSCTS`: the request to send (RTS) and clear to
 /// send (CTS) handshake.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_FLOW_CTL_RTSCTS", alias = "RTS_CTS")]
 pub const FLOW_CONTROL_REQUEST_TO_SEND_CLEAR_TO_SEND: u8 = 0x01;
 
 /// The modem control bit `CH341_BIT_DTR` (`0x20`), which the request sends inverted.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_BIT_DTR")]
 pub const DATA_TERMINAL_READY_MASK: u8 = 0x20;
 /// The modem control bit `CH341_BIT_RTS` (`0x40`), which the request sends inverted.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_BIT_RTS")]
 pub const REQUEST_TO_SEND_MASK: u8 = 0x40;
 
 /// The status bit `CH341_BIT_CTS`: clear to send.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_BIT_CTS")]
 pub const CLEAR_TO_SEND_MASK: u8 = 0x01;
 /// The status bit `CH341_BIT_DSR`: data set ready.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_BIT_DSR")]
 pub const DATA_SET_READY_MASK: u8 = 0x02;
 /// The status bit `CH341_BIT_RI`: ring indicator.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_BIT_RI")]
 pub const RING_INDICATOR_MASK: u8 = 0x04;
 /// The status bit `CH341_BIT_DCD`: carrier detect.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_BIT_DCD")]
 pub const CARRIER_DETECT_MASK: u8 = 0x08;
 /// The interrupt packet's `CH341_MULT_STAT` bit (`0x04`) in byte 1: more than one change since
 /// the last packet.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "CH341_MULT_STAT")]
 pub const MULTIPLE_CHANGES_MASK: u8 = 0x04;
 
 /// The rate the prescaler and divisor divide, in hertz: the CH340's 12 MHz oscillator.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const OSCILLATOR_HERTZ: u32 = 12_000_000;
 /// How many bytes an interrupt `IN` packet holds.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const INTERRUPT_STATUS_BYTES: usize = 4;
 /// How many bytes a status register read answers, which is the two registers.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const REGISTER_STATUS_BYTES: usize = 2;
 
 /// Whether `vendor_id` and `product_id` name a CH340 or CH341 part this module drives.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[must_use]
 pub const fn is_serial_adapter(vendor_id: u16, product_id: u16) -> bool {
     matches!(
@@ -152,26 +188,34 @@ pub const fn is_serial_adapter(vendor_id: u16, product_id: u16) -> bool {
 ///
 /// A later release may add a refusal, or a field to one, so a `match` on it ends in a wildcard
 /// arm and a pattern on a variant's fields ends in `..`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Ch34xError {
     /// The configuration itself was refused, before the interface was found.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Descriptor(DescriptorError),
     /// The vendor and product id are not one of the parts in this module.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NotCh34x,
     /// The configuration has no vendor-specific interface with a bulk `IN` and a bulk `OUT`
     /// endpoint.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NoSerialInterface,
     /// No prescaler and divisor reach the rate.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     NoBaudDivisor {
         /// The rate asked for.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         bits_per_second: u32,
     },
     /// The part takes one or two stop bits and no 1.5.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     UnsupportedStopBits {
         /// The stop bits asked for.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         stop_bits: StopBits,
     },
 }
@@ -207,6 +251,7 @@ impl core::fmt::Display for Ch34xError {
 impl core::error::Error for Ch34xError {}
 
 /// **A `CH34x` serial adapter: its interface and its bulk endpoints.** Only [`find`] builds one.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Serial {
@@ -220,47 +265,55 @@ pub struct Serial {
 
 impl Serial {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn configuration_value(&self) -> u8 {
         self.configuration
     }
 
     /// The interface number.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn interface(&self) -> u8 {
         self.interface
     }
 
     /// The bulk `IN` endpoint's number and direction, with the reserved bits cleared.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_in_endpoint(&self) -> u8 {
         self.bulk_in_endpoint
     }
 
     /// The bulk `IN` endpoint's packet size in bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_in_maximum_packet_size_bytes(&self) -> u16 {
         self.bulk_in_maximum_packet_size_bytes
     }
 
     /// The bulk `OUT` endpoint's number and direction, with the reserved bits cleared.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_out_endpoint(&self) -> u8 {
         self.bulk_out_endpoint
     }
 
     /// The bulk `OUT` endpoint's packet size in bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_out_maximum_packet_size_bytes(&self) -> u16 {
         self.bulk_out_maximum_packet_size_bytes
     }
 
     /// **`CH341_REQ_SERIAL_INIT`**: the request the driver sends once, before the first setting.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn initialize(&self) -> SetupPacket {
         self.request(SERIAL_INITIALIZE, 0, 0, 0)
     }
 
     /// **`CH341_REQ_READ_VERSION`**: the part answers two bytes, whose first names its version.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn read_version(&self) -> SetupPacket {
         self.request_with_direction(Direction::DeviceToHost, READ_VERSION, 0, 0, 2)
     }
@@ -270,6 +323,7 @@ impl Serial {
     /// # Errors
     ///
     /// [`Ch34xError::NoBaudDivisor`] for a rate no prescaler and divisor reach.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn set_baud_rate(&self, bits_per_second: u32) -> Result<SetupPacket, Ch34xError> {
         let divisor = divisor(bits_per_second)?;
         Ok(self.write_register_pair(
@@ -286,6 +340,7 @@ impl Serial {
     /// # Errors
     ///
     /// [`Ch34xError::UnsupportedStopBits`] for 1.5 stop bits, which the part does not take.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn set_line_control(&self, settings: &LineSettings) -> Result<SetupPacket, Ch34xError> {
         let value = line_control_value(settings)?;
         Ok(self.write_register_pair(LINE_CONTROL_REGISTER, value, LINE_CONTROL_2_REGISTER, 0))
@@ -293,6 +348,7 @@ impl Serial {
 
     /// **`CH341_REQ_WRITE_REG` for the flow control register**, twice, which is how the part takes
     /// a setting of one register: none or request to send and clear to send.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn set_flow_control(&self, hardware: bool) -> SetupPacket {
         let value = if hardware {
             FLOW_CONTROL_REQUEST_TO_SEND_CLEAR_TO_SEND
@@ -304,6 +360,7 @@ impl Serial {
 
     /// **`CH341_REQ_MODEM_CTRL`**: raises or lowers the data terminal ready (DTR) and request to
     /// send (RTS) lines. The part takes the complement of the two bits.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn set_control_lines(&self, lines: crate::vendor_serial::ControlLines) -> SetupPacket {
         let mut value = 0;
         if lines.data_terminal_ready {
@@ -317,6 +374,7 @@ impl Serial {
 
     /// **`CH341_REQ_READ_REG` for the two status registers**: the part answers two bytes, whose
     /// first [`Status::parse_registers`] reads.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn read_status_registers(&self) -> SetupPacket {
         self.request_with_direction(
             Direction::DeviceToHost,
@@ -329,6 +387,7 @@ impl Serial {
 
     /// **`CH341_REQ_WRITE_REG`**: writes `value_1` to `register_1` and `value_2` to `register_2` in
     /// one request. The register numbers go in `wValue` and the values in `wIndex`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn write_register_pair(
         &self,
         register_1: u8,
@@ -370,6 +429,7 @@ impl Serial {
 
 /// **The prescaler and divisor a `CH34x` baud generator takes.** The rate is
 /// [`OSCILLATOR_HERTZ`] divided by both.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BaudDivisor {
     /// The prescaler, one of 1, 2, 8, 16, 64, 128, 512 and 1024.
@@ -380,12 +440,14 @@ pub struct BaudDivisor {
 
 impl BaudDivisor {
     /// The prescaler, one of 1, 2, 8, 16, 64, 128, 512 and 1024.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn prescaler(&self) -> u16 {
         self.prescaler
     }
 
     /// The divisor, 2 to 256.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn divisor(&self) -> u16 {
         self.divisor
@@ -393,6 +455,7 @@ impl BaudDivisor {
 
     /// The byte the prescaler register takes: the complement of the prescaler's three selector
     /// bits, with bit 7 set so the part does not wait for a full packet before it reports.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn prescaler_register(&self) -> u8 {
         let selector = match self.prescaler {
@@ -409,12 +472,14 @@ impl BaudDivisor {
     }
 
     /// The byte the divisor register takes: 256 minus the divisor, so a divisor of 256 is 0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn divisor_register(&self) -> u8 {
         (256 - self.divisor) as u8
     }
 
     /// The rate the pair reaches, in bits per second.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bits_per_second(&self) -> u32 {
         OSCILLATOR_HERTZ / (self.prescaler as u32 * self.divisor as u32)
@@ -445,6 +510,7 @@ impl BaudDivisor {
 /// assert_eq!(divisor.divisor_register(), 0x98);
 /// assert_eq!(divisor.bits_per_second(), 115_384);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub fn divisor(bits_per_second: u32) -> Result<BaudDivisor, Ch34xError> {
     /// The prescalers, in the order the arithmetic tries them.
     const PRESCALERS: [u16; 8] = [1, 2, 8, 16, 64, 128, 512, 1024];
@@ -505,19 +571,24 @@ fn line_control_value(settings: &LineSettings) -> Result<u8, Ch34xError> {
 
 /// **Why a status packet is not a `CH34x` status**: it is shorter than the packet the endpoint or
 /// the register read sends.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum StatusError {
     /// An interrupt packet shorter than [`INTERRUPT_STATUS_BYTES`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     InterruptTooShort {
         /// How many bytes there were.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         received_length_bytes: usize,
     },
     /// A status register reply shorter than [`REGISTER_STATUS_BYTES`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     RegistersTooShort {
         /// How many bytes there were.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         received_length_bytes: usize,
     },
 }
@@ -546,6 +617,7 @@ impl core::error::Error for StatusError {}
 
 /// **The modem lines a `CH34x` part reports**, which it sends inverted: a clear bit is an asserted
 /// line.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Status {
     lines: u8,
@@ -569,6 +641,7 @@ impl Status {
     /// assert!(status.has_clear_to_send());
     /// assert!(!status.has_data_set_ready());
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse_interrupt(packet: &[u8]) -> Result<Status, StatusError> {
         let Some(bytes) = packet.get(..INTERRUPT_STATUS_BYTES) else {
             return Err(StatusError::InterruptTooShort {
@@ -587,6 +660,7 @@ impl Status {
     /// # Errors
     ///
     /// [`StatusError::RegistersTooShort`] for fewer than [`REGISTER_STATUS_BYTES`] bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse_registers(reply: &[u8]) -> Result<Status, StatusError> {
         let Some(bytes) = reply.get(..REGISTER_STATUS_BYTES) else {
             return Err(StatusError::RegistersTooShort {
@@ -600,36 +674,42 @@ impl Status {
     }
 
     /// The four line bits, asserted high after the chip's inversion.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn line_bits(&self) -> u8 {
         self.lines
     }
 
     /// Whether more than one line changed since the last interrupt packet.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_multiple_changes(&self) -> bool {
         self.multiple_changes
     }
 
     /// Whether clear to send was asserted.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_clear_to_send(&self) -> bool {
         self.lines & CLEAR_TO_SEND_MASK != 0
     }
 
     /// Whether data set ready was asserted.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_data_set_ready(&self) -> bool {
         self.lines & DATA_SET_READY_MASK != 0
     }
 
     /// Whether the ring indicator was asserted.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_ring_indicator(&self) -> bool {
         self.lines & RING_INDICATOR_MASK != 0
     }
 
     /// Whether the carrier was detected.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_carrier_detect(&self) -> bool {
         self.lines & CARRIER_DETECT_MASK != 0
@@ -659,6 +739,7 @@ impl Status {
 /// assert_eq!(serial.interface(), 0);
 /// assert_eq!(serial.bulk_in_endpoint(), 0x82);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub fn find(vendor_id: u16, product_id: u16, configuration: &[u8]) -> Result<Serial, Ch34xError> {
     if !is_serial_adapter(vendor_id, product_id) {
         return Err(Ch34xError::NotCh34x);

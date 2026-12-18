@@ -8,7 +8,7 @@ diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
 index e326e6e..b58336a 100644
 --- a/src/audio/descriptor.rs
 +++ b/src/audio/descriptor.rs
-@@ -853,7 +853,7 @@ impl<'a> ClockSelector<'a> {
+@@ -923,7 +923,7 @@ impl<'a> ClockSelector<'a> {
              return Err(DescriptorError::NotThatDescriptor);
          }
          Ok(Self {

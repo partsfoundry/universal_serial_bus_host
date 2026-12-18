@@ -1,23 +1,23 @@
 //! **Serial adapters on a vendor's own protocol**: Future Technology Devices International (FTDI),
 //! Silicon Labs `CP210x` and `WinChipHead` `CH34x` chips.
 //!
-//! The abstract control model of [`communications_device`](crate::communications_device) is the
+//! The abstract control model of [`communications_device`] is the
 //! standard serial port, and a microcontroller's console usually speaks it. Most serial adapters
 //! do not: an FTDI, `CP210x` or `CH34x` part is a vendor-specific interface of class `0xff` with bulk
 //! `IN` and bulk `OUT` endpoints, and the host sets the line through the vendor's own control
 //! requests. The three families differ in their requests, their register arithmetic and the way
 //! they report the modem lines, so each is a module of its own:
 //!
-//! - [`ftdi`] drives an FTDI part: the 48 megahertz (MHz) FT232B, FT2232D, FT232R and FT-X series, and the
+//! - [`ftdi`](crate::vendor_serial::ftdi) drives an FTDI part: the 48 megahertz (MHz) FT232B, FT2232D, FT232R and FT-X series, and the
 //!   120 MHz FT232H, FT2232H and FT4232H. The chip prefixes every bulk `IN` transfer with two
-//!   status bytes, and [`ftdi::Status::parse`] reads them.
-//! - [`cp210x`] drives a Silicon Labs `CP210x` part. It sets the line with `SET_LINE_CTL`, reads the
+//!   status bytes, and [`ftdi::Status::parse`](crate::vendor_serial::ftdi::Status::parse) reads them.
+//! - [`cp210x`](crate::vendor_serial::cp210x) drives a Silicon Labs `CP210x` part. It sets the line with `SET_LINE_CTL`, reads the
 //!   modem status with `GET_MDMSTS`, and takes either a divisor or the rate itself for the baud
 //!   generator, by part.
-//! - [`ch34x`] drives a `WinChipHead` CH340 or CH341 part. It writes two registers at a time, and
-//!   [`ch34x::BaudDivisor`] carries the prescaler and divisor the baud generator needs.
+//! - [`ch34x`](crate::vendor_serial::ch34x) drives a `WinChipHead` CH340 or CH341 part. It writes two registers at a time, and
+//!   [`ch34x::BaudDivisor`](crate::vendor_serial::ch34x::BaudDivisor) carries the prescaler and divisor the baud generator needs.
 //!
-//! [`Family::of`] names the family a vendor and product id belong to, so a caller that reads a
+//! [`Family::of`](crate::vendor_serial::Family::of) names the family a vendor and product id belong to, so a caller that reads a
 //! device descriptor can dispatch to the right module. Each module's `find` function then walks the
 //! configuration and answers the interface, its endpoints and, for FTDI, the chip's baud generator.
 //!
@@ -27,21 +27,28 @@
 use crate::descriptor::{DescriptorError, EndpointDescriptor, InterfaceDescriptor, TransferType};
 use crate::request::Direction;
 
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub mod ch34x;
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub mod cp210x;
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub mod ftdi;
 
 pub use crate::communications_device::{ControlLines, Parity, StopBits};
 
 /// **The vendor family of a serial adapter**, from the device's vendor and product id.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Family {
     /// An FTDI part, whose vendor id is `0x0403`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Ftdi,
     /// A Silicon Labs `CP210x` part, whose vendor id is `0x10c4`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Cp210x,
     /// A `WinChipHead` CH340 or CH341 part, whose vendor id is `0x1a86`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Ch34x,
 }
 
@@ -65,6 +72,7 @@ impl Family {
     /// assert_eq!(Family::of(0x0403, 0x6010), Some(Family::Ftdi));
     /// assert_eq!(Family::of(0x1d6b, 0x0002), None);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn of(vendor_id: u16, product_id: u16) -> Option<Family> {
         if ftdi::is_serial_adapter(vendor_id, product_id) {
@@ -86,6 +94,7 @@ impl Family {
 /// Only [`LineSettings::new`] builds one, so every value holds a data bit count the three vendor
 /// families define: 5, 6, 7 or 8. A `CH34x` part takes no 1.5 stop bits, and [`ch34x::Serial`]
 /// refuses them where it builds the request.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LineSettings {
     /// The data bits in a character, 5 to 8.
@@ -99,13 +108,16 @@ pub struct LineSettings {
 /// **Why a line setting is not one the vendor families define.** Each names the value.
 ///
 /// A later release may add a refusal, so a `match` on it ends in a wildcard arm.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum LineSettingsError {
     /// A data bit count other than 5, 6, 7 or 8.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     UndefinedDataBits {
         /// The count.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         data_bits: u8,
     },
 }
@@ -140,6 +152,7 @@ impl LineSettings {
     /// assert_eq!((settings.data_bits(), settings.parity()), (8, Parity::None));
     /// assert!(LineSettings::new(9, Parity::None, StopBits::One).is_err());
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn new(
         data_bits: u8,
         parity: Parity,
@@ -156,18 +169,21 @@ impl LineSettings {
     }
 
     /// The data bits in a character, 5 to 8.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn data_bits(&self) -> u8 {
         self.data_bits
     }
 
     /// The parity bit.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn parity(&self) -> Parity {
         self.parity
     }
 
     /// The stop bits.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn stop_bits(&self) -> StopBits {
         self.stop_bits

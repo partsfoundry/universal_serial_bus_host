@@ -18,6 +18,7 @@ use super::{
 /// descriptor, whose twelve characters are the 48-bit address in network byte order. ECM 1.2
 /// says `iMACAddress` can not be zero, but a device may send zero, and this parser keeps the
 /// byte it read rather than inventing an index.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "Ethernet Networking Functional Descriptor")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EthernetNetworkingDescriptor {
@@ -75,6 +76,7 @@ impl EthernetNetworkingDescriptor {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<EthernetNetworkingDescriptor, DescriptorError> {
         if bytes.len() < ETHERNET_NETWORKING_DESCRIPTOR_BYTES {
             return Err(DescriptorError::Truncated);
@@ -101,6 +103,7 @@ impl EthernetNetworkingDescriptor {
 
     /// `bFunctionLength`: how many bytes the descriptor says it holds, at least
     /// [`ETHERNET_NETWORKING_DESCRIPTOR_BYTES`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bFunctionLength")]
     #[must_use]
     pub const fn length_bytes(&self) -> u8 {
@@ -109,6 +112,7 @@ impl EthernetNetworkingDescriptor {
 
     /// `iMACAddress`: the string index of the device's 48-bit MAC address. ECM 1.2 says it can
     /// not be zero; the parser keeps a zero a device sends.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "iMACAddress")]
     #[must_use]
     pub const fn mac_address_string_index(&self) -> u8 {
@@ -117,6 +121,7 @@ impl EthernetNetworkingDescriptor {
 
     /// `bmEthernetStatistics`: one bit for each statistic the device collects (ECM 1.2 table 4),
     /// bit 0 `XMIT_OK` through bit 28 `XMIT_LATE_COLLISIONS`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bmEthernetStatistics")]
     #[must_use]
     pub const fn ethernet_statistics(&self) -> u32 {
@@ -124,6 +129,7 @@ impl EthernetNetworkingDescriptor {
     }
 
     /// `wMaxSegmentSize`: the largest segment the device carries, in bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wMaxSegmentSize")]
     #[must_use]
     pub const fn maximum_segment_size_bytes(&self) -> u16 {
@@ -132,6 +138,7 @@ impl EthernetNetworkingDescriptor {
 
     /// `wNumberMCFilters` bits 14:0: how many multicast address filters the device supports,
     /// from 0 to 32767.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wNumberMCFilters")]
     #[must_use]
     pub const fn number_of_multicast_filters(&self) -> u16 {
@@ -140,6 +147,7 @@ impl EthernetNetworkingDescriptor {
 
     /// `wNumberMCFilters` bit 15: the device hashes multicast addresses rather than filtering
     /// them perfectly, so the host qualifies the matches itself.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wNumberMCFilters")]
     #[must_use]
     pub const fn uses_multicast_filter_hashing(&self) -> bool {
@@ -147,6 +155,7 @@ impl EthernetNetworkingDescriptor {
     }
 
     /// `bNumberPowerFilters`: how many power management pattern filters the device has.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bNumberPowerFilters")]
     #[must_use]
     pub const fn number_of_power_filters(&self) -> u8 {
@@ -157,6 +166,7 @@ impl EthernetNetworkingDescriptor {
 /// **The NCM functional descriptor** (NCM 1.0 section 6.2.1, table 6-2): the specification release
 /// the function answers and the capabilities it advertises. Only
 /// [`NetworkControlModelDescriptor::parse`] builds one.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "NCM Functional Descriptor")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NetworkControlModelDescriptor {
@@ -201,6 +211,7 @@ impl NetworkControlModelDescriptor {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<NetworkControlModelDescriptor, DescriptorError> {
         if bytes.len() < NETWORK_CONTROL_MODEL_DESCRIPTOR_BYTES {
             return Err(DescriptorError::Truncated);
@@ -224,6 +235,7 @@ impl NetworkControlModelDescriptor {
 
     /// `bFunctionLength`: how many bytes the descriptor says it holds, at least
     /// [`NETWORK_CONTROL_MODEL_DESCRIPTOR_BYTES`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bFunctionLength")]
     #[must_use]
     pub const fn length_bytes(&self) -> u8 {
@@ -231,6 +243,7 @@ impl NetworkControlModelDescriptor {
     }
 
     /// `bcdNcmVersion`: the release, binary coded decimal, `0x0100` for NCM 1.0.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bcdNcmVersion")]
     #[must_use]
     pub const fn release_binary_coded_decimal(&self) -> u16 {
@@ -238,6 +251,7 @@ impl NetworkControlModelDescriptor {
     }
 
     /// `bmNetworkCapabilities`: one bit for each capability the function supports.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bmNetworkCapabilities")]
     #[must_use]
     pub const fn capabilities(&self) -> u8 {

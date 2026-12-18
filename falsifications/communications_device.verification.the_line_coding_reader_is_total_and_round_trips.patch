@@ -10,7 +10,7 @@ diff --git a/src/communications_device.rs b/src/communications_device.rs
 index 7f4c6be..4c9ce35 100644
 --- a/src/communications_device.rs
 +++ b/src/communications_device.rs
-@@ -686,7 +686,7 @@ impl LineCoding {
+@@ -736,7 +736,7 @@ impl LineCoding {
          data_bits: u8,
      ) -> Result<LineCoding, LineCodingError> {
          match data_bits {

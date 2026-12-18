@@ -10,16 +10,16 @@
 //!
 //! Every bulk `IN` transfer starts with two status bytes, which the chip sends even when it has no
 //! data: byte 0 is the modem status and byte 1 the line status (AN232B-05, "Data Format"). A
-//! caller strips them with [`Status::parse`] and passes the rest on.
+//! caller strips them with [`Status::parse`](crate::vendor_serial::ftdi::Status::parse) and passes the rest on.
 //!
-//! - [`find`] matches the interface and the chip.
-//! - [`Serial::set_baud_rate`], [`Serial::set_line_settings`], [`Serial::set_flow_control`],
-//!   [`Serial::set_control_lines`] and [`Serial::reset`] build the five requests, and
-//!   [`Serial::set_line_settings`] carries a break.
-//! - [`Status::parse`] reads the two status bytes and reports the lines.
+//! - [`find`](crate::vendor_serial::ftdi::find) matches the interface and the chip.
+//! - [`Serial::set_baud_rate`](crate::vendor_serial::ftdi::Serial::set_baud_rate), [`Serial::set_line_settings`](crate::vendor_serial::ftdi::Serial::set_line_settings), [`Serial::set_flow_control`](crate::vendor_serial::ftdi::Serial::set_flow_control),
+//!   [`Serial::set_control_lines`](crate::vendor_serial::ftdi::Serial::set_control_lines) and [`Serial::reset`](crate::vendor_serial::ftdi::Serial::reset) build the five requests, and
+//!   [`Serial::set_line_settings`](crate::vendor_serial::ftdi::Serial::set_line_settings) carries a break.
+//! - [`Status::parse`](crate::vendor_serial::ftdi::Status::parse) reads the two status bytes and reports the lines.
 //!
 //! Each request names its port in `wIndex`: 0 on the single-port FT232B and FT232R, and 1 plus
-//! the interface number on every other part ([`Serial::port`]). The baud request's divisor bits
+//! the interface number on every other part ([`Serial::port`](crate::vendor_serial::ftdi::Serial::port)). The baud request's divisor bits
 //! above 15 go to `wIndex` bit 0 on port 0 and to bit 8 beside the port otherwise. This is how
 //! FreeBSD's `uftdi` (`uftdi_devtype_setup`, `uftdi_encode_baudrate`) and Linux's `ftdi_sio`
 //! (`change_speed`) build them. The divisor arithmetic is AN232B-05's, written from the
@@ -35,97 +35,128 @@ use crate::vendor_serial::{
 };
 
 /// FTDI's vendor id.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const VENDOR_ID: u16 = 0x0403;
 /// The product id of the FT232AM, FT232BM and FT232R, which are one id across three releases.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const FT232_PRODUCT_ID: u16 = 0x6001;
 /// The product id of the FT2232C, FT2232D and FT2232H, which are one id across the two clocks.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const FT2232_PRODUCT_ID: u16 = 0x6010;
 /// The product id of the FT4232H and FT4232HA.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const FT4232_PRODUCT_ID: u16 = 0x6011;
 /// The product id of the FT232H.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const FT232H_PRODUCT_ID: u16 = 0x6014;
 /// The product id of the FT230X and FT231X, the FT-X series.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const FTX_PRODUCT_ID: u16 = 0x6015;
 
 /// The vendor request `FTDI_SIO_RESET` (`0x00`), which resets the channel.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "FTDI_SIO_RESET")]
 pub const RESET: u8 = 0x00;
 /// The vendor request `FTDI_SIO_MODEM_CTRL` (`0x01`), which sets the data terminal ready (DTR) and
 /// request to send (RTS) lines.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "FTDI_SIO_MODEM_CTRL")]
 pub const MODEM_CONTROL: u8 = 0x01;
 /// The vendor request `FTDI_SIO_SET_FLOW_CTRL` (`0x02`).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "FTDI_SIO_SET_FLOW_CTRL")]
 pub const SET_FLOW_CONTROL: u8 = 0x02;
 /// The vendor request `FTDI_SIO_SET_BAUD_RATE` (`0x03`), which carries the divisor in `wValue` and
 /// the divisor's high bits and the port in `wIndex`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "FTDI_SIO_SET_BAUD_RATE")]
 pub const SET_BAUD_RATE: u8 = 0x03;
 /// The vendor request `FTDI_SIO_SET_DATA` (`0x04`), which carries the data bits, parity and stop
 /// bits in `wValue`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "FTDI_SIO_SET_DATA")]
 pub const SET_DATA: u8 = 0x04;
 /// The vendor request `FTDI_SIO_GET_STATUS` (`0x05`), which answers the modem and line status.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "FTDI_SIO_GET_STATUS")]
 pub const GET_MODEM_STATUS: u8 = 0x05;
 
 /// The `wValue` bit `FTDI_SIO_SET_DATA_BREAK` (`0x4000`): the channel sends a break.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "FTDI_SIO_SET_DATA_BREAK")]
 pub const BREAK_MASK: u16 = 0x4000;
 /// The `wValue` mask of the modem control register's DTR bit.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const DATA_TERMINAL_READY_MASK: u16 = 0x0001;
 /// The `wValue` mask of the modem control register's RTS bit.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const REQUEST_TO_SEND_MASK: u16 = 0x0002;
 /// The `wValue` mask that tells the chip the DTR bit is meaningful, bit 8 of the modem control
 /// register.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const DATA_TERMINAL_READY_CONTROL_MASK: u16 = 0x0100;
 /// The `wValue` mask that tells the chip the RTS bit is meaningful, bit 9 of the modem control
 /// register.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const REQUEST_TO_SEND_CONTROL_MASK: u16 = 0x0200;
 
 /// How many bytes every bulk `IN` transfer starts with: the modem status and the line status.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const STATUS_BYTES: usize = 2;
 
 /// The modem status bit `FTDI_RS0_CTS`: clear to send.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "FTDI_RS0_CTS")]
 pub const CLEAR_TO_SEND_MASK: u8 = 0x10;
 /// The modem status bit `FTDI_RS0_DSR`: data set ready.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "FTDI_RS0_DSR")]
 pub const DATA_SET_READY_MASK: u8 = 0x20;
 /// The modem status bit `FTDI_RS0_RI`: ring indicator.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "FTDI_RS0_RI")]
 pub const RING_INDICATOR_MASK: u8 = 0x40;
 /// The modem status bit `FTDI_RS0_RLSD`: receive line signal detect, also called carrier detect.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "FTDI_RS0_RLSD")]
 pub const CARRIER_DETECT_MASK: u8 = 0x80;
 /// The line status bit `FTDI_RS_DR`: data ready.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "FTDI_RS_DR")]
 pub const DATA_READY_MASK: u8 = 0x01;
 /// The line status bit `FTDI_RS_OE`: overrun error.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "FTDI_RS_OE")]
 pub const OVERRUN_ERROR_MASK: u8 = 0x02;
 /// The line status bit `FTDI_RS_PE`: parity error.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "FTDI_RS_PE")]
 pub const PARITY_ERROR_MASK: u8 = 0x04;
 /// The line status bit `FTDI_RS_FE`: framing error.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "FTDI_RS_FE")]
 pub const FRAMING_ERROR_MASK: u8 = 0x08;
 /// The line status bit `FTDI_RS_BI`: break interrupt.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "FTDI_RS_BI")]
 pub const BREAK_INTERRUPT_MASK: u8 = 0x10;
 /// The line status bits an error sets: overrun, parity, framing and the receiver queue's error.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const LINE_ERROR_MASK: u8 = 0x8e;
 
 /// The `wIndex` byte that selects the request to send and clear to send (RTS/CTS) handshake in a
 /// flow control request, `FTDI_SIO_RTS_CTS_HS`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "FTDI_SIO_RTS_CTS_HS", alias = "RTS_CTS")]
 pub const REQUEST_TO_SEND_CLEAR_TO_SEND_HANDSHAKE: u16 = 0x0100;
 /// The `wIndex` byte that selects the data terminal ready and data set ready (DTR/DSR) handshake,
 /// `FTDI_SIO_DTR_DSR_HS`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "FTDI_SIO_DTR_DSR_HS", alias = "DTR_DSR")]
 pub const DATA_TERMINAL_READY_DATA_SET_READY_HANDSHAKE: u16 = 0x0200;
 /// The `wIndex` byte that selects the transmitter on (XON) and transmitter off (XOFF) handshake,
 /// `FTDI_SIO_XON_XOFF_HS`: software flow control.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(
     alias = "FTDI_SIO_XON_XOFF_HS",
     alias = "software flow control",
@@ -137,14 +168,17 @@ pub const SOFTWARE_FLOW_CONTROL_HANDSHAKE: u16 = 0x0400;
 ///
 /// The product id does not name the clock: the FT2232C and the FT2232H share `0x6010`, and so do
 /// the FT2232D and FT2232H. The release in `bcdDevice` does, and [`Chip::of_release`] reads it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Chip {
     /// The 48 MHz parts: FT232B, FT2232C, FT2232D, FT232R and the FT-X series. The divisor base is
     /// 3,000,000, which is 48 MHz divided by 16.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Ft232,
     /// The 120 MHz parts: FT232H, FT2232H, FT4232H and the H variants. The divisor base is
     /// 12,000,000, which is 120 MHz divided by 10.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Ft232H,
 }
 
@@ -162,6 +196,7 @@ impl Chip {
     /// assert_eq!(Chip::of_release(0x0900), Some(Chip::Ft232H));
     /// assert_eq!(Chip::of_release(0x0200), None);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn of_release(device_release_binary_coded_decimal: u16) -> Option<Chip> {
         match device_release_binary_coded_decimal {
@@ -173,6 +208,7 @@ impl Chip {
     }
 
     /// The highest rate this generator reaches, in bits per second.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn maximum_bits_per_second(self) -> u32 {
         match self {
@@ -183,6 +219,7 @@ impl Chip {
 }
 
 /// Whether `vendor_id` and `product_id` name an FTDI serial part this module drives.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[must_use]
 pub const fn is_serial_adapter(vendor_id: u16, product_id: u16) -> bool {
     vendor_id == VENDOR_ID
@@ -201,29 +238,38 @@ pub const fn is_serial_adapter(vendor_id: u16, product_id: u16) -> bool {
 ///
 /// A later release may add a refusal, or a field to one, so a `match` on it ends in a wildcard
 /// arm and a pattern on a variant's fields ends in `..`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum FtdiError {
     /// The configuration itself was refused, before the interface was found.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Descriptor(DescriptorError),
     /// The vendor and product id are not one of the serial parts in this module.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NotFtdi,
     /// The device release names no baud generator this module knows.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     UnsupportedDeviceRelease {
         /// The release as `bcdDevice` carried it.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         device_release_binary_coded_decimal: u16,
     },
     /// The configuration has no vendor-specific interface with a bulk `IN` and a bulk `OUT`
     /// endpoint.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NoSerialInterface,
     /// The rate is outside the range the chip's generator reaches, so no divisor exists.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     NoBaudRate {
         /// The rate asked for.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         bits_per_second: u32,
     },
     /// The line settings are not ones the vendor families define.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     LineSettings(LineSettingsError),
 }
 
@@ -269,6 +315,7 @@ impl core::error::Error for FtdiError {}
 
 /// **An FTDI serial adapter: its interface, its bulk endpoints and its baud generator.** Only
 /// [`find`] builds one, so every value describes an interface a device sent.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Serial {
@@ -284,12 +331,14 @@ pub struct Serial {
 
 impl Serial {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn configuration_value(&self) -> u8 {
         self.configuration
     }
 
     /// The interface number, from which [`Serial::port`] follows.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn interface(&self) -> u8 {
         self.interface
@@ -298,36 +347,42 @@ impl Serial {
     /// **The port the vendor requests name in `wIndex`'s low byte**: 0 on the single-port FT232B
     /// and FT232R (releases 0x0400 and 0x0600), and 1 plus the interface number on every other
     /// part, whose first port FTDI numbers 1 (FreeBSD's `FTDI_PIT_SIOA`).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn port(&self) -> u8 {
         self.port
     }
 
     /// The bulk `IN` endpoint's number and direction, with the reserved bits cleared.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_in_endpoint(&self) -> u8 {
         self.bulk_in_endpoint
     }
 
     /// The bulk `IN` endpoint's packet size in bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_in_maximum_packet_size_bytes(&self) -> u16 {
         self.bulk_in_maximum_packet_size_bytes
     }
 
     /// The bulk `OUT` endpoint's number and direction, with the reserved bits cleared.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_out_endpoint(&self) -> u8 {
         self.bulk_out_endpoint
     }
 
     /// The bulk `OUT` endpoint's packet size in bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn bulk_out_maximum_packet_size_bytes(&self) -> u16 {
         self.bulk_out_maximum_packet_size_bytes
     }
 
     /// The chip's baud generator.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn chip(&self) -> Chip {
         self.chip
@@ -350,6 +405,7 @@ impl Serial {
     /// assert_eq!(divisor(Chip::Ft232H, 12_000_000).unwrap().value(), 0x2_0000);
     /// assert!(divisor(Chip::Ft232, 0).is_err());
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn baud_divisor(&self, bits_per_second: u32) -> Result<BaudDivisor, FtdiError> {
         divisor(self.chip, bits_per_second)
     }
@@ -376,6 +432,7 @@ impl Serial {
     /// let serial = find(0x0403, 0x6001, 0x0600, &configuration).unwrap();
     /// assert_eq!(serial.set_baud_rate(9600).unwrap().to_le_bytes(), [0x40, 0x03, 0x38, 0x41, 0, 0, 0, 0]);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn set_baud_rate(&self, bits_per_second: u32) -> Result<SetupPacket, FtdiError> {
         let divisor = self.baud_divisor(bits_per_second)?;
         Ok(SetupPacket {
@@ -393,6 +450,7 @@ impl Serial {
 
     /// **`FTDI_SIO_SET_DATA`, on this adapter**: the data bits, parity and stop bits in `wValue`,
     /// and a break when `break_on` is set (AN232B-05).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn set_line_settings(&self, settings: &LineSettings, break_on: bool) -> SetupPacket {
         let mut value = data_value(settings);
         if break_on {
@@ -410,6 +468,7 @@ impl Serial {
     /// **`FTDI_SIO_SET_FLOW_CTRL`, on this adapter**: `wIndex` names the handshake in its high
     /// byte and the port in its low byte, and `wValue` carries the XON and XOFF characters for
     /// an XON/XOFF handshake.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn set_flow_control(&self, flow_control: FlowControl) -> SetupPacket {
         let (value, handshake) = match flow_control {
             FlowControl::None => (0, 0),
@@ -434,6 +493,7 @@ impl Serial {
     /// **`FTDI_SIO_MODEM_CTRL`, on this adapter**: raises or lowers the data terminal ready (DTR)
     /// and request to send (RTS) lines. Both line bits and both control bits are set, so the chip
     /// takes the request as a complete statement of the two lines.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn set_control_lines(&self, lines: ControlLines) -> SetupPacket {
         // The fields do not overlap, so sums are the same as bitwise ors and the arithmetic
         // mutants are detectable.
@@ -460,6 +520,7 @@ impl Serial {
 
     /// **`FTDI_SIO_RESET`, on this adapter**: the value 0 resets the port's input and output,
     /// flow control and the two control lines.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn reset(&self) -> SetupPacket {
         SetupPacket {
             request_type: vendor_request(),
@@ -472,6 +533,7 @@ impl Serial {
 
     /// **`FTDI_SIO_GET_STATUS`, on this adapter**: the chip answers two bytes, which
     /// [`Status::parse`] reads.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn get_modem_status(&self) -> SetupPacket {
         SetupPacket {
             request_type: RequestType::new(
@@ -502,23 +564,27 @@ const fn vendor_request() -> RequestType {
 /// AN232B-05 calls the fractional part a sub-integer prescaler. Its code takes bits 16:14, and the
 /// 120 MHz generator adds bit 17, so a packed value needs 18 bits. The request puts bits 15:0 in
 /// `wValue` and the two above in `wIndex`, where [`Serial::set_baud_rate`] places them.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BaudDivisor(u32);
 
 impl BaudDivisor {
     /// The packed value, as the two request words carry it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn value(self) -> u32 {
         self.0
     }
 
     /// The low 16 bits, which `wValue` carries.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn low_word(self) -> u16 {
         self.0 as u16
     }
 
     /// Bits 17:16, moved down to bits 1:0. [`Serial::set_baud_rate`] puts them in `wIndex`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn high_bits(self) -> u16 {
         (self.0 >> 16) as u16
@@ -550,6 +616,7 @@ impl BaudDivisor {
 /// let high_speed = divisor(Chip::Ft232H, 115_200).unwrap();
 /// assert_eq!(high_speed.value(), 0x2_c068);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub fn divisor(chip: Chip, bits_per_second: u32) -> Result<BaudDivisor, FtdiError> {
     if bits_per_second == 0 || bits_per_second > chip.maximum_bits_per_second() {
         return Err(FtdiError::NoBaudRate { bits_per_second });
@@ -624,35 +691,45 @@ fn data_value(settings: &LineSettings) -> u16 {
 }
 
 /// **The handshake a channel runs**, the `wIndex` high byte of `FTDI_SIO_SET_FLOW_CTRL`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FlowControl {
     /// No handshake.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     None,
     /// Request to send and clear to send, the `RTS/CTS` handshake.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "RtsCts")]
     RequestToSendClearToSend,
     /// Data terminal ready and data set ready, the `DTR/DSR` handshake.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "DtrDsr")]
     DataTerminalReadyDataSetReady,
     /// The transmitter on (XON) and transmitter off (XOFF) characters, which the request carries:
     /// software flow control.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     XonXoff {
         /// The character that resumes transmission.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         xon: u8,
         /// The character that pauses it.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         xoff: u8,
     },
 }
 
 /// **Why a bulk `IN` transfer is not an FTDI transfer**: it holds fewer than the two status bytes
 /// every transfer starts with.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum StatusError {
     /// Fewer than [`STATUS_BYTES`] bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     TooShort {
         /// How many bytes there were.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         received_length_bytes: usize,
     },
 }
@@ -674,6 +751,7 @@ impl core::fmt::Display for StatusError {
 impl core::error::Error for StatusError {}
 
 /// **The two status bytes that open an FTDI bulk `IN` transfer**, and the data after them.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Status {
     modem_status: u8,
@@ -698,6 +776,7 @@ impl Status {
     /// assert_eq!(data, b"hi");
     /// assert!(status.has_clear_to_send() && status.has_data_set_ready());
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(transfer: &[u8]) -> Result<(Status, &[u8]), StatusError> {
         match *transfer {
             [modem_status, line_status, ref data @ ..] => Ok((
@@ -714,66 +793,77 @@ impl Status {
     }
 
     /// The modem status byte, as the chip sent it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn modem_status(&self) -> u8 {
         self.modem_status
     }
 
     /// The line status byte, as the chip sent it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn line_status(&self) -> u8 {
         self.line_status
     }
 
     /// Whether clear to send was asserted.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_clear_to_send(&self) -> bool {
         self.modem_status & CLEAR_TO_SEND_MASK != 0
     }
 
     /// Whether data set ready was asserted.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_data_set_ready(&self) -> bool {
         self.modem_status & DATA_SET_READY_MASK != 0
     }
 
     /// Whether the ring indicator was asserted.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_ring_indicator(&self) -> bool {
         self.modem_status & RING_INDICATOR_MASK != 0
     }
 
     /// Whether the carrier was detected.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_carrier_detect(&self) -> bool {
         self.modem_status & CARRIER_DETECT_MASK != 0
     }
 
     /// Whether the receiver holds a byte.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_data_ready(&self) -> bool {
         self.line_status & DATA_READY_MASK != 0
     }
 
     /// Whether the receiver overran.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_overrun_error(&self) -> bool {
         self.line_status & OVERRUN_ERROR_MASK != 0
     }
 
     /// Whether the receiver saw a parity error.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_parity_error(&self) -> bool {
         self.line_status & PARITY_ERROR_MASK != 0
     }
 
     /// Whether the receiver saw a framing error.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_framing_error(&self) -> bool {
         self.line_status & FRAMING_ERROR_MASK != 0
     }
 
     /// Whether the receiver saw a break.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_break(&self) -> bool {
         self.line_status & BREAK_INTERRUPT_MASK != 0
@@ -781,6 +871,7 @@ impl Status {
 
     /// Whether any line error was set: an overrun, a parity error, a framing error or the
     /// receiver queue's error.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn has_line_error(&self) -> bool {
         self.line_status & LINE_ERROR_MASK != 0
@@ -812,6 +903,7 @@ impl Status {
 /// assert_eq!((serial.interface(), serial.port(), serial.chip()), (0, 0, Chip::Ft232));
 /// assert_eq!((serial.bulk_in_endpoint(), serial.bulk_out_endpoint()), (0x81, 0x02));
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub fn find(
     vendor_id: u16,
     product_id: u16,

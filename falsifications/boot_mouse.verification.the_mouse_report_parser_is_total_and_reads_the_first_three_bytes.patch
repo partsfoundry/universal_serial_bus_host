@@ -10,9 +10,9 @@ diff --git a/src/boot_mouse.rs b/src/boot_mouse.rs
 index a95004a..523b460 100644
 --- a/src/boot_mouse.rs
 +++ b/src/boot_mouse.rs
-@@ -313,7 +313,7 @@
-     /// # }
+@@ -334,7 +334,7 @@
      /// ```
+     /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
      pub fn parse(bytes: &[u8]) -> Option<BootReport> {
 -        if bytes.len() < MINIMUM_REPORT_BYTES {
 +        if bytes.len() < 2 {

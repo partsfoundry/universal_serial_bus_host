@@ -5,87 +5,113 @@ use super::{MAXIMUM_COLLECTION_DEPTH, MAXIMUM_SAVED_GLOBAL_STATES};
 ///
 /// A later release may add a refusal, or a field to one, so a `match` on it ends in a wildcard
 /// arm and a pattern on a variant's fields ends in `..`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ReportDescriptorError {
     /// The item's data runs past the end of the report descriptor.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     Truncated {
         /// Where the item starts.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         offset_bytes: usize,
     },
     /// An item this module does not read: a long item (section 6.2.2.3, which defines none), an
     /// item of the reserved type 3, a tag the specification reserves, or a `Delimiter`, whose
     /// alternative usages this module does not choose between.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     UnsupportedItem {
         /// Where the item starts.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         offset_bytes: usize,
     },
     /// A `Report ID` of 0, which section 6.2.2.7 reserves, or above 255, which a report's first
     /// byte cannot hold.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     InvalidReportId {
         /// Where the item starts.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         offset_bytes: usize,
     },
     /// A `Usage Maximum` with no `Usage Minimum` waiting for it (HID 1.11 section 6.2.2.8 pairs
     /// them, the minimum first).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     UsageMaximumWithoutMinimum {
         /// Where the maximum starts.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         offset_bytes: usize,
     },
     /// A `Usage Minimum` that no `Usage Maximum` follows before the next `Usage`, `Usage Minimum`
     /// or main item.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     UsageMinimumWithoutMaximum {
         /// Where the minimum starts.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         offset_bytes: usize,
     },
     /// A `Usage Maximum` below its `Usage Minimum`: a range that names no usage.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     UsageMaximumBelowMinimum {
         /// Where the maximum starts.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         offset_bytes: usize,
     },
     /// A range whose two ends are on different usage pages: a four-byte end carries its own page,
     /// and a shorter one takes the `Usage Page` in effect at the main item.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     UsageRangeAcrossPages {
         /// Where the range's maximum starts.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         offset_bytes: usize,
     },
     /// A `Collection` nested deeper than [`MAXIMUM_COLLECTION_DEPTH`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     CollectionTooDeep {
         /// Where the item starts.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         offset_bytes: usize,
     },
     /// An `End Collection` with no collection open.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     EndWithoutCollection {
         /// Where the item starts.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         offset_bytes: usize,
     },
     /// The report descriptor ended with a collection still open.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     UnclosedCollection,
     /// A `Push` with [`MAXIMUM_SAVED_GLOBAL_STATES`] global states already saved.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     TooManySavedGlobalStates {
         /// Where the item starts.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         offset_bytes: usize,
     },
     /// A `Pop` with no global state saved.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     PopWithoutPush {
         /// Where the item starts.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         offset_bytes: usize,
     },
     /// A `Collection` whose type does not fit the one byte section 6.2.2.6 gives it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     InvalidCollectionType {
         /// Where the item starts.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         offset_bytes: usize,
     },
 }

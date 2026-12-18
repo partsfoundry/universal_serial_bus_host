@@ -27,28 +27,34 @@ use super::*;
 /// reaches the four through one `&dyn Port`: no method is generic, and the trait has no associated
 /// constant. It is not sealed: `status_word` is all an implementor supplies, and the four answers
 /// are then the two tables' bits, which is true of any `wPortStatus`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub trait Port {
     /// `wPortStatus` as the hub sent it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     fn status_word(&self) -> u16;
 
     /// Whether a device is plugged into the port (Current Connect Status, bit 0).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     fn is_connected(&self) -> bool {
         self.status_word() & PORT_CONNECTION != 0
     }
 
     /// Whether the port is enabled and carries traffic (bit 1). A USB 3 port the hub disabled
     /// shows it clear with the reason in the link state.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     fn is_enabled(&self) -> bool {
         self.status_word() & PORT_ENABLE != 0
     }
 
     /// Whether the port is over its current limit (bit 3).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     fn is_over_current(&self) -> bool {
         self.status_word() & PORT_OVER_CURRENT != 0
     }
 
     /// Whether the port is being reset (bit 4). In both layouts the bit clears, with the change bit
     /// set, when the reset ends.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     fn is_resetting(&self) -> bool {
         self.status_word() & PORT_RESET != 0
     }
@@ -70,38 +76,48 @@ pub trait Port {
 /// on [`Port`]: the speed bits are three fields in USB 2.0 and a constant in USB 3, and a change
 /// is read and cleared through the layout the port has. `has_warm_reset_change` and
 /// `requires_warm_reset` answer `false` for a layout with no warm reset, which is USB 2.0's.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub trait PortStatusLayout: Port + sealed::Sealed + Copy + PartialEq + core::fmt::Debug {
     /// [`HighSpeedPortProgress`] or [`SuperSpeedPortProgress`]. A plan re-exports it as its own
     /// `Progress`, so a plan and its status cannot name different endings.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     type Progress;
     /// The change bits this layout defines: `PORT_CHANGE_DEFINED` (0x001f) or
     /// `SUPER_SPEED_PORT_CHANGE_DEFINED` (0x00f9).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     const CHANGE_MASK: u16;
 
     /// Parse the four bytes of a `GET_STATUS` reply for a port of this layout.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     fn parse(reply: &[u8]) -> Result<Self, StatusReplyError>;
 
     /// Whether the port is powered: bit 8 in USB 2.0 and bit 9 in USB 3.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     fn is_powered(self) -> bool;
 
     /// The device's speed as this layout reports it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     fn speed(self) -> Option<Speed>;
 
     /// The change bits the hub set, `wPortChange` as this layout reads it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     fn change_bits(self) -> u16;
 
     /// Whether the hub reported the end of a warm reset. Only a USB 3 port has one.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     fn has_warm_reset_change(self) -> bool {
         false
     }
 
     /// Whether the port's link state needs a warm reset before a hot reset. Only a USB 3 port has
     /// a link to retrain.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     fn requires_warm_reset(self) -> bool {
         false
     }
 
     /// The request that clears the lowest change bit set in `pending`, which this layout read.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     fn clear_request(port: NonZeroU8, pending: u16) -> SetupPacket;
 }
 
@@ -148,20 +164,26 @@ pub(crate) const RESET_CHANGE: u16 = 1 << 4;
 /// **A change bit of a port** (USB 2.0 Table 11-22): each stays set until the host clears it with
 /// [`clear_port_change`]. A later release may add a change, such as `C_PORT_L1` from the Link
 /// Power Management addendum to USB 2.0, so a `match` on it ends in a wildcard arm.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PortChange {
     /// `C_PORT_CONNECTION`, bit 0: a device was plugged in or unplugged.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Connection,
     /// `C_PORT_ENABLE`, bit 1: the hub disabled the port because of an error on it (USB 2.0
     /// section 11.24.2.7.2.2). Enabling a port, or disabling it with [`clear_port_enable`], does
     /// not report this.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Enable,
     /// `C_PORT_SUSPEND`, bit 2: the device finished resuming.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Suspend,
     /// `C_PORT_OVER_CURRENT`, bit 3: the port's over-current state changed.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     OverCurrent,
     /// `C_PORT_RESET`, bit 4: the port finished its reset.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Reset,
 }
 
@@ -208,6 +230,7 @@ impl PortChange {
 /// The type is named for its hub's generation, as USB 2.0 section 11.23.1 names a high-speed hub,
 /// and not for the device on the port: a high-speed hub reports a low-speed, full-speed or
 /// high-speed device through [`HighSpeedPort::speed`].
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HighSpeedPort {
     /// `wPortStatus`.
@@ -247,6 +270,7 @@ impl HighSpeedPort {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<HighSpeedPort, StatusReplyError> {
         let (status, change) = status_words(bytes, PORT_STATUS_DEFINED, PORT_CHANGE_DEFINED)?;
         Ok(HighSpeedPort { status, change })
@@ -261,6 +285,7 @@ impl HighSpeedPort {
     ///
     /// assert!(HighSpeedPort::parse(&[0x01, 0x01, 0, 0]).unwrap().is_connected());
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_connected(&self) -> bool {
         self.status & PORT_CONNECTION != 0
     }
@@ -274,6 +299,7 @@ impl HighSpeedPort {
     ///
     /// assert!(HighSpeedPort::parse(&[0x03, 0x01, 0, 0]).unwrap().is_enabled());
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_enabled(&self) -> bool {
         self.status & PORT_ENABLE != 0
     }
@@ -287,6 +313,7 @@ impl HighSpeedPort {
     ///
     /// assert!(HighSpeedPort::parse(&[0x07, 0x01, 0, 0]).unwrap().is_suspended());
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_suspended(&self) -> bool {
         self.status & PORT_SUSPEND != 0
     }
@@ -301,6 +328,7 @@ impl HighSpeedPort {
     ///
     /// assert!(HighSpeedPort::parse(&[0x08, 0x00, 0, 0]).unwrap().is_over_current());
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_over_current(&self) -> bool {
         self.status & PORT_OVER_CURRENT != 0
     }
@@ -315,6 +343,7 @@ impl HighSpeedPort {
     ///
     /// assert!(HighSpeedPort::parse(&[0x11, 0x01, 0, 0]).unwrap().is_resetting());
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_resetting(&self) -> bool {
         self.status & PORT_RESET != 0
     }
@@ -329,6 +358,7 @@ impl HighSpeedPort {
     ///
     /// assert!(HighSpeedPort::parse(&[0x00, 0x01, 0, 0]).unwrap().is_powered());
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_powered(&self) -> bool {
         self.status & PORT_POWER != 0
     }
@@ -353,6 +383,7 @@ impl HighSpeedPort {
     /// assert_eq!(HighSpeedPort::parse(&[0x03, 0x05, 0, 0]).unwrap().speed(), Some(Speed::High));
     /// assert_eq!(HighSpeedPort::parse(&[0x00, 0x01, 0, 0]).unwrap().speed(), None);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn speed(&self) -> Option<Speed> {
         if !self.is_connected() {
             None
@@ -374,6 +405,7 @@ impl HighSpeedPort {
     ///
     /// assert!(HighSpeedPort::parse(&[0x00, 0x09, 0, 0]).unwrap().is_in_test_mode());
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_in_test_mode(&self) -> bool {
         self.status & PORT_TEST != 0
     }
@@ -388,6 +420,7 @@ impl HighSpeedPort {
     ///
     /// assert!(HighSpeedPort::parse(&[0x00, 0x11, 0, 0]).unwrap().is_indicator_set_by_host());
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_indicator_set_by_host(&self) -> bool {
         self.status & PORT_INDICATOR != 0
     }
@@ -403,6 +436,7 @@ impl HighSpeedPort {
     /// assert!(port.has_changed(PortChange::Reset));
     /// assert!(!port.has_changed(PortChange::Connection));
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn has_changed(&self, change: PortChange) -> bool {
         self.change & change.bit() != 0
     }
@@ -423,6 +457,7 @@ impl HighSpeedPort {
     /// assert_eq!(changes.next(), Some(PortChange::Enable));
     /// assert_eq!(changes.next(), None);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn changes(&self) -> impl Iterator<Item = PortChange> + use<> {
         let port = *self;
         PortChange::DEFINED
@@ -439,6 +474,7 @@ impl HighSpeedPort {
     ///
     /// assert_eq!(HighSpeedPort::parse(&[0x03, 0x01, 0x10, 0x00]).unwrap().status_word(), 0x0103);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wPortStatus")]
     pub const fn status_word(&self) -> u16 {
         self.status
@@ -453,6 +489,7 @@ impl HighSpeedPort {
     ///
     /// assert_eq!(HighSpeedPort::parse(&[0x03, 0x01, 0x10, 0x00]).unwrap().change_word(), 0x0010);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wPortChange")]
     pub const fn change_word(&self) -> u16 {
         self.change

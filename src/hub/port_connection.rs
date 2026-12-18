@@ -19,26 +19,31 @@ use super::*;
 /// the hub sets `C_PORT_CONNECTION` on any change of the connection (USB 2.0 section
 /// 11.24.2.7.2.1) and keeps it set until the host clears it, so one read at the end shows any
 /// disconnect within the interval.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const CONNECTION_DEBOUNCE_MILLISECONDS: u16 = 100;
 /// **How long a plan waits for a connection to hold still** before it gives up: one second, ten
 /// debounce intervals. The specification sets no limit, and neither OpenBSD nor FreeBSD bounds a
 /// debounce, since each waits once and then resets. Ten tries is the bound OpenBSD's
 /// `usbd_reset_port` (`sys/dev/usb/usb_subr.c`) gives a reset.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const CONNECTION_DEBOUNCE_TIMEOUT_MILLISECONDS: u16 = 1000;
 /// **How often a plan reads a port's status while the hub resets it**: every 10 milliseconds, the
 /// shortest reset a hub drives, which USB 2.0 section 7.1.7.5 names `TDRST`, so the first read
 /// comes no earlier than a reset can end.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const RESET_POLL_MILLISECONDS: u16 = 10;
 /// **How long a plan waits for a hub to end a port's reset** before it gives up: 500 milliseconds,
 /// the ten reads of OpenBSD's `usbd_reset_port` (`sys/dev/usb/usb_subr.c`), each
 /// `USB_PORT_RESET_DELAY` of 50 milliseconds (`sys/dev/usb/usb.h`) after the last; NetBSD's is the
 /// same. A hub drives the reset for 10 to 20 milliseconds, the `TDRST` of USB 2.0 section 11.5.1.5
 /// and Table 7-13, so this leaves room for a slow hub and a slow host.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const RESET_TIMEOUT_MILLISECONDS: u16 = 500;
 /// **How long a plan waits for a hub to end a USB 3 port's warm reset** before it gives up: 1000
 /// milliseconds, the bound FreeBSD's `usbd_req_warm_reset_port` (`sys/dev/usb/usb_request.c`)
 /// gives its polls. The plan polls every [`RESET_POLL_MILLISECONDS`]; FreeBSD polls every 50
 /// milliseconds by default.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const WARM_RESET_TIMEOUT_MILLISECONDS: u16 = 1000;
 /// **How long a device may take to recover from a reset** before the host sends it a request:
 /// 250 milliseconds, OpenBSD's `USB_PORT_RESET_RECOVERY` (`sys/dev/usb/usb.h`).
@@ -47,6 +52,7 @@ pub const WARM_RESET_TIMEOUT_MILLISECONDS: u16 = 1000;
 /// 9.2.6.2). OpenBSD keeps that value under `#if 0` and uses 250 to allow for devices that do not
 /// conform. That is the same branch of the header [`RESET_TIMEOUT_MILLISECONDS`] comes from.
 /// NetBSD and FreeBSD wait 20 milliseconds.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const RESET_RECOVERY_MILLISECONDS: u16 = 250;
 
 /// **Power on every port of a hub**: `SetPortFeature(PORT_POWER)` for ports 1 to
@@ -70,6 +76,7 @@ pub const RESET_RECOVERY_MILLISECONDS: u16 = 250;
 /// assert_eq!(requests.len(), 8);
 /// assert_eq!(requests[7], [0x23, 3, 8, 0, 8, 0, 0, 0]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "PORT_POWER")]
 pub fn power_on_all_ports(descriptor: &HubDescriptor) -> impl Iterator<Item = SetupPacket> + use<> {
     power_on_ports(descriptor.ports())
@@ -94,6 +101,7 @@ pub fn power_on_all_ports(descriptor: &HubDescriptor) -> impl Iterator<Item = Se
 /// assert_eq!(requests.len(), 4);
 /// assert_eq!(requests[3], [0x23, 3, 8, 0, 4, 0, 0, 0]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "PORT_POWER")]
 pub fn power_on_all_super_speed_ports(
     descriptor: &SuperSpeedHubDescriptor,
@@ -107,15 +115,19 @@ fn power_on_ports(ports: u8) -> impl Iterator<Item = SetupPacket> + use<> {
 }
 
 /// **What a plan's [`PortPlan::action`] asks the host to do.**
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PortAction {
     /// Send this request to the hub's control endpoint, then hand the data stage's bytes to
     /// [`PortPlan::advance`]: the four bytes of a [`get_port_status`], or none for the requests
     /// that carry no data stage.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Request(SetupPacket),
     /// Wait this many milliseconds, then call [`PortPlan::advance`] with no bytes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Wait {
         /// How long to wait.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         milliseconds: u16,
     },
 }
@@ -125,22 +137,27 @@ pub enum PortAction {
 ///
 /// A later release may report how a port ended in a new way, such as a change read during a
 /// debounce or a reset, so a `match` on it ends in a wildcard arm.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[must_use = "the plan continues only through the value `Continue` carries"]
 #[non_exhaustive]
 pub enum HighSpeedPortProgress {
     /// Carry out the returned plan's [`HighSpeedPortConnection::action`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Continue(HighSpeedPortConnection),
     /// The port is reset and enabled and the reset recovery time has passed: a device at `speed`
     /// answers at address 0, and the host enumerates it. A plan started with
     /// [`HighSpeedPortConnection::after_status_change`] ends here only after a connection change,
     /// so a device the host had on this port is gone and the host tears it down first.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Enabled {
         /// The device's speed, as the port's status reports it.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         speed: Speed,
     },
     /// Nothing is plugged into the port, or the device was unplugged before its port was enabled.
     /// Every change bit the port reported is cleared. A device the host had on this port is gone.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Empty,
     /// A status change that was not a connection change, such as the end of a suspend, an
     /// over-current or the hub disabling the port: the change bits are cleared, and the status is
@@ -150,6 +167,7 @@ pub enum HighSpeedPortProgress {
     /// it down, and may start a new plan with [`HighSpeedPortConnection::new`]. A port the hub no
     /// longer powers, as after an over-current, has lost its device too, and the host powers it
     /// again before it starts a new plan.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     OtherChange(HighSpeedPort),
 }
 
@@ -158,23 +176,28 @@ pub enum HighSpeedPortProgress {
 ///
 /// A later release may report how a port ended in a new way, so a `match` on it ends in a wildcard
 /// arm.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[must_use = "the plan continues only through the value `Continue` carries"]
 #[non_exhaustive]
 pub enum SuperSpeedPortProgress {
     /// Carry out the returned plan's [`SuperSpeedPortConnection::action`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Continue(SuperSpeedPortConnection),
     /// The port is reset and enabled and the reset recovery time has passed: a device at `speed`
     /// answers at address 0, and the host enumerates it. A USB 3 port reports [`Speed::Super`]. A
     /// plan started with [`SuperSpeedPortConnection::after_status_change`] ends here only after a
     /// connection change, so a device the host had on this port is gone and the host tears it down
     /// first.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Enabled {
         /// The device's speed, as the port's status reports it.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         speed: Speed,
     },
     /// Nothing is plugged into the port, or the device was unplugged before its port was enabled.
     /// Every change bit the port reported is cleared. A device the host had on this port is gone.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Empty,
     /// A link-state change, such as U3, Recovery or the inactive state, an over-current or a
     /// configuration error: the change bits are cleared, and the status is as the hub reported it
@@ -182,6 +205,7 @@ pub enum SuperSpeedPortProgress {
     /// link-state change to [`LinkState::Disabled`] or [`LinkState::Inactive`]. The plan does not
     /// say whether the device is still usable, so the host reads the status, and the link state in
     /// the returned status says what became of it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     OtherChange(SuperSpeedPort),
 }
 
@@ -203,27 +227,34 @@ pub enum SuperSpeedPortProgress {
 /// with [`HighSpeedPortConnection::new`], and for a USB 3 port with
 /// [`SuperSpeedPortConnection::new`], after it moves a port it disabled back to
 /// [`LinkState::ReceiveDetect`].
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PortConnectionError {
     /// A `GET_STATUS` reply was refused.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     StatusReply(StatusReplyError),
     /// The port has no power. Power it with [`power_on_all_ports`] for a USB 2.0 port or
     /// [`power_on_all_super_speed_ports`] for a USB 3 port first.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NotPowered,
     /// The connection did not hold still for [`CONNECTION_DEBOUNCE_MILLISECONDS`] within
     /// [`CONNECTION_DEBOUNCE_TIMEOUT_MILLISECONDS`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     ConnectionUnstable,
     /// The hub did not report the end of the reset (`C_PORT_RESET`) within
     /// [`RESET_TIMEOUT_MILLISECONDS`]. It may still be resetting the port, or it may have enabled
     /// the port without setting the bit.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     ResetTimedOut,
     /// The hub did not report the end of a USB 3 port's warm reset (`C_BH_PORT_RESET`) within
     /// [`WARM_RESET_TIMEOUT_MILLISECONDS`]. It may still be warming the port, or it may have
     /// retrained the link without setting the bit.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     WarmResetTimedOut,
     /// The hub ended the reset without enabling the port, which it does when the device does not
     /// answer the reset as a device of any speed should.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     NotEnabled,
 }
 
@@ -331,22 +362,29 @@ pub(crate) enum Decision<S> {
 /// keeps that fact where it chose the constructor, in its own enum, and drives the two families
 /// with one loop over that enum; [`HighSpeedPortProgress`] and [`SuperSpeedPortProgress`] make the
 /// loop exhaustive for both.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub trait PortPlan: Sized + sealed_plan::Sealed {
     /// [`HighSpeedPort`] or [`SuperSpeedPort`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     type Status: PortStatusLayout;
     /// `<Self::Status as PortStatusLayout>::Progress`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     type Progress;
 
     /// The port this plan drives. The same field in both types.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     fn port(&self) -> NonZeroU8;
 
     /// What the host does next, from the one request table.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     fn action(&self) -> PortAction;
 
     /// Take the reply to [`PortPlan::action`]: one step of the plan.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     fn advance(self, reply: &[u8]) -> Result<Self::Progress, PortConnectionError>;
 
     /// **Power**: whether the port may be brought up at all.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     fn power(status: Self::Status) -> Result<(), PortConnectionError> {
         if status.is_powered() {
             Ok(())
@@ -357,6 +395,7 @@ pub trait PortPlan: Sized + sealed_plan::Sealed {
 
     /// **Debounce** (debounce, the port plan's debounce step, USB 2.0 section 7.1.7.3): whether
     /// the connection held still for one interval.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "is_the_connection_steady")]
     fn debounce(status: Self::Status, previous: Option<bool>, connection_changed: bool) -> bool {
         previous == Some(status.is_connected()) && !connection_changed
@@ -364,12 +403,14 @@ pub trait PortPlan: Sized + sealed_plan::Sealed {
 
     /// **Reset** (reset, the port plan's reset step, USB 2.0 section 11.24.2.7.2.5): whether the
     /// hub reported the end of the reset.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "is_the_reset_ended")]
     fn reset(status: Self::Status) -> bool {
         status.change_bits() & RESET_CHANGE != 0
     }
 
     /// **Recovery**: the speed to report once the port is enabled.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     fn recovery(status: Self::Status) -> Option<Speed> {
         if status.is_enabled() {
             status.speed()
@@ -411,6 +452,7 @@ mod sealed_plan {
 /// reset starts the debounce again, so a hub that reports a new connection during every reset
 /// keeps the plan running; each debounce and each reset is bounded, and the host may give up on
 /// its own clock.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HighSpeedPortConnection {
     pub(crate) port: NonZeroU8,
@@ -420,6 +462,7 @@ pub struct HighSpeedPortConnection {
 impl HighSpeedPortConnection {
     /// The plan for `port` of a USB 2.0 hub just powered on: debounce whatever the port shows,
     /// then reset it if a device holds still on it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn new(port: NonZeroU8) -> HighSpeedPortConnection {
         HighSpeedPortConnection {
             port,
@@ -433,6 +476,7 @@ impl HighSpeedPortConnection {
     /// The plan for a USB 2.0 `port` after the status change endpoint named it: read and clear
     /// its changes, then bring it up if the connection changed, or report
     /// [`HighSpeedPortProgress::OtherChange`] if not.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn after_status_change(port: NonZeroU8) -> HighSpeedPortConnection {
         HighSpeedPortConnection {
             port,
@@ -441,6 +485,7 @@ impl HighSpeedPortConnection {
     }
 
     /// The port this plan drives.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn port(&self) -> NonZeroU8 {
         self.port
     }
@@ -483,6 +528,7 @@ impl HighSpeedPortConnection {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn action(&self) -> PortAction {
         <HighSpeedPortConnection as PortPlan>::action(self)
     }
@@ -496,6 +542,7 @@ impl HighSpeedPortConnection {
     /// mean the port cannot be brought up: no power, a connection that does not hold still, a
     /// reset that does not end, or one that ends with the port disabled.
     /// [`PortConnectionError`] says what state each leaves the port in.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn advance(self, reply: &[u8]) -> Result<HighSpeedPortProgress, PortConnectionError> {
         <HighSpeedPortConnection as PortPlan>::advance(self, reply)
     }
@@ -544,6 +591,7 @@ impl PortPlan for HighSpeedPortConnection {
 /// Start one with [`SuperSpeedPortConnection::new`] for each port of a USB 3 hub after the hub is
 /// powered on, and with [`SuperSpeedPortConnection::after_status_change`] for each one the status
 /// change endpoint names.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SuperSpeedPortConnection {
     pub(crate) port: NonZeroU8,
@@ -553,6 +601,7 @@ pub struct SuperSpeedPortConnection {
 impl SuperSpeedPortConnection {
     /// The plan for `port` of a USB 3 hub just powered on: debounce whatever the port shows,
     /// warm-reset a link state that needs one, then hot-reset it if a device holds still on it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn new(port: NonZeroU8) -> SuperSpeedPortConnection {
         SuperSpeedPortConnection {
             port,
@@ -566,6 +615,7 @@ impl SuperSpeedPortConnection {
     /// The plan for a USB 3 `port` after the status change endpoint named it: read and clear its
     /// changes, then bring it up if the connection changed, or report
     /// [`SuperSpeedPortProgress::OtherChange`] if not.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn after_status_change(port: NonZeroU8) -> SuperSpeedPortConnection {
         SuperSpeedPortConnection {
             port,
@@ -574,11 +624,13 @@ impl SuperSpeedPortConnection {
     }
 
     /// The port this plan drives.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn port(&self) -> NonZeroU8 {
         self.port
     }
 
     /// **What the host does next.**
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn action(&self) -> PortAction {
         <SuperSpeedPortConnection as PortPlan>::action(self)
     }
@@ -590,6 +642,7 @@ impl SuperSpeedPortConnection {
     ///
     /// The same refusals as a USB 2.0 plan, and [`PortConnectionError::WarmResetTimedOut`] when
     /// the hub does not end a warm reset within [`WARM_RESET_TIMEOUT_MILLISECONDS`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn advance(self, reply: &[u8]) -> Result<SuperSpeedPortProgress, PortConnectionError> {
         <SuperSpeedPortConnection as PortPlan>::advance(self, reply)
     }

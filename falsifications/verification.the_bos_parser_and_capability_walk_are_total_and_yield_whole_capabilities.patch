@@ -10,7 +10,7 @@ diff --git a/src/descriptor/bos.rs b/src/descriptor/bos.rs
 index 8406591..17f7b2b 100644
 --- a/src/descriptor/bos.rs
 +++ b/src/descriptor/bos.rs
-@@ -253,7 +253,7 @@ impl<'a> Iterator for DeviceCapabilities<'a> {
+@@ -275,7 +275,7 @@ impl<'a> Iterator for DeviceCapabilities<'a> {
          }
          // `parse` refused a header whose `bLength` runs past the total, so `at` is inside it.
          let len = usize::from(bytes[at]);

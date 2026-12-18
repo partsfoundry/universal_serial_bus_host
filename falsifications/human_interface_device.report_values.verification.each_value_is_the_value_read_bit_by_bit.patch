@@ -12,7 +12,7 @@ diff --git a/src/human_interface_device/report_values.rs b/src/human_interface_d
 index d4ec9e7..930ec0b 100644
 --- a/src/human_interface_device/report_values.rs
 +++ b/src/human_interface_device/report_values.rs
-@@ -189,7 +189,7 @@ fn read_value(payload: &[u8], offset_bits: u64, size: u32, signed: bool) -> i64
+@@ -194,7 +194,7 @@ fn read_value(payload: &[u8], offset_bits: u64, size: u32, signed: bool) -> i64
      let first_byte = (offset_bits / 8) as usize;
      let shift = (offset_bits % 8) as u32;
      // At most five bytes: seven bits of shift plus the widest value plus seven to round up.

@@ -10,7 +10,7 @@ diff --git a/src/vendor_serial/ftdi.rs b/src/vendor_serial/ftdi.rs
 index 705074c..896a539 100644
 --- a/src/vendor_serial/ftdi.rs
 +++ b/src/vendor_serial/ftdi.rs
-@@ -834,7 +834,7 @@
+@@ -926,7 +926,7 @@
      };
      Ok(Serial {
          configuration: found.configuration(),

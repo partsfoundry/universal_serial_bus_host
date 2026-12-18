@@ -10,7 +10,7 @@ diff --git a/src/vendor_serial/cp210x.rs b/src/vendor_serial/cp210x.rs
 index 1000fd0..f3e97ce 100644
 --- a/src/vendor_serial/cp210x.rs
 +++ b/src/vendor_serial/cp210x.rs
-@@ -707,7 +707,7 @@
+@@ -781,7 +781,7 @@
                  received_length_bytes: bytes.len(),
              });
          };

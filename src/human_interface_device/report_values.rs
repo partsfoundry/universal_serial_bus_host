@@ -10,6 +10,7 @@ use super::{FieldKind, MainItem, MainItems, ReportDescriptorError, ReportField, 
 /// **Where one field sits in its report**, as [`report_field_locations`] gives it: the field and
 /// the bit its first value starts at. Only [`report_field_locations`] builds one, and its fields
 /// are private, each read through a method named for it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 #[doc(alias = "hid_location")]
@@ -23,6 +24,7 @@ pub struct ReportFieldLocation<'a> {
 
 impl<'a> ReportFieldLocation<'a> {
     /// The field at that place.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn field(&self) -> ReportField<'a> {
         self.field
@@ -32,6 +34,7 @@ impl<'a> ReportFieldLocation<'a> {
     /// the report has one, else from the report's first bit. A field of `report_count` values of
     /// `report_size_bits` bits each takes the bits after it here one value at a time, so value
     /// `i` starts at `offset_bits() + i * report_size_bits`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[must_use]
     pub const fn offset_bits(&self) -> u64 {
         self.offset_bits
@@ -52,7 +55,6 @@ impl<'a> ReportFieldLocation<'a> {
     /// value's bits; [`ReportValueError::ValueTooWide`] when a value takes over 32 bits.
     ///
     /// # Examples
-    ///
     /// QEMU's `usb-mouse` motion field in a report the device sent: five right, three up.
     /// ```
     /// use universal_serial_bus_host::human_interface_device::{FieldKind, report_field_locations};
@@ -77,6 +79,7 @@ impl<'a> ReportFieldLocation<'a> {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "hid_get_data", alias = "hid_field_extract")]
     pub fn values<'r>(&self, report: &'r [u8]) -> Result<ReportValues<'r>, ReportValueError> {
         let payload = match self.field.report_id {
@@ -130,6 +133,7 @@ impl<'a> ReportFieldLocation<'a> {
 
 /// **The values of one field, one at a time**, as [`ReportFieldLocation::values`] reads them.
 /// They count exactly [`ReportField::report_count`] and are read only as the iterator advances.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone)]
 pub struct ReportValues<'a> {
     /// The report's bytes after its ID, which the layout was checked against.
@@ -177,6 +181,7 @@ impl core::iter::FusedIterator for ReportValues<'_> {}
 /// The widest value this crate reads. OpenBSD's `hid_get_data_sub` clamps a field to it, where
 /// this crate refuses one wider
 /// (`sys/dev/hid/hid.c` at `openbsd/src@67bfa48e18f3f4f81c6fac4fde6b56b5a5ffc2c1`).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub const MAXIMUM_VALUE_BITS: u32 = 32;
 
 /// The value at `offset_bits` of `payload`, `size` bits wide, signed or unsigned. The caller has
@@ -205,6 +210,7 @@ fn read_value(payload: &[u8], offset_bits: u64, size: u32, signed: bool) -> i64 
 
 /// **One report's fields, in the order they are packed**, as [`report_field_locations`] reads
 /// them. After a refusal it yields nothing more.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone)]
 pub struct ReportFieldLocations<'a> {
     pub(super) items: MainItems<'a>,
@@ -250,6 +256,7 @@ pub struct ReportFieldLocations<'a> {
 ///     .collect();
 /// assert_eq!(second, [0]);
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[doc(alias = "hid_locate")]
 pub fn report_field_locations(
     report_descriptor: &[u8],
@@ -305,30 +312,39 @@ impl core::iter::FusedIterator for ReportFieldLocations<'_> {}
 ///
 /// A later release may add a refusal, or a field to one, so a `match` on it ends in a wildcard
 /// arm and a pattern on a variant's fields ends in `..`.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ReportValueError {
     /// The field belongs to a numbered report, and the buffer is empty or starts with another
     /// report's ID.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     WrongReportId {
         /// The ID of the field's report.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         expected: u8,
         /// The buffer's first byte, or `None` when it holds none.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         received: Option<u8>,
     },
     /// The buffer is shorter than the field's last bit: at least one value is not there.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     ReportTooShort {
         /// How many bytes the buffer holds.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         received_length_bytes: usize,
         /// How many bytes the field's last bit needs, its report ID byte included.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         needed_bytes: usize,
     },
     /// A value takes more than [`MAXIMUM_VALUE_BITS`] bits, which this crate does not read.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[non_exhaustive]
     ValueTooWide {
         /// The field's `Report Size`.
+        /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
         report_size_bits: u32,
     },
 }

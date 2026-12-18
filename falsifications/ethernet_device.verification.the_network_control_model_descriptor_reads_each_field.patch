@@ -8,7 +8,7 @@ Expected to fail: the harness's `"bcdNcmVersion"` assertion.
 diff --git a/src/ethernet_device/descriptors.rs b/src/ethernet_device/descriptors.rs
 --- a/src/ethernet_device/descriptors.rs
 +++ b/src/ethernet_device/descriptors.rs
-@@ -217,7 +217,7 @@
+@@ -228,7 +228,7 @@
          }
          Ok(NetworkControlModelDescriptor {
              length_bytes,

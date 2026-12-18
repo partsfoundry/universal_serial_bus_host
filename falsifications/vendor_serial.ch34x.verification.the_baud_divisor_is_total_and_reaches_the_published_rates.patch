@@ -10,7 +10,7 @@ diff --git a/src/vendor_serial/ch34x.rs b/src/vendor_serial/ch34x.rs
 index d3ae8a6..9493c61 100644
 --- a/src/vendor_serial/ch34x.rs
 +++ b/src/vendor_serial/ch34x.rs
-@@ -457,7 +457,7 @@
+@@ -523,7 +523,7 @@
          if prescaler == 1 && divisor <= 8 {
              continue;
          }

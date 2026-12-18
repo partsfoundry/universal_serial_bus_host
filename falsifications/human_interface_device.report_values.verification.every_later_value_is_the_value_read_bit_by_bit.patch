@@ -15,7 +15,7 @@ diff --git a/src/human_interface_device/report_values.rs b/src/human_interface_d
 index c676d59..4719835 100644
 --- a/src/human_interface_device/report_values.rs
 +++ b/src/human_interface_device/report_values.rs
-@@ -154,7 +154,7 @@ impl Iterator for ReportValues<'_> {
+@@ -158,7 +158,7 @@ impl Iterator for ReportValues<'_> {
              return None;
          }
          let offset_bits =

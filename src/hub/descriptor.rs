@@ -3,38 +3,49 @@
 use super::*;
 
 /// **How a hub switches its ports' power**: `wHubCharacteristics` bits 1:0 (USB 2.0 Table 11-13).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PowerSwitching {
     /// 00: all ports are powered at once.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Ganged,
     /// 01: each port is powered on its own.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Individual,
     /// 1X: no power switching, which only a USB 1.0 hub reports. The ports are powered whenever
     /// the hub is.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     None,
 }
 
 /// **How a USB 3 hub switches its ports' power**: `wHubCharacteristics` bits 1:0 (USB 3.2
 /// Table 10-5). It is the sibling of [`PowerSwitching`], because USB 3.2 reserves `1X` rather than
 /// giving it the USB 1.0 meaning of no power switching, so there is no `None` variant.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SuperSpeedPowerSwitching {
     /// 00: all ports are powered at once.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Ganged,
     /// 01: each port is powered on its own.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Individual,
 }
 
 /// **How a hub reports an over-current condition**: `wHubCharacteristics` bits 4:3 (USB 2.0
 /// Table 11-13).
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OverCurrentProtection {
     /// 00: for all ports together, in the hub's own status.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Global,
     /// 01: for each port, in that port's status.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Individual,
     /// 1X: no over-current protection.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     None,
 }
 
@@ -45,6 +56,7 @@ const BITMAP_MAXIMUM_BYTES: usize = 32;
 /// it powers them and guards them, and which hold a device that cannot be unplugged. Only
 /// [`HubDescriptor::parse`] builds one, and
 /// its fields are private, each read through a method named for it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct HubDescriptor {
@@ -72,6 +84,7 @@ pub struct HubDescriptor {
 
 impl HubDescriptor {
     /// `bNbrPorts`: how many downstream ports the hub has, at least 1. Ports are numbered from 1.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bNbrPorts")]
     #[must_use]
     pub const fn ports(&self) -> u8 {
@@ -82,6 +95,7 @@ impl HubDescriptor {
     /// [`HubDescriptor::is_compound_device`], [`HubDescriptor::over_current_protection`],
     /// [`HubDescriptor::transaction_translator_think_time_bit_times`] and
     /// [`HubDescriptor::has_port_indicators`] read its fields.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wHubCharacteristics")]
     #[must_use]
     pub const fn characteristics(&self) -> u16 {
@@ -91,6 +105,7 @@ impl HubDescriptor {
     /// (`power_on_to_power_good_code`, `bPwrOn2PwrGood` in USB 2.0 Table 11-13): how long a port
     /// takes from the start of power-on until its power is good, in units of 2 milliseconds, so a
     /// code carrying no unit. [`HubDescriptor::power_on_to_power_good_milliseconds`] converts it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bPwrOn2PwrGood")]
     #[must_use]
     pub const fn power_on_to_power_good_code(&self) -> u8 {
@@ -98,6 +113,7 @@ impl HubDescriptor {
     }
 
     /// `bHubContrCurrent`: the most current the hub's controller draws, in milliamperes.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bHubContrCurrent")]
     #[must_use]
     pub const fn controller_current_milliamperes(&self) -> u8 {
@@ -143,6 +159,7 @@ impl HubDescriptor {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<HubDescriptor, HubError> {
         if bytes.len() < HUB_DESCRIPTOR_HEADER_BYTES {
             return Err(DescriptorError::Truncated.into());
@@ -183,6 +200,7 @@ impl HubDescriptor {
     /// let hub = HubDescriptor::parse(&[9, 0x29, 4, 0x01, 0, 50, 100, 0, 0xff]).unwrap();
     /// assert_eq!(hub.power_switching(), PowerSwitching::Individual);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn power_switching(&self) -> PowerSwitching {
         match self.characteristics & 0x3 {
             0 => PowerSwitching::Ganged,
@@ -202,6 +220,7 @@ impl HubDescriptor {
     /// let hub = HubDescriptor::parse(&[9, 0x29, 4, 0x04, 0, 50, 100, 0x02, 0xff]).unwrap();
     /// assert!(hub.is_compound_device());
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_compound_device(&self) -> bool {
         self.characteristics & 0x4 != 0
     }
@@ -216,6 +235,7 @@ impl HubDescriptor {
     /// let hub = HubDescriptor::parse(&[9, 0x29, 4, 0x08, 0, 50, 100, 0, 0xff]).unwrap();
     /// assert_eq!(hub.over_current_protection(), OverCurrentProtection::Individual);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn over_current_protection(&self) -> OverCurrentProtection {
         match (self.characteristics >> 3) & 0x3 {
             0 => OverCurrentProtection::Global,
@@ -237,6 +257,7 @@ impl HubDescriptor {
     /// let hub = HubDescriptor::parse(&[9, 0x29, 4, 0x40, 0, 50, 100, 0, 0xff]).unwrap();
     /// assert_eq!(hub.transaction_translator_think_time_bit_times(), 24);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "TT Think Time")]
     pub const fn transaction_translator_think_time_bit_times(&self) -> u8 {
         (((self.characteristics >> 5) & 0x3) as u8 + 1) * 8
@@ -252,6 +273,7 @@ impl HubDescriptor {
     /// let hub = HubDescriptor::parse(&[9, 0x29, 4, 0x80, 0, 50, 100, 0, 0xff]).unwrap();
     /// assert!(hub.has_port_indicators());
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn has_port_indicators(&self) -> bool {
         self.characteristics & 0x80 != 0
     }
@@ -268,6 +290,7 @@ impl HubDescriptor {
     /// let hub = HubDescriptor::parse(&[9, 0x29, 4, 0, 0, 50, 100, 0, 0xff]).unwrap();
     /// assert_eq!(hub.power_on_to_power_good_milliseconds(), 100);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn power_on_to_power_good_milliseconds(&self) -> u16 {
         self.power_on_to_power_good_code as u16 * 2
     }
@@ -292,6 +315,7 @@ impl HubDescriptor {
     /// assert_eq!(hub.is_device_removable(port(2)), Some(false));
     /// assert_eq!(hub.is_device_removable(port(5)), None);
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_device_removable(&self, port: NonZeroU8) -> Option<bool> {
         let port = port.get();
         if port > self.ports {
@@ -312,6 +336,7 @@ impl HubDescriptor {
     /// let hub = HubDescriptor::parse(&[10, 0x29, 8, 0x0a, 0, 1, 0, 0, 0, 0xff]).unwrap();
     /// assert_eq!(hub.status_change_bitmap_size_bytes(), 2); // bits 0 to 8
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn status_change_bitmap_size_bytes(&self) -> usize {
         bitmap_size_bytes(self.ports)
     }
@@ -343,6 +368,7 @@ impl HubDescriptor {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn status_changes<'a>(
         &self,
         bitmap: &'a [u8],
@@ -383,6 +409,7 @@ fn status_changes<'a>(
 /// the USB 2.0 header, then `bHubHdrDecLat`, `wHubDelay` and a two-byte `DeviceRemovable` bitmap.
 /// Only [`SuperSpeedHubDescriptor::parse`] builds one, and its fields are private, each read
 /// through a method named for it.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SuperSpeedHubDescriptor {
@@ -449,6 +476,7 @@ impl SuperSpeedHubDescriptor {
     /// # Ok(())
     /// # }
     /// ```
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn parse(bytes: &[u8]) -> Result<SuperSpeedHubDescriptor, HubError> {
         if bytes.len() < SUPER_SPEED_HUB_DESCRIPTOR_BYTES {
             return Err(DescriptorError::Truncated.into());
@@ -480,6 +508,7 @@ impl SuperSpeedHubDescriptor {
 
     /// `bNbrPorts`: how many downstream ports the hub has, at least 1 and at most
     /// [`MAXIMUM_SUPER_SPEED_PORTS`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bNbrPorts")]
     #[must_use]
     pub const fn ports(&self) -> u8 {
@@ -490,6 +519,7 @@ impl SuperSpeedHubDescriptor {
     /// the USB 3 descriptor (USB 3.2 Table 10-5): the USB 2.0 descriptor's think time and port
     /// indicator bits have no meaning here. The word is carried as sent, so a caller can print a
     /// reserved value; [`SuperSpeedHubDescriptor::power_switching`] answers `None` for `1X`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wHubCharacteristics")]
     #[must_use]
     pub const fn characteristics(&self) -> u16 {
@@ -498,6 +528,7 @@ impl SuperSpeedHubDescriptor {
 
     /// `bPwrOn2PwrGood`: how long a port takes from the start of power-on until its power is
     /// good, in units of 2 milliseconds.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bPwrOn2PwrGood")]
     #[must_use]
     pub const fn power_on_to_power_good_code(&self) -> u8 {
@@ -506,12 +537,14 @@ impl SuperSpeedHubDescriptor {
 
     /// How long a port takes from the start of power-on until its power is good, in
     /// milliseconds: twice `bPwrOn2PwrGood`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn power_on_to_power_good_milliseconds(&self) -> u16 {
         self.power_on_to_power_good_code as u16 * 2
     }
 
     /// `bHubContrCurrent`: the most current the hub's controller draws, in units of 4
     /// milliamperes. [`SuperSpeedHubDescriptor::controller_current_milliamperes`] converts it.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bHubContrCurrent")]
     #[must_use]
     pub const fn controller_current_code(&self) -> u8 {
@@ -521,12 +554,14 @@ impl SuperSpeedHubDescriptor {
     /// The most current the hub's controller draws, in milliamperes: four times
     /// `bHubContrCurrent`, whose unit differs from the USB 2.0 descriptor's (USB 3.2 section
     /// 10.15.2.1).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn controller_current_milliamperes(&self) -> u16 {
         self.controller_current_code as u16 * 4
     }
 
     /// `bHubHdrDecLat`: the hub's header decode latency, in units of 0.1 microsecond. Values above
     /// `0x0A` are reserved (USB 3.2 Table 10-5, page 438); the byte is carried as sent.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bHubHdrDecLat")]
     #[must_use]
     pub const fn header_decode_latency_code(&self) -> u8 {
@@ -535,11 +570,13 @@ impl SuperSpeedHubDescriptor {
 
     /// The hub's header decode latency in nanoseconds: 100 times `bHubHdrDecLat`, whose unit is
     /// 0.1 microsecond.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn header_decode_latency_nanoseconds(&self) -> u32 {
         self.header_decode_latency_code as u32 * 100
     }
 
     /// `wHubDelay`: the hub's delay, in nanoseconds.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "wHubDelay")]
     #[must_use]
     pub const fn hub_delay_nanoseconds(&self) -> u16 {
@@ -549,6 +586,7 @@ impl SuperSpeedHubDescriptor {
     /// How the hub switches its ports' power (`wHubCharacteristics` bits 1:0, USB 3.2 Table 10-5).
     /// `Some(Ganged)` for `00` and `Some(Individual)` for `01`; `None` for the reserved `1X`, `10`
     /// or `11`.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn power_switching(&self) -> Option<SuperSpeedPowerSwitching> {
         match self.characteristics & 0x3 {
             0 => Some(SuperSpeedPowerSwitching::Ganged),
@@ -558,11 +596,13 @@ impl SuperSpeedHubDescriptor {
     }
 
     /// Whether the hub is part of a compound device (`wHubCharacteristics` bit 2).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_compound_device(&self) -> bool {
         self.characteristics & 0x4 != 0
     }
 
     /// How the hub reports an over-current condition (`wHubCharacteristics` bits 4:3).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn over_current_protection(&self) -> OverCurrentProtection {
         match (self.characteristics >> 3) & 0x3 {
             0 => OverCurrentProtection::Global,
@@ -577,6 +617,7 @@ impl SuperSpeedHubDescriptor {
     /// # Errors
     ///
     /// `None` when `port` is above [`SuperSpeedHubDescriptor::ports`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn is_device_removable(&self, port: NonZeroU8) -> Option<bool> {
         let port = port.get();
         if port > self.ports {
@@ -588,6 +629,7 @@ impl SuperSpeedHubDescriptor {
     /// How many bytes the hub's status change bitmap holds: one bit for the hub and one for each
     /// port, padded to a whole byte (USB 3.2 section 10.13.4). The status change endpoint's
     /// packet must hold at least this many.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn status_change_bitmap_size_bytes(&self) -> usize {
         bitmap_size_bytes(self.ports)
     }
@@ -603,6 +645,7 @@ impl SuperSpeedHubDescriptor {
     /// [`StatusChangeBitmapError::Truncated`] when `bitmap` holds fewer than
     /// [`SuperSpeedHubDescriptor::status_change_bitmap_size_bytes`] bytes, and
     /// [`StatusChangeBitmapError::PortPastCount`] when a bit past the last port is set.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn status_changes<'a>(
         &self,
         bitmap: &'a [u8],
@@ -617,16 +660,20 @@ impl SuperSpeedHubDescriptor {
 /// no value of a generation the crate cannot name can exist. It answers the three questions both
 /// tables answer alike, and every other field (the characteristics, the removable bitmap, the USB 3
 /// current and latency fields) stays on the concrete type, reached by matching once.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HubDescriptors {
     /// The USB 2.0 hub descriptor (USB 2.0 section 11.23.2.1, Table 11-13).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     HighSpeed(HubDescriptor),
     /// The USB 3 hub descriptor (USB 3.2 section 10.15.2.1, Table 10-5).
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     SuperSpeed(SuperSpeedHubDescriptor),
 }
 
 impl HubDescriptors {
     /// `bNbrPorts`: how many downstream ports the hub has, at least 1. Ports are numbered from 1.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     #[doc(alias = "bNbrPorts")]
     #[must_use]
     pub const fn ports(&self) -> u8 {
@@ -639,6 +686,7 @@ impl HubDescriptors {
     /// How many bytes the hub's status change bitmap holds: one bit for the hub and one for each
     /// port, padded to a whole byte (USB 2.0 section 11.12.4, USB 3.2 section 10.13.4). The status
     /// change endpoint's packet must hold at least this many.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub const fn status_change_bitmap_size_bytes(&self) -> usize {
         match self {
             Self::HighSpeed(descriptor) => descriptor.status_change_bitmap_size_bytes(),
@@ -654,6 +702,7 @@ impl HubDescriptors {
     /// [`StatusChangeBitmapError::Truncated`] when `bitmap` holds fewer than
     /// [`HubDescriptors::status_change_bitmap_size_bytes`] bytes, and
     /// [`StatusChangeBitmapError::PortPastCount`] when a bit past the last port is set.
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn status_changes<'a>(
         &self,
         bitmap: &'a [u8],
@@ -691,6 +740,7 @@ impl HubDescriptors {
 /// # Ok(())
 /// # }
 /// ```
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub fn parse_hub_descriptor(speed: Speed, bytes: &[u8]) -> Result<HubDescriptors, HubError> {
     match speed {
         Speed::Low | Speed::Full | Speed::High => {
@@ -711,16 +761,20 @@ pub fn parse_hub_descriptor(speed: Speed, bytes: &[u8]) -> Result<HubDescriptors
 }
 
 /// **One change the status change bitmap reports.**
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StatusChange {
     /// The hub's own status changed (bit 0): read it with [`get_hub_status`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Hub,
     /// A port's status changed: read it with [`get_port_status`].
+    /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     Port(NonZeroU8),
 }
 
 /// **The changes a status change bitmap reports**, in bit order, from
 /// [`HubDescriptor::status_changes`], which has already refused a bit past the last port.
+/// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 #[derive(Debug, Clone)]
 pub struct StatusChanges<'a> {
     /// The bytes of the bitmap after the one being read; the bitmap is exactly as long as the

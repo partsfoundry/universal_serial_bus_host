@@ -7,7 +7,7 @@ Expected to fail: the harness's "the total from its field" assertion. Kani 0.68.
 diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
 --- a/src/audio/descriptor.rs
 +++ b/src/audio/descriptor.rs
-@@ -182,7 +182,7 @@
+@@ -202,7 +202,7 @@
                  }
                  Ok(Self {
                      version,
