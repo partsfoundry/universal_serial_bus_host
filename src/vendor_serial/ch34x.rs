@@ -3,25 +3,25 @@
 //!
 //! A `CH34x` serial part is a vendor-specific interface of class `0xff` at alternate setting 0 with
 //! a bulk `IN` and a bulk `OUT` endpoint, and usually an interrupt `IN` endpoint that reports the
-//! modem lines. The chip has no request for each setting: [`Serial::write_register_pair`] writes
+//! modem lines. The chip has no request for each setting: [`Serial::write_register_pair`](crate::vendor_serial::ch34x::Serial::write_register_pair) writes
 //! two of its registers in one vendor request, and every setting is a pair.
 //!
-//! - [`Serial::set_baud_rate`] writes the prescaler and divisor registers, which
-//!   [`BaudDivisor`] computes from the 12 MHz oscillator: the rate is 12,000,000 divided by the
+//! - [`Serial::set_baud_rate`](crate::vendor_serial::ch34x::Serial::set_baud_rate) writes the prescaler and divisor registers, which
+//!   [`BaudDivisor`](crate::vendor_serial::ch34x::BaudDivisor) computes from the 12 MHz oscillator: the rate is 12,000,000 divided by the
 //!   prescaler and the divisor.
-//! - [`Serial::set_line_control`] writes the two line control registers: data bits, parity, stop
+//! - [`Serial::set_line_control`](crate::vendor_serial::ch34x::Serial::set_line_control) writes the two line control registers: data bits, parity, stop
 //!   bits and the receiver and transmitter enables.
-//! - [`Serial::set_flow_control`] writes the flow control register: none or request to send and
+//! - [`Serial::set_flow_control`](crate::vendor_serial::ch34x::Serial::set_flow_control) writes the flow control register: none or request to send and
 //!   clear to send.
-//! - [`Serial::set_control_lines`] raises or lowers the data terminal ready (DTR) and request to
+//! - [`Serial::set_control_lines`](crate::vendor_serial::ch34x::Serial::set_control_lines) raises or lowers the data terminal ready (DTR) and request to
 //!   send (RTS) lines through `MODEM_CTRL`.
-//! - [`Serial::read_status_registers`] reads the two status registers, and
-//!   [`Status::parse_interrupt`] reads the four-byte packet the interrupt endpoint sends. Both
+//! - [`Serial::read_status_registers`](crate::vendor_serial::ch34x::Serial::read_status_registers) reads the two status registers, and
+//!   [`Status::parse_interrupt`](crate::vendor_serial::ch34x::Status::parse_interrupt) reads the four-byte packet the interrupt endpoint sends. Both
 //!   report the modem lines, which the chip sends inverted.
 //!
 //! The requests are OpenBSD's `uchcom` in shape and the register arithmetic is the CH341
 //! datasheet's, written from the arithmetic and the published rates and copying no driver text.
-//! [`find`] matches the interface and the part.
+//! [`find`](crate::vendor_serial::ch34x::find) matches the interface and the part.
 
 use crate::descriptor::DescriptorError;
 use crate::request::{Direction, Recipient, RequestKind, RequestType, SetupPacket};

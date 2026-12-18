@@ -11,26 +11,26 @@
 //! takes the class requests and sends notifications on an interrupt `IN` endpoint. The data
 //! interface's alternate setting carries Ethernet frames on a bulk `IN` and a bulk `OUT` endpoint.
 //!
-//! - [`find_ethernet_device`] matches the two interfaces on the chapter 9 [`ConfigurationWalk`],
+//! - [`find_ethernet_device`](crate::ethernet_device::find_ethernet_device) matches the two interfaces on the chapter 9 [`ConfigurationWalk`](crate::descriptor::ConfigurationWalk),
 //!   reading the header, union, Ethernet networking and NCM functional descriptors, the media
 //!   access control (MAC) address string index, and the alternate setting of the data interface
 //!   that holds both bulk endpoints.
-//! - [`EthernetNetworkingDescriptor::parse`] and [`NetworkControlModelDescriptor::parse`] read
+//! - [`EthernetNetworkingDescriptor::parse`](crate::ethernet_device::EthernetNetworkingDescriptor::parse) and [`NetworkControlModelDescriptor::parse`](crate::ethernet_device::NetworkControlModelDescriptor::parse) read
 //!   every field of the two functional descriptors, including the statistics the device collects,
 //!   its multicast and power management filter counts, and the NCM release and capabilities.
-//! - [`set_ethernet_packet_filter`] builds the class request of ECM 1.2 section 6.2 that tells the
-//!   device which frames to accept, [`set_packet_filter`] builds the same request from a typed
-//!   [`PacketFilter`], and [`get_ethernet_statistic`] asks for one of its counters.
+//! - [`set_ethernet_packet_filter`](crate::ethernet_device::set_ethernet_packet_filter) builds the class request of ECM 1.2 section 6.2 that tells the
+//!   device which frames to accept, [`set_packet_filter`](crate::ethernet_device::set_packet_filter) builds the same request from a typed
+//!   [`PacketFilter`](crate::ethernet_device::PacketFilter), and [`get_ethernet_statistic`](crate::ethernet_device::get_ethernet_statistic) asks for one of its counters.
 //!   The request constants of both subclasses are here, with builders where the value fits the
 //!   setup packet: the NCM network address, transfer block format, input size, maximum datagram
 //!   size and cyclic redundancy check (CRC) mode requests.
-//! - [`get_transfer_block_parameters`] builds NCM's `GET_NTB_PARAMETERS` request, and
-//!   [`TransferBlockParameters::parse`] reads the reply: the block sizes the device takes and the
-//!   [`BlockLayout`] it asks of blocks the host sends.
-//! - [`NetworkConnection::parse`] and [`ConnectionSpeedChange::parse`] read the two notifications
-//!   of ECM 1.2 section 6.3, [`Notification::parse`] reads either, and [`notifications`] reads
+//! - [`get_transfer_block_parameters`](crate::ethernet_device::get_transfer_block_parameters) builds NCM's `GET_NTB_PARAMETERS` request, and
+//!   [`TransferBlockParameters::parse`](crate::ethernet_device::TransferBlockParameters::parse) reads the reply: the block sizes the device takes and the
+//!   [`BlockLayout`](crate::ethernet_device::transfer_block_16_bit::BlockLayout) it asks of blocks the host sends.
+//! - [`NetworkConnection::parse`](crate::ethernet_device::NetworkConnection::parse) and [`ConnectionSpeedChange::parse`](crate::ethernet_device::ConnectionSpeedChange::parse) read the two notifications
+//!   of ECM 1.2 section 6.3, [`Notification::parse`](crate::ethernet_device::Notification::parse) reads either, and [`notifications`](crate::ethernet_device::notifications) reads
 //!   each notification of a transfer that holds several.
-//! - [`transfer_block_16_bit`] reads and builds the 16-bit transfer blocks of NCM 1.0 section 3, which
+//! - [`transfer_block_16_bit`](crate::ethernet_device::transfer_block_16_bit) reads and builds the 16-bit transfer blocks of NCM 1.0 section 3, which
 //!   carry the frames themselves.
 //!
 //! The frames on the data interface and the transfers themselves are the caller's. The class

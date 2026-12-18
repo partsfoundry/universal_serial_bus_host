@@ -1,28 +1,28 @@
 //! **The hub, a device class module** (USB 2.0 chapter 11: sections 11.12.4, 11.23 and 11.24).
 //!
 //! A hub is a device of class 9 whose ports other devices plug into. A host learns how many ports
-//! it has from the hub descriptor ([`HubDescriptor`]), powers and resets each port with the class
-//! requests [`set_port_power`] and [`set_port_reset`], and reads each port's state with
-//! [`get_port_status`] ([`HighSpeedPort`]). It does not poll every port: the hub's one interrupt `IN`
+//! it has from the hub descriptor ([`HubDescriptor`](crate::hub::HubDescriptor)), powers and resets each port with the class
+//! requests [`set_port_power`](crate::hub::set_port_power) and [`set_port_reset`](crate::hub::set_port_reset), and reads each port's state with
+//! [`get_port_status`](crate::hub::get_port_status) ([`HighSpeedPort`](crate::hub::HighSpeedPort)). It does not poll every port: the hub's one interrupt `IN`
 //! endpoint, the status change endpoint, sends a bitmap of the ports whose state changed
-//! ([`HubDescriptor::status_changes`]), and the host reads only those. Each change bit stays set
-//! until the host clears it with [`clear_port_change`] or [`clear_hub_change`], so every change is
+//! ([`HubDescriptor::status_changes`](crate::hub::HubDescriptor::status_changes)), and the host reads only those. Each change bit stays set
+//! until the host clears it with [`clear_port_change`](crate::hub::clear_port_change) or [`clear_hub_change`](crate::hub::clear_hub_change), so every change is
 //! read once and acknowledged once.
 //!
 //! A device found behind a port is enumerated the way any device is: after the port is reset and
 //! enabled, the device answers at address 0, and the host follows the plan of
-//! [`crate::enumeration`] at the speed [`HighSpeedPort::speed`] names. This module holds only what
-//! chapter 11 adds, including the timing that brings a port to that point. [`power_on_all_ports`]
-//! powers the ports. [`HighSpeedPortConnection`] takes one USB 2.0 port from a connection through
+//! [`crate::enumeration`] at the speed [`HighSpeedPort::speed`](crate::hub::HighSpeedPort::speed) names. This module holds only what
+//! chapter 11 adds, including the timing that brings a port to that point. [`power_on_all_ports`](crate::hub::power_on_all_ports)
+//! powers the ports. [`HighSpeedPortConnection`](crate::hub::HighSpeedPortConnection) takes one USB 2.0 port from a connection through
 //! the debounce, the reset and the reset recovery, and names each request and each wait for the
-//! host to carry out; [`SuperSpeedPortConnection`] does the same for a USB 3 port, warming a link
-//! that needs it before the hot reset. Both are plans, and [`PortPlan`] is the trait that writes
+//! host to carry out; [`SuperSpeedPortConnection`](crate::hub::SuperSpeedPortConnection) does the same for a USB 3 port, warming a link
+//! that needs it before the hot reset. Both are plans, and [`PortPlan`](crate::hub::PortPlan) is the trait that writes
 //! the steps they share once.
 //!
 //! Every byte this module parses came from a hub a stranger plugged in, so each parser checks the
 //! length before it reads and refuses with an error that names what was wrong. The error is a
-//! [`HubError`] for the configuration and the hub descriptor, a [`StatusReplyError`] for a
-//! `GET_STATUS` reply and a [`StatusChangeBitmapError`] for the status change bitmap. Bits the
+//! [`HubError`](crate::hub::HubError) for the configuration and the hub descriptor, a [`StatusReplyError`](crate::hub::StatusReplyError) for a
+//! `GET_STATUS` reply and a [`StatusChangeBitmapError`](crate::hub::StatusChangeBitmapError) for the status change bitmap. Bits the
 //! specification reserves are refused too, rather than read as something they are not.
 
 //! # One type for each port layout
@@ -32,8 +32,8 @@
 //! descriptor mean the same at every speed, so [`crate::descriptor`] keeps one `Speed` with
 //! optional accessors. A port status word's dependence on speed is meaning: bit 9 is
 //! `PORT_LOW_SPEED` in USB 2.0 Table 11-21 and Port Power in USB 3.2 Table 10-13, and bits 8:5
-//! are the link state in the second. So the two layouts are two types, [`HighSpeedPort`] and
-//! [`SuperSpeedPort`], and a word of the other layout is refused rather than reinterpreted.
+//! are the link state in the second. So the two layouts are two types, [`HighSpeedPort`](crate::hub::HighSpeedPort) and
+//! [`SuperSpeedPort`](crate::hub::SuperSpeedPort), and a word of the other layout is refused rather than reinterpreted.
 //!
 //! That is not an inconsistency with the descriptor: one type per layout is what makes the second
 //! difference a compile-time fact instead of a documented precondition. A later reader who finds
@@ -42,17 +42,17 @@
 //! # Transaction translators
 //!
 //! A high-speed hub carries a full-speed or low-speed device's traffic through a transaction
-//! translator (TT). [`Hub::protocol`] says how many translators the hub offers,
-//! [`HubDescriptor::transaction_translator_think_time_bit_times`] how long each needs between
-//! transactions, and [`HighSpeedPort::speed`] which devices need one. A hub with one translator per
+//! translator (TT). [`Hub::protocol`](crate::hub::Hub::protocol) says how many translators the hub offers,
+//! [`HubDescriptor::transaction_translator_think_time_bit_times`](crate::hub::HubDescriptor::transaction_translator_think_time_bit_times) how long each needs between
+//! transactions, and [`HighSpeedPort::speed`](crate::hub::HighSpeedPort::speed) which devices need one. A hub with one translator per
 //! port offers it at an alternate setting with protocol 2, and
-//! [`select_multiple_transaction_translators`] builds the `SET_INTERFACE` that selects it.
+//! [`select_multiple_transaction_translators`](crate::hub::select_multiple_transaction_translators) builds the `SET_INTERFACE` that selects it.
 //!
-//! Three requests keep a translator working. [`clear_transaction_translator_buffer`] clears the
+//! Three requests keep a translator working. [`clear_transaction_translator_buffer`](crate::hub::clear_transaction_translator_buffer) clears the
 //! buffer of one bulk or control endpoint after a split transaction failed, before the host retries
-//! it or clears the endpoint's halt (USB 2.0 section 11.17.5). [`reset_transaction_translator`]
+//! it or clears the endpoint's halt (USB 2.0 section 11.17.5). [`reset_transaction_translator`](crate::hub::reset_transaction_translator)
 //! returns the whole translator to the state it had just after the hub was configured, when
-//! clearing one buffer is not enough (section 11.24.2.9). [`get_transaction_translator_state`]
+//! clearing one buffer is not enough (section 11.24.2.9). [`get_transaction_translator_state`](crate::hub::get_transaction_translator_state)
 //! reads the translator's internal state for debugging, after the host stopped it with `STOP_TT`
 //! (sections 11.24.2.8 and 11.24.2.11). This module builds no `STOP_TT`, and it does not schedule
 //! split transactions; the host controller does.

@@ -3,16 +3,16 @@
 //!
 //! A boot keyboard is an interface of class 3 (human interface device), subclass 1 (boot) and
 //! protocol 1 (keyboard). This module holds everything that is about that class and not about USB
-//! chapter 9: [`find_boot_keyboard`] matches the interface on the chapter 9
-//! [`ConfigurationWalk`], [`set_boot_protocol`] and [`set_idle_forever`] build the two class
-//! requests a host sends it at the start, [`set_lights`] and [`Lights`] build the request that sets
-//! its lights and the report that request carries, and [`BootReport`] and [`changes`] read what it
+//! chapter 9: [`find_boot_keyboard`](crate::boot_keyboard::find_boot_keyboard) matches the interface on the chapter 9
+//! [`ConfigurationWalk`](crate::descriptor::ConfigurationWalk), [`set_boot_protocol`](crate::boot_keyboard::set_boot_protocol) and [`set_idle_forever`](crate::boot_keyboard::set_idle_forever) build the two class
+//! requests a host sends it at the start, [`set_lights`](crate::boot_keyboard::set_lights) and [`Lights`](crate::boot_keyboard::Lights) build the request that sets
+//! its lights and the report that request carries, and [`BootReport`](crate::boot_keyboard::BootReport) and [`changes`](crate::boot_keyboard::changes) read what it
 //! sends back.
 //!
 //! A boot keyboard does not send key events. It sends its **state**: eight bytes, the modifier
 //! keys as a bitmap in byte 0, a reserved byte, then up to six usage ids for the other keys held
 //! down, in no promised order. So a keystroke is a *difference* between two reports, and
-//! [`changes`] computes it, as HID usages (the modifiers as 0xe0 to 0xe7).
+//! [`changes`](crate::boot_keyboard::changes) computes it, as HID usages (the modifiers as 0xe0 to 0xe7).
 
 use crate::descriptor::{
     ConfigurationWalk, DescriptorError, InterfaceDescriptor, TransferType, WalkedDescriptor,

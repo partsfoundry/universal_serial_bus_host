@@ -2,8 +2,8 @@
 //! Appendix B.2).
 //!
 //! A boot mouse is an interface of class 3 (human interface device), subclass 1 (boot) and
-//! protocol 2 (mouse). [`find_boot_mouse`] matches the interface on the chapter 9
-//! [`ConfigurationWalk`], and [`BootReport`] reads what it sends. The two class requests a host
+//! protocol 2 (mouse). [`find_boot_mouse`](crate::boot_mouse::find_boot_mouse) matches the interface on the chapter 9
+//! [`ConfigurationWalk`](crate::descriptor::ConfigurationWalk), and [`BootReport`](crate::boot_mouse::BootReport) reads what it sends. The two class requests a host
 //! sends a boot mouse are the ones a boot keyboard takes, so this module does not build them again:
 //! [`set_boot_protocol`] and [`set_idle_forever`] in [`boot_keyboard`](crate::boot_keyboard) build
 //! them for any boot interface.
@@ -12,7 +12,7 @@
 //! then the X and Y displacements since the last report, each a signed byte. Bits 0, 1 and 2 of
 //! byte 0 are buttons 1, 2 and 3; bits 3 to 7 and every byte after byte 2 are the device's own.
 //! Most mice put a wheel in byte 3, and a mouse that has more than three buttons reports the
-//! others in bits 3 and up, but the boot protocol promises neither, so [`BootReport`] reads the
+//! others in bits 3 and up, but the boot protocol promises neither, so [`BootReport`](crate::boot_mouse::BootReport) reads the
 //! three bytes the protocol promises and leaves the rest of the buffer to the caller. Unlike a
 //! keyboard's report, which holds a state, a mouse report holds a motion: two reports in a row
 //! that both say "five to the right" mean ten.

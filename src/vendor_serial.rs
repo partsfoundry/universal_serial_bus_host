@@ -8,16 +8,16 @@
 //! requests. The three families differ in their requests, their register arithmetic and the way
 //! they report the modem lines, so each is a module of its own:
 //!
-//! - [`ftdi`] drives an FTDI part: the 48 megahertz (MHz) FT232B, FT2232D, FT232R and FT-X series, and the
+//! - [`ftdi`](crate::vendor_serial::ftdi) drives an FTDI part: the 48 megahertz (MHz) FT232B, FT2232D, FT232R and FT-X series, and the
 //!   120 MHz FT232H, FT2232H and FT4232H. The chip prefixes every bulk `IN` transfer with two
-//!   status bytes, and [`ftdi::Status::parse`] reads them.
-//! - [`cp210x`] drives a Silicon Labs `CP210x` part. It sets the line with `SET_LINE_CTL`, reads the
+//!   status bytes, and [`ftdi::Status::parse`](crate::vendor_serial::ftdi::Status::parse) reads them.
+//! - [`cp210x`](crate::vendor_serial::cp210x) drives a Silicon Labs `CP210x` part. It sets the line with `SET_LINE_CTL`, reads the
 //!   modem status with `GET_MDMSTS`, and takes either a divisor or the rate itself for the baud
 //!   generator, by part.
-//! - [`ch34x`] drives a `WinChipHead` CH340 or CH341 part. It writes two registers at a time, and
-//!   [`ch34x::BaudDivisor`] carries the prescaler and divisor the baud generator needs.
+//! - [`ch34x`](crate::vendor_serial::ch34x) drives a `WinChipHead` CH340 or CH341 part. It writes two registers at a time, and
+//!   [`ch34x::BaudDivisor`](crate::vendor_serial::ch34x::BaudDivisor) carries the prescaler and divisor the baud generator needs.
 //!
-//! [`Family::of`] names the family a vendor and product id belong to, so a caller that reads a
+//! [`Family::of`](crate::vendor_serial::Family::of) names the family a vendor and product id belong to, so a caller that reads a
 //! device descriptor can dispatch to the right module. Each module's `find` function then walks the
 //! configuration and answers the interface, its endpoints and, for FTDI, the chip's baud generator.
 //!

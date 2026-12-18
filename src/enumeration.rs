@@ -10,23 +10,23 @@
 //!    carries eight bytes in its first packet, and byte 7 is `bMaxPacketSize0`, the control
 //!    endpoint's real packet size.
 //! 2. `SET_ADDRESS`, still at address 0, or the host controller's own address step
-//!    ([`Enumeration::note_bus_address_assigned`]). The device answers at its new address from then
+//!    ([`Enumeration::note_bus_address_assigned`](crate::enumeration::Enumeration::note_bus_address_assigned)). The device answers at its new address from then
 //!    on.
 //! 3. At the new address, read the whole device descriptor, then the configuration descriptor's
 //!    nine-byte header, which says how long the configuration is, then the whole configuration
 //!    at that length. If the caller asked for them, read the language list (string descriptor 0)
 //!    and the manufacturer, product and serial number strings in the first language.
 //!
-//! [`Enumeration`] is that sequence as pure computation. It builds each control transfer, checks
-//! each reply, and ends in an [`EnumeratedDevice`], or in an [`EnumerationError`] that names the
+//! [`Enumeration`](crate::enumeration::Enumeration) is that sequence as pure computation. It builds each control transfer, checks
+//! each reply, and ends in an [`EnumeratedDevice`](crate::enumeration::EnumeratedDevice), or in an [`EnumerationError`](crate::enumeration::EnumerationError) that names the
 //! step that failed. It performs no transfer and keeps no time: the caller's host controller
 //! driver carries each transfer, waits the intervals chapter 9 sets (the reset recovery, the two
 //! milliseconds after `SET_ADDRESS`), and hands each reply back. Then the caller picks a class
-//! module, or none, for the configuration it read ([`EnumeratedDevice`] names each module's
-//! match), and selects the configuration with [`SetupPacket::set_configuration`].
+//! module, or none, for the configuration it read ([`EnumeratedDevice`](crate::enumeration::EnumeratedDevice) names each module's
+//! match), and selects the configuration with [`SetupPacket::set_configuration`](crate::request::SetupPacket::set_configuration).
 //!
-//! The plan reads one configuration, index 0 unless [`Enumeration::with_configuration`] chooses
-//! another. [`EnumeratedDevice::read_configuration`] reads each further one at the device's
+//! The plan reads one configuration, index 0 unless [`Enumeration::with_configuration`](crate::enumeration::Enumeration::with_configuration) chooses
+//! another. [`EnumeratedDevice::read_configuration`](crate::enumeration::EnumeratedDevice::read_configuration) reads each further one at the device's
 //! address, and the caller chooses the one it configures the device with.
 //!
 //! # A device behind a hub
@@ -34,7 +34,7 @@
 //! The plan is the same for a device on a root port and one on a hub's port. Once the hub has
 //! reset the port and reported it enabled, the device answers at address 0 with the speed the
 //! hub's port status names ([`HighSpeedPort::speed`](crate::hub::HighSpeedPort::speed)), and the
-//! caller begins a new [`Enumeration`] at that speed. Routing each transfer to that port (a route
+//! caller begins a new [`Enumeration`](crate::enumeration::Enumeration) at that speed. Routing each transfer to that port (a route
 //! string, or split transactions through a hub's transaction translator) is the host controller
 //! driver's, and is no part of the plan. Only one device may answer at address 0 at a time, so a
 //! host enumerates one port's device to the end of `SET_ADDRESS` before it resets the next.

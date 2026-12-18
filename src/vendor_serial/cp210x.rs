@@ -5,20 +5,20 @@
 //! a bulk `IN` and a bulk `OUT` endpoint. Its control requests are addressed to the interface and
 //! carry their data in the setup packet or a data stage:
 //!
-//! - [`Serial::enable_uart`] (`IFC_ENABLE`, interface enable) turns the part on and off.
-//! - [`Serial::set_baud_rate`] (`SET_BAUDRATE`) carries the rate itself in a four-byte data stage, and
-//!   [`Serial::set_baud_divisor`] (`SET_BAUDDIV`) carries the 16-bit divisor
-//!   [`divisor`] computes, 3,686,400 divided by the rate.
-//! - [`Serial::set_line_control`] (`SET_LINE_CTL`) carries the data bits, parity and stop bits.
-//! - [`Serial::set_flow_control`] (`SET_FLOW`) carries the 16 bytes of [`FlowControl`], the handshake and
+//! - [`Serial::enable_uart`](crate::vendor_serial::cp210x::Serial::enable_uart) (`IFC_ENABLE`, interface enable) turns the part on and off.
+//! - [`Serial::set_baud_rate`](crate::vendor_serial::cp210x::Serial::set_baud_rate) (`SET_BAUDRATE`) carries the rate itself in a four-byte data stage, and
+//!   [`Serial::set_baud_divisor`](crate::vendor_serial::cp210x::Serial::set_baud_divisor) (`SET_BAUDDIV`) carries the 16-bit divisor
+//!   [`divisor`](crate::vendor_serial::cp210x::divisor) computes, 3,686,400 divided by the rate.
+//! - [`Serial::set_line_control`](crate::vendor_serial::cp210x::Serial::set_line_control) (`SET_LINE_CTL`) carries the data bits, parity and stop bits.
+//! - [`Serial::set_flow_control`](crate::vendor_serial::cp210x::Serial::set_flow_control) (`SET_FLOW`) carries the 16 bytes of [`FlowControl`](crate::vendor_serial::cp210x::FlowControl), the handshake and
 //!   the XON and XOFF limits.
-//! - [`Serial::get_modem_status`] (`GET_MDMSTS`) answers one byte, which [`ModemStatus::parse`] reads.
+//! - [`Serial::get_modem_status`](crate::vendor_serial::cp210x::Serial::get_modem_status) (`GET_MDMSTS`) answers one byte, which [`ModemStatus::parse`](crate::vendor_serial::cp210x::ModemStatus::parse) reads.
 //!
 //! The 0x1E request takes the rate because the generator's divisor is the part's business. AN205's
 //! table maps a requested rate to the rate a CP2101, CP2102 or CP2103 reaches;
-//! [`reached_bits_per_second`] holds that table. The requests are OpenBSD's `uslcom` in shape, and the arithmetic is AN205's.
+//! [`reached_bits_per_second`](crate::vendor_serial::cp210x::reached_bits_per_second) holds that table. The requests are OpenBSD's `uslcom` in shape, and the arithmetic is AN205's.
 //!
-//! [`find`] matches the interface and the part.
+//! [`find`](crate::vendor_serial::cp210x::find) matches the interface and the part.
 
 use crate::descriptor::DescriptorError;
 use crate::request::{Direction, Recipient, RequestKind, RequestType, SetupPacket};

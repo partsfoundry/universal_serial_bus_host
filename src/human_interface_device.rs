@@ -8,15 +8,15 @@
 //! describes its reports in a report descriptor, which the host reads with `GET_DESCRIPTOR` and
 //! parses before it can read a report. This module does both halves of that:
 //!
-//! - [`find_human_interface_device`] matches an interface of class 3 at alternate setting 0, at
-//!   any subclass and protocol, on the chapter 9 [`ConfigurationWalk`]. It reads the interface's
+//! - [`find_human_interface_device`](crate::human_interface_device::find_human_interface_device) matches an interface of class 3 at alternate setting 0, at
+//!   any subclass and protocol, on the chapter 9 [`ConfigurationWalk`](crate::descriptor::ConfigurationWalk). It reads the interface's
 //!   class descriptor for the report descriptor's length and finds the interrupt `IN` endpoint the
-//!   reports arrive on. [`get_report_descriptor`] builds the request that fetches the report
+//!   reports arrive on. [`get_report_descriptor`](crate::human_interface_device::get_report_descriptor) builds the request that fetches the report
 //!   descriptor.
-//! - [`items`] reads a report descriptor one item at a time (section 6.2.2), and [`main_items`]
+//! - [`items`](crate::human_interface_device::items) reads a report descriptor one item at a time (section 6.2.2), and [`main_items`](crate::human_interface_device::main_items)
 //!   keeps the global and local state the items carry (sections 6.2.2.7 and 6.2.2.8) and yields
 //!   each main item (section 6.2.2.4) with that state applied: each field of a report as a
-//!   [`ReportField`], and the collections that group them.
+//!   [`ReportField`](crate::human_interface_device::ReportField), and the collections that group them.
 //!
 //! The class requests a boot interface takes apply to any human interface device, so this module
 //! does not build them again: [`set_idle_forever`] in [`boot_keyboard`](crate::boot_keyboard)

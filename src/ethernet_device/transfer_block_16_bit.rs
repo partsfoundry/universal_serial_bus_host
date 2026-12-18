@@ -2,14 +2,14 @@
 //! Specification for Network Control Model Devices 1.0, called NCM 1.0 below, section 3).
 //!
 //! NCM packs Ethernet frames into a transfer block. The block opens with a transfer header
-//! ([`TransferHeader16Bit`], NCM 1.0 section 3.2.1), which names the block's length and the offset of
-//! the first datagram pointer. Each datagram pointer ([`TransferBlock16Bit`] reads the chain of them)
+//! ([`TransferHeader16Bit`](crate::ethernet_device::transfer_block_16_bit::TransferHeader16Bit), NCM 1.0 section 3.2.1), which names the block's length and the offset of
+//! the first datagram pointer. Each datagram pointer ([`TransferBlock16Bit`](crate::ethernet_device::transfer_block_16_bit::TransferBlock16Bit) reads the chain of them)
 //! lists the frames in the block: an offset and a length for each, then a zero pair (NCM 1.0
 //! section 3.3.1).
 //!
-//! - [`TransferBlock16Bit::parse`] reads a block a device sent and answers [`Datagram`]s over its
+//! - [`TransferBlock16Bit::parse`](crate::ethernet_device::transfer_block_16_bit::TransferBlock16Bit::parse) reads a block a device sent and answers [`Datagram`](crate::ethernet_device::transfer_block_16_bit::Datagram)s over its
 //!   frames.
-//! - [`build_transfer_block_16_bit`] lays a block out for the host to send, from the frames the caller
+//! - [`build_transfer_block_16_bit`](crate::ethernet_device::transfer_block_16_bit::build_transfer_block_16_bit) lays a block out for the host to send, from the frames the caller
 //!   holds.
 //!
 //! The blocks are the transport; the frames inside them, their Ethernet headers and the

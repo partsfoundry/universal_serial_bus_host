@@ -8,28 +8,28 @@
 //! carries no bandwidth, and each later setting carries one format and the isochronous endpoints
 //! that move it.
 //!
-//! - [`find_audio_function`] matches the function by its interface association descriptor (IAD), or
+//! - [`find_audio_function`](crate::audio::find_audio_function) matches the function by its interface association descriptor (IAD), or
 //!   by its control interface and the streaming interfaces that follow it, and returns its
-//!   terminals, units and streaming alternate settings in an [`AudioFunction`].
-//! - [`set_sampling_frequency`] and [`get_sampling_frequency`] build the class requests that set and
+//!   terminals, units and streaming alternate settings in an [`AudioFunction`](crate::audio::AudioFunction).
+//! - [`set_sampling_frequency`](crate::audio::set_sampling_frequency) and [`get_sampling_frequency`](crate::audio::get_sampling_frequency) build the class requests that set and
 //!   read the rate: three bytes to an endpoint in version 1.0, four bytes to a clock source
-//!   [`Entity`] in version 2.0.
-//! - [`set_mute`], [`get_mute`], [`set_volume`] and [`get_volume`] build the feature unit requests
-//!   to an [`Entity`]. Version 2.0 reads with `CUR` (0x01) where version 1.0 reads with `GET_CUR`
+//!   [`Entity`](crate::audio::Entity) in version 2.0.
+//! - [`set_mute`](crate::audio::set_mute), [`get_mute`](crate::audio::get_mute), [`set_volume`](crate::audio::set_volume) and [`get_volume`](crate::audio::get_volume) build the feature unit requests
+//!   to an [`Entity`](crate::audio::Entity). Version 2.0 reads with `CUR` (0x01) where version 1.0 reads with `GET_CUR`
 //!   (0x81).
-//! - Each descriptor has its own parser: [`AudioControlHeader`], [`InputTerminal`],
-//!   [`OutputTerminal`], [`FeatureUnit`], [`MixerUnit`], [`SelectorUnit`], [`ClockSource`],
-//!   [`ClockSelector`], [`StreamingGeneral`], [`AudioFormat`] and [`StreamingEndpointDescriptor`].
+//! - Each descriptor has its own parser: [`AudioControlHeader`](crate::audio::AudioControlHeader), [`InputTerminal`](crate::audio::InputTerminal),
+//!   [`OutputTerminal`](crate::audio::OutputTerminal), [`FeatureUnit`](crate::audio::FeatureUnit), [`MixerUnit`](crate::audio::MixerUnit), [`SelectorUnit`](crate::audio::SelectorUnit), [`ClockSource`](crate::audio::ClockSource),
+//!   [`ClockSelector`](crate::audio::ClockSelector), [`StreamingGeneral`](crate::audio::StreamingGeneral), [`AudioFormat`](crate::audio::AudioFormat) and [`StreamingEndpointDescriptor`](crate::audio::StreamingEndpointDescriptor).
 //!
 //! The audio samples themselves, the transfers, the alternate setting selection and the clock
 //! topology beyond the descriptors are the caller's.
 //!
 //! # Bound
 //!
-//! The crate allocates nothing, so [`AudioFunction`] holds a fixed number of each descriptor and
-//! refuses a function that holds more: [`MAXIMUM_CONTROL_DESCRIPTORS`],
-//! [`MAXIMUM_STREAMING_ALTERNATES`], [`MAXIMUM_FORMATS`] per alternate setting and
-//! [`MAXIMUM_ENDPOINTS`] per alternate setting. These bounds hold every device the module has met;
+//! The crate allocates nothing, so [`AudioFunction`](crate::audio::AudioFunction) holds a fixed number of each descriptor and
+//! refuses a function that holds more: [`MAXIMUM_CONTROL_DESCRIPTORS`](crate::audio::MAXIMUM_CONTROL_DESCRIPTORS),
+//! [`MAXIMUM_STREAMING_ALTERNATES`](crate::audio::MAXIMUM_STREAMING_ALTERNATES), [`MAXIMUM_FORMATS`](crate::audio::MAXIMUM_FORMATS) per alternate setting and
+//! [`MAXIMUM_ENDPOINTS`](crate::audio::MAXIMUM_ENDPOINTS) per alternate setting. These bounds hold every device the module has met;
 //! a larger function is refused rather than silently truncated.
 
 use crate::descriptor::{

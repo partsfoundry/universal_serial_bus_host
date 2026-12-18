@@ -3,9 +3,9 @@
 //! A device moves through six visible states (USB 2.0 Table 9-1 and Figure 9-1): attached,
 //! powered, default, address, configured and suspended. Bus events and two standard requests move
 //! it. A hub port that powers the device, a reset, `SET_ADDRESS`, `SET_CONFIGURATION`, a quiet bus
-//! that suspends it and the bus activity that resumes it. [`DeviceState::transition`] takes the
-//! state the host last saw and one [`DeviceEvent`], and answers the next state or a
-//! [`TransitionError`] that names why chapter 9 does not allow that event in that state. It never
+//! that suspends it and the bus activity that resumes it. [`DeviceState::transition`](crate::device_state::DeviceState::transition) takes the
+//! state the host last saw and one [`DeviceEvent`](crate::device_state::DeviceEvent), and answers the next state or a
+//! [`TransitionError`](crate::device_state::TransitionError) that names why chapter 9 does not allow that event in that state. It never
 //! moves silently: an event the chapter leaves unspecified in a state, or forbids, is a refusal.
 //!
 //! The model is pure computation. It sends nothing and waits for nothing: the reset recovery time
@@ -16,7 +16,7 @@
 //! **A request is an event only once the device has acknowledged it.** A device answers a
 //! `SET_CONFIGURATION` whose value names none of its configurations with a request error (USB 2.0
 //! section 9.4.7), and a request that stalls changes no state. So a caller hands
-//! [`DeviceEvent::SetBusAddress`] and [`DeviceEvent::SetConfiguration`] to the model after the
+//! [`DeviceEvent::SetBusAddress`](crate::device_state::DeviceEvent::SetBusAddress) and [`DeviceEvent::SetConfiguration`](crate::device_state::DeviceEvent::SetConfiguration) to the model after the
 //! status stage completes, and checks a configuration value against the device's configuration
 //! descriptors ([`crate::descriptor::ConfigurationHeader`]) itself.
 

@@ -9,14 +9,14 @@
 //! of class 10, carries the bytes of the serial line on a bulk `IN` and a bulk `OUT` endpoint. A
 //! union functional descriptor in the communications interface names the data interface.
 //!
-//! - [`find_abstract_control_model`] matches the two interfaces on the chapter 9
-//!   [`ConfigurationWalk`], reading the functional descriptors from its class descriptors.
-//! - [`set_line_coding`], [`get_line_coding`], [`set_control_line_state`] and [`send_break`]
-//!   build the class requests of PSTN 1.2 section 6.3, and [`LineCoding`] is the seven bytes the
+//! - [`find_abstract_control_model`](crate::communications_device::find_abstract_control_model) matches the two interfaces on the chapter 9
+//!   [`ConfigurationWalk`](crate::descriptor::ConfigurationWalk), reading the functional descriptors from its class descriptors.
+//! - [`set_line_coding`](crate::communications_device::set_line_coding), [`get_line_coding`](crate::communications_device::get_line_coding), [`set_control_line_state`](crate::communications_device::set_control_line_state) and [`send_break`](crate::communications_device::send_break)
+//!   build the class requests of PSTN 1.2 section 6.3, and [`LineCoding`](crate::communications_device::LineCoding) is the seven bytes the
 //!   first two carry.
-//! - [`SerialState::parse`] reads the `SERIAL_STATE` notification of PSTN 1.2
+//! - [`SerialState::parse`](crate::communications_device::SerialState::parse) reads the `SERIAL_STATE` notification of PSTN 1.2
 //!   section 6.5, which reports the carrier lines, a break and line errors, and
-//!   [`SerialStateReassembler`] puts one together from the packets of an endpoint narrower than it.
+//!   [`SerialStateReassembler`](crate::communications_device::SerialStateReassembler) puts one together from the packets of an endpoint narrower than it.
 //!
 //! The bytes on the data interface, the transfers themselves and the other subclasses of
 //! CDC 1.2 (Ethernet, network control, mobile broadband) are the caller's.
@@ -1034,6 +1034,7 @@ impl SerialStateReassembler {
     /// - [`SerialStateError::NotSerialState`] for a whole notification of another kind, or a
     ///   `SERIAL_STATE` header whose `wLength` is not 2.
     /// - [`SerialStateError::ReservedBits`] as [`SerialState::parse`] answers it.
+    ///
     /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
     pub fn push_packet(&mut self, packet: &[u8]) -> Result<Option<SerialState>, SerialStateError> {
         let received_length_bytes = self.received_length_bytes.saturating_add(packet.len());

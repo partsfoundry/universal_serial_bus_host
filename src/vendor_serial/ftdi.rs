@@ -10,16 +10,16 @@
 //!
 //! Every bulk `IN` transfer starts with two status bytes, which the chip sends even when it has no
 //! data: byte 0 is the modem status and byte 1 the line status (AN232B-05, "Data Format"). A
-//! caller strips them with [`Status::parse`] and passes the rest on.
+//! caller strips them with [`Status::parse`](crate::vendor_serial::ftdi::Status::parse) and passes the rest on.
 //!
-//! - [`find`] matches the interface and the chip.
-//! - [`Serial::set_baud_rate`], [`Serial::set_line_settings`], [`Serial::set_flow_control`],
-//!   [`Serial::set_control_lines`] and [`Serial::reset`] build the five requests, and
-//!   [`Serial::set_line_settings`] carries a break.
-//! - [`Status::parse`] reads the two status bytes and reports the lines.
+//! - [`find`](crate::vendor_serial::ftdi::find) matches the interface and the chip.
+//! - [`Serial::set_baud_rate`](crate::vendor_serial::ftdi::Serial::set_baud_rate), [`Serial::set_line_settings`](crate::vendor_serial::ftdi::Serial::set_line_settings), [`Serial::set_flow_control`](crate::vendor_serial::ftdi::Serial::set_flow_control),
+//!   [`Serial::set_control_lines`](crate::vendor_serial::ftdi::Serial::set_control_lines) and [`Serial::reset`](crate::vendor_serial::ftdi::Serial::reset) build the five requests, and
+//!   [`Serial::set_line_settings`](crate::vendor_serial::ftdi::Serial::set_line_settings) carries a break.
+//! - [`Status::parse`](crate::vendor_serial::ftdi::Status::parse) reads the two status bytes and reports the lines.
 //!
 //! Each request names its port in `wIndex`: 0 on the single-port FT232B and FT232R, and 1 plus
-//! the interface number on every other part ([`Serial::port`]). The baud request's divisor bits
+//! the interface number on every other part ([`Serial::port`](crate::vendor_serial::ftdi::Serial::port)). The baud request's divisor bits
 //! above 15 go to `wIndex` bit 0 on port 0 and to bit 8 beside the port otherwise. This is how
 //! FreeBSD's `uftdi` (`uftdi_devtype_setup`, `uftdi_encode_baudrate`) and Linux's `ftdi_sio`
 //! (`change_speed`) build them. The divisor arithmetic is AN232B-05's, written from the

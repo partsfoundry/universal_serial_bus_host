@@ -7,21 +7,21 @@
 //! command set the device speaks, nearly always 6, the Small Computer System Interface (SCSI)
 //! transparent command set. This module carries commands and does not read them:
 //!
-//! - [`find_mass_storage`] matches the interface on the chapter 9 [`ConfigurationWalk`] and
+//! - [`find_mass_storage`](crate::mass_storage::find_mass_storage) matches the interface on the chapter 9 [`ConfigurationWalk`](crate::descriptor::ConfigurationWalk) and
 //!   reports the command set rather than choosing one.
-//! - [`bulk_only_mass_storage_reset`] and [`get_maximum_logical_unit`] build the transport's two
-//!   class requests, and [`highest_logical_unit`] reads the second one's reply as a
-//!   [`LogicalUnit`].
-//! - [`CommandBlockWrapper`] builds the 31 bytes the host sends on the bulk `OUT` endpoint before
+//! - [`bulk_only_mass_storage_reset`](crate::mass_storage::bulk_only_mass_storage_reset) and [`get_maximum_logical_unit`](crate::mass_storage::get_maximum_logical_unit) build the transport's two
+//!   class requests, and [`highest_logical_unit`](crate::mass_storage::highest_logical_unit) reads the second one's reply as a
+//!   [`LogicalUnit`](crate::mass_storage::LogicalUnit).
+//! - [`CommandBlockWrapper`](crate::mass_storage::CommandBlockWrapper) builds the 31 bytes the host sends on the bulk `OUT` endpoint before
 //!   each command: a signature, a tag, the length and direction of the data stage, the logical
 //!   unit, and the command block itself.
-//! - [`CommandBlockWrapper::check_status`] reads the 13 bytes the device answers with on the bulk
+//! - [`CommandBlockWrapper::check_status`](crate::mass_storage::CommandBlockWrapper::check_status) reads the 13 bytes the device answers with on the bulk
 //!   `IN` endpoint after the data stage, and accepts them only when they are valid and meaningful
 //!   in the sense of section 6.3: the right length, the right signature, the tag of the command
 //!   they answer, a status the transport defines, and a residue no larger than the data asked for.
-//! - [`BulkOnlyTransaction`] runs one command from its wrapper to its status as a state machine
-//!   that performs no input or output: it asks for each transfer as an [`Action`], learns how it
-//!   went from a [`Completion`], clears a stalled endpoint and reads the status again where figure
+//! - [`BulkOnlyTransaction`](crate::mass_storage::BulkOnlyTransaction) runs one command from its wrapper to its status as a state machine
+//!   that performs no input or output: it asks for each transfer as an [`Action`](crate::mass_storage::Action), learns how it
+//!   went from a [`Completion`](crate::mass_storage::Completion), clears a stalled endpoint and reads the status again where figure
 //!   2 says to, and runs the reset recovery of section 5.3.4 when the transport breaks.
 //!
 //! The SCSI commands, sense data, block addresses and the transfers themselves are the caller's.
@@ -36,8 +36,8 @@
 //! `SET_CONFIGURATION` completed, and the drive answered in 70 microseconds
 //! (`tests/fixtures/0781-556c`). Whether a back-to-back request fails in the device or in the
 //! host's control path, and what wait below 2.3 ms suffices, is not established. The crate keeps no
-//! time and exports no delay: the caller waits before [`get_maximum_logical_unit`] or
-//! [`bulk_only_mass_storage_reset`].
+//! time and exports no delay: the caller waits before [`get_maximum_logical_unit`](crate::mass_storage::get_maximum_logical_unit) or
+//! [`bulk_only_mass_storage_reset`](crate::mass_storage::bulk_only_mass_storage_reset).
 
 use crate::descriptor::{
     ConfigurationWalk, DescriptorError, InterfaceDescriptor, TransferType, WalkedDescriptor,

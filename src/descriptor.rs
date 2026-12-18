@@ -5,7 +5,7 @@
 //! descriptor beneath it, concatenated, so reading one is a walk over a linked structure whose
 //! links are lengths **the device chose**. That is the whole hazard: a zero length loops forever,
 //! a length past the end reads past the end, and a walk that trusts either is a driver a cheap
-//! device can crash. [`Descriptors`] checks both before every step, and [`ConfigurationWalk`]
+//! device can crash. [`Descriptors`](crate::descriptor::Descriptors) checks both before every step, and [`ConfigurationWalk`](crate::descriptor::ConfigurationWalk)
 //! reads each interface and endpoint descriptor it yields and names the interface each endpoint
 //! belongs to. A device class module, such as [`crate::boot_keyboard`], matches its own
 //! interfaces on that walk.
