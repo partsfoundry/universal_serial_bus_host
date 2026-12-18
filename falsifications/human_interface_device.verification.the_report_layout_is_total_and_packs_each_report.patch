@@ -9,7 +9,7 @@ diff --git a/src/human_interface_device/report_values.rs b/src/human_interface_d
 index d4ec9e7..602df21 100644
 --- a/src/human_interface_device/report_values.rs
 +++ b/src/human_interface_device/report_values.rs
-@@ -283,7 +283,7 @@ impl<'a> Iterator for ReportFieldLocations<'a> {
+@@ -290,7 +290,7 @@ impl<'a> Iterator for ReportFieldLocations<'a> {
                      return Some(Err(refusal));
                  }
                  Some(Ok(MainItem::Field(field))) => {

@@ -8,7 +8,7 @@ Expected to fail: the harness's `"after the header"` assertion.
 diff --git a/src/ethernet_device/transfer_block_16_bit.rs b/src/ethernet_device/transfer_block_16_bit.rs
 --- a/src/ethernet_device/transfer_block_16_bit.rs
 +++ b/src/ethernet_device/transfer_block_16_bit.rs
-@@ -629,7 +629,7 @@
+@@ -700,7 +700,7 @@
          });
      }
      let start = usize::from(index);

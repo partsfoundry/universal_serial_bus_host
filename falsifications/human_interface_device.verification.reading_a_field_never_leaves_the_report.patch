@@ -10,7 +10,7 @@ diff --git a/src/human_interface_device/report_values.rs b/src/human_interface_d
 index d4ec9e7..d860bec 100644
 --- a/src/human_interface_device/report_values.rs
 +++ b/src/human_interface_device/report_values.rs
-@@ -106,7 +106,7 @@ impl<'a> ReportFieldLocation<'a> {
+@@ -109,7 +109,7 @@ impl<'a> ReportFieldLocation<'a> {
              u64::from(self.field.report_size_bits) * u64::from(self.field.report_count);
          let needed_bits = self.offset_bits.saturating_add(field_bits);
          let payload_bits = (payload.len() as u64).saturating_mul(8);

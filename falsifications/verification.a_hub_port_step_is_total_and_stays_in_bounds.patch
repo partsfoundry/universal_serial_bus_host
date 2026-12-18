@@ -8,7 +8,7 @@ Expected to fail: the harness's `assert!(stage_in_bounds(next.stage), "the next 
 diff --git a/src/hub/port_connection.rs b/src/hub/port_connection.rs
 --- a/src/hub/port_connection.rs
 +++ b/src/hub/port_connection.rs
-@@ -784,7 +784,7 @@ fn decide<P: PortPlan>(
+@@ -837,7 +837,7 @@ fn decide<P: PortPlan>(
                      Some(speed) => Ok(Decision::Continue(Stage::Recover { speed })),
                      None => Err(PortConnectionError::NotEnabled),
                  }

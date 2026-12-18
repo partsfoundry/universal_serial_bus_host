@@ -8,7 +8,7 @@ diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
 index e326e6e..eef3d5c 100644
 --- a/src/audio/descriptor.rs
 +++ b/src/audio/descriptor.rs
-@@ -798,7 +798,7 @@ impl ClockSource {
+@@ -863,7 +863,7 @@ impl ClockSource {
          )?;
          Ok(Self {
              clock: descriptor[3],

@@ -7,7 +7,7 @@ Expected to fail: the harness's "the source ID" assertion. Kani 0.68.0 describes
 diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
 --- a/src/audio/descriptor.rs
 +++ b/src/audio/descriptor.rs
-@@ -403,7 +403,7 @@
+@@ -440,7 +440,7 @@
                      id: descriptor[3],
                      terminal_type: u16_at(descriptor, 4),
                      associated_terminal: descriptor[6],

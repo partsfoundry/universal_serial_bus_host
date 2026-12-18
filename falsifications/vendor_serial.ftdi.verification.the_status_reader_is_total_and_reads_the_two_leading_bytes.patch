@@ -10,8 +10,8 @@ diff --git a/src/vendor_serial/ftdi.rs b/src/vendor_serial/ftdi.rs
 index 705074c..0b82482 100644
 --- a/src/vendor_serial/ftdi.rs
 +++ b/src/vendor_serial/ftdi.rs
-@@ -728,7 +728,7 @@
-     /// Whether clear to send was asserted.
+@@ -810,7 +810,7 @@
+     /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
      #[must_use]
      pub const fn has_clear_to_send(&self) -> bool {
 -        self.modem_status & CLEAR_TO_SEND_MASK != 0

@@ -8,8 +8,8 @@ diff --git a/src/audio.rs b/src/audio.rs
 index faf9119..d08cee8 100644
 --- a/src/audio.rs
 +++ b/src/audio.rs
-@@ -1186,7 +1186,7 @@ impl Entity {
-     /// in the low byte.
+@@ -1303,7 +1303,7 @@ impl Entity {
+     /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
      #[must_use]
      pub const fn request_index(self) -> u16 {
 -        ((self.id as u16) << 8) | self.interface as u16

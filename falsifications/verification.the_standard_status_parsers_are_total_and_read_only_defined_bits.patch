@@ -9,7 +9,7 @@ diff --git a/src/request.rs b/src/request.rs
 index cd60b83..00446cb 100644
 --- a/src/request.rs
 +++ b/src/request.rs
-@@ -709,9 +709,7 @@
+@@ -767,9 +767,7 @@
          });
      };
      let status_word = u16::from_le_bytes([low, high]);

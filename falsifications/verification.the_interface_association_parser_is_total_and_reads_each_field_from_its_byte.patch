@@ -11,9 +11,9 @@ diff --git a/src/descriptor/association.rs b/src/descriptor/association.rs
 index c17a607..19b018e 100644
 --- a/src/descriptor/association.rs
 +++ b/src/descriptor/association.rs
-@@ -114,9 +114,6 @@ impl InterfaceAssociationDescriptor {
-     /// }
+@@ -122,9 +122,6 @@ impl InterfaceAssociationDescriptor {
      /// ```
+     /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
      pub fn parse(bytes: &[u8]) -> Result<InterfaceAssociationDescriptor, DescriptorError> {
 -        if bytes.len() < INTERFACE_ASSOCIATION_DESCRIPTOR_BYTES {
 -            return Err(DescriptorError::Truncated);

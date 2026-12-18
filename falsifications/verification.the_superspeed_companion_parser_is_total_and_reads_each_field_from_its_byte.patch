@@ -11,9 +11,9 @@ diff --git a/src/descriptor/association.rs b/src/descriptor/association.rs
 index c853840..856eee9 100644
 --- a/src/descriptor/association.rs
 +++ b/src/descriptor/association.rs
-@@ -294,9 +294,6 @@ impl SuperSpeedEndpointCompanionDescriptor {
-     /// }
+@@ -311,9 +311,6 @@ impl SuperSpeedEndpointCompanionDescriptor {
      /// ```
+     /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
      pub fn parse(bytes: &[u8]) -> Result<SuperSpeedEndpointCompanionDescriptor, DescriptorError> {
 -        if bytes.len() < SUPER_SPEED_ENDPOINT_COMPANION_DESCRIPTOR_BYTES {
 -            return Err(DescriptorError::Truncated);

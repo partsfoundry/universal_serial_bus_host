@@ -9,9 +9,9 @@ let through.
 diff --git a/src/ethernet_device/transfer_block_16_bit.rs b/src/ethernet_device/transfer_block_16_bit.rs
 --- a/src/ethernet_device/transfer_block_16_bit.rs
 +++ b/src/ethernet_device/transfer_block_16_bit.rs
-@@ -368,7 +368,7 @@
-     /// );
+@@ -427,7 +427,7 @@
      /// ```
+     /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
      pub fn parse(bytes: &[u8]) -> Result<TransferHeader16Bit, TransferBlock16BitError> {
 -        if bytes.len() < TRANSFER_HEADER_16_BIT_BYTES {
 +        if bytes.len() < TRANSFER_HEADER_16_BIT_BYTES - 1 {

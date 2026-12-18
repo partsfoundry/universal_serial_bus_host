@@ -8,7 +8,7 @@ diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
 index e326e6e..7dd941a 100644
 --- a/src/audio/descriptor.rs
 +++ b/src/audio/descriptor.rs
-@@ -979,7 +979,7 @@ impl StreamingGeneral {
+@@ -1062,7 +1062,7 @@ impl StreamingGeneral {
                      7,
                  )?;
                  Ok(Self {

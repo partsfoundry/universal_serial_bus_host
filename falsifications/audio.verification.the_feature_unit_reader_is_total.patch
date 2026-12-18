@@ -8,7 +8,7 @@ diff --git a/src/audio/descriptor.rs b/src/audio/descriptor.rs
 index e326e6e..e3a9f9d 100644
 --- a/src/audio/descriptor.rs
 +++ b/src/audio/descriptor.rs
-@@ -563,7 +563,7 @@ impl<'a> FeatureUnit<'a> {
+@@ -610,7 +610,7 @@ impl<'a> FeatureUnit<'a> {
                  Ok(Self {
                      unit: descriptor[3],
                      source: descriptor[4],

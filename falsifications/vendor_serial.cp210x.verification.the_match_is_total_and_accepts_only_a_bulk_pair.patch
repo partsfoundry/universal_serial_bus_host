@@ -10,7 +10,7 @@ diff --git a/src/vendor_serial/cp210x.rs b/src/vendor_serial/cp210x.rs
 index 1000fd0..c7d82d9 100644
 --- a/src/vendor_serial/cp210x.rs
 +++ b/src/vendor_serial/cp210x.rs
-@@ -788,7 +788,7 @@
+@@ -870,7 +870,7 @@
      };
      Ok(Serial {
          configuration: found.configuration(),

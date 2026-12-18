@@ -9,8 +9,8 @@ diff --git a/src/enumeration.rs b/src/enumeration.rs
 index edca11b..55b42da 100644
 --- a/src/enumeration.rs
 +++ b/src/enumeration.rs
-@@ -496,9 +496,6 @@ impl Enumeration {
-     /// ```
+@@ -515,9 +515,6 @@ impl Enumeration {
+     /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
      #[doc(alias = "Address Device")]
      pub const fn note_bus_address_assigned(self, bus_address: BusAddress) -> Option<Enumeration> {
 -        if !matches!(self.stage, Stage::SetBusAddress) {

@@ -9,9 +9,9 @@ diff --git a/src/descriptor.rs b/src/descriptor.rs
 index 935a1dd..abac92c 100644
 --- a/src/descriptor.rs
 +++ b/src/descriptor.rs
-@@ -339,9 +339,6 @@ impl DeviceDescriptor {
-     /// }
+@@ -374,9 +374,6 @@ impl DeviceDescriptor {
      /// ```
+     /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
      pub fn parse(bytes: &[u8]) -> Result<DeviceDescriptor, DescriptorError> {
 -        if bytes.len() < DEVICE_DESCRIPTOR_BYTES {
 -            return Err(DescriptorError::Truncated);

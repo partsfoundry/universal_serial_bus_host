@@ -9,7 +9,7 @@ diff --git a/src/vendor_serial/ch34x.rs b/src/vendor_serial/ch34x.rs
 index d3ae8a6..bdd404c 100644
 --- a/src/vendor_serial/ch34x.rs
 +++ b/src/vendor_serial/ch34x.rs
-@@ -668,7 +668,7 @@
+@@ -749,7 +749,7 @@
      };
      Ok(Serial {
          configuration: found.configuration(),

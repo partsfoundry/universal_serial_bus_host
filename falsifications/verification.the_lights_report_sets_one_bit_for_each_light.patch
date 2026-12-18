@@ -10,8 +10,8 @@ diff --git a/src/boot_keyboard.rs b/src/boot_keyboard.rs
 index 45d5756..cffa1e9 100644
 --- a/src/boot_keyboard.rs
 +++ b/src/boot_keyboard.rs
-@@ -369,8 +369,8 @@ impl Lights {
-     /// ```
+@@ -400,8 +400,8 @@ impl Lights {
+     /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
      pub const fn to_le_bytes(self) -> [u8; LIGHTS_BYTES] {
          [(self.num_lock as u8)
 -            | ((self.caps_lock as u8) << 1)
