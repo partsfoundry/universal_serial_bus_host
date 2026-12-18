@@ -102,7 +102,7 @@ impl core::error::Error for BootKeyboardError {}
 /// **A keyboard that speaks the boot protocol, and where its reports arrive.** Everything the
 /// driver needs to configure the device and the host controller's endpoint, and nothing else.
 /// Only [`find_boot_keyboard`] builds one, so every value describes an endpoint a device sent, and
-/// its fields are private, each read through a method of the same name.
+/// its fields are private, each read through a method named for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct BootKeyboard {
@@ -565,7 +565,7 @@ pub enum KeyAction {
 
 /// **One key that changed between two reports**: its usage on the Keyboard/Keypad page, and
 /// whether it went down or came up. Only [`changes`] builds one, and
-/// its fields are private, each read through a method of the same name.
+/// its fields are private, each read through a method named for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct KeyChange {
@@ -1308,7 +1308,7 @@ mod tests {
 mod accessor_tests {
     use super::*;
 
-    /// **Each accessor of `BootKeyboard` answers the field it is named for**, each held at a value of its own.
+    /// **Each accessor of `BootKeyboard` answers its field**, each held at a value of its own.
     #[test]
     fn the_boot_keyboard_accessors_answer_their_fields() {
         let value = BootKeyboard {
@@ -1325,7 +1325,7 @@ mod accessor_tests {
         assert_eq!(value.interval(), 38);
     }
 
-    /// **Each accessor of `KeyChange` answers the field it is named for**, each held at a value of its own.
+    /// **Each accessor of `KeyChange` answers its field**, each held at a value of its own.
     #[test]
     fn the_key_change_accessors_answer_their_fields() {
         let value = KeyChange {

@@ -1932,7 +1932,7 @@ mod verification {
 mod accessor_tests {
     use super::*;
 
-    /// **Each accessor of `AbstractControlModel` answers the field it is named for**, each held at a value of its own.
+    /// **Each accessor of `AbstractControlModel` answers its field**, each held at a value of its own.
     #[test]
     fn the_abstract_control_model_accessors_answer_their_fields() {
         let value = AbstractControlModel {

@@ -378,7 +378,7 @@ impl core::error::Error for StatusChangeBitmapError {}
 /// **A hub, and where its status changes arrive.** Everything the driver needs to configure the
 /// hub and the host controller's endpoint. Only [`find_hub`] and [`find_super_speed_hub`] build
 /// one, so every value describes an endpoint a device sent, and
-/// its fields are private, each read through a method of the same name.
+/// its fields are private, each read through a method named for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Hub {
@@ -1259,7 +1259,7 @@ mod port_tests;
 mod accessor_tests {
     use super::*;
 
-    /// **Each accessor of `Hub` answers the field it is named for**, each held at a value of its own.
+    /// **Each accessor of `Hub` answers its field**, each held at a value of its own.
     #[test]
     fn the_hub_accessors_answer_their_fields() {
         let value = Hub {

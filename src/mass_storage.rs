@@ -187,7 +187,7 @@ impl core::error::Error for MassStorageError {}
 
 /// **A bulk-only mass storage interface, and its two endpoints.** Only [`find_mass_storage`]
 /// builds one, so every value describes endpoints a device sent, and
-/// its fields are private, each read through a method of the same name.
+/// its fields are private, each read through a method named for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct MassStorage {
@@ -1615,7 +1615,7 @@ mod verification {
 mod accessor_tests {
     use super::*;
 
-    /// **Each accessor of `MassStorage` answers the field it is named for**, each held at a value of its own.
+    /// **Each accessor of `MassStorage` answers its field**, each held at a value of its own.
     #[test]
     fn the_mass_storage_accessors_answer_their_fields() {
         let value = MassStorage {

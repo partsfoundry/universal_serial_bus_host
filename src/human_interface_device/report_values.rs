@@ -9,7 +9,7 @@ use super::{FieldKind, MainItem, MainItems, ReportDescriptorError, ReportField, 
 
 /// **Where one field sits in its report**, as [`report_field_locations`] gives it: the field and
 /// the bit its first value starts at. Only [`report_field_locations`] builds one, and its fields
-/// are private, each read through a method of the same name.
+/// are private, each read through a method named for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 #[doc(alias = "hid_location")]

@@ -674,7 +674,7 @@ impl ConfigurationHeader {
 
 /// **An interface descriptor** (USB 2.0 Table 9-12): one function of the device, its class triple,
 /// and how many endpoints follow it. Only [`InterfaceDescriptor::parse`] and [`ConfigurationWalk`]
-/// build one, and its fields are private, each read through a method of the same name.
+/// build one, and its fields are private, each read through a method named for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct InterfaceDescriptor {
@@ -811,7 +811,7 @@ pub enum TransferType {
 
 /// **An endpoint descriptor** (USB 2.0 Table 9-13): where one stream of data enters or leaves the
 /// device. Only [`EndpointDescriptor::parse`] and [`ConfigurationWalk`] build one, and
-/// its fields are private, each read through a method of the same name.
+/// its fields are private, each read through a method named for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct EndpointDescriptor {
@@ -1748,7 +1748,7 @@ mod tests {
 mod accessor_tests {
     use super::*;
 
-    /// **Each accessor of `DeviceDescriptor` answers the field it is named for**, each held at a value of its own.
+    /// **Each accessor of `DeviceDescriptor` answers its field**, each held at a value of its own.
     #[test]
     fn the_device_descriptor_accessors_answer_their_fields() {
         let value = DeviceDescriptor {
@@ -1779,7 +1779,7 @@ mod accessor_tests {
         assert_eq!(value.configurations(), 87);
     }
 
-    /// **Each accessor of `ConfigurationHeader` answers the field it is named for**, each held at a value of its own.
+    /// **Each accessor of `ConfigurationHeader` answers its field**, each held at a value of its own.
     #[test]
     fn the_configuration_header_accessors_answer_their_fields() {
         let value = ConfigurationHeader {
@@ -1796,7 +1796,7 @@ mod accessor_tests {
         assert_eq!(value.maximum_power_code(), 38);
     }
 
-    /// **Each accessor of `InterfaceDescriptor` answers the field it is named for**, each held at a value of its own.
+    /// **Each accessor of `InterfaceDescriptor` answers its field**, each held at a value of its own.
     #[test]
     fn the_interface_descriptor_accessors_answer_their_fields() {
         let value = InterfaceDescriptor {
@@ -1817,7 +1817,7 @@ mod accessor_tests {
         assert_eq!(value.string_index(), 52);
     }
 
-    /// **Each accessor of `EndpointDescriptor` answers the field it is named for**, each held at a value of its own.
+    /// **Each accessor of `EndpointDescriptor` answers its field**, each held at a value of its own.
     #[test]
     fn the_endpoint_descriptor_accessors_answer_their_fields() {
         let value = EndpointDescriptor {

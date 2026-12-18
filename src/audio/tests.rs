@@ -530,7 +530,7 @@ fn the_refusals_print_one_line_each() {
     );
 }
 
-/// **Each accessor of `Terminal` answers the field it is named for**, each held at a value of
+/// **Each accessor of `Terminal` answers its field**, each held at a value of
 /// its own.
 #[test]
 fn the_terminal_accessors_answer_their_fields() {
@@ -573,7 +573,7 @@ fn the_header_accessors_answer_their_fields() {
     assert_eq!(header.controls(), Some(0));
 }
 
-/// **Each accessor of `FeatureUnit` answers the field it is named for.**
+/// **Each accessor of `FeatureUnit` answers its field.**
 #[test]
 fn the_feature_unit_accessors_answer_their_fields() {
     let unit = FeatureUnit {

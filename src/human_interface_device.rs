@@ -200,7 +200,7 @@ impl core::error::Error for HumanInterfaceDeviceError {}
 
 /// **A human interface device, where its report descriptor is, and where its reports arrive.**
 /// Only [`find_human_interface_device`] builds one, and
-/// its fields are private, each read through a method of the same name.
+/// its fields are private, each read through a method named for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct HumanInterfaceDevice {
@@ -470,7 +470,7 @@ pub enum ItemType {
 }
 
 /// **One item of a report descriptor** (HID 1.11 section 6.2.2), as [`items`] reads it. Only
-/// [`items`] builds one, and its fields are private, each read through a method of the same name.
+/// [`items`] builds one, and its fields are private, each read through a method named for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Item<'a> {
@@ -687,7 +687,7 @@ pub enum FieldKind {
 /// local state in effect at it (HID 1.11 sections 6.2.2.4 to 6.2.2.8). A field is `report_count`
 /// values of `report_size_bits` bits each, packed least significant bit first after the fields
 /// before it in the same report. Only [`main_items`] builds one, and
-/// its fields are private, each read through a method of the same name.
+/// its fields are private, each read through a method named for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ReportField<'a> {
@@ -1777,7 +1777,7 @@ mod accessor_tests {
         assert_eq!((usage.page(), usage.id()), (0x0c, 0x1234));
     }
 
-    /// **Each accessor of `HumanInterfaceDevice` answers the field it is named for**, each held at a value of its own.
+    /// **Each accessor of `HumanInterfaceDevice` answers its field**, each held at a value of its own.
     #[test]
     fn the_human_interface_device_accessors_answer_their_fields() {
         let value = HumanInterfaceDevice {
@@ -1800,7 +1800,7 @@ mod accessor_tests {
         assert_eq!(value.interval(), 59);
     }
 
-    /// **Each accessor of `Item` answers the field it is named for**, each held at a value of its own.
+    /// **Each accessor of `Item` answers its field**, each held at a value of its own.
     #[test]
     fn the_item_accessors_answer_their_fields() {
         let value = Item {
@@ -1815,7 +1815,7 @@ mod accessor_tests {
         assert_eq!(value.data(), &[5, 6, 7]);
     }
 
-    /// **Each accessor of `Usage` answers the field it is named for**, each held at a value of its own.
+    /// **Each accessor of `Usage` answers its field**, each held at a value of its own.
     #[test]
     fn the_usage_accessors_answer_their_fields() {
         let value = Usage { page: 300, id: 307 };
@@ -1823,7 +1823,7 @@ mod accessor_tests {
         assert_eq!(value.id(), 307);
     }
 
-    /// **Each accessor of `ReportField` answers the field it is named for**, each held at a value of its own.
+    /// **Each accessor of `ReportField` answers its field**, each held at a value of its own.
     #[test]
     fn the_report_field_accessors_answer_their_fields() {
         let value = ReportField {

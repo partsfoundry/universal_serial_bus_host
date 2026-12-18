@@ -15,7 +15,7 @@ use super::{
 /// the interfaces of one function, grouped so a composite device's function is not split into
 /// separate devices. It lies immediately before the first interface it describes. Only
 /// [`InterfaceAssociationDescriptor::parse`] and [`ConfigurationWalk`] build one, and its fields
-/// are private, each read through a method of the same name.
+/// are private, each read through a method named for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct InterfaceAssociationDescriptor {
@@ -198,7 +198,7 @@ impl core::iter::FusedIterator for InterfaceNumbers {}
 /// a periodic endpoint's bytes in a service interval. It immediately follows the endpoint
 /// descriptor it describes. Only
 /// [`SuperSpeedEndpointCompanionDescriptor::parse`] and [`ConfigurationWalk`] build one, and its
-/// fields are private, each read through a method of the same name.
+/// fields are private, each read through a method named for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SuperSpeedEndpointCompanionDescriptor {
