@@ -1,1 +1,4 @@
-doc-valid-idents = ["universal_serial_bus_host", ".."]
+# `doc_markdown` asks for backticks around anything that looks like an identifier. The crate name is
+# written plainly in prose, and `partsfoundry/universal_serial_bus_host#159` is a reference to a
+# ruling and not an identifier, so backticks would misname it.
+doc-valid-idents = ["universal_serial_bus_host", "partsfoundry/universal_serial_bus_host#159", ".."]
