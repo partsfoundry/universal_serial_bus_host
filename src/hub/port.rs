@@ -29,8 +29,9 @@ use super::*;
 /// are then the two tables' bits, which is true of any `wPortStatus`.
 /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
 pub trait Port {
-    /// `wPortStatus` as the hub sent it.
+    /// `wPortStatus` as the hub sent it (`status_word`, USB 2.0 Table 11-21).
     /// Name: ratified 2026-12-17 (calef, partsfoundry/universal_serial_bus_host#159).
+    #[doc(alias = "wPortStatus")]
     fn status_word(&self) -> u16;
 
     /// Whether a device is plugged into the port (Current Connect Status, bit 0).

@@ -229,12 +229,12 @@ impl Host {
         // The head queue head: high speed with a 64-byte packet and the head-of-reclamation flag
         // (section 4.8), its overlay token halted so the controller never runs it on its own
         // (section 4.10.1), and a horizontal link to itself until a device queue head joins.
-        self.write32(head, self.qh_link(head));
-        self.write32(head + 4, (1 << 15) | (2 << 12) | (64 << 16));
-        self.write32(head + 8, 1 << 30);
-        self.write32(head + 16, TERMINATE);
-        self.write32(head + 20, TERMINATE);
-        self.write32(head + 24, TOKEN_HALTED);
+        self.write_u32(head, self.qh_link(head));
+        self.write_u32(head + 4, (1 << 15) | (2 << 12) | (64 << 16));
+        self.write_u32(head + 8, 1 << 30);
+        self.write_u32(head + 16, TERMINATE);
+        self.write_u32(head + 20, TERMINATE);
+        self.write_u32(head + 24, TOKEN_HALTED);
         self.write_operational(0x10, 0);
         self.write_operational(0x14, self.physical(FRAME_LIST_PAGE * PAGE_BYTES) as u32);
         self.write_operational(0x18, self.physical(head) as u32);
@@ -263,11 +263,11 @@ impl Host {
         self.direct_memory_access.physical(offset)
     }
 
-    fn write32(&self, offset: u64, value: u32) {
+    fn write_u32(&self, offset: u64, value: u32) {
         self.direct_memory_access.write_u32(offset, value);
     }
 
-    fn read32(&self, offset: u64) -> u32 {
+    fn read_u32(&self, offset: u64) -> u32 {
         self.direct_memory_access.read_u32(offset)
     }
 
@@ -303,10 +303,10 @@ impl Host {
     fn relink(&self) {
         let head = HEAD_PAGE * PAGE_BYTES;
         let first = self.linked.first().map_or(head, |qh| *qh);
-        self.write32(head, self.qh_link(first));
+        self.write_u32(head, self.qh_link(first));
         for (index, qh) in self.linked.iter().enumerate() {
             let next = self.linked.get(index + 1).map_or(head, |next| *next);
-            self.write32(*qh, self.qh_link(next));
+            self.write_u32(*qh, self.qh_link(next));
         }
     }
 
@@ -319,14 +319,14 @@ impl Host {
             .first()
             .map_or(TERMINATE, |qh| self.qh_link(*qh));
         for entry in 0..1024 {
-            self.write32(FRAME_LIST_PAGE * PAGE_BYTES + entry * 4, first);
+            self.write_u32(FRAME_LIST_PAGE * PAGE_BYTES + entry * 4, first);
         }
         for (index, qh) in self.periodic.iter().enumerate() {
             let next = self
                 .periodic
                 .get(index + 1)
                 .map_or(TERMINATE, |next| self.qh_link(*next));
-            self.write32(*qh, next);
+            self.write_u32(*qh, next);
         }
     }
 
@@ -423,25 +423,25 @@ impl Host {
     /// Write one queue head, idle: linked nowhere yet, its overlay terminated and inactive.
     fn make_qh(&self, offset: u64, chars: u32, capabilities: u32) {
         self.zero_slot(offset);
-        self.write32(offset, TERMINATE);
-        self.write32(offset + 4, chars);
-        self.write32(offset + 8, capabilities);
-        self.write32(offset + 12, TERMINATE);
-        self.write32(offset + 16, TERMINATE);
-        self.write32(offset + 20, TERMINATE);
+        self.write_u32(offset, TERMINATE);
+        self.write_u32(offset + 4, chars);
+        self.write_u32(offset + 8, capabilities);
+        self.write_u32(offset + 12, TERMINATE);
+        self.write_u32(offset + 16, TERMINATE);
+        self.write_u32(offset + 20, TERMINATE);
     }
 
     /// Write one qTD. The token goes last, after the buffer pointers, so the controller never
     /// sees an active token naming a half-built descriptor.
     fn make_qtd(&self, offset: u64, token: u32, buffer: u64, next: Option<u64>) {
         self.zero_slot(offset);
-        self.write32(
+        self.write_u32(
             offset,
             next.map_or(TERMINATE, |at| self.physical(at) as u32 & !0x1f),
         );
-        self.write32(offset + 4, TERMINATE);
-        self.write32(offset + 12, buffer as u32);
-        self.write32(offset + 8, token);
+        self.write_u32(offset + 4, TERMINATE);
+        self.write_u32(offset + 12, buffer as u32);
+        self.write_u32(offset + 8, token);
     }
 
     fn token(pid: u32, total_bytes: u16, toggle: bool) -> u32 {
@@ -457,19 +457,19 @@ impl Host {
     /// toggle and the ping state and clears active and halted, and the current qTD pointer is
     /// left alone.
     fn arm(&self, qh: u64, qtd: u64) {
-        self.write32(qh + 16, self.physical(qtd) as u32 & !0x1f);
-        self.write32(qh + 20, TERMINATE);
-        let token = self.read32(qh + 24) & ((1 << 31) | 1);
-        self.write32(qh + 24, token);
+        self.write_u32(qh + 16, self.physical(qtd) as u32 & !0x1f);
+        self.write_u32(qh + 20, TERMINATE);
+        let token = self.read_u32(qh + 24) & ((1 << 31) | 1);
+        self.write_u32(qh + 24, token);
     }
 
     /// Take the queue head at `qh` out of the schedule: terminate its overlay pointers and clear
     /// active and halted from its token, in the same order.
     fn idle(&self, qh: u64) {
-        self.write32(qh + 16, TERMINATE);
-        self.write32(qh + 20, TERMINATE);
-        let token = self.read32(qh + 24) & ((1 << 31) | 1);
-        self.write32(qh + 24, token);
+        self.write_u32(qh + 16, TERMINATE);
+        self.write_u32(qh + 20, TERMINATE);
+        let token = self.read_u32(qh + 24) & ((1 << 31) | 1);
+        self.write_u32(qh + 24, token);
     }
 
     fn port_status(&self, port: u8) -> u32 {
@@ -480,7 +480,7 @@ impl Host {
     /// `Some(Ok(()))` when the last is no longer active, `None` while it runs.
     fn chain_outcome(&self, qtds: &[u64]) -> Option<Result<(), Fail>> {
         for qtd in qtds {
-            let token = self.read32(qtd + 8);
+            let token = self.read_u32(qtd + 8);
             if token & TOKEN_ACTIVE != 0 {
                 return None;
             }
@@ -559,11 +559,11 @@ impl Host {
         }
         self.schedule(USBCMD_ASYNC, USBSTS_ASYNC, false)?;
         let bytes = setup.to_le_bytes();
-        self.write32(
+        self.write_u32(
             SETUP_PAGE * PAGE_BYTES,
             u32::from_le_bytes(bytes[0..4].try_into().expect("four bytes")),
         );
-        self.write32(
+        self.write_u32(
             SETUP_PAGE * PAGE_BYTES + 4,
             u32::from_le_bytes(bytes[4..8].try_into().expect("four bytes")),
         );
@@ -603,15 +603,15 @@ impl Host {
             other => other,
         };
         for qtd in &qtds {
-            let token = self.read32(qtd + 8);
-            self.write32(qtd + 8, token & !TOKEN_ACTIVE);
+            let token = self.read_u32(qtd + 8);
+            self.write_u32(qtd + 8, token & !TOKEN_ACTIVE);
         }
         self.idle(device.control_qh);
         outcome?;
         if length > 0 {
             // A short data stage is a success: the residual in the data token says how much is
             // missing, and the status stage still ran.
-            let residual = ((self.read32(data_qtd + 8) >> 16) & 0x7fff) as usize;
+            let residual = ((self.read_u32(data_qtd + 8) >> 16) & 0x7fff) as usize;
             Ok(length - residual)
         } else {
             Ok(0)
@@ -782,13 +782,13 @@ impl ControllerHost for Host {
         }
         self.next_bus_address += 1;
         // The device's control packet size is known now, before it moves to its bus address.
-        let chars = self.read32(device.control_qh + 4);
+        let chars = self.read_u32(device.control_qh + 4);
         let chars = (chars & !(0x7ff << 16)) | (u32::from(maximum_packet_size_bytes) << 16);
-        self.write32(device.control_qh + 4, chars);
+        self.write_u32(device.control_qh + 4, chars);
         let moved = self.control_transfer(depth, SetupPacket::set_bus_address(bus_address));
         moved?;
-        let chars = self.read32(device.control_qh + 4);
-        self.write32(
+        let chars = self.read_u32(device.control_qh + 4);
+        self.write_u32(
             device.control_qh + 4,
             (chars & !0x7f) | u32::from(bus_address),
         );
@@ -915,8 +915,8 @@ impl ControllerHost for Host {
                 .unwrap_or(Err(Fail::Timeout)),
             other => other,
         };
-        let token = self.read32(pipe.qtd + 8);
-        self.write32(pipe.qtd + 8, token & !TOKEN_ACTIVE);
+        let token = self.read_u32(pipe.qtd + 8);
+        self.write_u32(pipe.qtd + 8, token & !TOKEN_ACTIVE);
         self.idle(pipe.qh);
         outcome?;
         let residual = ((token >> 16) & 0x7fff) as usize;
