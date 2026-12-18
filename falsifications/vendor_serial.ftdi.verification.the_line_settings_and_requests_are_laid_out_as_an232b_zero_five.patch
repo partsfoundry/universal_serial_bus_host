@@ -10,7 +10,7 @@ diff --git a/src/vendor_serial/ftdi.rs b/src/vendor_serial/ftdi.rs
 index 705074c..b064b51 100644
 --- a/src/vendor_serial/ftdi.rs
 +++ b/src/vendor_serial/ftdi.rs
-@@ -615,7 +615,7 @@
+@@ -620,7 +620,7 @@
          StopBits::OneAndAHalf => 1,
          StopBits::Two => 2,
      };

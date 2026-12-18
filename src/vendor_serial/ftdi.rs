@@ -124,10 +124,14 @@ pub const REQUEST_TO_SEND_CLEAR_TO_SEND_HANDSHAKE: u16 = 0x0100;
 /// `FTDI_SIO_DTR_DSR_HS`.
 #[doc(alias = "FTDI_SIO_DTR_DSR_HS", alias = "DTR_DSR")]
 pub const DATA_TERMINAL_READY_DATA_SET_READY_HANDSHAKE: u16 = 0x0200;
-/// The `wIndex` byte that selects the transmit on (XON) and transmit off (XOFF) handshake,
+/// The `wIndex` byte that selects the transmitter on (XON) and transmitter off (XOFF) handshake,
 /// `FTDI_SIO_XON_XOFF_HS`: software flow control.
-#[doc(alias = "FTDI_SIO_XON_XOFF_HS", alias = "software flow control")]
-pub const XON_XOFF_HANDSHAKE: u16 = 0x0400;
+#[doc(
+    alias = "FTDI_SIO_XON_XOFF_HS",
+    alias = "software flow control",
+    alias = "XON/XOFF"
+)]
+pub const SOFTWARE_FLOW_CONTROL_HANDSHAKE: u16 = 0x0400;
 
 /// **Which of FTDI's two baud generators a chip has**, from its device release.
 ///
@@ -281,7 +285,7 @@ pub struct Serial {
 impl Serial {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
     #[must_use]
-    pub const fn configuration(&self) -> u8 {
+    pub const fn configuration_value(&self) -> u8 {
         self.configuration
     }
 
@@ -413,9 +417,10 @@ impl Serial {
             FlowControl::DataTerminalReadyDataSetReady => {
                 (0, DATA_TERMINAL_READY_DATA_SET_READY_HANDSHAKE)
             }
-            FlowControl::XonXoff { xon, xoff } => {
-                (u16::from(xon) + (u16::from(xoff) << 8), XON_XOFF_HANDSHAKE)
-            }
+            FlowControl::XonXoff { xon, xoff } => (
+                u16::from(xon) + (u16::from(xoff) << 8),
+                SOFTWARE_FLOW_CONTROL_HANDSHAKE,
+            ),
         };
         SetupPacket {
             request_type: vendor_request(),
@@ -629,7 +634,7 @@ pub enum FlowControl {
     /// Data terminal ready and data set ready, the `DTR/DSR` handshake.
     #[doc(alias = "DtrDsr")]
     DataTerminalReadyDataSetReady,
-    /// The transmit on (XON) and transmit off (XOFF) characters, which the request carries:
+    /// The transmitter on (XON) and transmitter off (XOFF) characters, which the request carries:
     /// software flow control.
     XonXoff {
         /// The character that resumes transmission.
@@ -874,7 +879,7 @@ mod tests {
     #[test]
     fn the_finder_answers_the_interface_and_the_chip() {
         let serial = find(0x0403, 0x6001, 0x0600, &SERIAL).unwrap();
-        assert_eq!(serial.configuration(), 1);
+        assert_eq!(serial.configuration_value(), 1);
         assert_eq!(serial.interface(), 0);
         assert_eq!(serial.port(), 0);
         assert_eq!(serial.bulk_in_endpoint(), 0x81);
@@ -887,7 +892,7 @@ mod tests {
         let mut configuration = SERIAL;
         configuration[5] = 2;
         let second = find(0x0403, 0x6001, 0x0600, &configuration).unwrap();
-        assert_eq!(second.configuration(), 2);
+        assert_eq!(second.configuration_value(), 2);
     }
 
     #[test]
@@ -1614,7 +1619,7 @@ mod accessor_tests {
             bulk_out_maximum_packet_size_bytes: 513,
             chip: Chip::Ft232H,
         };
-        assert_eq!(value.configuration(), 3);
+        assert_eq!(value.configuration_value(), 3);
         assert_eq!(value.interface(), 4);
         assert_eq!(value.port(), 6);
         assert_eq!(value.bulk_in_endpoint(), 0x85);

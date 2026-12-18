@@ -221,7 +221,7 @@ pub struct Serial {
 impl Serial {
     /// The `bConfigurationValue` to select with `SET_CONFIGURATION`.
     #[must_use]
-    pub const fn configuration(&self) -> u8 {
+    pub const fn configuration_value(&self) -> u8 {
         self.configuration
     }
 
@@ -601,7 +601,7 @@ impl Status {
 
     /// The four line bits, asserted high after the chip's inversion.
     #[must_use]
-    pub const fn lines(&self) -> u8 {
+    pub const fn line_bits(&self) -> u8 {
         self.lines
     }
 
@@ -702,7 +702,7 @@ mod tests {
             (0x2184, 0x0057),
         ] {
             let serial = find(vendor_id, product_id, &SERIAL).unwrap();
-            assert_eq!(serial.configuration(), 1);
+            assert_eq!(serial.configuration_value(), 1);
             assert_eq!(serial.interface(), 0);
             assert_eq!(serial.bulk_in_endpoint(), 0x82);
             assert_eq!(serial.bulk_out_endpoint(), 0x02);
@@ -907,12 +907,12 @@ mod tests {
         for (index, bit) in [0x01u8, 0x02, 0x04, 0x08].into_iter().enumerate() {
             // The chip sends the lines inverted, so a clear bit is an asserted line.
             let status = Status::parse_interrupt(&[0, 0, !bit, 0]).unwrap();
-            assert_eq!(status.lines(), bit);
+            assert_eq!(status.line_bits(), bit);
             for (other, read) in readers.iter().enumerate() {
                 assert_eq!(read(&status), other == index, "bit {bit}, reader {other}");
             }
             let status = Status::parse_registers(&[!bit, 0]).unwrap();
-            assert_eq!(status.lines(), bit);
+            assert_eq!(status.line_bits(), bit);
             for (other, read) in readers.iter().enumerate() {
                 assert_eq!(read(&status), other == index, "bit {bit}, reader {other}");
             }
@@ -1113,7 +1113,7 @@ mod verification {
         kani::assume(len <= bytes.len());
         if let Ok(status) = Status::parse_interrupt(&bytes[..len]) {
             assert!(len >= 4);
-            assert!(status.lines() == !bytes[2] & 0x0f);
+            assert!(status.line_bits() == !bytes[2] & 0x0f);
             assert!(status.has_multiple_changes() == (bytes[1] & 0x04 != 0));
             assert!(status.has_clear_to_send() == (!bytes[2] & 0x01 != 0));
             assert!(status.has_data_set_ready() == (!bytes[2] & 0x02 != 0));
@@ -1124,7 +1124,7 @@ mod verification {
         }
         if let Ok(status) = Status::parse_registers(&bytes[..len]) {
             assert!(len >= 2);
-            assert!(status.lines() == !bytes[0] & 0x0f);
+            assert!(status.line_bits() == !bytes[0] & 0x0f);
             assert!(!status.has_multiple_changes());
         } else {
             assert!(len < 2);
@@ -1186,7 +1186,7 @@ mod accessor_tests {
             bulk_out_endpoint: 0x05,
             bulk_out_maximum_packet_size_bytes: 513,
         };
-        assert_eq!(value.configuration(), 3);
+        assert_eq!(value.configuration_value(), 3);
         assert_eq!(value.interface(), 4);
         assert_eq!(value.bulk_in_endpoint(), 0x85);
         assert_eq!(value.bulk_in_maximum_packet_size_bytes(), 512);
