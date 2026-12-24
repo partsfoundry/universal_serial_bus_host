@@ -11,7 +11,8 @@ license = "MIT OR Apache-2.0"
 # here, and the package that `universal_serial_bus_host` publishes never sees it.
 [dependencies]
 universal_serial_bus_host = { path = "../.." }
-extensible_host_controller_interface = { version = "0.1.0-pre.8", git = "https://github.com/partsfoundry/extensible_host_controller_interface", rev = "9a5245d55d7f575256b02f0576fd745a77e89a62" }
+extensible_host_controller_interface = { version = "0.1.0-pre.10", git = "https://github.com/partsfoundry/extensible_host_controller_interface", rev = "2ae91133576c43cb04a7e8564a0ebbcb1e2a36f8" }
+memory_address_kinds = { version = "0.1.0-pre.1", git = "https://github.com/partsfoundry/memory_address_kinds", rev = "708ac40ed8bbff77d27d8727938f4d90e5e0404d" }
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "warn"

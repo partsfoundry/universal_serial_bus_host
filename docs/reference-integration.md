@@ -106,12 +106,14 @@ takes; the repository has not run the hardware path.
 
 ## Dependencies and the package
 
-The adapter crate's `Cargo.toml` holds `extensible_host_controller_interface` as an ordinary
-dependency, pinned by commit, and marks itself `publish = false`. The published crate's manifest
-holds no dependency at all, and its package's `include` list carries no `reference/` entry, so the
-archive keeps neither the adapter nor its dependency. The `reference integration (QEMU xHCI)` and
-`reference integration (QEMU EHCI)` jobs in `ci.yml` build the adapter crate and run it on each
-controller.
+The adapter crate's `Cargo.toml` holds two ordinary dependencies, each pinned by commit, and marks
+itself `publish = false`. They are `extensible_host_controller_interface` and
+`memory_address_kinds`, which defines the `VirtualDeviceAddress` that the controller crate takes for
+an address. Both manifests must name the same commit of `memory_address_kinds`, because two commits
+give two types. The published crate's manifest holds no dependency at all, and its package's
+`include` list carries no `reference/` entry, so the archive keeps neither the adapter nor its
+dependencies. The `reference integration (QEMU xHCI)` and `reference integration (QEMU EHCI)` jobs in
+`ci.yml` build the adapter crate and run it on each controller.
 
 ## Its limits
 

@@ -16,6 +16,7 @@ use extensible_host_controller_interface::{
     PortNumber, PortSpeed, ProducerRing, SlotId, TransferByteCount, TransferRequestBlock,
     TransferRequestBlockPlacement, TransferType, registers,
 };
+use memory_address_kinds::VirtualDeviceAddress;
 use universal_serial_bus_host::descriptor::Speed;
 use universal_serial_bus_host::request::SetupPacket;
 
@@ -161,11 +162,11 @@ impl Host {
             capabilities,
             registers,
             commands: ProducerRing::new(
-                direct_memory_access.physical(COMMAND_RING * PAGE_BYTES),
+                VirtualDeviceAddress::new(direct_memory_access.physical(COMMAND_RING * PAGE_BYTES)),
                 RING_ENTRIES,
             ),
             events: EventRing::new(
-                direct_memory_access.physical(EVENT_RING * PAGE_BYTES),
+                VirtualDeviceAddress::new(direct_memory_access.physical(EVENT_RING * PAGE_BYTES)),
                 RING_ENTRIES,
             ),
             direct_memory_access,
@@ -270,7 +271,7 @@ impl Host {
         self.set_reg64(
             self.capabilities
                 .interrupter(registers::EVENT_RING_DEQUEUE_POINTER_REGISTER),
-            self.events.dequeue_pointer() | registers::EVENT_RING_DEQUEUE_POINTER_BUSY,
+            self.events.dequeue_pointer().get() | registers::EVENT_RING_DEQUEUE_POINTER_BUSY,
         );
         let event = Event::decode(trb);
         if let Event::Command {
@@ -318,7 +319,9 @@ impl Host {
         ) else {
             return Err(Fail::NoRoom);
         };
-        let at = self.commands.entry_physical_address(placement.index);
+        let at = self
+            .commands
+            .entry_direct_memory_access_bus_address(placement.index);
         self.ring_doorbell(0, 0);
         match self.wait_for(
             deadline(COMMAND_COMPLETION_TIMEOUT_MILLISECONDS),
@@ -373,8 +376,10 @@ impl Host {
         let setup_trb = TransferRequestBlock::setup(setup.to_u64(), transfer_type);
         let data_trb = if length > 0 {
             Some(TransferRequestBlock::data(
-                self.direct_memory_access
-                    .physical(CONTROL_BUFFER * PAGE_BYTES),
+                VirtualDeviceAddress::new(
+                    self.direct_memory_access
+                        .physical(CONTROL_BUFFER * PAGE_BYTES),
+                ),
                 count,
                 data_direction,
             ))
@@ -396,13 +401,13 @@ impl Host {
             Some(block) => {
                 let placement = Host::place(ring, base, &self.direct_memory_access, block)
                     .ok_or(Fail::NoRoom)?;
-                Some(ring.entry_physical_address(placement.index))
+                Some(ring.entry_direct_memory_access_bus_address(placement.index))
             }
             None => None,
         };
         let status_placement =
             Host::place(ring, base, &self.direct_memory_access, status_trb).ok_or(Fail::NoRoom)?;
-        let status_at = ring.entry_physical_address(status_placement.index);
+        let status_at = ring.entry_direct_memory_access_bus_address(status_placement.index);
 
         self.ring_doorbell(slot.get(), 1);
 
@@ -437,7 +442,7 @@ impl Host {
         slot: SlotId,
         dci: DeviceContextIndex,
         end: Instant,
-    ) -> Option<(u64, u32, CompletionCode)> {
+    ) -> Option<(VirtualDeviceAddress, u32, CompletionCode)> {
         match self.wait_for(end, &|event| {
             matches!(event, Event::Transfer { slot: s, endpoint, .. }
                 if *s == Some(slot) && *endpoint == Some(dci))
@@ -461,8 +466,10 @@ impl Host {
         self.devices[d] = Some(Device {
             slot,
             control: ProducerRing::new(
-                self.direct_memory_access
-                    .physical(device_base(d) + CONTROL_RING_OFFSET_BYTES),
+                VirtualDeviceAddress::new(
+                    self.direct_memory_access
+                        .physical(device_base(d) + CONTROL_RING_OFFSET_BYTES),
+                ),
                 CONTROL_RING_ENTRIES,
             ),
             context: at,
@@ -498,8 +505,10 @@ impl Host {
             context::control_endpoint(packet, device.control.dequeue_pointer()),
         );
         let mut words = TransferRequestBlock::address_device(
-            self.direct_memory_access
-                .physical(INPUT_CONTEXT * PAGE_BYTES),
+            VirtualDeviceAddress::new(
+                self.direct_memory_access
+                    .physical(INPUT_CONTEXT * PAGE_BYTES),
+            ),
             device.slot,
         )
         .double_words();
@@ -515,7 +524,7 @@ impl Host {
         device.context.hub = Some(hub);
         let (slot, mut at) = (device.slot, device.context);
         if let Some(last) = DeviceContextIndex::new((device.running | 0b10).ilog2() as u8) {
-            at.entries = last;
+            at.context_entries = last;
         }
         self.direct_memory_access.zero_page(INPUT_CONTEXT);
         self.input_context(0, context::input_control(1, 0));
@@ -525,8 +534,10 @@ impl Host {
 
     fn configure(&mut self, slot: SlotId) -> Result<(), Fail> {
         self.command(TransferRequestBlock::configure_endpoint(
-            self.direct_memory_access
-                .physical(INPUT_CONTEXT * PAGE_BYTES),
+            VirtualDeviceAddress::new(
+                self.direct_memory_access
+                    .physical(INPUT_CONTEXT * PAGE_BYTES),
+            ),
             slot,
         ))?;
         Ok(())
@@ -576,15 +587,17 @@ impl Host {
             let pipe = Pipe {
                 dci: context::endpoint_index(endpoint.endpoint_number_and_direction),
                 ring: ProducerRing::new(
-                    self.direct_memory_access
-                        .physical(INTERRUPT_RING * PAGE_BYTES),
+                    VirtualDeviceAddress::new(
+                        self.direct_memory_access
+                            .physical(INTERRUPT_RING * PAGE_BYTES),
+                    ),
                     RING_ENTRIES,
                 ),
                 base: INTERRUPT_RING * PAGE_BYTES,
             };
             add |= 1 << pipe.dci.get();
-            if pipe.dci.get() > slot_context.entries.get() {
-                slot_context.entries = pipe.dci;
+            if pipe.dci.get() > slot_context.context_entries.get() {
+                slot_context.context_entries = pipe.dci;
             }
             let interval = if matches!(endpoint.kind, EndpointType::InterruptIn) {
                 extensible_host_controller_interface::interrupt_interval(
@@ -640,7 +653,10 @@ impl Host {
     ) -> Result<usize, Fail> {
         let device = self.devices[d].ok_or(Fail::Gone)?;
         let count = TransferByteCount::new(length as u32).ok_or(Fail::NoRoom)?;
-        let trb = TransferRequestBlock::normal(self.direct_memory_access.physical(offset), count);
+        let trb = TransferRequestBlock::normal(
+            VirtualDeviceAddress::new(self.direct_memory_access.physical(offset)),
+            count,
+        );
         let _ = Host::place(&mut pipe.ring, pipe.base, &self.direct_memory_access, trb)
             .ok_or(Fail::NoRoom)?;
         self.ring_doorbell(device.slot.get(), u32::from(pipe.dci.get()));
@@ -736,7 +752,7 @@ impl Host {
         }
         barrier();
         self.set_reg64(
-            self.operation(registers::DEVICE_CONTEXT_BASE_PHYSICAL_ADDRESS_ARRAY_POINTER_REGISTER),
+            self.operation(registers::DEVICE_CONTEXT_BASE_ADDRESS_ARRAY_POINTER_REGISTER),
             self.direct_memory_access
                 .physical(DEVICE_CONTEXT_ARRAY * PAGE_BYTES),
         );
@@ -759,11 +775,11 @@ impl Host {
         self.set_reg64(
             self.capabilities
                 .interrupter(registers::EVENT_RING_DEQUEUE_POINTER_REGISTER),
-            self.events.dequeue_pointer(),
+            self.events.dequeue_pointer().get(),
         );
         self.set_reg64(
             self.capabilities
-                .interrupter(registers::EVENT_RING_SEGMENT_TABLE_BASE_PHYSICAL_ADDRESS_REGISTER),
+                .interrupter(registers::EVENT_RING_SEGMENT_TABLE_BASE_ADDRESS_REGISTER),
             self.direct_memory_access
                 .physical(EVENT_SEGMENT_TABLE * PAGE_BYTES),
         );
@@ -1032,7 +1048,7 @@ impl ControllerHost for Host {
         self.set_hub(
             depth,
             context::Hub {
-                ports,
+                port_count: ports,
                 multiple_transaction_translators: false,
                 think_time: TransactionTranslatorThinkTime::from_bit_times(think_time_bit_times)
                     .unwrap_or(TransactionTranslatorThinkTime::ThirtyTwoBitTimes),
