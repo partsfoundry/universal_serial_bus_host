@@ -204,6 +204,19 @@ fn the_station_mac_address_and_its_refusals_read_as_text() {
     );
 }
 
+/// Every `StationMacAddressError` is a `core::error::Error` with no source.
+#[test]
+fn the_station_mac_address_error_is_a_core_error() {
+    for refusal in [
+        StationMacAddressError::WrongLength { code_units: 11 },
+        StationMacAddressError::NotHexadecimal { code_unit_index: 4 },
+        StationMacAddressError::NoMacAddressString,
+    ] {
+        let error: &dyn core::error::Error = &refusal;
+        assert!(error.source().is_none());
+    }
+}
+
 /// A `NETWORK_CONNECTION` notification, on interface 0, reporting `connected`.
 fn network_connection(connected: bool) -> Notification {
     let value = u8::from(connected);
