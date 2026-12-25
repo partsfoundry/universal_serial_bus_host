@@ -964,15 +964,15 @@ fn the_hub_parsers_are_total() {
     kani::cover!(matches!(descriptor, Ok(hub) if hub.ports() == 255));
 }
 
-/// Falsification: replayable `falsifications/verification.the_super_speed_hub_parsers_are_total.patch`
+/// Falsification: replayable `falsifications/verification.the_super_speed_hub_parsers_are_total.patch`, `falsifications/verification.the_super_speed_hub_parsers_are_total.power_switching.patch`
 /// **The USB 3 hub descriptor and port status parsers are total**, for every buffer of up to 39
 /// bytes the solver can choose. 39 bytes holds the twelve-byte descriptor and leaves a tail the
 /// descriptor parser must ignore, and every port status reply of four bytes and every shorter one.
 /// When the descriptor parses, its port count stays within `MAXIMUM_SUPER_SPEED_PORTS`, and
 /// `power_switching()` is `Some(Ganged)` when the characteristics word's low two bits are `00`,
 /// `Some(Individual)` when they are `01`, and `None` when they are the reserved `1X`, `10` or `11`.
-/// A second patch, `falsifications/verification.the_super_speed_hub_parsers_are_total.power_switching.patch`,
-/// maps `1X` to `Ganged` and makes this harness fail at the reserved `1X` assertion.
+/// The second patch in this record maps `1X` to `Ganged` and makes this harness fail at the
+/// reserved `1X` assertion.
 #[kani::proof]
 fn the_super_speed_hub_parsers_are_total() {
     let bytes: [u8; 39] = kani::any();
