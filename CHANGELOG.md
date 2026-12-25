@@ -5,7 +5,10 @@ sentence beside it.
 
 ## Unreleased
 
-Nothing yet.
+- Breaking, for 0.3.0. `ethernet_device::StationMacAddress` no longer implements
+  `core::error::Error`: a station address is a valid value and not a failure, and
+  `StationMacAddressError` is the type that implements the trait. A caller that required
+  `core::error::Error` of a station address removes the bound.
 
 ## 0.2.0 (2026-12-18)
 

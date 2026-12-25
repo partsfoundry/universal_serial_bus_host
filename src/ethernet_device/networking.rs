@@ -215,8 +215,6 @@ impl core::fmt::Display for StationMacAddress {
     }
 }
 
-impl core::error::Error for StationMacAddress {}
-
 /// **Why a string is not a station address.** Each names what broke the rule.
 ///
 /// A later release may add a refusal, so a `match` on it ends in a wildcard arm.
