@@ -31,5 +31,5 @@ if [ -z "$kernel" ] || [ ! -r "$kernel" ]; then
 fi
 
 USB_HOST_QEMU_CONTROLLER=$controller USB_HOST_CONTROLLER_QEMU_KERNEL=$kernel RUSTFLAGS="-C target-feature=+crt-static" \
-	cargo run --release --manifest-path reference/usb_host_controller_qemu/Cargo.toml \
+	cargo run --locked --release --manifest-path reference/usb_host_controller_qemu/Cargo.toml \
 	--target x86_64-unknown-linux-gnu -- --qemu
