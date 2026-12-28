@@ -67,11 +67,12 @@ README links to it. Each entry names the module, the type or the plan it bounds.
   `boot_mouse::BootReport` reads the three bytes the boot protocol promises. A wheel, and buttons
   past the third, are the device's own bytes and bits, which the caller reads from the buffer
   itself.
-- Only one drive has a measured settle time before its first class request. `GET_MAX_LUN` straight
-  after `SET_CONFIGURATION` times out on one Ultra flash drive (`0781:556c`), and answers after a
-  requested wait of 100 microseconds, the shortest tried. No run has established whether the failure is
-  the device's or the host's, or measured another drive's minimum. The docs advise one second,
-  as Linux's `usb_storage` waits (`delay_use`); see `tests/fixtures/README.md`.
+- One drive needs a wait before its first class request. `GET_MAX_LUN` straight after
+  `SET_CONFIGURATION` times out on one Ultra flash drive (`0781:556c`), and answers after a requested
+  wait of 100 microseconds, the shortest above 0 tried. A second drive in the same boots answered
+  with no wait. No run has established whether the failure is the device's or the host's.
+  The docs advise one second, as Linux's `usb_storage` waits (`delay_use`); see
+  `tests/fixtures/README.md`.
 - Bulk-only transport only: `find_mass_storage` finds an interface of class 8 and protocol 0x50
   at alternate setting 0. A device that offers only the USB Attached SCSI (Small Computer System
   Interface) protocol, or the older
