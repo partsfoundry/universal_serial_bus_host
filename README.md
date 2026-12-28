@@ -379,7 +379,7 @@ offers the multi-translator alternate setting, which `select_multiple_transactio
 chooses.
 
 Version 0.2.0 ran on an Intel 200-series PCH xHCI controller with a Realtek USB 3 hub
-(`0bda:0411`), on 2026-12-27 (UTC). A host driver sent `set_hub_depth` to its `SuperSpeed`
+(`0bda:0411`), on 2026-12-28 (UTC). A host driver sent `set_hub_depth` to its `SuperSpeed`
 function, brought up a port and read the device descriptor of a `SuperSpeed` flash drive
 (`05dc:a838`) behind it, at boot and after each of two replugs. The log does not print
 `SET_HUB_DEPTH`. The driver gives up on a hub whose request fails, so reaching the drive is the
