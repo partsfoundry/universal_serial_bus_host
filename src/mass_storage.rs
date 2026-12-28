@@ -32,14 +32,12 @@
 //! Linux's `usb_storage` driver does (its `delay_use` parameter, one second by default). OpenBSD's
 //! `umass_attach` sends Get Max LUN at once and takes logical unit 0 if it fails.
 //!
-//! One Ultra flash drive (`0781:556c`) on one host timed out on a Get Max LUN sent with no wait,
-//! and answered after requested waits of 100 and 500 microseconds, three boots at each
-//! (`tests/fixtures/0781-556c`). The advice stays at one second all the same: those figures are
-//! from one drive on one host, nothing between 0 and 100 microseconds was tried, and they bound
-//! no other drive. A host that waits less should treat a timeout here as a wait that was too
-//! short. The crate keeps no time and exports no delay: the caller waits before
-//! [`get_maximum_logical_unit`](crate::mass_storage::get_maximum_logical_unit) or
-//! [`bulk_only_mass_storage_reset`](crate::mass_storage::bulk_only_mass_storage_reset).
+//! One Ultra flash drive (`0781:556c`) on one host timed out on a Get Max LUN sent with no wait, and answered after requested
+//! waits of 100 and 500 microseconds, three boots at each (`tests/fixtures/0781-556c`). The advice stays at one second all
+//! the same: those figures are from one drive on one host, nothing between 0 and 100 microseconds was tried, and they bound
+//! no other drive. A host that waits less should treat a timeout here as a wait that was too short. The crate keeps no time
+//! and exports no delay: the caller waits before [`get_maximum_logical_unit`](crate::mass_storage::get_maximum_logical_unit)
+//! or [`bulk_only_mass_storage_reset`](crate::mass_storage::bulk_only_mass_storage_reset).
 
 use crate::descriptor::{
     ConfigurationWalk, DescriptorError, InterfaceDescriptor, TransferType, WalkedDescriptor,
