@@ -30,13 +30,15 @@
 //!
 //! A host should wait one second after `SET_CONFIGURATION` before the first class request, as
 //! Linux's `usb_storage` driver does (its `delay_use` parameter, one second by default). OpenBSD's
-//! `umass_attach` sends Get Max LUN at once and takes logical unit 0 if it fails. One Ultra flash
-//! drive (`0781:556c`) never answered a Get Max LUN sent straight after `SET_CONFIGURATION` in five
-//! boots, and answered after a one-second wait. Linux with `delay_use` at 0 sent it 2.3 ms after
-//! `SET_CONFIGURATION` completed, and the drive answered in 70 microseconds
-//! (`tests/fixtures/0781-556c`). Whether a back-to-back request fails in the device or in the
-//! host's control path, and what wait below 2.3 ms suffices, is not established. The crate keeps no
-//! time and exports no delay: the caller waits before [`get_maximum_logical_unit`](crate::mass_storage::get_maximum_logical_unit) or
+//! `umass_attach` sends Get Max LUN at once and takes logical unit 0 if it fails.
+//!
+//! One Ultra flash drive (`0781:556c`) on one host timed out on a Get Max LUN sent with no wait,
+//! and answered after requested waits of 100 and 500 microseconds, three boots at each
+//! (`tests/fixtures/0781-556c`). The advice stays at one second all the same: those figures are
+//! from one drive on one host, nothing between 0 and 100 microseconds was tried, and they bound
+//! no other drive. A host that waits less should treat a timeout here as a wait that was too
+//! short. The crate keeps no time and exports no delay: the caller waits before
+//! [`get_maximum_logical_unit`](crate::mass_storage::get_maximum_logical_unit) or
 //! [`bulk_only_mass_storage_reset`](crate::mass_storage::bulk_only_mass_storage_reset).
 
 use crate::descriptor::{
