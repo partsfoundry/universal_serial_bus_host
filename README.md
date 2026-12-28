@@ -376,8 +376,16 @@ module's find function accepted a real device, and the exchanges that followed c
 one under BUGS. `tests/fixtures` holds the descriptors with the Linux kernel's reading of the same
 devices, and `tests/real_devices.rs` runs them. The captured configuration of the USB 2.0 hub
 offers the multi-translator alternate setting, which `select_multiple_transaction_translators`
-chooses. Not shown: a USB 3 hub in a live run, a device behind one, `set_hub_depth` to a real hub, a
-split-transaction failure with its recovery, and real Ethernet.
+chooses.
+
+Version 0.2.0 ran on an Intel 200-series PCH xHCI controller with a Realtek USB 3 hub
+(`0bda:0411`), on 2026-12-27 (UTC). A host driver sent `set_hub_depth` to its `SuperSpeed`
+function, brought up a port and read the device descriptor of a `SuperSpeed` flash drive
+(`05dc:a838`) behind it, at boot and after each of two replugs. The log does not print
+`SET_HUB_DEPTH`. The driver gives up on a hub whose request fails, so reaching the drive is the
+evidence that the hub accepted it. Not shown: any exchange with a device behind a USB 3 hub past
+its device descriptor, a warm reset or a `U3` suspend on a real port, a split-transaction failure
+with its recovery, and real Ethernet.
 
 Continuous integration runs the reference integration on QEMU's Enhanced Host Controller
 Interface (EHCI) model, with no
@@ -408,8 +416,8 @@ common USB 2.0 core, and it needs `alloc`. It can also drive a device from user 
 
 This crate is for someone who writes their own controller driver and wants only the chapter 9
 layer: `no_std`, no allocation, no `unsafe`, no input or output, and proofs. It does
-less than either: its hub plan covers USB 2.0 ports and a USB 3 port's warm reset, with no live
-run on a USB 3 hub. It decodes no strings during enumeration and reads a report's values
+less than either: its hub plan covers USB 2.0 ports and a USB 3 port's warm reset, and no real
+USB 3 port has needed that reset in a recorded run. It decodes no strings during enumeration and reads a report's values
 (`report_field_locations`, up to 32 bits each) but not their meaning. BUGS has
 the rest, and
 [docs/compared-crates.toml](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/docs/compared-crates.toml) dates each version read.
