@@ -99,10 +99,27 @@ A difference stays here with its reason. None is erased.
   after a one-second wait, in one boot. `exchanges.txt` keeps both records, the five timeouts under
   their run tags and the waited run under `w1`. With `delay_use` set to 0, Linux sent `GET_MAX_LUN`
   2348 microseconds after `SET_CONFIGURATION` completed and the device answered in 70 microseconds
-  (`linux-usbmon-delay-use-0.txt`). What lies between a back-to-back request and 2.3 ms, and whether
-  the failure sits in the device or in the probe control path, is not established. The session's
-  serial logs are in nifeos/nife under
+  (`linux-usbmon-delay-use-0.txt`). The session's serial logs are in nifeos/nife under
   [`bench/xenon-2026-12-13/`](https://github.com/nifeos/nife/blob/main/bench/xenon-2026-12-13/README.md).
+  A ladder of shorter waits followed on 2026-12-28 (UTC), on one unit of this drive and the same
+  controller, one fresh boot for each run, three runs for each wait. The wait is a busy-wait on the
+  probe's monotonic clock, asked for between `SET_CONFIGURATION` and `GET_MAX_LUN`; the gap on the
+  bus was not measured.
+
+  | requested wait | `GET_MAX_LUN` | INQUIRY | runs in `exchanges.txt` |
+  |---|---|---|---|
+  | 0 | timed out, 3 of 3 | not reached | `z1` to `z3` |
+  | 100 microseconds | answered, 3 of 3 | passed, 3 of 3 | `a1` to `a3` |
+  | 500 microseconds | answered, 3 of 3 | passed, 3 of 3 | `b1` to `b3` |
+
+  So 100 microseconds is the shortest wait tried that passed, and nothing between 0 and 100 was
+  tried. Waits of 1 and 2 ms and the same ladder under Linux were not run. A Kingston drive in the
+  same boots answered at all three waits, 0 included, so the probe's control path does not lose
+  every back-to-back request. That does not settle whether the fault is this drive's alone. The
+  probe was nifeos/nife at `b231c0b31d`, crate 0.1.0, with one change not committed there: the line
+  reporting the wait prints after INQUIRY. Printed before `GET_MAX_LUN`, as committed, the line
+  itself delayed the request enough that three runs at 0 passed
+  ([nifeos/nife#5481](https://github.com/nifeos/nife/issues/5481)). Those runs are not recorded here.
 - CH343 (`1a86-55d3`): it was not attached when Linux booted on 2026-12-09, so that boot left no
   reading of it. A Linux session on 2026-12-13 (UTC) recorded `linux-descriptors.bin`, equal to
   `device.bin` followed by `configuration.bin`, and the three line coding files above, taken after

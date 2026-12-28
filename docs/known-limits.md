@@ -67,13 +67,12 @@ README links to it. Each entry names the module, the type or the plan it bounds.
   `boot_mouse::BootReport` reads the three bytes the boot protocol promises. A wheel, and buttons
   past the third, are the device's own bytes and bits, which the caller reads from the buffer
   itself.
-- `GET_MAX_LUN` straight after `SET_CONFIGURATION` timed out in 5 seconds on the Ultra flash
-  drive (`0781:556c`) in five boots, and answered `Ok(LogicalUnit(0))`, then passed the inquiry,
-  in one boot that waited one second first, as Linux's `usb_storage` does (`delay_use`). With
-  `delay_use` at 0, Linux sent it 2.3 ms after `SET_CONFIGURATION` completed and the drive answered
-  in 70 microseconds. Whether the failure is the device's or the host's, and what wait suffices, is
-  not established
-  ([extensible_host_controller_interface#57](https://github.com/partsfoundry/extensible_host_controller_interface/issues/57)).
+- One drive needs a wait before its first class request. `GET_MAX_LUN` straight after
+  `SET_CONFIGURATION` times out on one Ultra flash drive (`0781:556c`), and answers after a requested
+  wait of 100 microseconds, the shortest above 0 tried. A second drive in the same boots answered
+  with no wait. No run has established whether the failure is the device's or the host's.
+  The docs advise one second, as Linux's `usb_storage` waits (`delay_use`); see
+  `tests/fixtures/README.md`.
 - Bulk-only transport only: `find_mass_storage` finds an interface of class 8 and protocol 0x50
   at alternate setting 0. A device that offers only the USB Attached SCSI (Small Computer System
   Interface) protocol, or the older

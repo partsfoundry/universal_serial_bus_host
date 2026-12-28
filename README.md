@@ -290,7 +290,10 @@ fn main() -> Result<(), BinaryObjectStoreError> {
 ### A storage device's first class request
 
 Wait one second after `SET_CONFIGURATION` before the first class request, as Linux's
-`usb_storage` does. The crate keeps no time, so the host's own timer waits:
+`usb_storage` does. One drive on one host needed far less, but one drive is not enough
+evidence to lower the advice for others
+([the fixtures](https://github.com/partsfoundry/universal_serial_bus_host/blob/main/tests/fixtures/README.md#where-the-probe-and-linux-differ)).
+The crate keeps no time, so the host's own timer waits:
 
 ```rust
 use universal_serial_bus_host::mass_storage::get_maximum_logical_unit;
