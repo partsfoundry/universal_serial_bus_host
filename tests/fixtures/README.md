@@ -101,7 +101,7 @@ A difference stays here with its reason. None is erased.
   2348 microseconds after `SET_CONFIGURATION` completed and the device answered in 70 microseconds
   (`linux-usbmon-delay-use-0.txt`). The session's serial logs are in nifeos/nife under
   [`bench/xenon-2026-12-13/`](https://github.com/nifeos/nife/blob/main/bench/xenon-2026-12-13/README.md).
-  A ladder of shorter waits followed on 2026-12-27 (UTC), on one unit of this drive and the same
+  A ladder of shorter waits followed on 2026-12-28 (UTC), on one unit of this drive and the same
   controller, one fresh boot for each run, three runs for each wait. The wait is a busy-wait on the
   probe's monotonic clock, asked for between `SET_CONFIGURATION` and `GET_MAX_LUN`; the gap on the
   bus was not measured.
