@@ -8,7 +8,7 @@ Expected to fail: the harness's two `"never endpoint zero"` assertions, which Ka
 with its placeholder message for a message formatted at run time.
 
 diff --git a/src/mass_storage.rs b/src/mass_storage.rs
-index 08201cb..0f6faa6 100644
+index d295c7e..d620563 100644
 --- a/src/mass_storage.rs
 +++ b/src/mass_storage.rs
 @@ -370,7 +370,6 @@ pub fn find_mass_storage(configuration: &[u8]) -> Result<MassStorage, MassStorag
